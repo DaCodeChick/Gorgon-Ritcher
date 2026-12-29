@@ -27,7 +27,7 @@ enemy either always drops, sometimes drops, or never drops depending on data and
 
 ## 1. The loot record
 
-`CT@6d93df1:src/ct/battle/battle_spoils.c:55-102` (`FD:ABA2 BattleCollectSpoils`).
+`CT@6d93df1:src/ct/battle/battle_spoils.c:55-101` (`FD:ABA2 BattleCollectSpoils`).
 
 The record is indexed by `kind × LOOT_RECORD`, where `kind` comes from
 `who_takes_part[who]`. Seven bytes:
