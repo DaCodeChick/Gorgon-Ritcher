@@ -257,6 +257,7 @@ research gap, and is reported rather than worked around.
 | PKG-TIMING | [packages/PKG-TIMING.md](packages/PKG-TIMING.md) | **Semantics recovered**, `REQ-TIMING-001`…`012`; Q11 answered in part |
 | PKG-EVENT | [packages/PKG-EVENT.md](packages/PKG-EVENT.md) | **Semantics recovered**, `REQ-EVENT-001`…`022`; OD-R1-04 satisfied |
 | PKG-BFORM | [packages/PKG-BFORM.md](packages/PKG-BFORM.md) | **Partial** — attack strength and damage pipeline, `REQ-BFORM-001`…`016`; seven areas remain (§8) |
+| PKG-HIT | [packages/PKG-HIT.md](packages/PKG-HIT.md) | **Semantics recovered**, `REQ-HIT-001`…`015`; includes a direct port comparison (§8A) |
 | *others* | to be created as research proceeds | — |
 
 ## 8. Disposition

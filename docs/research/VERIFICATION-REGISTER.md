@@ -93,6 +93,12 @@ what it blocks.
 | **VER-035** | Confirm the random damage extra is added undiminished by target resistance. | Runtime observation | `REQ-BFORM-011`. Easy to get wrong. |
 | **VER-036** | Determine whether any bare `BattleDivide` call site is affected by a stale `battle_product_high`. | Static analysis — **feasible** | `REQ-BFORM-013`. Does not need ROM. |
 
+| **VER-037** | Whether upstream's native port fixed the double-÷20 evasion defect. | — | **RESOLVED by static inspection (E1).** The port removed the block deliberately: `CT@6d93df1:native/ct/src/battle/hit_chance.c:41-45` states *"as it was reckoned it comes to nothing; so it is not looked at, and the chances are those that the battles were balanced with."* Corroborated by `docs/ct/native/ORIGINAL_BUGS.md:117`, which identifies the observable fault as a leftover carry bit inflating evasion to 255. **This narrows `REQ-HIT-006`.** |
+| **VER-038** | Confirm a perfect attacker misses ~1% of the time in play. | **E3** — needs execution | Arithmetic follows from `hit_chance.c:43-46`. |
+| **VER-039** | Confirm the level-difference bonus is always zero. | **E1, partly resolved** | `floor(floor(255/20)/20) = 0` for the maximum byte difference, so it is zero by arithmetic for every possible input. Observation would only confirm. |
+| **VER-040** | Establish the caller order of accuracy, evasion and the hit roll. | **E1** — statically traceable | Not yet done. |
+| **VER-041** | Determine whether helpful-state bit `0x01` is ever set by content. | **E4** — ROM content | Decides whether the port's dropped ×2 evasion branch was inert. Original timers only clear `0x80`/`0x40`. |
+
 ## Eligibility is assessed per activity (OD-R0-03A)
 
 The register previously carried a **blanket** prohibition: no claim could reach S4
