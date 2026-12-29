@@ -73,7 +73,7 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | Phase | Subject | Document | Disposition |
 |---|---|---|---|
 | R0 | Corpus preservation and inventory | [R0-corpus-inventory.md](R0-corpus-inventory.md) | CONDITIONAL PASS — **accepted by owner, closed** |
-| R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | in progress |
+| R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | CONDITIONAL PASS — pending owner review |
 | R2 | Hardware-independent semantic recovery | not started | — |
 | R3 | Content formats and ROM conversion | not started | — |
 | R4 | Modern engine architecture | not started | — |
