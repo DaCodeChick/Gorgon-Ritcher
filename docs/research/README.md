@@ -25,8 +25,13 @@ CT@6d93df1:src/ct/field/battle_handover.c:31-46
 (tag `v1.3`). All repository-relative paths in this directory resolve against
 that commit unless another commit is stated.
 
-The corpus is read-only. Research never modifies it, checks out other revisions,
-or copies its contents into this repository.
+`NSHVC` denotes the supplemental read-only checkout registered in
+[R0S nativeshvc registration](R0S-nativeshvc-registration.md), pinned at commit
+`9f26b1e`. It is engine research material only: not a build, runtime, or
+architectural dependency, and **not authority on the original game's behaviour**.
+
+Both corpora are read-only. Research never modifies either, checks out other
+revisions, copies contents into this repository, or builds or executes either.
 
 ## Finding identifiers
 
@@ -74,8 +79,8 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 |---|---|---|---|
 | R0 | Corpus preservation and inventory | [R0-corpus-inventory.md](R0-corpus-inventory.md) | CONDITIONAL PASS — **accepted, closed** |
 | R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | CONDITIONAL PASS — **accepted, closed** (Part II: OD-R1-01…07) |
+| R0-S | Supplemental corpus registration: nativeshvc | [R0S-nativeshvc-registration.md](R0S-nativeshvc-registration.md) | **registered** — `NSHVC@9f26b1e`, research access only |
 | R2 | Hardware-independent semantic recovery | [R2-semantic-recovery.md](R2-semantic-recovery.md) | in progress |
-| R2 | Hardware-independent semantic recovery | not started | — |
 | R3 | Content formats and ROM conversion | not started | — |
 | R4 | Modern engine architecture | not started | — |
 | R5 | Modding and extensibility | not started | — |
@@ -93,6 +98,7 @@ keeps its identifier and gains a superseding note rather than being deleted.
 | OD-R0-01 | Inherited formatting configuration; EnTT/ECS/PSX not authorised | Q4 | R0 §8 |
 | OD-R0-02 | Missing ROMs; static research continues; do not obtain ROMs | Q1 | R0 §8 |
 | OD-R0-03 | Missing nativeshvc; comparative material, not a dependency | Q2 | R0 §8 |
+| OD-R0-03A | nativeshvc available; registered `NSHVC@9f26b1e`, research access only | Q2 | R0S |
 | OD-R0-04 | Licensing and provenance; CC0 is not blanket authorisation | Q3 | R0 §8 |
 | OD-R0-05 | Upstream conversion pipeline is a resource, not a format mandate | Q5 (constrained) | R0 §8 |
 | OD-R1-01 | GLM category removal accepted; neither authorised nor prohibited | Q10 (closed) | R1 Part II |

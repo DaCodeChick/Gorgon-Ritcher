@@ -93,6 +93,39 @@ what it blocks.
 | **VER-035** | Confirm the random damage extra is added undiminished by target resistance. | Runtime observation | `REQ-BFORM-011`. Easy to get wrong. |
 | **VER-036** | Determine whether any bare `BattleDivide` call site is affected by a stale `battle_product_high`. | Static analysis — **feasible** | `REQ-BFORM-013`. Does not need ROM. |
 
+## Eligibility is assessed per activity (OD-R0-03A)
+
+The register previously carried a **blanket** prohibition: no claim could reach S4
+while OD-R0-02 and OD-R0-03 stood. That blanket rule is replaced by **per-activity
+assessment**, per the owner's R2 supplement. nativeshvc is now registered as
+`NSHVC@9f26b1e` — see [R0S-nativeshvc-registration.md](R0S-nativeshvc-registration.md).
+
+Four eligibility classes, assessed **per activity**:
+
+| Class | Meaning | Current members |
+|---|---|---|
+| **E1 — statically resolvable now** | Answerable by source inspection alone | VER-013 (battle half), VER-036, and the remainder of the packages |
+| **E2 — executable without ROM or port** | A documented, ROM-free test may qualify as S4 | none scheduled yet |
+| **E3 — needs execution** | Requires building a reference repository | **still blocked** — the owner forbade building or running either repository |
+| **E4 — needs ROM images** | Values live in cartridge data | VER-001…004, 012, 020, 023, 024, 027, 028, 029, 032, 033 |
+
+**Rules that survive the amendment:**
+
+- Eligibility is **not** verification. Nothing above reclassifies a claim.
+- **nativeshvc's availability verifies no behavioural claim.** It is comparative
+  material, and it contains no game data.
+- An **E2** test may qualify as S4 only with documented methodology, scope and
+  limitations — and only if it requires neither ROM images nor the native port.
+- **E3 remains blocked.** Registering the corpus did not authorize execution.
+- nativeshvc has **no authority on original game behaviour**. It answers "what does
+  the engine do", never "what does Chrono Trigger do".
+
+**Net effect today: none.** No activity changed class except that the prohibition is
+now assessed individually rather than globally. VER-016 moves from "unreachable" to
+"partly statically approachable", because `native/ct` is in the *primary* corpus and
+nativeshvc supplies the engine's state contract; the full answer still needs
+execution (E3).
+
 ### A correction worth stating plainly
 
 **VER-012 was assessed wrong in the R1 closure.** It was marked "Yes — inspect
@@ -112,8 +145,8 @@ reported as such rather than estimated around.
 
 ### Policy constraints on this register
 
-- **Do not promote a claim to S4** without recording the execution method. No
-  claim in this register may be marked S4 while OD-R0-02 and OD-R0-03 stand.
+- **Do not promote a claim to S4** without recording the execution method. *(Amended
+  by OD-R0-03A — see the next section. The requirement to record the method stands.)*
 - **Do not report S2 as S4** in any phase document or owner summary.
 - **Upstream-reported results are always S3**, never S4, regardless of how
   rigorous upstream's method is.

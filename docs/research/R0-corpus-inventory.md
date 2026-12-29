@@ -758,6 +758,46 @@ remains coupled to SNES abstractions", R1 answers it **from `native/ct` source
 and its call sites into the `nshvc` API**, and records the limits of that method.
 A dedicated nativeshvc inspection is not scheduled and is not required.
 
+#### Amendment — OD-R0-03A (recorded at R2; original decision preserved above)
+
+**nativeshvc is now available locally and is registered as a supplemental corpus.**
+See [R0S-nativeshvc-registration.md](R0S-nativeshvc-registration.md).
+
+| | |
+|---|---|
+| Corpus identifier | `NSHVC@9f26b1e` |
+| Commit | `9f26b1e3eb14b49d5834fc88f583774237ef1b3d`, branch `main`, tree clean |
+| Licence | AGPL-3.0, explicitly claimed (`NOTICE`) — no ambiguity of the kind in `GR-R0-007` |
+| API version | 6.41.4 |
+| Compatibility | **Compatible.** All 75 `nshvc_*` symbols `native/ct` calls resolve; the port has no version pin; its "Cathode Ray" usage places it at ≥ 6.37, same major version |
+
+**What the amendment changes:** the *research-access* half of `GR-R0-006`. The
+blocker is resolved for static inspection.
+
+**What it does not change.** OD-R0-03's operative directive stands verbatim: **do
+not introduce nativeshvc into the Gorgon Ritcher build or runtime.** It is not an
+authorised dependency, not a runtime dependency, and not an architectural
+foundation. This is recorded as an addition, not a revision: the sentence above
+remains in force.
+
+Three further limits on the amendment:
+
+1. **Not executed and not built**, by owner instruction. Neither repository was run.
+2. **No authority on original game behaviour.** nativeshvc is the engine upstream's
+   port targets. It answers "what does the engine do", never "what does Chrono
+   Trigger do". Evidence-hierarchy position: alongside the upstream port (tier 4),
+   below the reconstruction.
+3. **No code is copied.** AGPL-3.0 with a network source obligation makes the
+   conservative rule from OD-R0-04 apply more firmly, not less. Licence
+   *compatibility* with Gorgon Ritcher's AGPL-3.0 is not authorisation to depend.
+
+**Effect on the verification register.** The register's blanket prohibition on S4 is
+replaced by **per-activity assessment**, per the owner's R2 supplement. An
+independently executed test requiring neither ROM images nor the native port may
+qualify as S4 with documented methodology, scope and limitations. **No activity has
+been reclassified yet** — eligibility is not verification, and the availability of
+nativeshvc verifies no behavioural claim.
+
 This sharpens `GR-R0-006`: nativeshvc is a **comparison subject**, never a
 dependency. Upstream's engine is prior art for this project's architecture
 question, studied for what it retained from the hardware model, not adopted.
