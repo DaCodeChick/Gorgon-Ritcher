@@ -357,15 +357,20 @@ before the resistance, diverges observably.
 
 ## 8. Not yet recovered — this package continues
 
-| Area | Files | Note |
+| Area | Files | Status |
 |---|---|---|
-| Healing | `healing.c` | 2 RNG sites; parallel structure to §2 |
-| Hit chance | `hit_chance.c` | 2 RNG sites; sets `attack_number_2` (evasion) consumed by §4 |
-| Experience and level gain | `level_gain.c` | connects to PKG-PROG |
-| Spoils | `battle_spoils.c` | connects to PKG-ITEMS |
-| Barrier / gear barrier | `damage_lists.c:92-100` | selected by `attack_flags` |
-| Enemy-side formulas | `enemy_actions_strike.c` | kind 4/5/6/7 users |
-| Tech-specific scaling | `tech_lists.c` | connects to PKG-TECHS |
+| Healing | `healing.c` | **recovered → `PKG-HEAL`** |
+| Hit chance | `hit_chance.c` | **recovered → `PKG-HIT`**; magnitude re-verified after harness corrections |
+| Experience and level gain | `level_gain.c` | **recovered → `PKG-LEVEL`**; connects to PKG-PROG |
+| Spoils | `battle_spoils.c` | **recovered → `PKG-SPOILS`**; connects to PKG-ITEMS |
+| Barrier / gear barrier | `attack_strength.c` `power_states` | **recovered → `PKG-BARRIER`** |
+| Enemy-side formulas | `enemy_actions_strike.c` | **open** — kind 4/5/6/7 users |
+| Tech-specific scaling | `tech_lists.c` | **open** — connects to PKG-TECHS |
+
+**Note on the barrier row:** it was originally listed as `damage_lists.c:92-100`,
+selected by `attack_flags`. The damage-modifier chain actually lives in
+`attack_strength.c`'s `power_states` and its scaling block. Both were examined; the
+`attack_strength.c` location is where the modifiers are applied.
 
 ## 9. Evidence limitations
 
