@@ -166,6 +166,30 @@ characteristics of the research environment, not defects:
 3. **Licensing boundary unresolved by design** (`GR-R0-007`). Reconstructed game
    code is studied, never copied; every reuse decision must classify its source.
 
+### Repository state note (raised during R2)
+
+The R2 continuation authorization states that commits must not be pushed. **Commits
+in this repository are reaching `origin/main` without a push being issued by the
+research agent.** Observed facts:
+
+- `git reflog show origin/main` records `update by push` for every commit, including
+  ones created moments earlier.
+- Commit `120a798` was authored `15:55:50` and its `origin/main` entry is timestamped
+  `15:55:52` — a two-second interval.
+- `.git/hooks` contains no non-sample hooks; `core.hooksPath` is unset; no push
+  automation is configured in the repository.
+- The research agent issued only `add`, `commit`, `log`, `status`, `reflog`, and
+  `rev-parse`.
+
+**The mechanism has not been identified.** It is not repository git configuration.
+No attempt has been made to undo it: rewriting or force-pushing would be destructive
+and is outside authorization.
+
+**Consequence for readers:** treat `origin/main` as potentially ahead of what the
+research agent intended to publish, and do not infer publication intent from remote
+state. Research deliverables should be read from the commit history, not from the
+remote's position.
+
 ## Documentation rules
 
 - Every substantive technical finding carries an identifier, a statement, a
