@@ -1,0 +1,130 @@
+# Gorgon Ritcher — Research Documentation
+
+Research record for the Gorgon Ritcher engine project. This directory holds durable
+findings; it holds no engine code and no implementation scaffolding.
+
+## Scope of this directory
+
+Research only. Findings, evidence references, dispositions, and open questions.
+Architecture proposals and owner decision requests are recorded here and are not
+authorisation to implement.
+
+## Reference corpus notation
+
+Findings that cite the upstream decompilation use this notation:
+
+```
+CT@6d93df1:src/ct/field/battle_handover.c:31-46
+└─┬──────┘ └──────────────┬──────────────┘└────┬─────┘
+  corpus           repository-relative      line range
+                   path within the corpus
+```
+
+`CT` denotes the local read-only checkout described in
+[R0 corpus inventory](R0-corpus-inventory.md), pinned at commit `6d93df1`
+(tag `v1.3`). All repository-relative paths in this directory resolve against
+that commit unless another commit is stated.
+
+The corpus is read-only. Research never modifies it, checks out other revisions,
+or copies its contents into this repository.
+
+## Finding identifiers
+
+```
+GR-<PHASE>-<NNN>
+```
+
+Examples: `GR-R0-012`, `GR-R2-003`. Identifiers are stable and are never reused
+after a phase closes. A finding that is later contradicted keeps its identifier
+and gains a superseding note; it is not deleted.
+
+## Classification
+
+Every finding carries exactly one primary classification:
+
+| Label | Meaning |
+|---|---|
+| `ESTABLISHED` | Confirmed by direct inspection or reproducible execution. |
+| `SOURCE-DERIVED` | Read directly from an inspected source or document; not independently confirmed. |
+| `INFERRED` | Reasoned from evidence; not directly demonstrated. |
+| `PROPOSED` | A recommended engineering decision. Not fact, not authorisation. |
+| `UNRESOLVED` | Evidence is insufficient, contradictory, or absent. |
+
+Confidence (`high` / `medium` / `low`) is recorded alongside, and is distinct
+from classification.
+
+## Evidence hierarchy
+
+The project mandate defines a seven-tier hierarchy for upstream evidence
+(original ROM behaviour first, researcher inference last). Formalising it,
+assigning upstream artefacts to tiers, and adjudicating conflicts between them
+is **R1 scope**, not R0. A preliminary proposal is recorded in
+[GR-R1-000 placeholder](#evidence-hierarchy-deferred) and must not be treated
+as settled.
+
+## Evidence-hierarchy (deferred)
+
+Deferred to R1. R0 records only which evidence bodies exist in the corpus
+(`GR-R0-004`) and the corpus's own stated authority ordering
+(`GR-R0-012`), which is upstream's ordering, not this project's.
+
+## Phase documents
+
+| Phase | Subject | Document | Disposition |
+|---|---|---|---|
+| R0 | Corpus preservation and inventory | [R0-corpus-inventory.md](R0-corpus-inventory.md) | CONDITIONAL PASS — **accepted by owner, closed** |
+| R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | in progress |
+| R2 | Hardware-independent semantic recovery | not started | — |
+| R3 | Content formats and ROM conversion | not started | — |
+| R4 | Modern engine architecture | not started | — |
+| R5 | Modding and extensibility | not started | — |
+| R6 | Requirements reconciliation | not started | — |
+
+## Owner disposition identifiers
+
+Owner instructions and clarifications are recorded with identifiers of the form
+`OD-<PHASE>-<NN>`, distinct from researcher findings (`GR-...`). They are binding.
+Where an owner disposition supersedes a research finding or question, the finding
+keeps its identifier and gains a superseding note rather than being deleted.
+
+| ID | Subject | Closes | Recorded in |
+|---|---|---|---|
+| OD-R0-01 | Inherited formatting configuration; EnTT/ECS/PSX not authorised | Q4 | R0 §8 |
+| OD-R0-02 | Missing ROMs; static research continues; do not obtain ROMs | Q1 | R0 §8 |
+| OD-R0-03 | Missing nativeshvc; comparative material, not a dependency | Q2 | R0 §8 |
+| OD-R0-04 | Licensing and provenance; CC0 is not blanket authorisation | Q3 | R0 §8 |
+| OD-R0-05 | Upstream conversion pipeline is a resource, not a format mandate | Q5 (constrained) | R0 §8 |
+
+## Standing conditions
+
+R0 closed CONDITIONAL PASS. Three conditions are accepted as standing
+characteristics of the research environment, not defects:
+
+1. **Reference ROMs absent** (`GR-R0-005`). ROM-dependent execution, conversion,
+   and verification cannot be performed. ROM images must not be obtained
+   independently. Findings needing ROM-backed confirmation are marked
+   `PENDING VERIFICATION` and carried forward.
+2. **nativeshvc absent** (`GR-R0-006`). It is a comparative research subject,
+   never a Gorgon Ritcher build or runtime dependency.
+3. **Licensing boundary unresolved by design** (`GR-R0-007`). Reconstructed game
+   code is studied, never copied; every reuse decision must classify its source.
+
+## Documentation rules
+
+- Every substantive technical finding carries an identifier, a statement, a
+  classification, exact source references, implications, and confidence.
+- No fabricated source references, function names, addresses, test results, or
+  historical facts.
+- Claims about files not inspected are not made. Where a file was sampled rather
+  than read in full, the document says so.
+- Upstream claims are reported as upstream claims, with their own stated
+  limitations preserved.
+- Contradictions are recorded, not silently resolved.
+
+## Licensing status of this directory
+
+This repository is AGPL-3.0. Research documents here describe upstream material
+and cite paths and behaviour. They do not reproduce upstream reconstructed game
+source code, and contain no ROM images, extracted assets, or generated original
+game content. See `GR-R0-009` for an unresolved licensing conflict in the corpus
+that bears on what may be reused.
