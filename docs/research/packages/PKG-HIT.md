@@ -394,21 +394,41 @@ and the original's arithmetic disagree, the arithmetic governs** — consistent 
 | The overflow clamp is unreachable | **WITHDRAWN** |
 | Attacker level has no effect on hit chance | **WITHDRAWN** |
 
-### Evidence classification
+### Evidence classification — five separate scopes
 
-Per the owner's §4, distinguishing the kinds of support:
+The owner's §2 requires these to be kept apart, and they are. **A property verified at
+one scope does not transfer to another.**
 
-- **S1 (source-derived):** the structure — two divisions, divisor 20 both times, an
-  uncleared upper word consumed by `BattleDivide`.
-- **Independently executed arithmetic — not S4 for the game.** The model is *my
-  reconstruction* of the corpus C, validated against true arithmetic for its
-  primitives. It is not the game, and its conclusions are conditional on faithfulness.
-- **S3 (upstream-reported):** `ORIGINAL_BUGS.md:117`. The model reproduces it, but
-  the two are **not strictly independent** — the model was built from the same
-  reconstruction upstream read.
+| # | Scope | Verdict | Support |
+|---|---|---|---|
+| 1 | **Modelled arithmetic primitives** (`BattleMultiply`, `BattleDivide`, `add16`, `sub16`) | **Verified** | 90,000 products cross-checked against true 32-bit arithmetic, zero mismatches; four division cases with known quotients and remainders; the zero-divisor guard. |
+| 2 | **The independently authored model** (my C, its structure) | **Verified as to the properties tested** | Self-validation runs before any conclusion; a wrong expected value was caught this way. |
+| 3 | **Fidelity of the model to the reconstructed C** | **Asserted, not proven** | Transcribed by hand from `battle_arithmetic.c` and `hit_chance.c:157-171`. No independent check that the transcription is exact. |
+| 4 | **Fidelity of the reconstructed C to original machine code** | **Not established here** | The corpus's own equivalence checking has 10 documented limits (`GR-R1-017`). |
+| 5 | **Reachability of the modelled states in gameplay** | **Not established** | The 65.2% figure describes the *enumerated input space*, not gameplay frequency. |
+
+**S4 applies to scope 1 only**, and only as *"an independently executed model
+property"*. **It does not propagate.** No percentage in this package is a probability
+of occurrence during ordinary gameplay.
+
+### The percentages, stated correctly
+
+| Figure | What it actually means | What it does **not** mean |
+|---|---|---|
+| 65.2% evasion changed | Of all 2^24 enumerated `(high, diff, evade)` triples from a clean start | That 65% of attacks in play are affected |
+| 38.8% inflated | The same enumeration | Any gameplay rate |
+| 40.0% → evasion 255 | Of 65,536 enumerated leftover `product_high` values at one fixed input | How often play hits that case |
+
+**The enumeration is over a space the game may never visit.** `high` is `HI(a)` from
+the caller, and every evasion-state branch forces it to 0 — so most enumerated
+`high` values may be unreachable. Whether any are reachable is **unresolved** and is
+VER-042's subject.
+
+- **S3 (upstream-reported):** `ORIGINAL_BUGS.md:117`. The model reproduces its
+description, but the two are **not strictly independent** — the model was built from
+the same reconstruction upstream read.
 - **S6 (unresolved):** what `battle_product_high` actually holds at that point in
-  play. **This is the gap that matters.** The 65.2% figure assumes a clean start;
-  real play arrives with whatever the preceding attack arithmetic left.
+  play. **This is the gap that matters.**
 
 ### Test harness defects — mine, not the game's
 

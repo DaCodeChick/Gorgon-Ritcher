@@ -37,8 +37,19 @@ between `6d93df1` and `f7e8a6a`.** The only changed file among those cited is
 (`:117`) is identical at both commits. **No R2 citation is invalidated by the
 drift.** Native-port code (`native/ct/**`) is also unchanged.
 
-The pin is not being moved. Re-pinning to `v1.4` would be a scope decision for the
-owner, not a research convenience.
+**The delta was audited and the new revision adopted.** See
+[corpus delta audit](CORPUS-DELTA-6d93df1-f7e8a6a.md). 29 files changed, all in the
+native port, cinematics, touch input and documentation. **`src/ct/`, `asm/ct/`,
+`config/` and `tools/` are byte-identical**, so no existing finding is affected.
+
+**Citation policy:** new findings cite `CT@f7e8a6a`; existing findings **keep**
+`CT@6d93df1` and remain accurate. Commit identifiers were not mechanically replaced.
+Both revisions are load-bearing documents — a `6d93df1` citation must be resolved
+against that commit, not the working tree.
+
+**A corpus update is not adopted by moving the baseline.** It requires a bounded delta
+audit establishing what changed, what did not, and whether unchanged code is
+re-interpreted by changed callers.
 
 `NSHVC` denotes the supplemental read-only checkout registered in
 [R0S nativeshvc registration](R0S-nativeshvc-registration.md), pinned at commit
@@ -95,6 +106,7 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | R0 | Corpus preservation and inventory | [R0-corpus-inventory.md](R0-corpus-inventory.md) | CONDITIONAL PASS — **accepted, closed** |
 | R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | CONDITIONAL PASS — **accepted, closed** (Part II: OD-R1-01…07) |
 | R0-S | Supplemental corpus registration: nativeshvc | [R0S-nativeshvc-registration.md](R0S-nativeshvc-registration.md) | **registered** — `NSHVC@9f26b1e`, research access only |
+| — | Corpus delta audit `6d93df1`→`f7e8a6a` | [CORPUS-DELTA-6d93df1-f7e8a6a.md](CORPUS-DELTA-6d93df1-f7e8a6a.md) | **adopted** `f7e8a6a`; reconstruction untouched |
 | R2 | Hardware-independent semantic recovery | [R2-semantic-recovery.md](R2-semantic-recovery.md) | in progress |
 | R3 | Content formats and ROM conversion | not started | — |
 | R4 | Modern engine architecture | not started | — |
