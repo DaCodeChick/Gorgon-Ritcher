@@ -1,0 +1,95 @@
+# Verification Register
+
+A persistent register of research claims and the evidence standard each one
+meets. Required by **OD-R1-07**. Supersedes the informal `PENDING VERIFICATION`
+markers used in R0 and R1.
+
+## Purpose
+
+Static research can establish strong evidence without execution, but must not be
+represented as independently verified runtime behaviour. This register makes that
+distinction explicit and auditable, claim by claim, rather than as a global
+disclaimer.
+
+## The six evidence states
+
+Per OD-R1-07. Each research claim in R2 and later carries exactly one.
+
+| Code | State | Meaning | Sufficient to build on? |
+|---|---|---|---|
+| **S1** | Statically established implementation fact | Read directly from inspected source; the code says what it does. | Yes — as fact about the reconstruction |
+| **S2** | Statically derived behavioural semantics | Inferred from source what the program *does* observably; not executed. | Yes — as the working specification, labelled derived |
+| **S3** | Upstream-reported verification | Upstream's own equivalence/build/check results, as reported in the corpus. | Reference only. Not independent. |
+| **S4** | Independently executed verification | Verified by execution in this project. | Authoritative. **Currently unreachable** — no ROMs (OD-R0-02), no nativeshvc (OD-R0-03). |
+| **S5** | Inference requiring runtime confirmation | A specific claim that static reading cannot settle. | Not without confirmation. Each gets a required-activity entry. |
+| **S6** | Unresolved behavioural question | Insufficient evidence even to state a testable claim. | No. Registered as an open question. |
+
+### Notes on the states
+
+- **S1 vs S2 is the critical boundary.** "The code performs `wr16(script_line_limit,
+  0x0048)` at place entry" is S1. "Event scripts stop running once 72 lines have
+  been displayed" is S2 — derived, and dependent on reading `$213D` as a line
+  counter.
+- **S3 does not upgrade anything.** Upstream's certification is evidence about
+  the *reconstruction's* fidelity, produced by upstream's own tooling on hardware
+  this project cannot run. It is reported, never adopted. `GR-R1-017` records
+  upstream's ten self-declared limits; those limits apply to every S3 claim.
+- **S4 is currently empty by circumstance, not by oversight.** OD-R0-02 forbids
+  obtaining ROMs independently; OD-R0-03 excludes nativeshvc. No S4 claim exists
+  and none can until the owner changes that. Any future claim promoted to S4 must
+  record how it was executed.
+- **S5 and S6 differ by testability.** S5 has a specified experiment; S6 does not
+  yet. An S6 that later gains a specified test becomes S5.
+
+## Register
+
+Each entry: what is claimed, its current state, what would move it forward, and
+what it blocks.
+
+### Currently blocked on ROM supply
+
+| ID | Claim / activity | Now | Would become | Blocked by | Blocks |
+|---|---|---|---|---|---|
+| **VER-001** | Upstream's byte-exact ROM rebuild (0 differing bytes, both versions) | S3 | S4 | ROMs | Confidence in the whole reconstruction |
+| **VER-002** | Upstream's C↔assembly equivalence, 3,825 US / 3,820 JP routines | S3 | S4 | ROMs | All S2 semantics resting on certified C |
+| **VER-003** | Sound driver equivalence (`spcequiv.py`, every instruction) | S3 | S4 | ROMs | Audio semantics |
+| **VER-004** | Actual extracted content: record widths, offsets, compression behaviour | S3 | S4 | ROMs | R3 format work |
+| **VER-005** | Untested instruction coverage (70 US / 66 JP routines) | S3 | S4 | ROMs | Whether unreached code matters |
+| **VER-006** | `--plant` false-negative rate | S3 | S4 | ROMs | How much to trust VER-002 |
+
+### Statically resolvable, not yet resolved
+
+| ID | Claim / activity | Now | Would become | Method available? |
+|---|---|---|---|---|
+| **VER-010** | Whether the scanline gate is load-bearing (Q11) | S5 | S2/S6 | Partly — cross-reference consumers against observable effects. Cannot fully settle statically. |
+| **VER-011** | Per-address classification of the 53,727 aliased bytes (Q12) | S6 | S1+S2 | Yes, by systematic source analysis. Large. |
+| **VER-012** | Whether RNG state persists across saves | S5 | S1 | Yes — inspect save/restore routines. |
+| **VER-013** | Whether conditional RNG consumption shifts later draws | S5 | S2 | Yes — trace all `draw()` call sites. |
+| **VER-014** | US vs JP behavioural differences per subsystem (Q15) | S6 | S1+S2 | Yes — `VER()` sites and `config/ct/ram/jp.csv`. |
+| **VER-015** | Whether voice/sound contention is observable (Q13) | S5 | S2/S6 | Partly — upstream removed one instance. |
+| **VER-016** | Battle action/effect script format (Q14) | S6 | S1+S2 | Yes — `tbl_C17A6B`, `tbl_C1B88D`. |
+
+### Policy constraints on this register
+
+- **Do not promote a claim to S4** without recording the execution method. No
+  claim in this register may be marked S4 while OD-R0-02 and OD-R0-03 stand.
+- **Do not report S2 as S4** in any phase document or owner summary.
+- **Upstream-reported results are always S3**, never S4, regardless of how
+  rigorous upstream's method is.
+- **S6 entries must be registered as open questions** with a phase assignment,
+  not silently dropped.
+- **Every S5 entry needs a specified future activity**, recorded here, so that a
+  future verification pass is actionable rather than exploratory.
+
+## Relationship to other registers
+
+| Register | Holds | Location |
+|---|---|---|
+| This register | Evidence state per claim; future verification activities | `docs/research/VERIFICATION-REGISTER.md` |
+| Blocker register | External dependencies and standing conditions | R0 §8 |
+| Question register | Open research questions | R1 Part II; updated per phase |
+| Coverage matrix | Subsystem research depth | R1 §9; updated per phase |
+| Requirements traceability | Behavioural requirements and their evidence | R2 onward |
+
+A single claim may appear in several registers; the evidence state here governs
+how it may be described elsewhere.

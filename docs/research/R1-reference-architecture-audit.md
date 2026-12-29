@@ -987,3 +987,225 @@ organised by the §9 matrix with `C`-tier subsystems first, and structured
 around **address-scoped** state analysis rather than the area taxonomy. The four
 `A`-tier findings on RNG, timing, interrupts, and self-modifying code give R2 a
 firm basis.
+---
+
+# Part II — Owner disposition (added after the R1 audit)
+
+Recorded 2026-12-29, after the R1 disposition above was presented. **The audit
+in Part I and its CONDITIONAL PASS disposition are preserved exactly as filed.**
+This part is an addition, not a revision; nothing above has been rewritten.
+
+## OD-R1-01 — GLM formatting category
+
+**Closes Q10.** Removal of the inherited `<GLM/>` include category is **accepted**.
+GLM is **neither authorised nor prohibited**. Its potential use may be investigated
+during modern engine architecture research (R4) if justified by actual
+requirements.
+
+**Q10 is resolved and closed.** R0's raised question is retired; no action
+follows from it. GLM may re-enter consideration in R4 on merit, as an ordinary
+dependency candidate subject to mandate §2.
+
+## OD-R1-02 — Original memory organization
+
+**`GR-R1-004` accepted** as a significant architectural research finding.
+
+Rulings:
+
+- The original's area taxonomy, RAM layout, address aliases, and temporary
+  reinterpretation of storage **shall not dictate** Gorgon Ritcher's subsystem
+  boundaries or native state representation.
+- Original state analysis **shall be conducted by address, execution context,
+  ownership, lifetime, and semantic purpose**.
+- **Native state representation remains an R4 architectural decision.**
+
+Required investigation, recorded as R2 obligations:
+
+| # | Investigation | R2 home |
+|---|---|---|
+| a | Persistent and transient state | PKG-STATE |
+| b | Context-dependent address interpretation | PKG-STATE |
+| c | Overlapping state lifetimes | PKG-STATE |
+| d | State initialization and invalidation | PKG-STATE |
+| e | Cross-subsystem reads and writes | PKG-STATE, cross-subsystem model |
+| f | Scene-dependent state ownership | PKG-STATE, PKG-SCENE |
+| g | Intentional communication through shared storage | PKG-STATE |
+| h | Observable behaviour arising from storage reuse | PKG-STATE |
+| i | Save-state and persistence implications | PKG-STATE, PKG-SAVE |
+
+Two cautions are recorded as standing constraints, not suggestions:
+
+- **Distinguish incidental storage aliasing from intentional semantic coupling.**
+  R1 established that aliasing is pervasive (`GR-R1-004`) but did **not**
+  establish that any particular alias is semantically intentional. Both are
+  possible and must be decided per location, not assumed.
+- **Do not assume all aliasing can be eliminated without behavioural
+  consequences until its usage has been investigated.** R1's own framing noted
+  aliasing may be an artifact of flat work RAM; that remains a hypothesis. The
+  owner's instruction is stricter than R1's inference and governs: no
+  de-aliasing is assumed anywhere in R2.
+
+## OD-R1-03 — Hardware-dependent execution budgets
+
+**`GR-R1-006` and Q11 receive dedicated R2 investigation** (PKG-TIMING).
+
+Required recoveries:
+
+- Event interpreter throughput.
+- Sprite pose processing.
+- Deferred execution.
+- Frame-to-frame continuation.
+- Scheduling fairness and priority.
+- Event synchronization.
+- Animation timing.
+- Scene transitions.
+- Behaviour under unusually heavy workloads.
+
+And the central determination: **whether these limits are incidental hardware
+workload management, observable gameplay constraints, or a combination of both.**
+
+Two symmetric prohibitions, recorded because either error would be costly:
+
+- **Do not assume unrestricted modern execution is behaviourally equivalent.**
+- **Do not assume Gorgon Ritcher must reproduce scanline counters or emulate
+  SNES processing budgets.**
+
+The objective is stated as: *establish hardware-independent behavioural
+requirements sufficient to preserve any load-bearing scheduling semantics.*
+This is a better formulation than R1's, which framed the question as
+"load-bearing or artifact" — a binary that the owner's "combination of both"
+corrects. R2 must be able to conclude *partly*.
+
+## OD-R1-04 — Field and battle interpreters
+
+**Ruling:** the field and battle interpreters **shall be investigated as distinct
+execution models**. Do not assume a single shared execution architecture merely
+because both interpret scripted instructions.
+
+- **Field interpreter** (`PKG-EVENT`): recover complete semantics of the eight
+  priority levels, saved execution positions, interruption, suspension,
+  resumption, and interaction with NPC behaviour.
+- **Battle interpreter** (`PKG-BSCRIPT`): investigate equivalent execution
+  properties independently.
+- **Luau remains the authorised embedded scripting language. Direct translation
+  of original bytecode into Luau remains an unapproved implementation
+  strategy.**
+
+This sharpens `GR-R1-009`. R1 observed that the two interpreters differ in word
+width, yielding, scheduler, and state layout; the owner now makes it a standing
+requirement that R2 not merge them analytically. Note that R1's `GR-R1-009`
+compared the **field** interpreter against the **scene program's** interpreter.
+The **battle** script interpreter (`tbl_C17A6B BattleGfxScriptCommand`,
+`tbl_C1B88D BattleScriptAction`) was only `C`-tier in R1 and is a third model,
+not yet characterised. R2 must not infer its properties from the other two.
+
+## OD-R1-05 — Random number generation
+
+**`GR-R1-010` accepted** as an important finding. Each of the four streams is to
+be investigated **independently** (`PKG-RNG`):
+
+- Initialization and seeding.
+- Internal state representation.
+- State advancement.
+- Consumers and call sites.
+- Read ordering.
+- Conditional consumption.
+- Cross-subsystem interactions.
+- Persistence and restoration.
+- Observable gameplay consequences.
+
+Requirements:
+
+- Distinguish requirements for **original behavioural fidelity** from incidental
+  implementation details.
+- **Do not consolidate the streams** or substitute modern RNG without establishing
+  the compatibility implications.
+
+The owner's list adds two dimensions R1 did not examine: **persistence and
+restoration** (does RNG state survive a save?) and **conditional consumption**
+(when is a draw skipped, and does that shift later draws?). Both are directly
+relevant to `GR-R1-010`'s finding that read order determines consumed bytes, and
+both are registered as R2 work.
+
+## OD-R1-06 — Coverage limitations
+
+The R1 coverage matrix is accepted as an **accurate statement of current research
+depth, not as a declaration of complete subsystem understanding**.
+
+- **All 30 identified subsystems remain within project scope.**
+- The nine identified-only subsystems receive **priority** during R2: battle
+  formulas, battle scripts, enemy AI, items, techs, saves, cinematics, palettes,
+  scrolling.
+- **The 11 inventoried subsystems must also receive substantive semantic
+  recovery. Previously audited subsystems are not exempt from R2 requirements.**
+
+That last point corrects a drift in R1's recommendation. R1 proposed organising
+R2 "with `C`-tier subsystems first", which implied `A`-tier subsystems were
+finished. They are not: `A` means *architecture audited*, not *semantics
+recovered*. R1's `A` tier established boundaries and mechanisms, not the
+subsystem's behavioural specification. **R2 treats all 30 as requiring semantic
+recovery**, with the nine `C`-tier ones additionally needing basic characterisation
+before semantics can be recovered at all.
+
+The owner also requires reconciling the nine named categories against the actual
+matrix, and investigating additional subdivisions or dependencies discovered
+during research. That reconciliation is recorded in R2's package plan.
+
+## OD-R1-07 — Verification status
+
+ROM-dependent verification blockers remain acknowledged.
+
+**A strict six-way distinction must be maintained** between:
+
+1. Statically established implementation facts.
+2. Statically derived behavioural semantics.
+3. Upstream-reported verification.
+4. Independently executed verification.
+5. Inferences requiring runtime confirmation.
+6. Unresolved behavioural questions.
+
+The governing principle: *static research may establish strong evidence without
+execution, but must not be represented as independently verified runtime
+behaviour.*
+
+**A persistent register of required future verification activities must be
+maintained.** This supersedes R0's informal "pending verification" markers with a
+single tracked register. See `VERIFICATION-REGISTER.md`.
+
+This is a real tightening of R0's practice. R0 used `PENDING VERIFICATION` as a
+binary flag; the owner requires six distinct epistemic states. R1's findings
+mix them — for example `GR-R1-017` reports upstream's checking method (state 3)
+alongside R1's own source inspection (state 1). R2 must label at that
+granularity.
+
+## Updated outstanding question register
+
+Supersedes the register in Part I §11. Retained IDs; dispositions updated.
+
+| ID | Question | Disposition after OD-R1 |
+|---|---|---|
+| Q5 | Why did upstream preserve event bytecode? | Open. Not binding (OD-R0-05). R2 must not merge interpreters (OD-R1-04). |
+| Q6 | Does the C's read-ordering weakness affect RNG/timing/interrupts? | Answered for RNG (`GR-R1-010`). Timing and interrupt paths remain; folded into PKG-RNG and PKG-TIMING. |
+| Q7 | Disposition of ~185 fixed and 10 retained original bugs? | R6. Seed list identified (`GR-R1-016`). |
+| Q8 | Which of the 36 `parts.h` categories map to hardware-independent content? | R3. Examination authorised (OD-R0-05). |
+| Q9 | How much of `config/ct/ram/*.csv` is game state vs hardware scratch? | **Partly answered.** Full per-address audit is now PKG-STATE with nine required dimensions (OD-R1-02). |
+| Q10 | Is GLM authorised? | **CLOSED** by OD-R1-01. |
+| Q11 | Is the scanline gate load-bearing? | **Promoted.** Dedicated R2 package (PKG-TIMING) with nine required recoveries (OD-R1-03). Must be able to conclude "partly". |
+| Q12 | Which aliased bytes are genuine save-visible state? | PKG-STATE (dimensions a, c, i). |
+| Q13 | Are voice/sound contention limits observable or hardware artifact? | R2 audio package; feeds R6 disposition. |
+| Q14 | What is the battle action/effect script format? | PKG-BSCRIPT (OD-R1-04 treats it as a third distinct model). |
+| Q15 | How do US and JP versions differ per subsystem? | R2, all packages. Version-difference category is mandatory per §4 item 15. |
+| Q16 | Do the 10 retained bugs reflect original intent or upstream judgement? | R6. |
+
+## R1 closure status
+
+**R1 is closed.** Disposition CONDITIONAL PASS, accepted by the owner on
+2026-12-29. Acceptance is of the audit and its honest statement of depth; per
+the owner's covering note it is **not** acceptance of incomplete subsystem
+research, and **not** verification of original gameplay behaviour.
+
+Seven owner decisions recorded above. Q10 closed. Q11 promoted to a dedicated
+package. Nine investigation obligations added for state, timing, interpreters,
+and RNG. A persistent verification register is required from R2 onward.
+
+R2 is authorised.

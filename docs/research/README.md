@@ -72,8 +72,9 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 
 | Phase | Subject | Document | Disposition |
 |---|---|---|---|
-| R0 | Corpus preservation and inventory | [R0-corpus-inventory.md](R0-corpus-inventory.md) | CONDITIONAL PASS — **accepted by owner, closed** |
-| R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | CONDITIONAL PASS — pending owner review |
+| R0 | Corpus preservation and inventory | [R0-corpus-inventory.md](R0-corpus-inventory.md) | CONDITIONAL PASS — **accepted, closed** |
+| R1 | Reference architecture audit | [R1-reference-architecture-audit.md](R1-reference-architecture-audit.md) | CONDITIONAL PASS — **accepted, closed** (Part II: OD-R1-01…07) |
+| R2 | Hardware-independent semantic recovery | [R2-semantic-recovery.md](R2-semantic-recovery.md) | in progress |
 | R2 | Hardware-independent semantic recovery | not started | — |
 | R3 | Content formats and ROM conversion | not started | — |
 | R4 | Modern engine architecture | not started | — |
@@ -94,6 +95,29 @@ keeps its identifier and gains a superseding note rather than being deleted.
 | OD-R0-03 | Missing nativeshvc; comparative material, not a dependency | Q2 | R0 §8 |
 | OD-R0-04 | Licensing and provenance; CC0 is not blanket authorisation | Q3 | R0 §8 |
 | OD-R0-05 | Upstream conversion pipeline is a resource, not a format mandate | Q5 (constrained) | R0 §8 |
+| OD-R1-01 | GLM category removal accepted; neither authorised nor prohibited | Q10 (closed) | R1 Part II |
+| OD-R1-02 | Original memory organization must not dictate engine boundaries | — | R1 Part II |
+| OD-R1-03 | Scanline budgets get dedicated investigation | Q11 (promoted) | R1 Part II |
+| OD-R1-04 | Field and battle interpreters are distinct execution models | — | R1 Part II |
+| OD-R1-05 | Four RNG streams investigated independently | Q6 (folded) | R1 Part II |
+| OD-R1-06 | Coverage matrix is depth, not completeness; all 30 in scope | — | R1 Part II |
+| OD-R1-07 | Six-way evidence distinction; persistent verification register | — | R1 Part II |
+
+## Evidence states (required by OD-R1-07)
+
+Every research claim carries one of six evidence states, tracked in the
+[verification register](VERIFICATION-REGISTER.md):
+
+| Code | State |
+|---|---|
+| **S1** | Statically established implementation fact |
+| **S2** | Statically derived behavioural semantics |
+| **S3** | Upstream-reported verification |
+| **S4** | Independently executed verification — **currently unreachable** |
+| **S5** | Inference requiring runtime confirmation |
+| **S6** | Unresolved behavioural question |
+
+S2 must never be reported as S4. Upstream-reported results are always S3.
 
 ## Standing conditions
 
