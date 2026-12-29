@@ -1,0 +1,261 @@
+# R2 — Hardware-Independent Semantic Recovery
+
+| Field | Value |
+|---|---|
+| Phase | R2 — Hardware-independent semantic recovery |
+| Status | **In progress** |
+| Reference corpus | `CT@6d93df1` (tag `v1.3`) — unchanged, read-only |
+| Governing decisions | OD-R0-01…05, OD-R1-01…07 |
+| Objective | A comprehensive behavioural specification of the original game, without adopting its hardware architecture |
+
+## 1. Purpose and method
+
+R2 recovers *what the game does*, not *how the machine did it*. Every subsystem is
+investigated for its observable responsibilities, and every mechanism is classified
+against the seven behavioural categories in mandate §5 before any requirement is
+written.
+
+Method constraints, from the owner's R2 brief and prior dispositions:
+
+- **Static research only.** No execution (OD-R0-02), no nativeshvc (OD-R0-03).
+- **Six evidence states** (OD-R1-07), applied per claim in
+  [VERIFICATION-REGISTER.md](VERIFICATION-REGISTER.md). S2 is never reported as S4.
+- **No de-aliasing assumed** anywhere until usage is investigated (OD-R1-02).
+- **Interpreters are not merged** analytically (OD-R1-04).
+- **RNG streams are not consolidated** (OD-R1-05).
+- **No native architecture, content format, or Luau strategy is selected here**
+  (§10 restrictions). Requirements are expressed in hardware-independent terms.
+
+### Classification categories (mandate §5)
+
+`ESSENTIAL` essential semantics · `HW-MECH` hardware mechanism · `HW-DERIVED`
+hardware-derived semantics · `INCIDENTAL` incidental limitation · `DEFECT`
+original defect · `UPSTREAM-DEV` upstream deviation · `UNRESOLVED` unresolved.
+
+These are research findings, not authorisation to change behaviour.
+
+## 2. Reconciliation of the owner's priority list (OD-R1-06)
+
+The owner named nine priority categories and required them reconciled against the
+R1 coverage matrix. **The two do not line up one-to-one**, and the discrepancies
+are material.
+
+### R1 matrix, `C` tier (identified only) — 9 rows
+
+| R1 # | Subsystem |
+|---|---|
+| 8 | Battle scripts (actions/effects) |
+| 15 | Rendering: battle picture |
+| 17 | Palettes and colour effects |
+| 18 | Map scrolling |
+| 23 | Save games |
+| 24 | Party / progression / stats |
+| 25 | Items, equipment, techs |
+| 26 | Enemy AI and scripts |
+| 27 | Cinematics / scenes (title, race, endings) |
+
+### The owner's nine, mapped to the matrix
+
+| Owner's category | R1 matrix row | R1 depth | Reconciliation note |
+|---|---|---|---|
+| Battle formulas | **6** (Battle logic) | **B**, not C | **Discrepancy.** R1 filed battle logic as `B` — inventoried, 447 routines. R1 never isolated "formulas" as a subsystem. The owner is naming a *subdivision* inside row 6, not a row that was `C`. |
+| Battle scripts | 8 | C | Agrees. |
+| Enemy AI | 26 | C | Agrees. |
+| Items | **25** | C | R1 merged items, equipment and techs into one row. The owner splits them. |
+| Techs | **25** | C | As above — one row, two owner categories. |
+| Saves | **23** (Save games) | C | Agrees, but R1 row 10 (menus/shops/saves) also touches saving; ownership must be settled. |
+| Cinematics | 27 | C | Agrees. |
+| Palettes | 17 | C | Agrees. |
+| Scrolling | 18 | C | Agrees. |
+
+### Findings from the reconciliation
+
+**R2-REC-1 — "Battle formulas" is a subdivision R1 did not identify.** R1's row 6
+(Battle logic) is `B`-tier and spans 447 routines including turn order, timers,
+damage, healing, states, items and experience. The owner's term isolates the
+*numerical calculation* content. R1's `GR-R1-012` examined only turn scheduling.
+The damage/tech/healing formulas were explicitly not examined. **This is a real
+gap in R1's matrix, not a naming difference**: a formula subsystem was never
+broken out, so its depth was never separately stated. It is created here as a
+distinct package and the matrix is corrected.
+
+**R2-REC-2 — Items and techs are one R1 row, two owner categories.** R1 row 25
+merged them. They have different data shapes (items are inventory records; techs
+are learned abilities with costs and levels) and different call sites
+(`tbl_C1DA31 BattleTechCostOf` is tech-specific). Split into two packages.
+
+**R2-REC-3 — Two R1 `C` rows are not in the owner's list.** Row **15** (rendering:
+battle picture) and row **24** (party / progression / stats) were `C` in R1 but
+are absent from the owner's nine. Both remain in scope per OD-R1-06 ("all 30
+identified subsystems remain within project scope") and are scheduled here. Row 24
+in particular is closely coupled to battle formulas (experience, level, stat
+growth) and cannot be deferred behind it.
+
+**R2-REC-4 — "Saves" spans two R1 rows.** Row 23 (save games, `C`) and row 10
+(menus/shops/saves, `B`). Save routines live in `src/ct/menu/save_files.c`, i.e.
+physically in the menu area — an instance of `GR-R1-004`'s finding that areas are
+filing conventions. R2 treats saving as one package regardless of filing.
+
+**R2-REC-5 — Additional subdivisions found during R2 planning.** Recorded as
+discovered, per the owner's instruction to investigate additional subdivisions:
+
+- **Version differences** (R1 row 29, `B`) are cross-cutting, not a package. Every
+  package carries a version-difference section per §4 item 15, since differences
+  are per-subsystem rather than global.
+- **Campaign progression and endings** is not an R1 row at all. Evidence found
+  during R2 planning: `saved_rounds` and `rounds_finished`
+  (`config/ct/ram/menu.csv:3,307`) track completed games; `MenuSaveReadNewGame`
+  (`FF:FAED`) carries bag, characters and taught magic into a new game;
+  `native/ct/tools/convert/last_battle_eras.py` and `last_battle_sides.py` exist as
+  converters. **This is a new subsystem, registered as R1 matrix row 31.**
+
+## 3. Research packages
+
+Ordered by priority (owner's nine first) with prerequisite dependencies accounted
+for. Where ordering departs from coverage priority, the reason is stated.
+
+| PKG | Package | R1 row(s) | Depth now | Priority basis | Prerequisites |
+|---|---|---|---|---|---|
+| **PKG-RNG** | Random number generation | 19 | A→semantic | OD-R1-05 mandate; cross-cutting | — |
+| **PKG-TIMING** | Scanline budgets, scheduling, waits | 20 | A→semantic | OD-R1-03 mandate (Q11) | PKG-RNG (draw order affects waits) |
+| **PKG-EVENT** | Field event interpreter | 4 | A→semantic | OD-R1-04 mandate | PKG-TIMING (throughput gate) |
+| **PKG-BSCRIPT** | Battle scripts (3rd interpreter) | 8 | **C** | Owner priority; OD-R1-04 | PKG-EVENT (contrast model) |
+| **PKG-BFORM** | Battle formulas | 6 (subdivision) | **B→new** | Owner priority; R2-REC-1 | PKG-RNG, PKG-BSCRIPT |
+| **PKG-ITEMS** | Items and inventory | 25 (split) | **C** | Owner priority; R2-REC-2 | PKG-BFORM |
+| **PKG-TECHS** | Techs, dual/triple techs | 25 (split) | **C** | Owner priority; R2-REC-2 | PKG-BFORM |
+| **PKG-EAI** | Enemy AI and scripts | 26 | **C** | Owner priority | PKG-BSCRIPT, PKG-RNG |
+| **PKG-SAVE** | Saves and persistence | 23 (+10) | **C** | Owner priority | PKG-RNG (state), PKG-PROG |
+| **PKG-CINEMA** | Cinematics and scenes | 27 | **C** | Owner priority | PKG-TIMING, PKG-RENDER |
+| **PKG-PALETTE** | Palettes and colour effects | 17 | **C** | Owner priority | PKG-RENDER |
+| **PKG-SCROLL** | Map scrolling | 18 | **C** | Owner priority | PKG-RENDER |
+| **PKG-RENDER** | Field and battle picture composition | 14, 15, 16 | B/C→semantic | Prerequisite for 4 packages above | — |
+| **PKG-STATE** | Address-scoped state analysis | 1–3, all | A→semantic | OD-R1-02 mandate (9 dimensions) | Cross-cutting; runs alongside |
+| **PKG-PROG** | Party, progression, stats, campaign | 24, **31** | **C** | R2-REC-3, R2-REC-5 | PKG-ITEMS, PKG-TECHS |
+| **PKG-AUDIO** | Audio sequencing and playback | 12, 13 | A/B→semantic | Q13 | PKG-TIMING |
+| **PKG-WORLD** | World map traversal | 9 | B→semantic | OD-R1-06 (all in scope) | PKG-EVENT |
+| **PKG-MENU** | Menus, shops, text | 10, 11 | B→semantic | OD-R1-06 | PKG-ITEMS |
+| **PKG-XSUB** | Cross-subsystem behavioural model | all | — | §6 mandate | Most packages |
+
+### Reason for the ordering
+
+PKG-RNG, PKG-TIMING and PKG-EVENT lead despite not being in the owner's nine,
+because three things make them prerequisites rather than peers:
+
+1. **OD-R1-03, OD-R1-04 and OD-R1-05 are explicit mandates** on exactly these
+   three, and each states recoveries that other packages depend on.
+2. **RNG read order is load-bearing for everything stochastic** — battle formulas,
+   enemy AI, and event randomness all consume it. Recovering it first prevents
+   rework.
+3. **PKG-TIMING gates PKG-EVENT**: the scanline limit determines how many event
+   commands run per turn, so event semantics cannot be recovered without it.
+
+The owner's nine priority categories are all scheduled; none is deferred. PKG-RENDER
+is pulled ahead of PKG-PALETTE and PKG-SCROLL because those cannot be recovered
+without knowing how the picture is composed — a dependency, not a preference.
+
+## 4. Per-subsystem recovery checklist (§4 of the brief)
+
+Every package documents all 18 categories, or records that a category is
+inapplicable with the reason. Categories are not skipped silently.
+
+1. Purpose and observable responsibilities.
+2. Entry points and execution lifecycle.
+3. Inputs, outputs, and state.
+4. State ownership and lifetime.
+5. Algorithms and calculations.
+6. Control flow and state transitions.
+7. Timing and execution ordering.
+8. Dependencies and cross-subsystem interactions.
+9. Numerical representation, rounding, overflow, boundary behaviour.
+10. Random number consumption.
+11. Content and data dependencies.
+12. Persistence and restoration.
+13. Hardware-specific implementation mechanisms.
+14. Hardware-independent behavioural requirements.
+15. Original defects and version differences.
+16. Upstream remaster changes.
+17. Evidence limitations and unresolved questions.
+18. Required future verification.
+
+The brief notes this is not exhaustive. Categories added where evidence demands.
+
+## 5. Requirements identifiers
+
+Recovered behavioural requirements are assigned stable identifiers:
+
+```
+REQ-<SUBSYSTEM>-<NNN>
+```
+
+Examples: `REQ-RNG-001`, `REQ-TIMING-003`. Each requirement carries:
+
+- A hardware-independent statement of the behaviour.
+- Supporting evidence, as `CT@6d93df1:<path>:<lines>`.
+- The subsystem and associated findings (`GR-R1-xxx`, `GR-R2-xxx`).
+- Its evidence state (S1–S6) from the verification register.
+- Classification per §5 categories.
+- Unresolved dependencies.
+
+**Requirements are not expressed as C++ classes, Luau APIs, ECS components,
+rendering interfaces, or content schemas** (§7). They state observable behaviour
+and remain valid whatever architecture R4 authorises.
+
+## 6. Progress record
+
+Tracked per §8. Identification, inventory, semantic recovery, and verification are
+tracked as **four independent states** and are never conflated.
+
+| PKG | Identified | Inventoried | Semantics recovered | Verification |
+|---|---|---|---|---|
+| PKG-RNG | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
+| PKG-TIMING | ✓ | ✓ | pending | S1–S6 registered |
+| PKG-EVENT | ✓ | ✓ | pending | — |
+| PKG-BSCRIPT | ✓ | — | pending | blocked (Q14) |
+| PKG-BFORM | ✓ (new, R2-REC-1) | — | pending | blocked (VER-004) |
+| PKG-ITEMS | ✓ | — | pending | blocked (VER-004) |
+| PKG-TECHS | ✓ | — | pending | blocked (VER-004) |
+| PKG-EAI | ✓ | — | pending | blocked |
+| PKG-SAVE | ✓ | ✓ (partly) | pending | **partly blocked** — see below |
+| PKG-CINEMA | ✓ | — | pending | blocked |
+| PKG-PALETTE | ✓ | — | pending | blocked |
+| PKG-SCROLL | ✓ | — | pending | blocked |
+| PKG-RENDER | ✓ | ✓ (partly) | pending | — |
+| PKG-STATE | ✓ | ✓ (partly) | pending | partly blocked (Q12) |
+| PKG-PROG | ✓ (**new**, R2-REC-5) | — | pending | blocked |
+| PKG-AUDIO | ✓ | ✓ | pending | partly blocked (VER-003) |
+| PKG-WORLD | ✓ | ✓ (partly) | pending | — |
+| PKG-MENU | ✓ | ✓ (partly) | pending | — |
+| PKG-XSUB | ✓ | — | pending | depends on all |
+
+### A blocker found during planning
+
+**The save-slot contents cannot be determined statically.** `MenuSaveWrite`
+(`CT@6d93df1:src/ct/menu/save_files.c:81-129`) copies eight work-RAM blocks to
+cartridge SRAM, but *which* eight is a list stored in the cartridge at
+`VER(0xFA7B, 0xF2AF)` (US/JP), read at runtime:
+
+```c
+copy(menu_work_block, AT(DATA_BANK, VER(0xFA7B, 0xF2AF)), LIST_BYTES - 1);
+```
+
+That address is cartridge **data**, and `STANDARD.md` §7 forbids committing ROM
+data — so the list is not in the corpus and cannot be read. What *is* statically
+known: each slot is **1,280 words (2,560 bytes)**, `MenuSaveSum` adds them with
+carry propagation (`save_files.c:267-290`), marks are `E41B` per slot
+(`config/ct/ram/menu.csv:6`), and three slots exist (`saved_sums`, u16×3).
+
+**Consequence for OD-R1-05's persistence question:** whether RNG state survives a
+save cannot be answered from the corpus, because the saved ranges are unknown.
+Registered as **VER-012, blocked on ROM supply**. This is a genuine blocker, not a
+research gap, and is reported rather than worked around.
+
+## 7. Package documents
+
+| PKG | Document | Status |
+|---|---|---|
+| PKG-RNG | [packages/PKG-RNG.md](packages/PKG-RNG.md) | **Semantics recovered**, `REQ-RNG-001`…`014` |
+| *others* | to be created as research proceeds | — |
+
+## 8. Disposition
+
+To be presented at R2 closure. See the completion criteria in the owner's R2 brief §9.
