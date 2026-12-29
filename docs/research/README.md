@@ -25,6 +25,21 @@ CT@6d93df1:src/ct/field/battle_handover.c:31-46
 (tag `v1.3`). All repository-relative paths in this directory resolve against
 that commit unless another commit is stated.
 
+**The working checkout has moved ahead of the pin.** An external `git pull --ff`
+advanced it to `f7e8a6a` (tag `v1.4`) during R2; the reflog records
+`pull --ff --recurse-submodules --progress -- origin: Fast-forward`. **This was not
+performed by the research.** Every finding in this directory cites `6d93df1` and
+resolves against that commit; readers must not assume the working tree matches.
+
+Verified at the time of writing: **every source file cited in R2 is byte-identical
+between `6d93df1` and `f7e8a6a`.** The only changed file among those cited is
+`docs/ct/native/ORIGINAL_BUGS.md` (1 line), and the specific line cited
+(`:117`) is identical at both commits. **No R2 citation is invalidated by the
+drift.** Native-port code (`native/ct/**`) is also unchanged.
+
+The pin is not being moved. Re-pinning to `v1.4` would be a scope decision for the
+owner, not a research convenience.
+
 `NSHVC` denotes the supplemental read-only checkout registered in
 [R0S nativeshvc registration](R0S-nativeshvc-registration.md), pinned at commit
 `9f26b1e`. It is engine research material only: not a build, runtime, or

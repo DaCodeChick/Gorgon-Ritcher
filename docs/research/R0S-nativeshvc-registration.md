@@ -148,22 +148,107 @@ available 6.41.4.
 predate the feature: *"0 in the files from before there was one: they had no use for
 this byte."* The port is written to tolerate version variation.
 
-### Verdict
+### Verdict — corrected after owner review
 
-**Compatible, on documented contract plus three independent checks.** Confidence:
-**high**, classified **S1** for the symbol resolution and the version numbers,
-**S2** for the compatibility conclusion.
+**My first statement of this was an overclaim and is withdrawn.** I wrote:
+*"Compatible, on documented contract plus three independent checks"*, and that a
+minor or patch release *"cannot have removed or changed anything the port uses."*
 
-**Residual uncertainty, stated plainly:** the port has no version pin, so if it was
-developed against a revision *between* 6.37 and 6.41.4, engine-internal behaviour
-may differ in ways the API contract does not capture. The API contract governs what
-a *game* may rely on; it does not guarantee identical engine internals. Since the
-owner forbade execution, no build was attempted to close this. Recorded as
-**S6** and, if it comes to matter, resolvable only by owner-authorized execution.
+**What the checks actually establish, individually:**
+
+| Check | Establishes | Does **not** establish |
+|---|---|---|
+| 1 — 75 symbols resolve | The *names* the port calls exist in 6.41.4 | That they behave the same; that signatures are unchanged; that no new precondition appeared |
+| 2 — stability rules | That the engine author *promises* minor releases add rather than remove | That the promise is true; it is a **documented policy, not a demonstrated property**. It also speaks to the **API surface only** | \ \n| 3 — "Cathode Ray" usage | That the port was written at ≥ 6.37 | Anything about engine behaviour |
+
+**The correction that matters.** Check 2 is the one I leaned on hardest, and it is
+weaker than I presented. Three distinct weaknesses:
+
+1. **It is a claim, not an observation.** `api.md`'s stability rules are the engine
+   author's assurance. Treating a documented policy as *independent* evidence was
+   wrong — it is the same source making a promise about itself.
+2. **It covers the API surface, not the implementation.** "May only add calls,
+   settings, or fields" constrains the header. It says nothing about whether a
+   renderer, DSP, or scheduler changed underneath. **Implementation drift is not
+   addressed by the policy at all.**
+3. **It cannot be verified here.** Confirming it would require building and running
+   the port across revisions — forbidden by the owner.
+
+**Corrected classification:**
+
+- **S1** — the 75 symbols resolve; the version is 6.41.4; the port targets ≥ 6.37.
+- **S6 — unresolved** — whether nativeshvc `9f26b1e` is behaviourally compatible
+  with the revision `native/ct` was developed against. **Retained as open**, per the
+  owner's direction.
+
+The API-level evidence is real and sufficient for the purpose this registration
+serves — *consulting nativeshvc for comparative understanding*. It is **not**
+evidence that the port would build or behave identically today. Since nativeshvc is
+never built or linked (OD-R0-03A), that distinction does not currently block
+anything, but it must not be glossed.
+
+**This is recorded as a correction to this document, not a silent rewrite**: the
+three checks remain documented above with their scope stated.
 
 **Practical consequence:** nativeshvc is usable as *comparative evidence about
 upstream's port*, which is what §3 of the authorization asks for. It is **not**
-usable to settle questions about the original game.
+usable to settle questions about the original game, and — per the correction above —
+**not** evidence that the port builds or runs unchanged against `9f26b1e`.
+
+---
+
+## 4A. Reconciliation of the symbol count (owner review)
+
+The owner asked me to reconcile **75** symbols reported here against the **77**
+reported in `GR-R1-001`, and to state whether the difference is methodology, scope,
+or error.
+
+**It is scope. Both figures are correct for their stated scope.**
+
+| Scope | Distinct `nshvc_*` symbols | |
+|---|---:|---|
+| `native/ct` (all) — R1's stated scope | **77** | R1 wrote *"`native/ct` contains 138,446 lines of C that call into the engine through 77 distinct `nshvc_*` entry points"* |
+| `native/ct/src` — the scope I used | **75** | R0S check 1 |
+
+**The two symbols outside `src`** (S1, verified by set difference):
+
+| Symbol | Found in | Nature |
+|---|---|---|
+| `nshvc_job_fn` | `native/ct/tools/movies/player.c:43`, `native/ct/tests/movie_playback.c:28` | A **type** used in a function signature, not a call |
+| `nshvc_pixel` | `native/ct/shaders/movie.shade:154` | A **shader** call — and that file is not C at all |
+
+**Neither is an entry point the game calls.** `nshvc_pixel` is inside a GPU shader
+program; `nshvc_job_fn` is a typedef in tooling and test code. R1's phrase "entry
+points" overstates both: 75 is the honest count of *game* entry points, 77 is the
+honest count of *distinct symbols mentioned anywhere under `native/ct`*.
+
+**Both counts were scoped correctly at the time and neither is an error.** The
+discrepancy is that R1 described its scope as `native/ct` while its wording ("entry
+points") implied calls, and R0S counted only `src` while calling the result "the
+entry points the port calls". The precise statement is:
+
+> **75 distinct `nshvc_*` symbols are called by the game's C sources; 2 further
+> symbols appear in shaders and tooling; 77 distinct symbols appear anywhere under
+> `native/ct`.**
+
+### A second, smaller discrepancy found while checking
+
+R1 gave the port's size as **138,446 lines of C**. The actual figure for `.c` + `.h`
+under `native/ct` is **138,710** — a delta of **264**.
+
+- **S1:** `native/ct` has 138,710 lines of C and H (tracked files; `find` and
+  `git ls-files` agree exactly, and the tree is clean).
+- **Inferred, not established:** exactly one file in the tree has 264 lines —
+  `native/ct/src/input/touch_draw.c`. That would make R1's count the tree minus
+  that file. The arithmetic is exact and the file is unique, but I found it by
+  searching for the delta rather than by reproducing R1's method, so **this is a
+  hypothesis, not a finding.**
+- **Consequence: none.** R1's line count supported no conclusion; `GR-R1-001`'s
+  argument rests on the call sites and `PLAN.md` §5, not on the line total. Recorded
+  for accuracy because the register is supposed to be revisable in both directions.
+
+**Neither discrepancy changes any compatibility conclusion.** §4's correction stands
+independently of both.
 
 ## 5. Documentation
 

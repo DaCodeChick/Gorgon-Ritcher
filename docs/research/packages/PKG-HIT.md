@@ -223,9 +223,10 @@ content-dependent and **not recovered here** (connects to PKG-EAI).
 | **REQ-HIT-003** | Accuracy and evasion modifiers are `figure × n / 20 + 1`, multiplying before dividing, with a +1 floor so a zero figure still yields 1. | ESSENTIAL | `hit_chance.c:21-27` | S1 |
 | **REQ-HIT-004** | Accuracy modifiers are mutually exclusive: blind/confused before poisoned. | ESSENTIAL | `hit_chance.c:94-99` | S1 |
 | **REQ-HIT-005** | Evasion branch C (slow, poison) applies **both** modifiers cumulatively, unlike the exclusive branches A and B. The inconsistency is in the original. | ESSENTIAL | `hit_chance.c:148-155` | S1 |
-| **REQ-HIT-006** | The level-difference bonus divides by 20 twice instead of by 20 then by 2, so it is arithmetically always zero for a byte level difference. Upstream's account is that a leftover carry bit could instead inflate evasion to 255; both describe the same dead code. **Narrowed by `ORIGINAL_BUGS.md:117`** — see §8A. | DEFECT | `hit_chance.c:110-113,158-171`; `ORIGINAL_BUGS.md:117` | S1/S3 |
+| **REQ-HIT-006** | ~~The level bonus is arithmetically always zero.~~ **WITHDRAWN — see §8B.** Both divisions do use divisor 20 rather than 20 then 2, but `BattleDivide`'s dividend is 32-bit with an uncleared upper word, so the result is not zero. | ESSENTIAL | `hit_chance.c:158-171`; `battle_arithmetic.c:76-78` | S1 (structure) |
+| **REQ-HIT-016** | The level-difference outcome is governed by the uncleared `battle_product_high`, not by the level difference. Identical game inputs can yield evasion 100 or 255 depending on prior battle arithmetic. | ESSENTIAL (processor-state artifact) | §8B; `ORIGINAL_BUGS.md:117` | S6 — needs VER-042 |
 | **REQ-HIT-015** | The original has a second helpful-state evasion branch (×2) with no counterpart in upstream's port. Whether it is reachable is unresolved. | UPSTREAM-DEV (candidate) | `hit_chance.c:132-135`; `native/ct/src/battle/fighters.h:46-49` | S6 |
-| **REQ-HIT-007** | The level-adjustment sum is used only on 8-bit overflow; otherwise discarded. Given REQ-HIT-006 this block is inert. | DEFECT | `hit_chance.c:165-170` | S1 |
+| **REQ-HIT-007** | The level-adjustment sum is applied only on 8-bit overflow and otherwise discarded — **and that clamp is reachable**, contrary to what I first wrote: an executed model shows it firing in 38.8% of input triples, with a leftover `battle_product_high` producing evasion 255 in 40.0% of cases. | ESSENTIAL | `hit_chance.c:165-170`; §8B | S1 (structure) |
 | **REQ-HIT-008** | Evasion is a byte and saturates at 255; minimum hit chance from evasion alone is ≈38%. No attack is unhitable by evasion alone. | ESSENTIAL | `hit_chance.c:127`; `battle.csv:24` | S1 |
 | **REQ-HIT-009** | Each hit roll consumes exactly one battle RNG draw, width 100, advancing the primary counter. | ESSENTIAL | `hit_chance.c:56` | S1 |
 | **REQ-HIT-010** | A type-based immunity check exists, separate from accuracy/evasion, consuming no RNG. | ESSENTIAL | `hit_chance.c:63-79` | S2 |
@@ -272,11 +273,10 @@ other direction:
 > A bit left over from a division could make a high evasion count as 255 against an
 > attacker 20 or more levels higher → **Only the target's own figure and states count**
 
-**This corrects and sharpens my REQ-HIT-006.** I described the defect as "the level
-bonus is always zero". Upstream's account is that the danger was the opposite: a
-**leftover carry bit** could inflate evasion to 255. Both are true of the same dead
-code, but upstream identifies the *observable* fault as inflation, not nullity.
-REQ-HIT-006 is narrowed accordingly — see the correction below.
+**I first read this as narrowing my REQ-HIT-006. That reading was wrong.** Upstream
+describes a *live* defect: a leftover carry bit inflating evasion to 255. I had
+described dead code. **§8B shows upstream was right and I was wrong** — the block is
+not dead, and the executed model reproduces upstream's description precisely.
 
 ### Three corroborations
 
@@ -311,13 +311,133 @@ fixed except where balance requires otherwise. **It is corroboration, never
 authority** — where the port and the reconstruction disagree about behaviour, the
 reconstruction governs.
 
+## 8B. CORRECTION — the level block is not inert
+
+**My REQ-HIT-006 and REQ-HIT-007 are wrong and are withdrawn.** I wrote that the
+double ÷20 made the level bonus "arithmetically always zero" and that the overflow
+clamp was "unreachable". Both rested on computing `floor(floor(255/20)/20) = 0`,
+which treats the divisions as 16-bit. **They are not.**
+
+### Why I was wrong
+
+`BattleDivide` shifts `battle_product_high` as part of its dividend
+(`CT@6d93df1:src/ct/battle/battle_arithmetic.c:76-78`):
+
+```c
+word_up(battle_factor_or_dividend, &c);
+word_up(battle_product_high, &c);      // <-- the uncleared upper word, consumed
+word_up(battle_division_rest, &c);
+```
+
+The dividend is **32-bit**. Dividing a small number does not zero the upper word —
+it **shifts** it. So `floor(floor(255/20)/20) = 0` answers a question the code does
+not ask. This is the same 32-bit-dividend property I had correctly recorded as
+`PKG-BFORM` REQ-BFORM-001 and then failed to apply here.
+
+### What an executed model shows
+
+A C model of `BattleMultiply`/`BattleDivide`/`word_up`/`add16`/`sub16` faithful to
+the reconstruction, with primitives **self-validated before any conclusion**:
+90,000 products cross-checked against true arithmetic (zero mismatches), four
+division cases, and the zero-divisor guard. 44 bounded reported cases plus an
+exhaustive sweep of all 2^24 `(high, diff, evade)` triples from a clean start:
+
+| Measurement | Result |
+|---|---:|
+| Triples examined | 16,777,216 |
+| `extra` ≠ 0 | 16,669,696 (99.4%) |
+| **Evasion changed** | **10,931,084 (65.2%)** |
+| …of which inflated (harder to hit) | 6,502,400 (38.8%) |
+| Maximum evasion increase | 254 |
+| Mean increase | ≈ 61.7 |
+
+**The block is very far from inert.**
+
+### The leftover register dominates
+
+Holding `high=0xFF, diff=30, evade=100` fixed and varying only the incoming
+`battle_product_high`:
+
+| Leftover `product_high` | `extra` | Evasion |
+|---:|---:|---:|
+| 0 | 9 | 100 (unchanged) |
+| 1 | 173 | **255** |
+| 2 | 81 | 100 (unchanged) |
+| 3 | 245 | **255** |
+
+Across all 65,536 leftover values, **26,215 (40.0%) yield evasion 255** — maximum
+evasion, near-certain miss — for inputs that should be identical.
+
+**The outcome is governed by stale register state, not by the level difference.**
+
+### This corroborates upstream and refutes my reading of it
+
+`CT@6d93df1:docs/ct/native/ORIGINAL_BUGS.md:117` — *"A bit left over from a division
+could make a high evasion count as 255 against an attacker 20 or more levels higher"*
+— is **precisely** what the model reproduces.
+
+**Upstream's port comment is not evidence against this.** `native/ct` says the
+adjustment "comes to nothing", but the port *removed* the calculation, so that
+comment is a statement about its author's analysis, not a measurement of the
+original. That analysis appears to have missed the 32-bit dividend. **Where the port
+and the original's arithmetic disagree, the arithmetic governs** — consistent with
+`GR-R1-017`.
+
+### What survives and what does not
+
+| Claim | Status |
+|---|---|
+| Both divisions use divisor 20; no constant `2` exists in the file | **Survives** (S1) |
+| The intended divisor was 2, per the routine's own header | **Survives** (S1) |
+| `extra` is applied only on 8-bit overflow, else discarded | **Survives** (S1) |
+| `extra` is arithmetically always zero | **WITHDRAWN** |
+| The overflow clamp is unreachable | **WITHDRAWN** |
+| Attacker level has no effect on hit chance | **WITHDRAWN** |
+
+### Evidence classification
+
+Per the owner's §4, distinguishing the kinds of support:
+
+- **S1 (source-derived):** the structure — two divisions, divisor 20 both times, an
+  uncleared upper word consumed by `BattleDivide`.
+- **Independently executed arithmetic — not S4 for the game.** The model is *my
+  reconstruction* of the corpus C, validated against true arithmetic for its
+  primitives. It is not the game, and its conclusions are conditional on faithfulness.
+- **S3 (upstream-reported):** `ORIGINAL_BUGS.md:117`. The model reproduces it, but
+  the two are **not strictly independent** — the model was built from the same
+  reconstruction upstream read.
+- **S6 (unresolved):** what `battle_product_high` actually holds at that point in
+  play. **This is the gap that matters.** The 65.2% figure assumes a clean start;
+  real play arrives with whatever the preceding attack arithmetic left.
+
+### Test harness defects — mine, not the game's
+
+Recorded as the owner directed:
+
+1. **Non-terminating loops.** The first harness used `u8` counters tested against
+   255 (`for (u8 diff = 0; diff <= 255; ...)`), which can never be false; the program
+   ran until killed. Fixed to `unsigned int` with explicit `u8` casts at the model
+   boundary, compiled under `-Wtype-limits`, bounded to 44 reported cases, run under
+   a timeout.
+2. **A second harness contradicted the first**, and I nearly reported the
+   contradiction as a finding. The cause was in the *second* program: it restored
+   `divisor` to a stale value before the second division, hitting the zero-divisor
+   guard and reporting the block as inert. **That bug would have falsely confirmed my
+   original error.** Resolved by reading both side by side.
+3. **A wrong expected value** in self-validation (I expected the high word of
+   0xFFFF² to be 65535; it is 65534). Self-validation caught it *before* any
+   conclusion was drawn — the argument for validating primitives at all.
+
+**None of these say anything about Chrono Trigger.** They were defects in my harness.
+
 ## 9. Consequential question for the owner
 
-**REQ-HIT-006 makes the level-difference mechanic inert.** That is not a cosmetic
-bug — it removes a documented mechanic. **Upstream already decided this:** their port
-removed the dead code while preserving the balanced outcome, on the stated grounds
-that the difficulty was tuned with it (§8A). Whether Gorgon Ritcher follows suit is a
-**compatibility decision I cannot make**:
+**The level-difference mechanic is not inert — I had this wrong (§8B).** It changes
+evasion in roughly two of every three input combinations, and its outcome is
+governed by an uncleared register rather than by the level difference. Upstream's port
+removed the calculation. Whether Gorgon Ritcher follows suit is a **compatibility
+decision I cannot make**, and per the owner's Q23 direction the priority is original
+observable behaviour rather than apparent intent or upstream's correction:
 
 - Preserving it reproduces the original exactly.
 - Fixing it restores the apparent intent but changes battle outcomes.
@@ -331,7 +451,7 @@ R2. Registered as **Q23**.
 | Limitation | Effect |
 |---|---|
 | Nothing executed | All S1/S2. No S4. |
-| No ROM | Whether upstream fixed REQ-HIT-006 is unknown here (VER-037). |
+| No ROM | Whether upstream fixed the double-÷20 divisor is settled (VER-037); whether the *effect* is observable in play is not (VER-042). |
 | `BattleEnemyShrugsOff` not detailed | Its element table is content-dependent; connects to PKG-EAI. |
 | Caller order not traced | Who calls accuracy → evasion → roll, in what order, is not established here. |
 
