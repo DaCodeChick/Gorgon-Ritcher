@@ -231,7 +231,7 @@ content-dependent and **not recovered here** (connects to PKG-EAI).
 | **REQ-HIT-009** | Each hit roll consumes exactly one battle RNG draw, width 100, advancing the primary counter. | ESSENTIAL | `hit_chance.c:56` | S1 |
 | **REQ-HIT-010** | A type-based immunity check exists, separate from accuracy/evasion, consuming no RNG. | ESSENTIAL | `hit_chance.c:63-79` | S2 |
 | **REQ-HIT-011** | Any helpful evasion state, and any harmful state in branch B, suppress the level adjustment. | ESSENTIAL | `hit_chance.c:129,133,138,141` | S1 |
-| **REQ-HIT-012** | Two draws per attack minimum in fixed order: strength extra, then hit roll. This ordering is part of battle determinism. | ESSENTIAL | `PKG-BFORM` REQ-BFORM-014 | S1 |
+| **REQ-HIT-012** | Two draws per attack minimum, in a fixed order: **the hit roll first, then the strength extra.** `strike()` tests for a miss before computing strength, so a missed attack consumes only the first draw. Amended — I had the order reversed. | ESSENTIAL | `attack_kinds.c:169-177` | S1 |
 | **REQ-HIT-013** | The cleared "byte nothing reads" is a hardware mechanism. | HW-MECH | `hit_chance.c:58-59` | S1 |
 | **REQ-HIT-014** | Shift-and-add arithmetic is inherited from `PKG-BFORM`; only numerical results are required. | HW-MECH | `hit_chance.c:4-19` | S1 |
 
@@ -344,12 +344,18 @@ exhaustive sweep of all 2^24 `(high, diff, evade)` triples from a clean start:
 
 | Measurement | Result |
 |---|---:|
-| Triples examined | 16,777,216 |
-| `extra` ≠ 0 | 16,669,696 (99.4%) |
-| **Evasion changed** | **10,931,084 (65.2%)** |
-| …of which inflated (harder to hit) | 6,502,400 (38.8%) |
-| Maximum evasion increase | 254 |
-| Mean increase | ≈ 61.7 |
+| `(diff, product_high)` pairs examined | 16,777,216 |
+| Implied cases including evasion | 4,294,967,296 |
+| `extra` ≠ 0 | 15,813,782 (94.26%) |
+| **Evasion changed** | **47.22%** |
+| …of which inflated | 47.22% |
+| Maximum evasion increase | 245 |
+| Mean increase over all cases | 39.58 |
+
+**An earlier run reported 65.2% changed / 38.8% inflated / max 254 / mean 61.7. Those
+figures are superseded and were wrong.** Three harness defects produced them — see
+"Harness corrections" below. The corrected harness is
+`verification/hit_chance/magnitude.c`; it runs in 1.3 seconds.
 
 **The block is very far from inert.**
 
@@ -365,10 +371,43 @@ Holding `high=0xFF, diff=30, evade=100` fixed and varying only the incoming
 | 2 | 81 | 100 (unchanged) |
 | 3 | 245 | **255** |
 
-Across all 65,536 leftover values, **26,215 (40.0%) yield evasion 255** — maximum
-evasion, near-certain miss — for inputs that should be identical.
+Across all 65,536 leftover values at `diff=30`, **62,259 (95.0%) give `extra ≥ 2`**,
+so some incoming evasion value becomes 255 for nearly every leftover. (The earlier
+figure of 40.0% came from the defective harness and is superseded.)
+
+**The `extra` values themselves also differ** at the same inputs — `product_high=1`
+gives `extra=10`, not 173 — confirming the stale-divisor bug altered the arithmetic,
+not merely the counting.
 
 **The outcome is governed by stale register state, not by the level difference.**
+
+### Reachability — what is and is not established
+
+An earlier version of this section labelled a sweep "the reachable space". **That
+label was unearned and is withdrawn.** The distinction:
+
+| Variable | Reachability | Basis |
+|---|---|---|
+| `high` (= `HI(a)`) | **0 on every path** | Source-established: `BattleFetchHitFigures` assigns `rd8()` (a u8) into a u16, so its high byte is 0; `BattleAttackerAccuracy` either returns `a` unchanged or sets `r.a = 0`; `attack_kinds.c:169-170` is the **only** caller and passes `r.a` straight through. |
+| `diff` (level difference) | **plausible but unproven** | Any pair of fighter levels. Not verified against content. |
+| incoming `product_high` | **NOT established** | Which values occur depends on the whole preceding battle. Not traced. |
+
+So `high` is not a free variable and enumerating it explored states the game cannot
+reach. **But `product_high` remains untraced**, so no enumeration here is a claim
+about gameplay frequency. The figures above describe the *enumerated input space*.
+
+### Single caller established (VER-042, partly)
+
+`grep` over `src/ct` finds exactly one call site for each of `BattleAttackerAccuracy`,
+`BattleTargetEvasion` and `BattleHitRoll`, all three adjacent in
+`src/ct/battle/attack_kinds.c:169-171` inside `strike()`. The ordering is therefore
+fixed, and `BattleFetchHitFigures` performs **no arithmetic** — it reads two record
+bytes — so it leaves `product_high` untouched.
+
+**A correction to `REQ-HIT-012`:** I wrote that the strength extra is drawn before the
+hit roll. **The order is the reverse.** `strike()` calls `BattleHitRoll()` at line 171
+and `BattleAttackStrength()` only at line 177, after the miss test. **The hit-roll
+draw comes first.** REQ-HIT-012 is amended accordingly.
 
 ### This corroborates upstream and refutes my reading of it
 
@@ -484,3 +523,54 @@ R2. Registered as **Q23**.
 | VER-039 | Confirm the level-difference bonus is always zero in play | **Partly done (E1)** — `floor(floor(255/20)/20) = 0` for the maximum byte difference, so it is always zero by arithmetic. Observation would only confirm. |
 | VER-040 | Establish the caller order of accuracy, evasion and the roll | **E1** — statically traceable; **not yet done** |
 | VER-041 | Determine whether helpful-state bit `0x01` is ever set by content, making the port's dropped ×2 branch inert | **E4** — ROM content; original timers only clear `0x80`/`0x40` |
+
+---
+
+## Harness corrections (owner review, second round)
+
+Three defects in `magnitude.c`, all mine. Recorded because two of them had already
+produced published numbers.
+
+1. **Excessive enumeration, not an infinite loop.** The first corrected version
+   enumerated 2^32 combinations, each running up to 64 division iterations. That is
+   computationally excessive rather than non-terminating. **Complexity was estimated
+   before relaunching**, as it should have been the first time:
+
+   | Formulation | Model evaluations |
+   |---|---:|
+   | Naive `(high, diff, product_high, evade)` | 2^32 = 1,099,511,627,776 |
+   | With `high = 0`, evasion still enumerated | 2^30 = 4,294,967,296 |
+   | **Evaluate arithmetic once per `(diff, product_high)`, aggregate evasion analytically** | **2^24 = 16,777,216** |
+
+   The reduction is valid because **`extra` does not depend on the incoming evasion**:
+   evasion enters only at `add8(extra, evade, &carry)`, *after* the arithmetic. The
+   corrected harness runs in **1.3 seconds**.
+
+2. **Wrong inflation predicate.** I counted inflation as `extra > evasion` where the
+   model's condition is `result > evasion` — the carry sets evasion to 255, so the
+   test is on the result. Both occurrences fixed. **This had already produced the
+   published "38.8% inflated" figure, which is now withdrawn.** In the corrected
+   harness `changed` and `inflated` are equal by construction, and the harness prints
+   both so the equality is visible rather than hidden.
+
+3. **An unearned "reachable" label.** See above. `high = 0` is source-established;
+   incoming `product_high` is not, so no sweep here establishes gameplay frequency.
+
+### Aggregate formulas, validated before use
+
+For a computed `extra` value `x` across all 256 incoming evasion values:
+
+| Quantity | Formula |
+|---|---|
+| Carry occurrences | `x` |
+| Changed and inflated | `max(x − 1, 0)` |
+| Maximum evasion increase | `max(x − 1, 0)` |
+| Sum of increases | `x(x − 1) / 2` |
+
+Carry occurs iff `extra + evasion > 255`, i.e. `evade ≥ 256 − x`. A carry sets
+evasion to 255, which exceeds every evasion except 255 itself — hence `x − 1`, not
+`x`. **All four were checked against a bounded brute force over all 256 `x` values
+before being used for exhaustive statistics**, and all 256 agree. The harness refuses
+to report statistics if validation fails.
+
+Primitives are also validated against host integer arithmetic over 159,600 divisions.

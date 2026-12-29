@@ -109,6 +109,49 @@ reference calculations, validate expected values before interpreting failures, a
 treat a disagreement between two of your own programs as a bug in one of them until
 proven otherwise.**
 
+## Second round of corrections
+
+Three further defects, found on owner review. Two had already produced published
+numbers, so both the code and `PKG-HIT.md` §8B were corrected.
+
+4. **Excessive enumeration.** A revised version enumerated 2^32 combinations at up to
+   64 division iterations each. Not an infinite loop — computationally excessive.
+   **Complexity is now estimated before any exhaustive run.** Because `extra` does not
+   depend on the incoming evasion, the arithmetic is evaluated once per
+   `(diff, product_high)` — 2^24 — and evasion is aggregated analytically. Runtime
+   fell to **1.3 seconds** with no loss of coverage.
+
+5. **Wrong inflation predicate.** Inflation was counted as `extra > evasion` instead
+   of `result > evasion`. **This had produced a published figure (38.8%), now
+   withdrawn.** `changed` and `inflated` are equal by construction and both are
+   printed so the equality is visible.
+
+6. **An unearned "reachable" label.** `high = 0` is source-established from the single
+   caller chain; incoming `product_high` is **not**. Enumerations here describe the
+   input space, never gameplay frequency.
+
+### Aggregate formulas, validated before use
+
+For computed `extra` value `x` across all 256 evasion values: carry `x`; changed and
+inflated `max(x−1, 0)`; maximum increase `max(x−1, 0)`; sum `x(x−1)/2`. Carry occurs
+iff `evade ≥ 256 − x`. **Checked against a bounded brute force over all 256 values of
+`x` before being used**, and the harness refuses to report statistics if validation
+fails. Primitives are also checked against host integer arithmetic over 159,600
+divisions.
+
+### Corrected results
+
+| Measurement | Result |
+|---|---:|
+| `(diff, product_high)` pairs | 16,777,216 |
+| Implied cases with evasion | 4,294,967,296 |
+| `extra` ≠ 0 | 94.26% |
+| Evasion changed / inflated | 47.22% |
+| Maximum evasion increase | 245 |
+| Mean increase | 39.58 |
+
+**These supersede 65.2% / 38.8% / max 254 / mean 61.7 from the defective harness.**
+
 ## Limitations
 
 - Transcribed by hand; no mechanical check that the model matches the corpus C.
