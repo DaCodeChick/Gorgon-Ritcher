@@ -278,7 +278,7 @@ call it."* Recorded so it is not mistaken for missing logic.
 | **REQ-LEVEL-016** | Reserve members gain **at most one level per battle**; excess is banked but not converted. | ESSENTIAL | `level_gain.c:301-336` | S1 |
 | **REQ-LEVEL-017** | Order: standing members' experience, then technique points, then reserve members. | ESSENTIAL | `level_gain.c:264-278` | S1 |
 | **REQ-LEVEL-018** | `BattleRewardsUnusedReturn` is empty and uncalled. | INFORMATIONAL | `level_gain.c:287-289` | S1 |
-| **REQ-LEVEL-019** | The level-up sequence raises HP/MP first, then the six figures, then clamps all seven, then clamps speed. | ESSENTIAL | `level_gain.c:66-96` | S1 |
+| **REQ-LEVEL-019** | The level-up sequence raises HP/MP first, then the six figures, then clamps all seven, then clamps speed. | ESSENTIAL | `level_gain.c:67-95` | S1 |
 | **REQ-LEVEL-020** | Carry is threaded through the growth arithmetic as a value, coupling successive `grow` calls. | ESSENTIAL (state coupling) | `level_gain.c:29-47,86-91` | S1 |
 | **REQ-LEVEL-021** | No RNG is consumed anywhere in this package. | ESSENTIAL | absence of `BattleRandom*` | S1 |
 
