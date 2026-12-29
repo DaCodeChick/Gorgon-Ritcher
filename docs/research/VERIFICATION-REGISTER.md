@@ -81,6 +81,12 @@ what it blocks.
 | **VER-025** | Confirm a script turn can actually be truncated by the frame deadline in play. | Runtime observation | The bound is S1 in code; whether the branch is ever taken is not. |
 | **VER-026** | Confirm the cut-off-wait restart path is reachable in practice. | Runtime observation | `wait_turns` handles it deliberately; reachability unknown. |
 
+| **VER-027** | Determine whether script position 0 is ever a valid function start, which would collide with the empty-slot sentinel. | **ROM content** | `REQ-EVENT-006`. Sentinel/value ambiguity; original appears to rely on it never arising. |
+| **VER-028** | Determine which of the 226 documented command IDs shipped scripts actually use. | **ROM content** | Separates dead handlers from merely-unreferenced ones. |
+| **VER-029** | Determine whether the 16-function and 64-object bounds are approached in real content. | **ROM content** | Whether they are design limits or address-arithmetic artifacts. |
+| **VER-030** | Confirm the equal-level discarded-call behaviour is observable in play. | Runtime observation | A same-level call is silently dropped (`REQ-EVENT-007`). No modern analogue. |
+| **VER-031** | Determine whether `enter_level`'s countdown reset is intentional or an artifact of a shared helper. | Source silence | Its effect is real either way (`REQ-EVENT-022`); upstream intent unknown. |
+
 ### A correction worth stating plainly
 
 **VER-012 was assessed wrong in the R1 closure.** It was marked "Yes — inspect
