@@ -61,13 +61,42 @@ what it blocks.
 
 | ID | Claim / activity | Now | Would become | Method available? |
 |---|---|---|---|---|
-| **VER-010** | Whether the scanline gate is load-bearing (Q11) | S5 | S2/S6 | Partly — cross-reference consumers against observable effects. Cannot fully settle statically. |
+| **VER-010** | Whether the scanline gate is load-bearing (Q11) | S5 | S2/S6 | **Done in part** — see `packages/PKG-TIMING.md`. The question was resolved into three separable constraints; the throughput framing is answered. REQ-TIMING-012 remains S6. |
 | **VER-011** | Per-address classification of the 53,727 aliased bytes (Q12) | S6 | S1+S2 | Yes, by systematic source analysis. Large. |
-| **VER-012** | Whether RNG state persists across saves | S5 | S1 | Yes — inspect save/restore routines. |
-| **VER-013** | Whether conditional RNG consumption shifts later draws | S5 | S2 | Yes — trace all `draw()` call sites. |
+| **VER-012** | Whether RNG state persists across saves | S5 | S1 | **Re-assessed: NO.** Originally marked statically resolvable. R2 found the eight saved ranges are a *list stored in cartridge data* at `VER(0xFA7B, 0xF2AF)`, read at runtime (`src/ct/menu/save_files.c:107,145`). `STANDARD.md` §7 forbids committing ROM data, so the list is absent from the corpus. **Now blocked on ROM supply.** |
+| **VER-013** | Whether conditional RNG consumption shifts later draws | S5 | S2 | **Done in part** — `packages/PKG-RNG.md` establishes the consumption rules and four field consumers (closed list). Battle consumers are enumerated by count only; PKG-BFORM/PKG-EAI must finish. |
 | **VER-014** | US vs JP behavioural differences per subsystem (Q15) | S6 | S1+S2 | Yes — `VER()` sites and `config/ct/ram/jp.csv`. |
 | **VER-015** | Whether voice/sound contention is observable (Q13) | S5 | S2/S6 | Partly — upstream removed one instance. |
 | **VER-016** | Battle action/effect script format (Q14) | S6 | S1+S2 | Yes — `tbl_C17A6B`, `tbl_C1B88D`. |
+
+### Registered during R2
+
+| ID | Activity | Blocked by | Notes |
+|---|---|---|---|
+| **VER-020** | Establish whether the field table (`C0FE00`) and battle table (`FDBA61`) hold the same 256-byte permutation. | **ROM supply** | Determines whether one table suffices or two are needed. `REQ-RNG-013`. |
+| **VER-021** | Confirm the party idle-draw cadence against observed behaviour. | No current host-side observer | Structure is S1; in-play rhythm is S5. |
+| **VER-022** | Determine whether the demonstration battle is reachable in normal play. | ROM supply or observation | Forces all draws to the low bound. `REQ-RNG-014`. |
+| **VER-023** | Determine the range and distribution of `object_script_delay` across real objects. | **ROM content** | Per-object values are content data, not code. Limits claims about event cadence as experienced. |
+| **VER-024** | Determine whether any place overrides `script_commands_a_turn` from its default of 5. | **ROM content** | Default verified in code (`place_setup.c:294`); overrides are place-specific. |
+| **VER-025** | Confirm a script turn can actually be truncated by the frame deadline in play. | Runtime observation | The bound is S1 in code; whether the branch is ever taken is not. |
+| **VER-026** | Confirm the cut-off-wait restart path is reachable in practice. | Runtime observation | `wait_turns` handles it deliberately; reachability unknown. |
+
+### A correction worth stating plainly
+
+**VER-012 was assessed wrong in the R1 closure.** It was marked "Yes — inspect
+save/restore routines", statically resolvable. R2 inspected them and found the
+save writes eight work-RAM blocks whose ranges come from a **list in cartridge
+data**, read at runtime. The routines are fully readable; the *answer* is not in
+them. This is a case where reading more source would not have helped, and it is
+recorded rather than quietly re-scored, because a register that only ever moves in
+one direction is not a control.
+
+### Root cause shared by several blockers
+
+VER-001…004, VER-012, VER-020, VER-023 and VER-024 all reduce to one cause: **the
+needed values are cartridge data, and corpus `STANDARD.md` §7 forbids committing
+ROM data.** They are genuine blockers under OD-R0-02, not research gaps, and are
+reported as such rather than estimated around.
 
 ### Policy constraints on this register
 

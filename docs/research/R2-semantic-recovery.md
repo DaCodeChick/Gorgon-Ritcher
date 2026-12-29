@@ -208,7 +208,7 @@ tracked as **four independent states** and are never conflated.
 | PKG | Identified | Inventoried | Semantics recovered | Verification |
 |---|---|---|---|---|
 | PKG-RNG | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
-| PKG-TIMING | ✓ | ✓ | pending | S1–S6 registered |
+| PKG-TIMING | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
 | PKG-EVENT | ✓ | ✓ | pending | — |
 | PKG-BSCRIPT | ✓ | — | pending | blocked (Q14) |
 | PKG-BFORM | ✓ (new, R2-REC-1) | — | pending | blocked (VER-004) |
@@ -254,6 +254,7 @@ research gap, and is reported rather than worked around.
 | PKG | Document | Status |
 |---|---|---|
 | PKG-RNG | [packages/PKG-RNG.md](packages/PKG-RNG.md) | **Semantics recovered**, `REQ-RNG-001`…`014` |
+| PKG-TIMING | [packages/PKG-TIMING.md](packages/PKG-TIMING.md) | **Semantics recovered**, `REQ-TIMING-001`…`012`; Q11 answered in part |
 | *others* | to be created as research proceeds | — |
 
 ## 8. Disposition
