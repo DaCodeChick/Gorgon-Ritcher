@@ -87,6 +87,12 @@ what it blocks.
 | **VER-030** | Confirm the equal-level discarded-call behaviour is observable in play. | Runtime observation | A same-level call is silently dropped (`REQ-EVENT-007`). No modern analogue. |
 | **VER-031** | Determine whether `enter_level`'s countdown reset is intentional or an artifact of a shared helper. | Source silence | Its effect is real either way (`REQ-EVENT-022`); upstream intent unknown. |
 
+| **VER-032** | Determine whether any shipped attack uses kind 9 or 10, making the dispatch defect observable. | **ROM content** | `REQ-BFORM-003`. Upstream documents kinds 9/10 as dead code. If content uses them, preserving the defect changes battle outcomes. |
+| **VER-033** | Determine the maximum attacker stat and whether `strength/3 + 1` can reach 255. | **ROM content** | Would hit the width-255 non-advancing RNG case from `PKG-RNG`. |
+| **VER-034** | Confirm the divide-then-multiply truncation is observable — a power buff leaving low damage unchanged or zeroing it. | Runtime observation | `REQ-BFORM-008`. Computed numerically from source; not observed in play. |
+| **VER-035** | Confirm the random damage extra is added undiminished by target resistance. | Runtime observation | `REQ-BFORM-011`. Easy to get wrong. |
+| **VER-036** | Determine whether any bare `BattleDivide` call site is affected by a stale `battle_product_high`. | Static analysis — **feasible** | `REQ-BFORM-013`. Does not need ROM. |
+
 ### A correction worth stating plainly
 
 **VER-012 was assessed wrong in the R1 closure.** It was marked "Yes — inspect

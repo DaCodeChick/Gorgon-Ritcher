@@ -211,7 +211,7 @@ tracked as **four independent states** and are never conflated.
 | PKG-TIMING | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
 | PKG-EVENT | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
 | PKG-BSCRIPT | ✓ | — | pending | blocked (Q14) |
-| PKG-BFORM | ✓ (new, R2-REC-1) | — | pending | blocked (VER-004) |
+| PKG-BFORM | ✓ (new, R2-REC-1) | ✓ | **partial** — attack strength + damage | S1–S6 registered |
 | PKG-ITEMS | ✓ | — | pending | blocked (VER-004) |
 | PKG-TECHS | ✓ | — | pending | blocked (VER-004) |
 | PKG-EAI | ✓ | — | pending | blocked |
@@ -256,6 +256,7 @@ research gap, and is reported rather than worked around.
 | PKG-RNG | [packages/PKG-RNG.md](packages/PKG-RNG.md) | **Semantics recovered**, `REQ-RNG-001`…`014` |
 | PKG-TIMING | [packages/PKG-TIMING.md](packages/PKG-TIMING.md) | **Semantics recovered**, `REQ-TIMING-001`…`012`; Q11 answered in part |
 | PKG-EVENT | [packages/PKG-EVENT.md](packages/PKG-EVENT.md) | **Semantics recovered**, `REQ-EVENT-001`…`022`; OD-R1-04 satisfied |
+| PKG-BFORM | [packages/PKG-BFORM.md](packages/PKG-BFORM.md) | **Partial** — attack strength and damage pipeline, `REQ-BFORM-001`…`016`; seven areas remain (§8) |
 | *others* | to be created as research proceeds | — |
 
 ## 8. Disposition
