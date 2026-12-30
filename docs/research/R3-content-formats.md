@@ -307,3 +307,41 @@ with a **variable-width back-reference**:
 storage encoding and carries no meaning the engine needs — decompressing at conversion time and
 re-encoding in a chosen form is the natural split. Whether *that* form should be a portable schema
 or something self-describing is **R3-Q3**.
+
+## 9. Dependency structure of the conversion
+
+**The design is more decoupled than its size suggests.**
+
+| Relation | Count | Reading |
+|---|---:|---|
+| Modules importing `convert.pack` | 10 | the container is the shared dependency |
+| Modules importing `cartridge` | **4** | **the ROM is injected, not imported** |
+| Modules calling `share()` | **20** | regional duplication is declared per-module |
+| Utility modules reused across scene art | `pictures`, `scene_quilt`, `scene_planes`, `text` | the only real internal coupling |
+
+Almost every module takes `(rom, pack)` as parameters and emits sections. Only four reach for the
+cartridge directly. **Content categories are therefore largely independent of one another** —
+which matters for R3, because it means a conversion can be extended or replaced category by
+category rather than as a whole.
+
+**`share()` is the one genuinely cross-cutting mechanism.** Twenty modules register their section
+names as version-shared, and that registration is what lets the output store some sections once
+and others twice. It is a **build-time declaration, not a runtime lookup** — a useful precedent for
+how Gorgon Ritcher could declare content provenance without coupling the engine to it.
+
+## 10. Dimensions recovered versus still open
+
+| §5 dimension | State |
+|---|---|
+| Input assumptions, ROM revisions | **recovered** — two pinned hashes |
+| ROM identification and validation | **recovered** — SHA-1, hard exit |
+| Extraction boundaries | **recovered** — memory ranges, command walk |
+| Pointer and reference resolution | **recovered** — `memory()`, jump tables, reachability |
+| Compression and decompression | **recovered** — LZ77-family, 12/4 or 11/5 |
+| Regional differences | **recovered** — `ver()`, language classes |
+| Generated content organization | **recovered** — 394 sections, see inventory |
+| Validation and error handling | **recovered** — strict, no fallbacks |
+| Dependencies between categories | **recovered** — largely independent |
+| Relocation and transformation | **partial** — memory normalisation seen; full transform not traced |
+| Information retained or discarded | **open** — needs ROM supply to bound |
+| Runtime dependencies introduced | **partially inferred** — `data.c` consumer identified; not traced |
