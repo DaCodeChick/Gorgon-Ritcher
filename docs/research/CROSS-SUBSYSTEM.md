@@ -33,14 +33,16 @@ precision, output width, and overflow assumptions are recorded with it**.
 | **Unconditional, scaled bound** | Draining (`PKG-HEAL` REQ-HEAL-005) | bound depends on the amount drained |
 | **Remainder-gated** | Healing (`PKG-HEAL` REQ-HEAL-004) | draws only when the division leaves a remainder |
 | **Short-circuited** | Spoils (`PKG-SPOILS` REQ-SPOILS-008) | no draw when the mark bit is clear |
-| **Rejection-sampled, unbounded** | Enemy auto-targeting (`PKG-EAI` REQ-EAI-006/007) | **re-draws** until a standing member is found; the count is unbounded |
+| **Rejection-sampled, no explicit bound** | Enemy auto-targeting (`PKG-EAI` REQ-EAI-006/007) | **re-draws** until a standing member is found; the routine sets no iteration limit |
 
 **Consequence:** consumption cannot be precomputed from script structure alone. Two heals
 with the same rate and different current HP consume different numbers of draws.
 
-**The rejection-sampled case is stronger still**: its draw count is **unbounded** and
-depends on *party state*, not merely on data. Replaying a battle from a seed requires
-reproducing who is standing at each targeting moment.
+**The rejection-sampled case is stronger still**: its draw count has **no explicit bound in
+the routine examined** and depends on *party state*, not merely on data. Replaying a battle
+from a seed requires reproducing who is standing at each targeting moment. **No claim is made
+that every draw sequence is reachable** — that would require establishing the generator's
+behaviour, which has not been done.
 
 **Not established:** whether any of these can be batched or replayed without the original
 arithmetic. See `PKG-RNG` REQ-RNG-008.

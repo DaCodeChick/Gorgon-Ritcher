@@ -54,14 +54,19 @@ one action out of four is done when it is prepared."*
 So action 4 does nothing **when executed**; its effect is entirely in **preparation** — it
 restarts the part, and something at preparation time selects among four possibilities.
 
-**This is the mechanism by which enemies vary.** A part opening with action 4 does not
-settle into a fixed rotation; it re-randomizes on every entry.
+**Established:** a part opening with action 4 **restarts** on entry. That is read directly
+from the selector and is not in doubt.
+
+**Unresolved:** *what* the restart randomises. Action 4's header says a draw of *"one action
+out of four"* occurs when it is prepared, but that draw was **not located**. The only
+`BattleRandomBetween` call in the enemy-script files is the targeting helper's (§3), which
+draws over 48 values, not four.
+
+**These two must be kept apart.** The restart is established to **occur**; the randomisation
+is asserted only by a comment describing behaviour not yet found. It would be an unsupported
+leap to say the restart "re-randomises". **Q32.**
 
 `REQ-EAI-002`, `REQ-EAI-003`.
-
-**Limitation:** the draw said to happen "when it is prepared" was **not located**. The only
-`BattleRandomBetween` call in the enemy-script files is in the targeting helper (§3), which
-draws over 48 values, not four. **The four-way draw is therefore unlocated** — Q32.
 
 ## 3. Random party targeting — rejection sampling
 
@@ -86,13 +91,23 @@ The draw range is `0x30` = **48**, and only the **high nibble** is used. `48 = 3
 | 16–31 | 1 | 1 |
 | 32–47 | 2 | 2 |
 
-**Each of the three party members is equally likely.** The range 48 is not arbitrary — it
-is the smallest multiple of 16 that covers three members, chosen so the nibble extraction is
-exactly uniform.
+**The three selection buckets are equal in size over the enumerated input domain.** The
+range 48 is not arbitrary — it is the smallest multiple of 16 covering three members, so the
+nibble extraction partitions 0–47 into three equal parts.
 
-**This is a deliberate design decision and must be preserved.** Implementing it as
-`draw % 3` would consume the stream differently and produce a different sequence for the
-same seed.
+**What this does not establish is the distribution of the underlying RNG.** The enumeration
+shows the *mapping* is balanced given a uniform input; it says nothing about whether
+`BattleRandomBetween(48, 0)` actually produces a uniform distribution over 0–47. **Those are
+separate claims and only the first is verified here.**
+
+**This is a deliberate design decision and must be preserved.**
+
+**Two things must not be conflated.** Substituting `draw % 3` for nibble extraction changes
+the **mapping** from drawn value to outcome. It does **not** by itself change how many draws
+are consumed, because both forms take one draw per iteration. **But** a different mapping
+changes *which* values are rejected by the standing test, and rejection determines the draw
+count. So a rewrite that looks equivalent can change the mapping **and**, through rejection,
+the consumption. The two effects are distinct.
 
 `REQ-EAI-004`, `REQ-EAI-005`.
 
@@ -103,12 +118,18 @@ The `do/while` **re-draws whenever the chosen member is not standing**. So:
 | Standing members | Draws per successful selection |
 |---|---:|
 | 3 | 1 expected (any pick succeeds) |
-| 2 | **variable, unbounded** |
-| 1 | **variable, unbounded** |
+| 2 | **no explicit bound in the routine** |
+| 1 | **no explicit bound in the routine** |
 | 0 | 0 — the scan returns "nobody" before any draw |
 
-**This is a fifth conditional-consumption pattern**, and the first with an **unbounded**
-draw count. It joins the taxonomy in `CROSS-SUBSYSTEM` §1:
+**The routine contains no iteration limit.** That is a statement about the code as written,
+**not** a claim that every draw sequence is reachable. With one standing member, reaching it
+needs its index drawn repeatedly; whether the generator can produce such a sequence, and how
+long that would take, is **not established**. Earlier wording said "unbounded", which implied
+reachability. Corrected.
+
+**This is a fifth conditional-consumption pattern**, and the first whose draw count has **no
+explicit bound** in the routine examined. It joins the taxonomy in `CROSS-SUBSYSTEM` §1:
 
 | Pattern | Instance |
 |---|---|
@@ -150,12 +171,21 @@ its condition, and similar gates. **Q33.**
 
 `REQ-EAI-010`.
 
-## 6. No algorithmic intelligence
+## 6. No algorithmic intelligence — scoped to the paths examined
 
-Worth recording as a negative result: enemy behaviour is **entirely script-driven**. There
-is no difficulty scaling, no targeting heuristic beyond the random selection above, and no
-evaluation of party state beyond "is standing". The variety comes from **script structure**
-(multiple parts, conditions, action 4 restarts), not from a decision algorithm.
+**Scope statement.** This is a **negative finding over the execution paths examined**, not a
+property of the whole system. Within action selection (`BattleScriptFindAction`), targeting
+(`any_member`), and readiness (`BattleScriptCheckAction`), there is no scoring function, no
+difficulty scaling, and no targeting heuristic beyond the random selection above; party state
+is consulted only as "is standing".
+
+**Not examined, and therefore not excluded:** the four `enemy_conditions_*.c` files decide
+*whether* a script part holds and were not read; `enemy_actions_self.c` was not read; and
+condition evaluation is a plausible home for state-dependent behaviour. **Broader coverage is
+required before this generalises.**
+
+Within that scope, variety comes from **script structure** — multiple parts, conditions,
+action 4 restarts — rather than from a decision algorithm.
 
 **A Gorgon Ritcher implementation must supply the same variety through data, not through a
 smarter AI** — or consciously diverge.
@@ -170,13 +200,13 @@ smarter AI** — or consciously diverge.
 | **REQ-EAI-002** | **Action 4 forces its script part to restart** on entry. | ESSENTIAL | `enemy_script_steps.c:88-91` | S1 |
 | **REQ-EAI-003** | Action 4's handler is **empty**; its effect is entirely at preparation. | ESSENTIAL | `enemy_actions_strike.c:232-236` | S1 |
 | **REQ-EAI-004** | Random targeting draws over **0–47** and uses the **high nibble**. | ESSENTIAL | `enemy_script_steps.c:255-257` | S1 |
-| **REQ-EAI-005** | **48 = 3 × 16 makes the selection exactly uniform** over three members. `% 3` would not be equivalent. | ESSENTIAL | `enemy_script_steps.c:255` | S1, arithmetic verified |
+| **REQ-EAI-005** | **48 = 3 × 16 partitions the input domain into three equal buckets.** This establishes the *mapping*, not the uniformity of the underlying generator. | ESSENTIAL | `enemy_script_steps.c:255` | S1, enumeration over the input domain |
 | **REQ-EAI-006** | Targeting **re-draws** until a standing member is found. | ESSENTIAL | `enemy_script_steps.c:254-258` | S1 |
-| **REQ-EAI-007** | **Draw count is unbounded** and depends on party state — a fifth RNG consumption pattern. | ESSENTIAL | §3 | S1 |
+| **REQ-EAI-007** | The routine contains **no explicit iteration bound**; the draw count depends on party state. **No claim is made that all draw sequences are reachable.** A fifth RNG consumption pattern. | ESSENTIAL | §3 | S1 |
 | **REQ-EAI-008** | The drawn value's high byte is always zero on this path; the packing carries nothing. | ESSENTIAL | `enemy_script_steps.c:256` | S1 |
 | **REQ-EAI-009** | An answer to a hit always starts from its part's **first** action. | ESSENTIAL | `enemy_script_steps.c:158-…` | S1 |
 | **REQ-EAI-010** | Action readiness is gated by a per-action check that was not traced. | ESSENTIAL (gap) | `enemy_script_steps.c:175-…` | S1 |
-| **REQ-EAI-011** | **Enemy behaviour is entirely script-driven** — no scoring, no difficulty scaling, no heuristic targeting. | ESSENTIAL | whole package | S1 |
+| **REQ-EAI-011** | **Within the paths examined** — selection, targeting, readiness — there is no scoring, difficulty scaling, or heuristic targeting. **Not generalised**: condition evaluation and self-actions unread. | ESSENTIAL (scoped) | §6 | S1 |
 | **REQ-EAI-012** | With no standing member, targeting returns "nobody" **without drawing**. | ESSENTIAL | `enemy_script_steps.c:249-252` | S1 |
 | **REQ-EAI-013** | Enemy plain attacks and techniques share one execution path, differing only in the figures used. | ESSENTIAL | `enemy_actions.c:118-152` | S1 |
 | **REQ-EAI-014** | Script part indexing, the enemy-slot doubling (`<< 1`), and bank switching are storage mechanisms. | HW-MECH | `enemy_script_steps.c:87,105` | S1 |
