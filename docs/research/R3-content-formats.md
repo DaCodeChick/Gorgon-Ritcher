@@ -48,7 +48,7 @@ PKG-XVAL), which are not content domains and are listed separately in §3.2.
 | **PKG-CEVT** | Field events, object scripts, dialogue, localization | PKG-CFMT | pending |
 | **PKG-CBTL** | Battle scripts, enemies, encounters, targeting | PKG-CFMT | pending |
 | **PKG-CSTAT** | Characters, statistics, progression, equipment, items, shops, techs | PKG-CFMT | pending |
-| **PKG-CAUD** | Music, instruments, samples, effects — within OD-R2-07 scope | PKG-CFMT | pending |
+| **PKG-CAUD** | Music, instruments, samples, effects — **musical semantics**, not the SPC700 driver OD-R2-07 excludes | PKG-CFMT | pending |
 | **PKG-XREQ** | Hardware-independent conversion requirements; alternative approaches | all above | pending |
 | **PKG-XVAL** | Validation, determinism, provenance, distribution boundaries | all above | pending |
 
@@ -219,17 +219,22 @@ Four findings from `field_scripts.py`, the module that converts the field event 
 ### 7.1 Scripts carry absolute work-RAM addresses
 
 `memory(address)` resolves a script operand by classifying which **memory range** it falls in, and
-returns an *(index, offset)* pair rather than the address. Before classification it applies a
-normalisation:
+returns an *(index, offset)* pair rather than the address itself.
 
-```
-if (address & 0xFFFF) < 0x2000 and (address >> 16) < 0x40:
-        address = 0x7E0000 | (address & 0xFFFF)
-```
+**Before classifying, it resolves the memory mirror.** An address whose low sixteen bits fall below
+`0x2000` and whose bank sits in the lower half of the address space is rewritten as an offset into
+work RAM at `0x7E:0000` before any range lookup happens.
 
-**That is a mirror-resolution rule** — direct-page addresses below `0x2000` are rewritten into
-work RAM. It is exactly the aliasing hazard R2 recorded as *"an address outranks a name"*, now
-expressed as executable conversion logic.
+**That is a mirror-resolution rule**, and it is exactly the aliasing hazard R2 recorded as *"an
+address outranks a name"*, now expressed as executable conversion logic. A script operand that
+*looks* like a direct-page reference may in fact be addressed as work RAM, so classifying it by its
+literal form would place it in the wrong region.
+
+> **Note on provenance (OD-R0-04).** An earlier draft of this section quoted the implementation
+> directly. That was a compliance slip: the rule was against reproducing reconstructed source, and
+> the constraint had been treated as applying to C alone. **It applies to every language in the
+> corpus.** The Python tool is reconstructed source in the same sense the C is. The behaviour is
+> described above in this project's own terms; the reading that produced it was of the original.
 
 **An address outside every known range is a hard failure:** `raise ValueError('a script reaches for
 %06X')`. There is no lenient default and no placeholder.
@@ -265,20 +270,39 @@ The comment explains why this matters:
 **The jump table may point past the end of the script for places no player reaches.** Any tool that
 trusted the table blindly would read out of bounds.
 
-This is the converter independently observing the discipline this project's standing rules already
-require — *do not label enumerated states reachable unless reachability is established*. It is also
-the mechanism by which **VER-028** (which command IDs shipped scripts actually use) and **VER-027**
-(whether position 0 is a valid function start) would be answered, given ROM supply.
+**Static reachability is not gameplay reachability.** What `commands_of()` computes is the set of
+script positions the **interpreter could reach by following control flow** from the entry points.
+It says nothing about whether a player can arrive at those places, and it must not be read as
+establishing that.
+
+| Question | Answered by this function? |
+|---|---|
+| Which offsets can execution reach? | **yes** |
+| Which places can a player visit? | **no** — needs game-state analysis |
+| Which commands appear in shipped data? | **partly** — bounds the search, does not enumerate usage |
+
+That distinction is the one this project's standing rules already insist on — *do not label
+enumerated states reachable unless reachability is established* — and the function enforces the
+narrower of the two. It is still the right mechanism for **VER-028** (which command IDs shipped
+scripts actually use) and **VER-027** (whether position 0 is a valid function start), given ROM
+supply, because both are questions about what the data *permits execution to touch*.
 
 ### 7.4 Error handling is strict
 
 Across the whole tool: **38 `raise ValueError`**, **15 `assert`**, **2 `SystemExit`**. No fallback
 paths, no defaulting, no "best effort" extraction.
 
-**Assessment:** strictness is correct for a fidelity converter — a silently wrong extraction is
-worse than a refusal. But it is the wrong model for a tool that must ingest **independently
-authored** content, where partial and recoverable input is the normal case. This reinforces the
-**R3-Q1** split: two use cases, likely two validation policies.
+**Assessment, corrected.** I first wrote that strictness was right for a fidelity converter and
+**wrong** for ingesting authored content. That was the wrong distinction.
+
+**Strict validation is correct for both.** A silently defaulted value is a bug whether the input came
+from a cartridge or from a modder, and in the authored case it is worse, because the author can fix
+what is refused and cannot find what was quietly substituted.
+
+What differs is **not strictness but diagnosis**. A fidelity tool can refuse a whole ROM and name a
+hash. An authoring tool must say *which record, which field, and why*, or the author cannot act.
+That is an error-reporting requirement, not a relaxation of the check — and it belongs to
+**R3-XVAL**, not to R3-Q1.
 
 ## 8. Compression — scope and shape
 
@@ -320,9 +344,17 @@ or something self-describing is **R3-Q3**.
 | Utility modules reused across scene art | `pictures`, `scene_quilt`, `scene_planes`, `text` | the only real internal coupling |
 
 Almost every module takes `(rom, pack)` as parameters and emits sections. Only four reach for the
-cartridge directly. **Content categories are therefore largely independent of one another** —
-which matters for R3, because it means a conversion can be extended or replaced category by
-category rather than as a whole.
+cartridge directly.
+
+**Qualified:** this is a statement about **import structure**, not about **content**. Independence of
+modules does not establish independence of the content they produce. A section named `enemy_*` may
+well carry a reference into a place table emitted by a `field_places` module; nothing in the import
+table would reveal it, because references between sections are data, not code.
+
+**No content-level dependency has been traced yet.** The claim that categories can be converted or
+replaced independently is therefore **untested**, and tracing those references is part of the
+**dependency register** still to be built. Until then the defensible statement is the narrow one:
+*the tool's modules are decoupled from one another.*
 
 **`share()` is the one genuinely cross-cutting mechanism.** Twenty modules register their section
 names as version-shared, and that registration is what lets the output store some sections once
@@ -345,3 +377,4 @@ how Gorgon Ritcher could declare content provenance without coupling the engine 
 | Relocation and transformation | **partial** — memory normalisation seen; full transform not traced |
 | Information retained or discarded | **open** — needs ROM supply to bound |
 | Runtime dependencies introduced | **partially inferred** — `data.c` consumer identified; not traced |
+| Dependencies between content categories | **partial** — import structure recovered; **content-level references not traced** |
