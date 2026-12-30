@@ -39,12 +39,19 @@ contradiction rather than resolving it.
 
 | State | Count | Meaning |
 |---|---:|---|
-| **S1** | **320** | statically established |
-| **S2** | 7 | statically derived |
-| **S5** | 2 | inference needing runtime confirmation |
-| **S6** | 11 | unresolved behavioural question |
+| **S1** | **316** | statically established |
+| **S2** | **6** | statically derived |
+| **S6** | **11** | unresolved behavioural question |
 | **S3** | **0** | upstream-reported only — correctly unused for project inference |
 | **S4** | **0** | executed — **per-activity only, never a package-level claim** |
+| S5 | **0** | inference needing runtime confirmation — unused |
+| **—** | **10** | **no state**: all ten are `LIMITATION`-class rows recording scope, not behavioural claims |
+
+**316 + 6 + 11 + 10 = 343.** ✓
+
+**An earlier version of this table was wrong in three ways** — it reported S1=320, S2=7, S5=2,
+summing to 340 and omitting the ten limitation rows. The error came from a loose pattern that
+matched state tokens anywhere in a row rather than reading the state cell. Corrected.
 
 **S4 = 0 across all packages is the single most important number in this table.** No requirement
 is asserted on the basis of running anything.
@@ -205,7 +212,10 @@ anywhere in R2.
 
 ## 8. Actionable versus genuinely blocked
 
-**F-04 — the load-bearing closure fact: zero E1 activities remain.**
+**F-04 — corrected during closure.** This audit first reported zero actionable E1 activities.
+That was wrong: the first parse could not read an evidence class out of a heterogeneous table.
+Normalising the register (§2 of the owner's closure corrections) found **two** — VER-011 and
+VER-014. VER-014 is now resolved; VER-011 is carried to R3 with a bounded disposition.
 
 | Class | Count | Activities |
 |---|---:|---|
@@ -256,7 +266,7 @@ failed to apply.
 | **F-01** | Two counts reported without derivation; both wrong | **material** | Done — all counts now mechanical |
 | **F-02** | `PKG-TECHS` uses `REQ-TECH-`, breaking ID↔package correspondence | minor | Rename at next touch, not now |
 | **F-03** | Model verification could be mistaken for gameplay verification | **material** | §7 states the distinction; S4=0 confirmed |
-| **F-04** | Zero E1 activities remain | — | Positive finding |
+| **F-04** | ~~Zero E1 activities remain~~ — **CORRECTED: two remain (VER-011, VER-014)** | **material** | VER-014 resolved during closure; VER-011 carried to R3 |
 | **F-05** | 10 register entries lack an evidence class | minor | Reclassify at next touch |
 | **F-06** | A published claim was wrong: poison writes the **divisor** one byte wide, not the dividend. A 999-HP fighter's dividend is **999**, not 231 | **material** | **Done** — five places in PKG-STATE corrected; `REQ-STATE-007A` withdrawn; Q31 restated as E3 |
 | **F-07** | Reconstruction gaps are systematic — three dispatch tables absent across three packages | noted | Carried to R3 |
@@ -309,12 +319,12 @@ than auditing it is the strongest argument for having done the E1 activities bef
 
 - Every planned package is addressed; every remainder is named and classified into one of four
   distinct kinds.
-- **Zero actionable work remains.** The blocked items are blocked by evidence class, not by effort.
+- **Two actionable E1 activities were found and dispositioned** — VER-014 resolved, VER-011 bounded to R3. **One remains open.**
 - Scope was set by owner decision against measured evidence, not assumed.
 - Provenance and corpus constraints hold without exception across all 34 documents.
 
-**Why not PASS:** three material findings (F-01, F-03, F-06), two of them errors I published and
-had to retract — one a wrong count pair, one a false behavioural claim — plus two open
+**Why not PASS:** four material findings (F-01, F-03, F-06, F-08), three of them errors I
+published and had to retract — one a wrong count pair, one a false behavioural claim — plus two open
 documentation defects. The research is sound; its bookkeeping was not consistently so.
 
 **Why not FAIL:** the substantive recovery is complete within the achievable evidence standard,

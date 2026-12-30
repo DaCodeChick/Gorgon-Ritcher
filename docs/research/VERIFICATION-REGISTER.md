@@ -60,6 +60,80 @@ Per OD-R1-07. Each research claim in R2 and later carries exactly one.
 Each entry: what is claimed, its current state, what would move it forward, and
 what it blocks.
 
+### Normalised classification index
+
+**This table is authoritative for counting.** The three detail tables below it are authoritative
+for content; they use three different column layouts, which is why earlier mechanical counts of
+this register were wrong.
+
+Each activity carries **three separate structured fields** — evidence class, activity status, and
+notes — so a distribution can be derived without interpreting prose. Existing substantive meaning
+is preserved in the notes column.
+
+| ID | Evidence class | Activity status | Notes |
+|---|---|---|---|
+| **VER-001** | **E4** | open — blocked | Upstream's byte-exact ROM rebuild (0 differing bytes, both versions). Would move S3→S4. Blocks: confidence in the whole reconstruction. |
+| **VER-002** | **E4** | open — blocked | Upstream's C↔assembly equivalence, 3,825 US / 3,820 JP routines. Would move S3→S4. Blocks: all S2 semantics resting on certified C. |
+| **VER-003** | **E4** | open — blocked | Sound driver equivalence (spcequiv.py, every instruction). Blocks: audio semantics. |
+| **VER-004** | **E4** | open — blocked | Actual extracted content: record widths, offsets, compression behaviour. Blocks: R3 format work. |
+| **VER-005** | **E4** | open — blocked | Untested instruction coverage (70 US / 66 JP routines). Blocks: whether unreached code matters. |
+| **VER-006** | **E4** | open — blocked | --plant false-negative rate. Blocks: how much to trust VER-002. |
+| **VER-010** | **E1** | partial | Scanline gate load-bearing (Q11). Done in part — PKG-TIMING resolved it into three separable constraints; the throughput framing is answered. |
+| **VER-011** | **E1** | **open — BOUNDED DISPOSITION** | Per-address classification of the 53,727 aliased bytes (Q12). Mechanically tractable but large; **carried forward to R3**, where the alias structure bears directly on content record layouts. |
+| **VER-012** | **E4** | open — blocked | Whether RNG state persists across saves. Re-assessed: NO — originally marked statically resolvable, and it is not. Requires save inspection. |
+| **VER-013** | **E1** | partial | Whether conditional RNG consumption shifts later draws. PKG-RNG establishes the rules and four field consumers; battle consumers enumerated in part. |
+| **VER-014** | **E1** | **resolved** | **824 `VER()` sites**, mechanically counted. **725 address-shaped** (data relocation); **108 small-constant** — a changed *value*, not a changed location. By file count: menu 39, scene 18, world 9, btlgfx 8, battle 5, include 4, system 3, field 2, sound 1. **The 108 are the significant ones**: item-name bytes, letters-per-call, visible entries, row steps, tile counts. Regional divergence is not only data placement. |
+| **VER-015** | **E1** | partial | Whether voice/sound contention is observable (Q13). Partly — upstream removed one instance. |
+| **VER-016** | **E4** | open — blocked | Battle action/effect script format (Q14). CORRECTED: this entry previously named tbl_C17A6B and tbl_C1B88D as the method, but PKG-BSCRIPT established neither has a C counterpart. Not statically resolvable. |
+| **VER-020** | **E4** | open — blocked | Whether the field table (C0FE00) and battle table (FDBA61) hold the same 256-byte permutation. Determines whether one table suffices or two are needed. |
+| **VER-021** | **E3** | open — blocked | Party idle-draw cadence against observed behaviour. No current host-side observer. Structure is S1; in-play rhythm is S5. |
+| **VER-022** | **E4** | open — blocked | Whether the demonstration battle is reachable in normal play. Forces all draws to the low bound. REQ-RNG-014. |
+| **VER-023** | **E4** | open — blocked | Range and distribution of object_script_delay. Per-object values are content data, not code. Limits claim scope. |
+| **VER-024** | **E4** | open — blocked | Whether any place overrides script_commands_a_turn from its default of 5. Default verified in code (place_setup.c:294); overrides are content. |
+| **VER-025** | **E3** | open — blocked | Whether a script turn can actually be truncated by the frame deadline in play. The bound is S1 in code; whether the branch is ever taken is unknown. |
+| **VER-026** | **E3** | open — blocked | Whether the cut-off-wait restart path is reachable in practice. wait_turns handles it deliberately; reachability unknown. |
+| **VER-027** | **E4** | open — blocked | Whether script position 0 is ever a valid function start, which would collide with the sentinel. REQ-EVENT-006. |
+| **VER-028** | **E4** | open — blocked | Which of the 226 documented command IDs shipped scripts actually use. Separates dead handlers from merely-unreferenced ones. |
+| **VER-029** | **E4** | open — blocked | Whether the 16-function and 64-object bounds are approached in real content. Design limits or address-arithmetic artifacts. |
+| **VER-030** | **E3** | open — blocked | Whether the equal-level discarded-call behaviour is observable in play. A same-level call is silently dropped (REQ-EVENT-007). |
+| **VER-031** | **n/a** | open — unresolvable | Whether enter_level's countdown reset is intentional or an artifact of a shared helper. SOURCE SILENCE — no evidence class can settle upstream intent. The effect is real either way (REQ-EVENT-022). |
+| **VER-032** | **E4** | open — blocked | Whether any shipped attack uses kind 9 or 10, making the dispatch defect observable. REQ-BFORM-003. |
+| **VER-033** | **E4** | open — blocked | Maximum attacker stat, and whether strength/3 + 1 can reach 255. Would hit the width-255 non-advancing RNG case. |
+| **VER-034** | **E3** | open — blocked | Whether the divide-then-multiply truncation is observable. REQ-BFORM-008. Computed numerically from source; not observed. |
+| **VER-035** | **E3** | open — blocked | Whether the random damage extra is added undiminished by target resistance. REQ-BFORM-011. Easy to get wrong. |
+| **VER-036** | **E1/E3** | partial | Whether any bare BattleDivide call site is affected by a stale battle_product_high. 14 sites enumerated; safe exactly when the preceding product is below 65536. scale_figure provably safe. Remainder needs runtime operand magnitudes. |
+| **VER-037** | **E1** | resolved | Whether upstream's native port fixed the double-div-20 evasion defect. RESOLVED by static inspection: the port removed it. |
+| **VER-038** | **E3** | open — blocked | Whether a perfect attacker misses ~1% of the time in play. Arithmetic follows from hit_chance.c:43-46. |
+| **VER-039** | **n/a** | retracted | Whether the level-difference bonus is always zero. RETRACTED — premise assumed 16-bit divisions; BattleDivide's dividend is 32-bit. |
+| **VER-040** | **E1** | resolved | Caller order of accuracy, evasion and the hit roll. RESOLVED: strike() order established; REQ-HIT-012 confirmed. |
+| **VER-041** | **E4** | open — blocked | Whether helpful-state bit 0x01 is ever set by content. Decides whether the port's dropped x2 evasion branch was inert. |
+| **VER-042** | **E1** | resolved | What battle_product_high holds in play for BattleTargetEvasion. RESOLVED: the modelled effect does not arise — every branch multiplies first and the product is below 65536. |
+| **VER-043** | **E1/E3** | partial | Which battle callers leave battle_product_high dirty. BattleTimerPoison confirmed. Remainder needs runtime state. |
+
+| Evidence class | Count | | Activity status | Count |
+|---|---|---|---|---:|
+| E4 — ROM content/supply | 18 | | open | 27 |
+| E1 — statically resolvable | 8 | | partial | 5 |
+| E3 — needs execution | 7 | | resolved | 4 |
+| E1/E3 — partial, remainder E3 | 2 | | retracted | 1 |
+| n/a — unresolvable or retracted | 2 | | | |
+
+**37 activities.** Counted by parse of the normalized table, not by hand.
+
+**Derived distribution — 37 activities, counted by parse:**
+
+| Evidence class | Count | | Activity status | Count |
+|---|---:|---|---|---:|
+| E4 — ROM content/supply | 18 | | open | 27 |
+| E1 — statically resolvable | 8 | | partial | 5 |
+| E3 — needs execution | 7 | | resolved | 4 |
+| E1/E3 — partial, remainder E3 | 2 | | retracted | 1 |
+| n/a — unresolvable or retracted | 2 | | | |
+
+**E1 activities still open: one — VER-011**, bounded to R3. VER-014 was resolved during the
+closure corrections. An earlier report stated zero actionable E1 activities; that came from a
+parse that could not read an evidence class out of a heterogeneous table, and was wrong.
+
 ### Currently blocked on ROM supply
 
 | ID | Claim / activity | Now | Would become | Blocked by | Blocks |
