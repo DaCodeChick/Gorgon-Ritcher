@@ -6,7 +6,7 @@
 | R1 matrix rows | **14, 15, 16** |
 | Status | **Command space recovered; composition descoped by OD-R2-06** |
 | Corpus | `CT@f7e8a6a` |
-| Requirements | `REQ-RENDER-001` … `REQ-RENDER-014` |
+| Requirements | `REQ-RENDER-001` … `REQ-RENDER-016` |
 | Scope authority | **OD-R2-06** |
 
 Sources: `CT@6d93df1:src/ct/btlgfx/screen_script.c`, `screen_script_*.c`, `script_parts.c`,
@@ -185,6 +185,8 @@ recovered region: the map byte is content, the address it becomes is machine.
 | **REQ-RENDER-012** | Step duration is a **settable frame budget**; scripts advance only when their time comes. | ESSENTIAL | `screen_script.c:49-89` | S1 |
 | **REQ-RENDER-013** | Tile-map address formation is `HW-MECH`, not recovered. | HW-MECH (OD-R2-06) | `screen_script.c:105-110` | S1 |
 | **REQ-RENDER-014** | Nothing executed; composition, OAM and PPU paths not examined. | LIMITATION | §9 | — |
+| **REQ-RENDER-015** | The battle graphics layer contains **two** interpreters — screen (`0x7E0040`, 120 opcodes) and animation (`0x7E00E6`, 71 commands) — with disjoint pointer use. | ESSENTIAL | §11 | S1 |
+| **REQ-RENDER-016** | The screen script **orchestrates**; the animation script **executes**, started and awaited by screen-script opcodes. | ESSENTIAL | §11 | S1 |
 
 ## 10. Limitations
 
@@ -195,9 +197,35 @@ recovered region: the map byte is content, the address it becomes is machine.
 | Composition descoped | Per OD-R2-06, not a gap. |
 | 8 of ~128 table entries | Unaccounted for; the table is absent so this cannot be checked. |
 | `script_parts.c` not read | 13 routines; part structure assumed parallel to the battle script's. |
-| Animation scripts distinct | `anim_script_pointer` suggests a fourth interpreter; **not examined**. |
+| Animation script's 71 commands | Named as a distinct interpreter (§11) but **not enumerated**; that is separate work. |
 
-**Note on that last row.** `PKG-TIMING` and `PKG-EVENT` established a field interpreter and a
-scene program; `PKG-BSCRIPT` a battle script; this package a screen script. **A separate
-animation-script interpreter is indicated and has not been accounted for.** The "three
-interpreters" model may be incomplete.
+## 11. There are two interpreters here, not one — and one more
+
+The "three interpreters" model carried in `PKG-TIMING` and `PKG-EVENT` **is incomplete**. The
+battle graphics layer alone contains **two** distinct interpreters, each with its own pointer,
+record layout and command vocabulary.
+
+| Interpreter | Pointer | Command vocabulary | Count |
+|---|---|---|---:|
+| **Screen script** | `0x7E0040` | *"Screen script opcode:"* | **120** |
+| **Animation script** | `0x7E00E6` | *"The script's command that…"* | **71** |
+
+**Verified separate, not one system described two ways.** Every one of the 120 screen-script
+handlers reads `screen_script_pointer` and **none** reads `anim_script_pointer`; the 71
+animation-script commands do the reverse, spread across 17 files. A single interpreter would not
+split its handlers across two disjoint pointer sets.
+
+**How they relate.** The screen script is the **orchestrator**: it has opcodes that *start*
+animations, and waiting opcodes that block until an animation finishes. The animation script is
+the **subordinate executor**, running per-part with its own saved return addresses.
+
+So the running model is **orchestration over execution**, not a flat set of peer interpreters.
+
+**A third pointer exists** — `look_script_pointer` (`0x7E9878`) — used by one file
+(`action_start.c`). Its relationship to the other two is **not established**.
+
+`REQ-RENDER-015`, `REQ-RENDER-016`.
+
+**Correction to the package's own earlier wording.** The limitations table said the animation
+interpreter was "indicated" and unaccounted for. It is now accounted for, and the claim has been
+moved from a limitation to a finding.
