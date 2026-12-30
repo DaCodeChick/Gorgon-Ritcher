@@ -197,7 +197,8 @@ recovered region: the map byte is content, the address it becomes is machine.
 | Composition descoped | Per OD-R2-06, not a gap. |
 | 8 of ~128 table entries | Unaccounted for; the table is absent so this cannot be checked. |
 | `script_parts.c` not read | 13 routines; part structure assumed parallel to the battle script's. |
-| Animation script's 71 commands | Named as a distinct interpreter (§11) but **not enumerated**; that is separate work. |
+| Animation script's 71 commands | Named as a distinct interpreter (§11); **not individually enumerated**. |
+| `look_script_pointer` | **Write-only in both reconstructions**; untraceable, not unexamined. |
 
 ## 11. There are two interpreters here, not one — and one more
 
@@ -221,8 +222,10 @@ the **subordinate executor**, running per-part with its own saved return address
 
 So the running model is **orchestration over execution**, not a flat set of peer interpreters.
 
-**A third pointer exists** — `look_script_pointer` (`0x7E9878`) — used by one file
-(`action_start.c`). Its relationship to the other two is **not established**.
+**A third pointer exists** — `look_script_pointer` (`0x7E9878`). **It is write-only in both
+reconstructions**: the C writes it once, the assembly in five places, and **neither contains a
+reader**. Its purpose is therefore not unexamined but **untraceable within the corpus**. See
+`R2-semantic-recovery.md` §1A.
 
 `REQ-RENDER-015`, `REQ-RENDER-016`.
 

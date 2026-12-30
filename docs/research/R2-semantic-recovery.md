@@ -38,6 +38,59 @@ original defect · `UPSTREAM-DEV` upstream deviation · `UNRESOLVED` unresolved.
 
 These are research findings, not authorisation to change behaviour.
 
+## 1A. The interpreter model, reconciled
+
+Earlier packages described **three** interpreters. That count is **wrong**. Measured across the
+corpus there are **five**, each with its own state, its own command space and its own file group.
+
+| # | Interpreter | State | Command space | Package |
+|---|---|---|---|---|
+| 1 | **Field event** | queue + levels + budget | not a byte command space | `PKG-EVENT` |
+| 2 | **Object / scene script** | 16 work words per object | **16** commands, `$F0`–`$FF` | `PKG-TIMING`, R1 row 5 |
+| 3 | **Battle script** | prepared-action slot per enemy | **23** actions, `0x00`–`0x16` | `PKG-BSCRIPT` |
+| 4 | **Screen script** | pointer `0x7E0040`, 2 records | **120** opcodes | `PKG-RENDER` |
+| 5 | **Animation script** | pointer `0x7E00E6` | **71** commands | `PKG-RENDER` |
+
+**Verified distinct, not one system described five ways.** Interpreters 4 and 5 were checked
+specifically: all 120 screen-script handlers read `screen_script_pointer` and none reads
+`anim_script_pointer`; the animation commands do the reverse across 17 files. Interpreters 2 and 3
+each have a dedicated routine group with no shared pointer.
+
+**Notable structural differences.**
+
+- Interpreter **2** occupies exactly the **top sixteenth** of the byte range — `$F0`–`$FF`,
+  sixteen commands, no gaps. The most compact space of the five.
+- Interpreter **4** interleaves computation and presentation in one byte stream; the byte itself
+  decides whether it is an opcode or tile-map data.
+- Interpreter **3** separates **preparation from execution**, which is why one of its actions can
+  defer a decision to a preparation phase.
+
+### Relationship to R1
+
+`GR-R1-009` describes **two** script interpreters with different execution models. **That finding
+stands and is not amended** — R1 is closed, and only provenance amendment was authorized. It is
+recorded here as **narrower in scope, not incorrect**: it compared the field and scene interpreters
+without claiming to enumerate all of them.
+
+The correction is to the **working model carried forward in R2**, not to R1's finding.
+
+### `look_script_pointer` — resolved as far as the corpus permits
+
+Raised in `PKG-RENDER` §11 as an unexamined third pointer. It is now characterized:
+
+**It is write-only in both reconstructions.** `src/ct/btlgfx/action_start.c` writes it once; the
+assembly writes it in five places. **Neither contains a reader.**
+
+So the question is not *unexamined* but **untraceable within the corpus** — there is no consumer
+to follow. What it is *for* cannot be established without code the reconstruction does not have.
+
+**A secondary discrepancy is recorded:** one write in the C, five in the assembly. Under `GR-R1-017`
+the assembly is the wider evidence, and the C reconstruction is incomplete relative to it. This is
+another instance of the pattern noted in `PKG-BSCRIPT` and `PKG-RENDER`: **the reconstruction's
+gaps are systematic, not random.**
+
+`REQ-RENDER-015`, `REQ-RENDER-016`, and the reconciliation above.
+
 ## 2. Reconciliation of the owner's priority list (OD-R1-06)
 
 The owner named nine priority categories and required them reconciled against the
