@@ -286,3 +286,26 @@ specifically including:
 The failure mode was not a rule anyone broke deliberately. It was an unexamined assumption
 that "quoting a few lines to make a point" was analysis rather than reproduction. It is
 both, and the second is not permitted.
+
+### Verification artifacts — sweep result and assessment
+
+A whole-repository sweep compared **5,137 substantive lines** of documentation and
+verification source against the corpus. **Four matched**, all in the hit-chance harnesses:
+
+| Line | Match | Assessment |
+|---|---|---|
+| `model.c:14`, `magnitude.c:1` | `#include <stdbool.h>` | Standard library header. Not corpus-specific. |
+| `model.c:19` | `typedef uint16_t u16;` | Conventional type alias. The corpus's `machine.h:17` happens to use the same spelling. |
+| `model.c:20` | `typedef uint32_t u32;` | Same. |
+
+**Assessed as not substantive reproduction.** None contains logic, an algorithm, a formula,
+or a behavioural statement. The match is on C boilerplate and on naming convention shared by
+the 65816 decompilation community, not on upstream expression.
+
+**The distinction being applied:** OD-R0-04 forbids reproducing upstream's *work*. A header
+include and a type alias are not work. The harnesses' arithmetic — the division loop, the
+scaling chain, the magnitude model — is independently authored from the specification, and
+none of it matches the corpus line-for-line.
+
+**This is an assessment, not a waiver.** If the owner reads the policy more strictly, the
+fix is trivial: rename the aliases. It is recorded rather than silently accepted.
