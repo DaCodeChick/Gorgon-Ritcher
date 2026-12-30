@@ -365,7 +365,7 @@ before the resistance, diverges observably.
 | Spoils | `battle_spoils.c` | **recovered → `PKG-SPOILS`**; connects to PKG-ITEMS |
 | Barrier / gear barrier | `attack_strength.c` `power_states` | **recovered → `PKG-BARRIER`** |
 | Enemy-side formulas | `enemy_actions_strike.c` | **open** — kind 4/5/6/7 users |
-| Tech-specific scaling | `tech_lists.c` | **open** — connects to PKG-TECHS |
+| Tech-specific scaling | `tech_lists.c` | **examined, subject misplaced → `PKG-TECHS` §7.** The file has no damage scaling; Q24 open. |
 
 **Note on the barrier row:** it was originally listed as `damage_lists.c:92-100`,
 selected by `attack_flags`. The damage-modifier chain actually lives in
