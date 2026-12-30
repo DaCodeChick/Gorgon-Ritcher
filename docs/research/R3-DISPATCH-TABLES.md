@@ -18,7 +18,12 @@ Boundary was established from the next handler address, and whether
 that address is itself a symbol.
 
 **Verified across all 11 tables: every entry matched its assembly
-entry, 0 mismatches, 0 unknown symbols, 1416 entries total.** The ROM
+entry, 0 mismatches, 0 unknown symbols, 782 entries total** (sum of
+the per-table entry counts: 256 + 20 + 122 + 16 + 33 + 16 + 23 + 23
++ 41 + 224 + 8; the analyzer derives this total mechanically and
+asserts entries == matches per table). An earlier draft stated
+1,416, which was an aggregation error — no such total exists in
+the analyzer output. The ROM
 therefore contains exactly the tables the assembly describes. No raw
 table or handler code is reproduced here; that would be an extracted
 game-content artefact. Where this record names a handler, the name is

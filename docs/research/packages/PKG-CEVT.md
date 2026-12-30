@@ -295,6 +295,16 @@ the same 220 distinct implemented command ids. (An earlier harness revision visi
 by falling through `$B2` (stay here forever, which never advances); that over-approximation
 is corrected: `$B2` now stops the linear walk in both models.)
 
+**Structural vs conservative populations.** The 155,200 figure is *structural discovery*:
+fall-through past `$00` is walked, as the converter does, to find function bodies. In
+execution `$00` resumes a saved caller position (PKG-EVENT §2) and never falls through.
+The conservative population (stop at `$00`) visits **119,830** instructions; 35,370
+positions are discovered only via `$00` fall-through. Those are structural boundaries,
+not proof of execution reachability. Entry points and branch targets into the
+function-pointer header are rejected explicitly (none occur in shipped data), and one
+shipped overlapping boundary is established (script 374: a jump lands on a `$77` operand
+byte, decoded as `$17`).
+
 Problems found, and what they mean:
 
 | Problem | Occurrences | Interpretation |
@@ -356,8 +366,8 @@ and the semantics of object slots, state, and scheduling. Those remain as record
 
 | ID | Item | Owner package | Missing evidence |
 |---|---|---|---|
-| CEVT-CF-01 | Text-control handler semantics (menu `tbl_C2EFD4`, world `TextCode`) | PKG-CEVT (continuation) / PKG-CART | Handler-level reading; dispatch tables already ROM-verified |
-| CEVT-CF-02 | Variable and character-name substitution in dialogue | PKG-CEVT (continuation) | Text-code operand recovery |
+| CEVT-CF-01 | Text-control handler semantics (menu `tbl_C2EFD4`, world `TextCode`) | PKG-CEVT (continuation) / PKG-CART | **World side recovered in §12**; menu-side handler semantics remain |
+| CEVT-CF-02 | Variable and character-name substitution in dialogue | PKG-CEVT (continuation) | **Recovered in §12**: insert-list numbers; slot/nickname/item/craft substitution |
 | CEVT-CF-03 | Memory-operand state identity: width, ownership, lifetime, aliasing | PKG-STATE / PKG-EVENT | Handler-level recovery; US ROM available |
 | CEVT-CF-04 | Inter-object call graph (calls resolved by object identity, not followed by traversal) | PKG-EVENT | Object-identity model join with traversal |
 | CEVT-CF-05 | Scene-handover coordination (`$FF` < `$90`) | PKG-CFIELD / PKG-CINEMA | Scene-script entry tracing |
@@ -365,3 +375,37 @@ and the semantics of object slots, state, and scheduling. Those remain as record
 | CEVT-CF-07 | Gameplay-observed command coverage (population 7) | genuinely blocked | Original-game execution (not authorised) |
 | CEVT-CF-08 | Field-side scenery patch semantics | PKG-CFIELD | Map-presentation recovery |
 | CEVT-CF-09 | Regional sharing behaviour (3 same-address lists) | PKG-XREQ | JP ROM for byte-level comparison |
+
+## 12. Text-control semantics (recovered from verified dispatch tables)
+
+The world text-code dispatch (`TextCode`, 33 entries, ROM-verified)
+is indexed by `(code - 1) * 2` for codes `0x01`–`0x21`. The reader
+(`WorldTextReadNext`) treats bytes `>= 33` as common words (a list
+gives the word's address; first byte is its length) and lower bytes
+as codes. Recovered handler groups:
+
+| Code(s) | Handler | Semantics |
+|---|---|---|
+| `0x01` | `TextCodeStop` | end of text |
+| `0x02`, `0x03` | `WorldTextSayWideLetter` | wide letter |
+| `0x04` | `TextCodePause` | pause; duration from following number, caller waits |
+| `0x05`–`0x0C` | `TextCodeStop` | stop variants (new line / new page / wait for button) — reason carried by the code itself |
+| `0x0D`–`0x0F` | `TextCodeNumber8/16/24` | inserts: decimal (no leading zeros) or hex (switch-dependent); 24-bit always decimal; values come from an inserts list |
+| `0x10` | `WorldTextNothing` | no-op |
+| `0x11` | `WorldTextSayNumberedMember` | party member by number |
+| `0x12` | `WorldTextExtraCode` | extra code |
+| `0x13`–`0x19` | `WorldTextSayCharacter` | character by slot |
+| `0x1A` | `WorldTextSayFirstNickname` | first nickname |
+| `0x1B`–`0x1D` | `WorldTextSayPartyMember` | party member |
+| `0x1E` | `WorldTextSaySecondNickname` | second nickname |
+| `0x1F` | `WorldTextSayItem` | item name |
+| `0x20` | `WorldTextSayCraft` | craft name |
+
+Variable substitution is therefore **insert-list driven**: numeric
+codes consume bytes/words/triples from a separate inserts list,
+not from the text stream. Character-name substitution is by
+character slot, nickname (first/second), party position, item, or
+craft. The menu table (`tbl_C2EFD4`, 16 entries) is the parallel
+menu-side dispatch; its handler semantics follow the same pattern
+and are recorded in PKG-MENU. Presentation timing (pause
+durations, page/button waits) is caller-side, not handler-side.

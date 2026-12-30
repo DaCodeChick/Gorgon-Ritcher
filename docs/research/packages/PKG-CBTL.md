@@ -61,9 +61,20 @@ with the armour data, not here.
 ## 4. Encounters and targeting
 
 Targeting is by `TargetChoice` (see §2) plus party places 16–23.
-Encounter generation itself (which kinds appear, where) is
-carried to PKG-CSTAT / PKG-WORLD; this package covers the
-per-kind behaviour, not the encounter tables.
+Encounter generation itself (which kinds appear, where) has **no
+dedicated converter module**: no `encounter` data path exists in
+`native/ct/tools/convert/`. Encounter composition therefore
+remains **unrecovered** — it is not in the enemy tables, the
+place records, or the world records examined here, and its
+location in the ROM has not been established. This is an open
+question, not a transfer: it needs a dedicated ROM search
+against battle-trigger data (candidate: field `battle` tables
+referenced by PKG-WORLD), and is recorded as CBTL-CF-01.
+
+Demonstration battles are a separate, recovered population:
+`battle_party.py` extracts 3 shows (points + orders) from
+`0xFDB957`/`0xFDB99C`, plus the 256-byte battle random table at
+`0xFDBA61` (compare VER-020, field vs battle permutation).
 
 ## 5. Coverage and carry-forwards
 
@@ -73,5 +84,6 @@ per-kind behaviour, not the encounter tables.
 | Condition and action semantics | **recovered** (source-derived, 22 + 10 kinds) |
 | Dispatch tables | **recovered** (ROM-verified) |
 | Attack steps and effects | **partially recovered** — step/effect decoding stated; damage arithmetic in PKG-BFORM |
-| Encounters | **carried** — PKG-CSTAT / PKG-WORLD |
+| Encounters | **not recovered** — no converter path; location unestablished (CBTL-CF-01) |
+| Demonstration battles | **recovered** — 3 shows, orders, random table |
 | JP differences | **blocked** — no JP ROM (script table address differs: `0xCC8A58`) |

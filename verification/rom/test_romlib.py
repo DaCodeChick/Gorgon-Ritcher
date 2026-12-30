@@ -157,6 +157,37 @@ def make_script(code, *, objects=1, entry=32):
     return header + pad + bytes(code)
 
 
+class VariableLengthBoundsTests(unittest.TestCase):
+    def test_2e_kind8_truncated_length_field(self):
+        # kind 8, only 4 bytes present: u16 at +3 cannot be read.
+        with self.assertRaises(RomError):
+            command_length(bytes([0x2E, 0x80, 0, 1]), 0)
+
+    def test_88_kind8_truncated_length_field(self):
+        # kind 8, only 3 bytes present: u16 at +2 cannot be read.
+        with self.assertRaises(RomError):
+            command_length(bytes([0x88, 0x80, 1]), 0)
+
+    def test_2e_kind8_length_below_field_size(self):
+        # u16 = 0 gives length 3, shorter than the 5-byte header.
+        with self.assertRaises(RomError):
+            command_length(bytes([0x2E, 0x80, 0, 0, 0]), 0)
+
+    def test_88_kind8_length_below_field_size(self):
+        with self.assertRaises(RomError):
+            command_length(bytes([0x88, 0x80, 0, 0]), 0)
+
+    def test_4e_length_below_field_size(self):
+        with self.assertRaises(RomError):
+            command_length(bytes([0x4E, 0, 0, 0x7E, 0, 0]), 0)
+
+    def test_2e_kind8_minimum_valid_length(self):
+        self.assertEqual(command_length(bytes([0x2E, 0x80, 0, 2, 0]), 0), 5)
+
+    def test_88_kind8_minimum_valid_length(self):
+        self.assertEqual(command_length(bytes([0x88, 0x80, 2, 0]), 0), 4)
+
+
 class TraverseTests(unittest.TestCase):
     def test_unconditional_forward_jump_skips_bytes(self):
         # 0x10, distance 2 from operand byte (33) -> 35; 35 is $00.
@@ -220,6 +251,30 @@ class TraverseTests(unittest.TestCase):
         rep = traverse(make_script([0xB0, 0x00]), 1)
         self.assertEqual(rep["visited"], [32, 33])
         self.assertEqual(rep["command_counts"], {"B0": 1, "00": 1})
+
+    def test_entry_into_header_rejected(self):
+        # Entry 0 points into the 32-byte function-pointer table.
+        script = struct.pack("<16H", *([0] * 16)) + bytes([0xB0, 0x00])
+        rep = traverse(script, 1)
+        self.assertEqual(rep["visited"], [])
+        self.assertEqual(rep["problems"], [("entry_into_header", 0)])
+
+    def test_jump_into_header_rejected(self):
+        # $11 at 32, distance 32 -> target 1, inside the header.
+        rep = traverse(make_script([0x11, 32]), 1)
+        self.assertEqual(rep["problems"], [("target_into_header", 1)])
+
+    def test_overlapping_boundary_is_decoded(self):
+        # $77 at 32 (len 2, operand 0x17); $11 at 34 jumps back to
+        # 33, the operand byte, which decodes as $17 itself.
+        rep = traverse(make_script([0x77, 0x17, 0x11, 2]), 1)
+        self.assertEqual(rep["visited"], [32, 33, 34])
+
+    def test_stop_at_return_is_conservative(self):
+        rep = traverse(make_script([0x00, 0xB0, 0x00]), 1, stop_at_return=True)
+        self.assertEqual(rep["visited"], [32])
+        rep = traverse(make_script([0x00, 0xB0, 0x00]), 1)
+        self.assertEqual(rep["visited"], [32, 33, 34])
 
     def test_return_byte_is_a_resumption_boundary(self):
         # $00 is one byte; the byte after it is visited by fall-through.

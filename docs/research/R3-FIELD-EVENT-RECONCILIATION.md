@@ -175,7 +175,7 @@ not into the callee object's entry slot.
 ### Exact population
 
 **488 candidate scripts** = 496 distinct script numbers named by
-place records 0–495, minus 8 skipped. **155,200 reachable
+place records 0–495, minus 8 skipped. **155,200 structural
 instructions** = the sum, over those 488 scripts, of per-script
 unique visited positions. It is **not** a count of globally unique
 instruction locations (offsets in different scripts are different
@@ -183,6 +183,13 @@ content), and it excludes the 8 skipped blocks, the 17
 non-candidate pointers, own scripts, and scene programs reached
 through `$FF` handovers. No claim of exhaustive shipped-script
 coverage is made beyond this population and model.
+
+The conservative control-flow population (stop at `$00`, which
+resumes a saved caller position in execution) visits **119,830**;
+35,370 positions are structural-only. Header targets are rejected
+explicitly (none in shipped data); one shipped overlapping
+boundary is established (script 374, jump onto a `$77` operand
+byte decoded as `$17`).
 
 ### Regression tests added
 

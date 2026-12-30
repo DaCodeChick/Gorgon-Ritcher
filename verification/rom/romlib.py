@@ -424,6 +424,9 @@ def command_length(script, at):
     if cmd == 0x4E:  # COPY: 4 + u16 length field at +4
         need(6)
         length = 4 + struct.unpack_from("<H", script, at + 4)[0]
+        if length < 6:
+            raise RomError(f"command $4E at {at} has length {length}, "
+                           "shorter than its own length field")
         need(length)
         return length
     if cmd == 0x2E:  # palette effect by kind nibble
@@ -433,8 +436,11 @@ def command_length(script, at):
             need(6)
             return 6
         if kind == 8:
-            need(3)
+            need(5)  # u16 length field at +3 requires 5 bytes total
             length = 3 + struct.unpack_from("<H", script, at + 3)[0]
+            if length < 5:
+                raise RomError(f"command $2E at {at} has length {length}, "
+                               "shorter than its own length field")
             need(length)
             return length
         return 2
@@ -442,8 +448,11 @@ def command_length(script, at):
         need(2)
         kind = script[at + 1] >> 4
         if kind == 8:
-            need(2)
+            need(4)  # u16 length field at +2 requires 4 bytes total
             length = 2 + struct.unpack_from("<H", script, at + 2)[0]
+            if length < 4:
+                raise RomError(f"command $88 at {at} has length {length}, "
+                               "shorter than its own length field")
             need(length)
             return length
         return {2: 4, 3: 4, 4: 5, 5: 5}.get(kind, 2)
@@ -456,7 +465,7 @@ def command_length(script, at):
     raise UnknownCommand(f"command ${cmd:02X} at {at} has no defined length")
 
 
-def traverse(script, objects, *, strict=True, max_steps=100000):
+def traverse(script, objects, *, strict=True, max_steps=100000, stop_at_return=False):
     """Statically traverse a stripped field-event script.
 
     Entry points are the u16 function-start table after the removed
@@ -512,6 +521,15 @@ def traverse(script, objects, *, strict=True, max_steps=100000):
                     seen_problems.add(("jump_target_negative", at))
                     problems.append(("jump_target_negative", at))
                 break
+            if at < header_bytes:
+                # A position inside the function-pointer table is
+                # not executable code: pointer bytes must never be
+                # decoded as instructions.
+                kind = "entry_into_header" if origin == "entry" else "target_into_header"
+                if (kind, at) not in seen_problems:
+                    seen_problems.add((kind, at))
+                    problems.append((kind, at))
+                break
             if at >= len(script):
                 kind = {"entry": "entry_past_end", "jump": "jump_target_past_end"}.get(origin, "fallthrough_past_end")
                 if (kind, at) not in seen_problems:
@@ -561,6 +579,14 @@ def traverse(script, objects, *, strict=True, max_steps=100000):
             if cmd == 0xB2:
                 # EventStayHere hands back its own position forever;
                 # fall-through past it is never established.
+                break
+            if stop_at_return and cmd == 0x00:
+                # Conservative control-flow population: $00 resumes a
+                # saved caller position (or rests at level 7); it
+                # never falls through in execution.  Structural
+                # discovery (the default) still walks past it, as
+                # the converter does, to find function bodies that
+                # may be entered by call or by entry point.
                 break
             if strict and cmd == 0xFF and script[at + 1] < 0x90:
                 break

@@ -299,3 +299,30 @@ It records **relationships**. It does not choose a native schema, an intermediat
 serialization format, or a Luau translation strategy. Whether indexed indirection should be preserved
 as indirection, resolved at conversion time, or replaced by direct reference is **R3-Q3** and is not
 decided here.
+## 4. R3 closure reconciliation
+
+This register remains the authoritative trace for content-level
+references. PKG-XREQ §3 records the package-level dependency
+graph; the two are complementary, not duplicative. R3 findings
+that extend the trace:
+
+- Field-script pointer table (`0xFCF9F0`, 513 u24) → place-record
+  script index (record offset 8) → decompressed script block.
+  Resolved by place-record usage (496 distinct) minus the US skip
+  set. E4.
+- `$B8` address operand → dialogue list table (26 entries) →
+  numbered list. All 443 US occurrences resolve. E4.
+- `$48`–`$4E` address operands → converter memory-place table
+  (34 ranges). All 1,585 US occurrences classify. E4.
+- Layout index (place record offset 4) → layout pointer table
+  `0xF61E00` (201 entries); ground/over-set indices → tile-set
+  tables. E4 cardinalities in PKG-CFIELD.
+- Enemy script offset table (`0xCC8B08`, 256 u16) → bank `0xCC`
+  script stream. All 256 decode. E4.
+- Technique record → step costs (cost table), group learning
+  requirements. Source-derived.
+- Scene program (`0xC31313`) → 73 art pieces (`0xFE0000`).
+  E4 (unpacked, 34,175 bytes).
+
+No native schema or content-identity mechanism is decided here;
+resolution mechanisms above are the original representation's.

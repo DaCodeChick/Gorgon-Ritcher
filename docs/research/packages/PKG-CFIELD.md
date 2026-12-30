@@ -73,9 +73,26 @@ Identical `MapGround` values are deduplicated into `ground_kinds`;
 layouts reference kinds by index. Collision is therefore **per-tile
 ground data**, not a separate collision map: passability is carried
 by the two `GroundLevel` entries, and shape/push/door flags ride on
-the same record. (Detailed `GroundLevel` semantics — `apart`,
-height handling — are recovered in `PKG-WORLD` / `walk_ground.c`;
-this package does not duplicate them.)
+the same record.
+
+### Passability semantics (recovered)
+
+A tile has **two grounds**; a `GroundShape` says where each is:
+`GROUND_FIRST` (all first), `GROUND_SECOND` (all second),
+`GROUND_SLOPE` + 22 slanting lines, half/quarter shapes
+(`GROUND_LEFT_HALF` … `GROUND_UPPER_LEFT`), and `GROUND_LADDER`
+(all first; up/down there moves a dot a frame, never two). Shapes
+above 63 are treated as first.
+
+Each `GroundLevel` is a `height` (0 = closed, 3 = any, 1/2 = two
+storeys) plus an `apart` flag. `MapHeightCloses` decides:
+`apart` ground is open to a leader on any height *but* `HEIGHT_ANY`;
+otherwise `HEIGHT_CLOSED` is closed to all, `HEIGHT_ANY` open to
+all, and storey heights are open only to a leader on the same
+height or on `HEIGHT_ANY`. `MapGroundAtSpot` resolves the exact
+spot (low bytes count) and returns depth priorities; `MapStepTaken`
+then applies exits, doors, height, and push on arrival. Doors are
+remembered per place entry (16 remembered doors, plus one chest).
 
 ## 4. Tile sets and sheets (ROM-verified)
 

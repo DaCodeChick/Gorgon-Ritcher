@@ -130,7 +130,16 @@ def main(argv=None):
             "next_address": f"{rep['next_address']:06X}",
             "next_address_is_symbol": rep["next_address"] in symbols.values(),
         })
+    # The aggregate is computed from the per-table results, never
+    # stated by hand: sum of entries and sum of matches must agree
+    # table by table, and the total is derived, not transcribed.
     report["dispatch_tables"] = dispatch
+    report["dispatch_total_entries"] = sum(d["entries"] for d in dispatch)
+    report["dispatch_total_matches"] = sum(d["matches"] for d in dispatch)
+    assert report["dispatch_total_entries"] == report["dispatch_total_matches"], \
+        "dispatch verification total mismatch"
+    assert all(d["entries"] == d["matches"] for d in dispatch), \
+        "a dispatch table has mismatched entries"
 
     # Script pointer table and place-record usage.
     pointers = rom.u24_list(SCRIPT_TABLE, SCRIPT_COUNT)
@@ -162,7 +171,7 @@ def main(argv=None):
     entries_zero = entries_total = 0
     scripts_with_duplicate_entries = 0
     agg_commands = collections.Counter()
-    strict_visited = converter_visited = 0
+    strict_visited = converter_visited = conservative_visited = 0
     b8_total = b8_resolved = 0
     b8_lists_seen = set()
     memory_total = memory_unclassified = 0
@@ -184,8 +193,10 @@ def main(argv=None):
         boundary_differ += 1 if stats["boundary_modes_differ"] else 0
         max_parts = max(max_parts, stats["parts"])
         strict = traverse(out[1:], out[0], strict=True)
+        conservative = traverse(out[1:], out[0], strict=True, stop_at_return=True)
         converter = traverse(out[1:], out[0], strict=False)
         strict_visited += len(strict["visited"])
+        conservative_visited += len(conservative["visited"])
         converter_visited += len(converter["visited"])
         header_truncated += 1 if strict["header_truncated"] else 0
         for kind, _pos in strict["problems"]:
@@ -242,6 +253,8 @@ def main(argv=None):
         "object_count_min": min(object_counts) if object_counts else None,
         "header_truncated": header_truncated,
         "strict_visited_instructions": strict_visited,
+        "conservative_visited_instructions": conservative_visited,
+        "return_fallthrough_only_instructions": strict_visited - conservative_visited,
         "converter_style_visited_instructions": converter_visited,
         "problem_kinds": dict(sorted(problem_kinds.items())),
         "scripts_with_entry_past_end": entry_past_end_distinct_positions,
