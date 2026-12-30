@@ -193,7 +193,7 @@ another's result:
 | `PKG-BFORM` | REQ-BFORM-001, 013 |
 | `PKG-HIT` | REQ-HIT-016 |
 | `PKG-HEAL` | REQ-HEAL-009, REQ-HEAL-011 |
-| `PKG-BARRIER` | REQ-BARRIER-012 — **except** the `0x04` branch, which drops it (REQ-BARRIER-006A) |
+| `PKG-BARRIER` | REQ-BARRIER-012 — **except** the `0x04` branch, which drops it (REQ-BARRIER-014; formerly numbered `006A`) |
 | `PKG-LEVEL` | REQ-LEVEL-020 |
 
 **Five packages, one mechanism.** Recorded as instances. Whether they admit a common

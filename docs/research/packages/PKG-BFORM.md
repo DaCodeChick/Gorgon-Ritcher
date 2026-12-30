@@ -356,13 +356,29 @@ before the resistance, diverges observably.
 | Experience and level gain | `level_gain.c` | **recovered → `PKG-LEVEL`**; connects to PKG-PROG |
 | Spoils | `battle_spoils.c` | **recovered → `PKG-SPOILS`**; connects to PKG-ITEMS |
 | Barrier / gear barrier | `attack_strength.c` `power_states` | **recovered → `PKG-BARRIER`** |
-| Enemy-side formulas | `enemy_actions_strike.c` | **open** — kind 4/5/6/7 users |
-| Tech-specific scaling | `tech_lists.c` | **examined, subject misplaced → `PKG-TECHS` §7.** The file has no damage scaling; Q24 open. |
+| Enemy-side formulas | `attack_strength.c` kinds 4–7 | **recovered → `PKG-ASTR`** — `AP × (attack×2)/18`, `AP × (strength×16 + level²/5)/20`, `lost × stamina × AP/140`, `AP × (strength×2 + W)/18` |
+| Tech-specific scaling | `tech_lists.c` | **LOCATION INVESTIGATION CLOSED; SEMANTIC RECOVERY OPEN.** The file was examined and contains no damage scaling, so the attribution was wrong. **That closes the question of where it is not — not the obligation itself.** `PKG-TECHS` recovered cost and payment; **tech effect scaling remains unrecovered elsewhere. Q24 open.** |
 
 **Note on the barrier row:** it was originally listed as `damage_lists.c:92-100`,
 selected by `attack_flags`. The damage-modifier chain actually lives in
 `attack_strength.c`'s `power_states` and its scaling block. Both were examined; the
 `attack_strength.c` location is where the modifiers are applied.
+
+**Note on the enemy-side row:** it was listed against `enemy_actions_strike.c`. That file
+holds the enemy battle *script* — the actions an enemy can take — not the attack formulas.
+Kinds 4–7 are computed in `attack_strength.c`. The script-side subject is `PKG-EAI`.
+
+### Examined is not recovered
+
+**Two words are kept distinct throughout this matrix:**
+
+- **examined** — the cited location was read and a conclusion drawn about it. The
+  conclusion may be negative, and may be that the location is wrong.
+- **recovered** — the behaviour itself is specified.
+
+**An area can be the first without being the second.** Tech-specific scaling is *examined*
+(its noted location is wrong) but **not recovered** (effect scaling is specified nowhere
+yet). It is the only such area, and **Q24 stays open**.
 
 ## 9. Evidence limitations
 

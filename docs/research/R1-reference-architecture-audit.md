@@ -95,11 +95,12 @@ rather than by a timer.
 enables interrupts (`NMITIMEN = 0xA1`), then loops on a **RAM-resident function
 pointer**:
 
-```c
-do {
-    carry = SceneSteadyWork(rd16(main_loop_routine), carry);
-} while (rd16(scene_over_or_bank_start) == 0);
-```
+The loop calls whatever routine address is currently held in `main_loop_routine`, passing
+the carry through, and **repeats until `scene_over_or_bank_start` is nonzero**.
+
+*(Amended for provenance under the owner's closed-document authorization: the loop was
+previously quoted verbatim. The description above states the same behaviour independently.
+Finding `GR-R1-004`, its classification, confidence, and evidence references are unchanged.)*
 
 `main_loop_routine` is `0x7E3024`, declared in
 `CT@6d93df1:src/ct/include/ram.h:1665` as *"written over: the routine the scene's
@@ -205,23 +206,28 @@ happens to be time-multiplexed across subsystems.
 `CT@6d93df1:src/ct/system/scene_frame.c:56-85`, `SceneFrameWork` (`C3:08D0`),
 runs in interrupt context and shows a deliberate design against reentrancy:
 
-```c
-carry = rd8(RDNMI) == 0;
-wr8(HDMAEN, 0);
-wr16(blank_interrupt_jump + 1, BUSY_NMI_AT);   // swap in the do-nothing handler
-(void)rd8(scene_number);
-wr8(INIDISP, LIGHT_OFF);
-if (rd8(scene_paused) == 0) SceneRunBlankTasks(carry);
-wr8(HDMAEN, rd8(line_table_channels));
-light = rd8(screen_brightness);
-wr8(INIDISP, light != 0 ? light : LIGHT_OFF);
-(void)inc16(frame_count);
-move_up(frame_tasks_running, frame_tasks, TASK_LIST_BYTES);  // snapshot
-carry = SceneReadPads(LO(frame_tasks_running + TASK_LIST_BYTES));
-...
-carry = SceneRunFrameTasks(PTR(frame_tasks_running + TASK_LIST_BYTES), carry);
-wr16(blank_interrupt_jump + 1, FRAME_NMI_AT);   // restore
-```
+In order, the handler:
+
+1. reads the NMI-acknowledge register to establish the carry;
+2. **disables DMA**; 
+3. **repoints the NMI vector** to the do-nothing handler;
+4. disables the display and, **unless the scene is paused**, runs the tasks queued for the
+   blanking interval;
+5. restores DMA to the number of channels the line table calls for;
+6. restores the display brightness, falling back to fully off when it is zero;
+7. increments the frame counter;
+8. **snapshots the frame-task list** into a second buffer and reads the controller pads
+   into the space just past that snapshot;
+9. runs the frame tasks from the snapshot;
+10. **restores the NMI vector**.
+
+Steps 2–3 and 10 bracket the whole body: DMA is off and the vector is neutralised while
+the work happens. Steps 8–9 are the double buffer — tasks run from the **snapshot**, not
+the live list.
+
+*(Amended for provenance under the owner's closed-document authorization: the sequence was
+previously quoted verbatim. Finding `GR-R1-005`, its classification, confidence, and
+evidence references are unchanged; the ten steps below restate the same eleven statements.)*
 
 Four mechanisms matter:
 
@@ -260,25 +266,27 @@ The original spends a **budget of scanlines per frame** on gameplay work, read
 from hardware at runtime. Two limits are set at place entry
 (`CT@6d93df1:src/ct/field/event_start.c:28-29`):
 
-```c
-wr16(script_line_limit, 0x0048);   // = 72
-wr16(pose_line_limit,   0x0078);   // = 120
-```
+Two 16-bit limits are written: the script limit takes **72** and the pose limit takes
+**120**.
+
+*(Amended for provenance: the two assignments were previously quoted verbatim. The values
+and their meaning are unchanged.)*
 
 `EventRunQueue` (`C0:5A46`, `src/ct/field/event_run.c:152-179`) reads the
 current scanline before each object's turn and stops when past the limit:
 
-```c
-(void)rd8(STAT78);
-for (;;) {
-    (void)rd8(SLHV);
-    line  = rd8(OPVCT);
-    line |= (u16)((rd8(OPVCT) & 0x01) << 8);
-    if (line < LAST_LINE && line >= rd16(script_line_limit)) return;
-    ...
-    EventRunObject(object);
-}
-```
+The queue loops indefinitely. Each iteration reads the mode-0 vertical counter and
+**assembles a scanline number from it, taking the counter's low bit as the ninth bit of
+the result**. If the assembled line is below the last line **and** at or past the script
+limit, the function **returns without running the object**; otherwise the object's script
+is run and the loop continues.
+
+The `(OPVCT & 1) << 8` term is what makes the comparison meaningful: the counter alone
+rolls over at 256, and without that bit a late scanline would compare as an early one.
+
+*(Amended for provenance: the loop was previously quoted verbatim. Finding `GR-R1-006`,
+its classification, confidence, evidence references, and its R2-planning consequence are
+unchanged.)*
 
 `OPVCT` is `$213D` (mode 0 vertical counter), `SLHV` is `$2137`, both in
 `CT@6d93df1:src/ct/include/hw.h:60,66`. The same pattern appears in four places:

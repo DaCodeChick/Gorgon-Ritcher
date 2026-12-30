@@ -243,3 +243,46 @@ or whether the corrected commits are sufficient going forward.
 | nativeshvc | "absent" | **Available, registered `NSHVC@9f26b1e`, research access only**; `OD-R0-03` stands verbatim |
 | Corpus pin | `6d93df1` presented as the pin, working tree as ahead | **Two load-bearing revisions**: `6d93df1` historical, `f7e8a6a` active baseline |
 | Native-port drift | "Native-port code (`native/ct/**`) is also unchanged" | **Wrong.** 21 files changed there, 18 under `native/ct/src/`. The delta audit was right; the README was not. |
+
+### Revisions carrying reproduced corpus text — for separate owner disposition
+
+Recorded, not remediated. **No history is rewritten, no branch deleted, nothing pushed.**
+
+The reproduced text entered at the commits that introduced the affected packages. Every
+revision from the first package commit onward carries at least some of it, and the material
+is present in published history.
+
+| First appearance | Package or document | Text |
+|---|---|---|
+| Package commits R2 | All twelve R2 packages, `CROSS-SUBSYSTEM.md`, `R2-semantic-recovery.md` | Quoted reconstructed C, up to 95 lines in aggregate |
+| `R1-reference-architecture-audit.md` commits | R1 audit | 16 lines, **now amended** under the owner's closed-document authorization |
+| `R0S-nativeshvc-registration.md` | nativeshvc registration | 3 nativeshvc lines and 1 corpus build line, **now amended** |
+
+**Disposition options, none taken by the research:**
+
+1. Accept the exposure — the corrected commits are authoritative going forward.
+2. Squash or re-author the affected commits, which rewrites published history.
+3. Treat the repository as provisional and re-publish from a clean history.
+
+**Option 2 and 3 are outside the research agent's authorization and are not recommended
+without the owner's explicit decision.** This record exists so the decision can be made on
+facts rather than reconstruction.
+
+**Commit messages were checked separately:** 617 message lines across the repository's
+history were compared against the corpus. **Zero verbatim matches.** The exposure is in
+committed documents only, not in message text.
+
+### Going forward — OD-R0-04 scope
+
+The owner directed that OD-R0-04 be enforced across **all future research deliverables**,
+specifically including:
+
+- research documentation and package write-ups;
+- **verification artifacts** — harness sources must be independently authored, which they
+  already are; `verification/` quotes corpus text only in citation comments naming a file
+  and line, never reproduced statements;
+- **commit messages**.
+
+The failure mode was not a rule anyone broke deliberately. It was an unexamined assumption
+that "quoting a few lines to make a point" was analysis rather than reproduction. It is
+both, and the second is not permitted.
