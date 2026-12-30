@@ -133,6 +133,29 @@ for. Where ordering departs from coverage priority, the reason is stated.
 | **PKG-PALETTE** | Palettes and colour effects | 17 | **C** | Owner priority | PKG-RENDER |
 | **PKG-SCROLL** | Map scrolling | 18 | **C** | Owner priority | PKG-RENDER |
 | **PKG-RENDER** | Field and battle picture composition | 14, 15, 16 | B/C→semantic | Prerequisite for 4 packages above | — |
+
+### Remaining surface, measured (`CT@f7e8a6a`)
+
+Recorded so that scope can be set against evidence rather than impression.
+
+| Package | Files | Routines | §3.1 exposure |
+|---|---:|---:|---|
+| **PKG-RENDER** (rows 14–16) | **176** | **1,680** | **high** — PPU, VRAM, OAM |
+| PKG-WORLD (row 9) | 59 | 650 | low |
+| PKG-MENU (rows 10–11) | 55 | 633 | low |
+| **PKG-AUDIO** (rows 12–13) | 23 | **175** | **high** — **152 of 175 are the SPC700 driver (87%)** |
+| PKG-SAVE (row 23) | — | subset of menu | low |
+| PKG-CINEMA, PKG-PALETTE, PKG-SCROLL | — | — | **depend on PKG-RENDER** |
+
+**Two consequences.**
+
+1. **PKG-RENDER gates four packages** and is the largest single body of code in R2 — larger than
+   everything recovered so far combined. Its depth must be set deliberately, not by default.
+2. **PKG-AUDIO is 87% SPC700 driver**, which §3.1 places outside the engine. Its S-CPU side
+   (row 12, the command set) is roughly 23 routines and is unambiguously in scope.
+
+**Neither is resolved here.** Both are raised for owner decision before work begins, because
+guessing wrong would waste the largest remaining effort in R2.
 | **PKG-STATE** | Address-scoped state analysis | 1–3, all | A→semantic | OD-R1-02 mandate (9 dimensions) | Cross-cutting; runs alongside |
 | **PKG-PROG** | Party, progression, stats, campaign | 24, **31** | **C** | R2-REC-3, R2-REC-5 | PKG-ITEMS, PKG-TECHS |
 | **PKG-AUDIO** | Audio sequencing and playback | 12, 13 | A/B→semantic | Q13 | PKG-TIMING |
