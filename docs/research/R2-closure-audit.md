@@ -8,7 +8,7 @@
 | Method | **All inventory counts derived mechanically from the documents**; no figure is carried forward from a prior report |
 | Corpus | `CT@f7e8a6a` (active), `CT@6d93df1` (historical pin), `NSHVC@9f26b1e` |
 | **Recommended disposition** | **CONDITIONAL PASS** |
-| Authority | **R2 is not closed. The requirements baseline is not frozen. R3 is not authorised.** |
+| Authority | **R2 CLOSED — CONDITIONAL PASS** (owner disposition). The requirements baseline is not frozen. **R3 is authorised.** |
 
 ## 1. Method and its limits
 
@@ -212,6 +212,9 @@ anywhere in R2.
 
 ## 8. Actionable versus genuinely blocked
 
+**F-04 is material.** It was listed as a positive finding; the claim was wrong, and the corrected
+state — one E1 activity still open — is a real obligation carried into R3, not a resolved matter.
+
 **F-04 — corrected during closure.** This audit first reported zero actionable E1 activities.
 That was wrong: the first parse could not read an evidence class out of a heterogeneous table.
 Normalising the register (§2 of the owner's closure corrections) found **two** — VER-011 and
@@ -266,7 +269,7 @@ failed to apply.
 | **F-01** | Two counts reported without derivation; both wrong | **material** | Done — all counts now mechanical |
 | **F-02** | `PKG-TECHS` uses `REQ-TECH-`, breaking ID↔package correspondence | minor | Rename at next touch, not now |
 | **F-03** | Model verification could be mistaken for gameplay verification | **material** | §7 states the distinction; S4=0 confirmed |
-| **F-04** | ~~Zero E1 activities remain~~ — **CORRECTED: two remain (VER-011, VER-014)** | **material** | VER-014 resolved during closure; VER-011 carried to R3 |
+| **F-04** | ~~Zero E1 activities remain~~ — **CORRECTED: two were actionable (VER-011, VER-014)** | **material** | VER-014 resolved during closure; VER-011 open, bounded to R3. Material because a real obligation survives. |
 | **F-05** | 10 register entries lack an evidence class | minor | Reclassify at next touch |
 | **F-06** | A published claim was wrong: poison writes the **divisor** one byte wide, not the dividend. A 999-HP fighter's dividend is **999**, not 231 | **material** | **Done** — five places in PKG-STATE corrected; `REQ-STATE-007A` withdrawn; Q31 restated as E3 |
 | **F-07** | Reconstruction gaps are systematic — three dispatch tables absent across three packages | noted | Carried to R3 |
@@ -323,8 +326,8 @@ than auditing it is the strongest argument for having done the E1 activities bef
 - Scope was set by owner decision against measured evidence, not assumed.
 - Provenance and corpus constraints hold without exception across all 34 documents.
 
-**Why not PASS:** four material findings (F-01, F-03, F-06, F-08), three of them errors I
-published and had to retract — one a wrong count pair, one a false behavioural claim — plus two open
+**Why not PASS:** **five** material findings — F-01, F-03, F-04, F-06, F-08 — **four** of them
+errors I published and had to retract — one a wrong count pair, one a false behavioural claim — plus two open
 documentation defects. The research is sound; its bookkeeping was not consistently so.
 
 **Why not FAIL:** the substantive recovery is complete within the achievable evidence standard,

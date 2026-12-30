@@ -36,6 +36,9 @@ Both are open questions, not defaults.
 
 ## 3. Package division
 
+Ten packages: **eight content** (PKG-CONV … PKG-CAUD) and **two cross-cutting** (PKG-XREQ,
+PKG-XVAL), which are not content domains and are listed separately in §3.2.
+
 | Pkg | Scope | Depends on | Status |
 |---|---|---|---|
 | **PKG-CONV** | The upstream converter: assumptions, ROM identification, extraction boundaries, validation | — | **in progress** |
@@ -55,7 +58,12 @@ assigned to **PKG-CSTAT**, where the alias structure bears directly on content r
 
 ## 4. PKG-CONV — first findings
 
-Source: `CT@6d93df1:native/ct/tools/convert/` — **90 files, ~19,150 lines**.
+Source: **`CT@f7e8a6a`** (v1.4, the active baseline) — **90 files, ~19,150 lines**.
+
+**Provenance correction:** an earlier draft of this section cited `CT@6d93df1`. That was wrong —
+the working tree I read is at `f7e8a6a`. The evidence is unaffected: `git diff 6d93df1 f7e8a6a --
+native/ct/tools/convert` reports **0 changed files** while 29 files changed repo-wide, so the
+converter is byte-identical across both revisions. A wrong citation, not a wrong fact.
 
 ### 4.1 Scale and distribution
 
@@ -68,8 +76,12 @@ Source: `CT@6d93df1:native/ct/tools/convert/` — **90 files, ~19,150 lines**.
 | battle, menu | 3 each |
 | restored/ (subpackage) | 17 |
 
-**`field_side_patches.py` alone is 6,800 lines** — 35% of the tool. That concentration is itself
-a finding: field-side content is where the original's data is least regular.
+**`field_side_patches.py` alone is 6,800 lines** — 35% of the tool.
+
+**Qualified:** I have not read it. The concentration is an observation, not an explanation. Two
+readings fit the evidence and I have no basis to prefer either: that field-side content genuinely
+is irregular; or that the reconstruction is compensating for something the source format does not
+express. Recorded as **R3-Q5**, unresolved.
 
 ### 4.2 ROM identification and validation
 
@@ -89,10 +101,31 @@ use cases.
 Regional divergence is handled by a **`ver(us, jp)` selector**, mirroring the C code exactly.
 It appears at **824 sites** (VER-014, resolved in R2 closure):
 
-| Kind | Count | Meaning |
+**A count reconciliation is owed here.** An earlier version of this section reported 824 sites and
+then classified 725 + 108 = 833, which cannot both be right. The cause: **824 counts lines and
+833 counts occurrences.** Recomputed precisely:
+
+| Quantity | Value |
+|---|---:|
+| Lines containing `VER(` | **824** |
+| … of which carry more than one occurrence | 48 |
+| **Total occurrences** | **873** |
+| — address-shaped (data relocation) | **725** |
+| — small-constant (**a different value**) | **108** |
+| — **unclassified: non-numeric operands** | **40** |
+| | **873** ✓ |
+
+**The 40 are a real gap, not zero.** Bounded by inspection:
+
+| Form | Count | Assessment |
 |---|---:|---|
-| **Address-shaped** | 725 | the data lives elsewhere |
-| **Small-constant** | **108** | **a different value, not a different location** |
+| `VER(SYM, SYM)` — both operands symbolic | 29 | needs name resolution; unexamined |
+| `VER(SYM + n, SYM + m)` | ~8 | almost certainly address-shaped |
+| `VER(SYM << 8, 0)` | 1 | computed address |
+| `VER(SYM == SYM - SYM, SYM >= SYM - SYM)` | 1 | **a boolean, not a place selector** |
+
+The last is anomalous enough to warrant its own question (**R3-Q7**): either `VER()` is being used
+outside its intended role, or a symbol is colliding with another.
 
 **The 108 are the ones a converter can miss.** They change item-name bytes, letters per call,
 visible entries, row steps and tile counts. **A converter that only relocated data would silently
@@ -129,29 +162,45 @@ Four packing primitives: **numbers** (arrays), **records** (C struct layouts wit
 out explicitly, little-endian first), **raw** (bytes counted in elements), **blocks** (variable
 length).
 
-**The `records` choice is the notable one:** section layouts are expressed as **C struct format
-strings**, padding included. That binds the container to a **fixed native layout** — the opposite
-of hardware independence, and a decision R3 must evaluate rather than adopt.
+**The `records` choice deserves careful reading.** Section layouts are expressed as **C struct
+format strings**, with padding written out explicitly.
+
+**Explicit binary serialization is not inherently hardware-dependent.** A portable schema with
+declared endianness and fixed integer widths is hardware-independent in the sense this project
+means. The coupling here is narrower and more specific: these format strings are **C struct
+layouts as a C compiler would lay them out at runtime**, padding included, consumed by
+`src/data/data.c`.
+
+So the objection is not "binary" but **"this schema is defined by reference to one
+implementation's struct ABI"**. That is a real constraint, and a different one from the hardware
+coupling this project exists to remove. Whether it is acceptable for Gorgon Ritcher is **R3-Q3** —
+open, and not a rejection.
 
 ### 4.5 A restored-script subsystem exists upstream
 
 `restored/` holds 17 modules: dialogue, terms, markup, decisions, letters, lists, manifest,
 pictures, recipe, review, sources, touch, layout, ds, build, check.
 
-**Upstream maintains a parallel, hand-restored script** alongside the extracted one. That is
-evidence that **automatic extraction was not considered sufficient for text** — a directly
-relevant precedent for R3's localization questions.
+**Upstream maintains a second, parallel script subsystem** (`restored/`, 17 modules) alongside the
+extracted one, and `pack.py` gives it a language class of its own (`RESTORED`) that stands
+*behind* both English and Japanese.
+
+**Qualified:** I have not read `restored/`'s contents or its build logic. The claim that upstream
+considered extraction alone insufficient for text is an **inference from the subsystem's existence
+and its position in the format**. It is untested. Whether the subsystem restores text, corrects it,
+or supplies content the ROM cannot yield at all is **R3-Q6**, and remains open.
 
 ## 5. Open questions for R3
 
 | ID | Question |
 |---|---|
-| **R3-Q1** | Should Gorgon Ritcher's converter pin to specific ROM hashes at all, or validate structurally? |
+| **R3-Q1** | Should Gorgon Ritcher's converter pin to specific ROM hashes, or validate structurally? **Two use cases, kept separate:** (a) *original-ROM conversion* — a fidelity tool, where pinning is defensible; (b) *independently authored content ingestion* — where pinning would be fatal. These may warrant **different validation paths**, and R3-Q1 should not be answered for both at once. |
 | **R3-Q2** | Is the 108-site value divergence representable in a language-tagged model, or does it need per-region content? |
 | **R3-Q3** | Is C-struct record layout acceptable, or must sections be self-describing? |
 | **R3-Q4** | Does bytecode preservation have any behavioural-compatibility benefit, or is it inert weight? |
 | **R3-Q5** | What does `field_side_patches.py`'s 35% concentration imply about field content regularity? |
 | **R3-Q6** | How does upstream's `restored/` subsystem decide what to restore, and what does that say about extraction fidelity? |
+| **R3-Q7** | What is `VER(SYM == SYM - SYM, SYM >= SYM - SYM)` doing in a place selector? |
 
 ## 6. Carry-forward from R2
 

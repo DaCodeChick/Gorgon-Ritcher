@@ -162,7 +162,7 @@ them changed.
 
 ### One forward-looking note
 
-`PKG-CINEMA` is **not started**, and the cinematic area is where this delta landed.
+`PKG-CINEMA` was **not started** at the time this note was written, and the cinematic area is where this delta landed. **It has since been completed** (`9f7ea28`); this line is retained as a record of the delta's timing, not of current state.
 When that package begins it must be researched against **`f7e8a6a`**, because that is
 where the current native-port cinematics live — and it must note that upstream now
 has a Neural Engine path the `6d93df1` pin does not. Recorded so the transition is not
