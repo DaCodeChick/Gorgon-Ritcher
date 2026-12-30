@@ -862,7 +862,7 @@ host. No option is prejudged.
 | ID | Blocker | Status after OD | Blocks |
 |---|---|---|---|
 | `GR-R0-005` | Reference ROMs absent | **Accepted, standing.** Do not obtain independently. Findings marked pending verification. | ROM-dependent execution, conversion, verification only. Static research unblocked. |
-| `GR-R0-006` | nativeshvc absent | **Accepted, standing.** Comparative subject, never a dependency. | Nothing in R1. Native API knowable from call sites. |
+| `GR-R0-006` | nativeshvc absent | **Accepted, standing.** Comparative subject, never a dependency. *(Amended by `OD-R0-03A` — nativeshvc is now available and registered at `NSHVC@9f26b1e`; the directive stands verbatim. See [registration](R0S-nativeshvc-registration.md). This R0 record is preserved as written.)* | Nothing in R1. Native API knowable from call sites. |
 | `GR-R0-007` | Licensing boundary | **Accepted as unresolved by design.** Conservative reuse default applies. | Not blocking. Constrains R3/R4 reuse decisions. |
 | `GR-R0-014` | Formatting remnants | **Closed** by OD-R0-01, commit `04d1f79`. | Nothing. |
 
@@ -916,6 +916,9 @@ its own source (`GR-R0-004`). Research accessibility is established.
    and any R2 conclusion resting on execution are blocked.
 2. **`GR-R0-006`** — nativeshvc absent. The native remaster cannot be built or
    run; its engine API is knowable only from call sites.
+   *(Amended by `OD-R0-03A`: nativeshvc is now available for research access only,
+   registered at `NSHVC@9f26b1e`. It still may not be built or run. Recorded here as
+   an annotation; the R0 text above is preserved unchanged.)*
 3. **`GR-R0-007`** — Licensing boundary unresolved at the legal level. The
    corpus's CC0 designation must not be read as covering reconstructed game
    code, and this project must not rely on that reading until the owner decides.

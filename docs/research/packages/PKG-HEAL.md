@@ -58,13 +58,9 @@ just the maximum, but the expression is not a 16-bit computation.
 
 ### The random extra — conditional consumption
 
-```c
-(void)divide(rd16(battle_work_first), divisor, carry);
-if (rd8(battle_division_rest) != 0) {
-    u8 extra = BattleRandomBetween(rd8(attack_number_1), 0).a;
-    ...
-}
-```
+The amount is divided, and **a random extra is drawn only when that division leaves a
+nonzero remainder**. The draw is taken from the battle stream over the range below the
+attacker's own figure. When the division is exact, no draw is made and no extra is added.
 
 **A draw occurs only when the division leaves a nonzero remainder.** When the division
 is exact, no draw is made and no extra is added.
@@ -77,12 +73,10 @@ current HP can consume different numbers of draws.
 
 ### The 999 cap
 
-```c
-if (rd8(struck_fighter) < 3) {
-    carry = rd16(battle_work_first) >= MOST_MEMBER_POINTS;   /* 999 */
-    if (carry) { wr16(battle_work_first, MOST_MEMBER_POINTS); }
-}
-```
+The cap is applied **only when the struck fighter's index is below 3** — that is, party
+members. The healed amount is compared against 999; if it meets or exceeds it, the amount
+is set to 999 and the comparison's result is retained as the carry, which is passed on to
+the display recorder so the display can show the heal was truncated.
 
 **Party members (indices 0–2) are capped at 999 healed points. Enemies are not.**
 The cap records whether it was exceeded in the carry, which is passed to

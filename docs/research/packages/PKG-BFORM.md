@@ -80,10 +80,8 @@ unresolved and is `REQ-BFORM-013`.
 
 `battle_arithmetic.c:71-76`:
 
-```c
-if (rd16(battle_factor_or_dividend) == 0) { return 0; }
-if (rd16(battle_factor_or_divisor) == 0) { return 0; }
-```
+Division tests **both** operands and returns zero if **either** is zero. The zero-divisor
+guard therefore also covers a zero dividend.
 
 A zero divisor yields quotient 0 and remainder 0 — **no trap, no error**. Classified
 `INCIDENTAL` as a mechanism but its *behaviour* is `ESSENTIAL`, because callers
@@ -124,12 +122,10 @@ upstream authors found and did not fix**, because it is in the original:
 
 The code confirms it (`attack_strength.c:322-333`):
 
-```c
-} else if (kind != 8) {
-    h = by_own_element(LO(y), kind);      // 0-7 handled above; 9,10,11+ land HERE
-} else if (kind == 9) {                    // unreachable
-} else if (kind == 10) {                   // unreachable
-```
+The dispatch chain tests kinds 0–7 first. Kind **8** is excluded from the fall-through, so
+it reaches no handler. Kinds **9** and **10** appear as further branches but are **placed
+after** the "any other kind" catch-all, which makes them **unreachable**. Kinds 11 and
+above fall into the catch-all.
 
 **Kinds 9 and 10 are dead code.** Any attack of kind 9 or 10 falls into the
 `kind != 8` branch and is computed by `by_own_element` with the kind number as an
@@ -231,19 +227,15 @@ The header's wording matches once read carefully: *"the two states that raise po
 
 **The two helpers differ in operation order, and that is the point.**
 
-```c
-static bool scale_damage(u16 times, u16 over, bool carry)          // EXACT
-{
-    carry = multiply(rd16(battle_product_or_quotient), times, carry);
-    return divide(rd16(battle_product_or_quotient), over, carry);
-}
+Two helpers scale the working product, differing **only** in operation order:
 
-static bool scale_damage_coarsely(u16 over, u16 times, bool carry)  // TRUNCATING
-{
-    carry = divide(rd16(battle_product_or_quotient), over, carry);
-    return multiply(rd16(battle_product_or_quotient), times, carry);
-}
-```
+| Helper | Order |
+|---|---|
+| `scale_damage` | multiply by the first argument, **then** divide by the second |
+| `scale_damage_coarsely` | divide by the **first** argument, **then** multiply by the second |
+
+**The parameter order is reversed between them**, and that reversal is the only difference.
+The coarse form truncates before scaling, so small values lose proportionally more.
 
 `scale_damage` multiplies first, so the dividend is larger and truncation is
 reduced — it is the **more accurate** helper despite the vaguer name. The "coarse"

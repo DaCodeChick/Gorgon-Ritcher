@@ -55,13 +55,16 @@ until every call it makes has been checked. This is the same class of error as t
 
 ### The save-slot pattern (kinds 1 and 5)
 
-```c
-carry = attack_power_times_strength(18, carry);
-wr16(battle_kept_number, rd16(battle_product_or_quotient));   /* save the product   */
-(void)divide(attacker_figure(fighter_strength), 3, carry);    /* bound -> product   */
-h = random_extra((u8)(rd8(battle_product_or_quotient) + 1), woken.y);
-wr16(battle_product_or_quotient, rd16(battle_kept_number));   /* restore the product */
-```
+The sequence is four steps:
+
+1. compute the damage product and **store it in `battle_kept_number`**;
+2. divide the attacker's strength by 3, leaving the quotient in the working product slot —
+   this is the **random bound**;
+3. draw the random extra bounded by that quotient plus 1;
+4. **restore the damage product** from `battle_kept_number`.
+
+The middle division is **not** discarded — it produces the bound, which the RNG draw then
+clobbers. `battle_kept_number` exists to hold the product across that clobber.
 
 The middle `divide` is **not** discarded — it computes the bound into
 `battle_product_or_quotient`, which the RNG draw then clobbers. `battle_kept_number`
@@ -72,10 +75,9 @@ semantic content**, not the divide.
 
 ### The bound-source pattern (kinds 2, 3, 4, 6)
 
-```c
-y = BattleFifthOf(attacker_figure(fighter_attack));            /* writes kept */
-return random_extra((u8)(rd8(battle_kept_number) + 2), y);     /* reads it    */
-```
+A fifth-of helper computes the scale from the enemy's attack figure and, as a side effect,
+**writes its discarded high portion into `battle_kept_number`**. The draw is then bounded
+by that stored value plus 2. **The bound and the scale come from the same computation.**
 
 The random bound and the scale `y` come from **the same computation**. The bound is the
 helper's discarded high portion; the scale is its low portion.
@@ -120,10 +122,8 @@ one draw per attack, no data-dependent skipping.
 `BattleWakeTarget(y, true)` is called by kinds **1, 2, 4, 5, 6, and 7**. It is **not**
 called by kind 3:
 
-```c
-/* Kind 3: magic, from level and magic power. It wakes nobody. */
-static struct handed_on by_magic(void)
-```
+Kind 3's own comment records the exception: *"Kind 3: magic, from level and magic power.
+**It wakes nobody.**"*
 
 **Magic does not wake the target.** And kind 7 calls it but **discards the carry** —
 `(void)BattleWakeTarget(y, true);` — then starts with `carry = false`, whereas kinds
@@ -136,16 +136,9 @@ implementation that standardises on one would be wrong for kinds 3 and 7.
 
 ## 6. `attack_power_times_strength` is the shared core
 
-```c
-static bool attack_power_times_strength(u16 divisor, bool carry)
-{
-    carry = multiply(rd8(attack_step + 9), 1, carry);
-    wr16(battle_factor_or_dividend, rd16(battle_product_or_quotient));
-    wr16(battle_factor_or_divisor, rd16(battle_kept_number));
-    carry = BattleMultiply(carry).c;
-    return divide(rd16(battle_product_or_quotient), divisor, carry);
-}
-```
+The helper multiplies the step's attack-power byte by the value stored in
+`battle_kept_number`, then divides by its single parameter. **The divisor is the only
+thing that varies between callers**, which is why the formula table in §3 is compact.
 
 `AP × kept / divisor`. **Kinds 1, 2, 5, and 7 route through it**; kinds 3, 4, and 6
 inline the same shape with different divisors (15, 18, 140). The divisor is the only

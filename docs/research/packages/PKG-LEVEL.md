@@ -54,14 +54,10 @@ Verified arithmetically:
 **The ceiling is exactly 9,999,999**, and the overflow handling is deliberate rather
 than a plain clamp:
 
-```c
-if (rd8(saved_experience_high + x) >= 0x98) {
-    wr8(saved_experience_high + x, 0x98);
-    if (rd16(saved_experience + x) >= 0x9680) {   /* note: 0x9680, not 0x967F */
-        wr16(saved_experience + x, 0x967F);
-    }
-}
-```
+When the high byte reaches `0x98` it is clamped to `0x98`, and the low word is clamped to
+`0x967F` **only if it is at or above `0x9680`**. The comparison bound and the assignment
+value **differ by one**, and that difference is what makes the ceiling inclusive: a value
+of exactly 9,999,999 is left alone, anything above it is pulled down.
 
 The comparison uses `0x9680` while the assignment uses `0x967F`. **The effect is that a
 value of exactly 9,999,999 is left alone, and anything above it is pulled down.** The
@@ -79,12 +75,8 @@ one-off is not a typo in effect — it is what makes the ceiling inclusive.
 what is left stays in hand for another call."* The multi-level behaviour comes from the
 caller, `member_gains`:
 
-```c
-do {
-    ...
-    BattleGainLevel();
-} while (rd16(spoils_experience) != 0);
-```
+The caller repeats the level-gain step **for as long as experience remains in hand**. So
+multi-level advancement is a property of the caller's loop, not of the step itself.
 
 **So battle members loop until experience is exhausted; reserve members do not** (§5).
 
@@ -124,13 +116,8 @@ change which paths are covered**.
 
 ### At level 99 experience is discarded
 
-```c
-if (rd8(battle_work_sixth + at) >= MOST_LEVEL) {
-    wr16(spoils_experience, 0);
-    wr8(spoils_to_tell, rd8(spoils_to_tell) | 0x80);
-    return;
-}
-```
+At the level cap the incoming experience is **zeroed**, a message flag bit is set, and
+the routine returns without granting anything.
 
 and at the end of the routine, `record_experience_wanted` is set to **0** at the cap.
 **Nothing more is wanted**, and the incoming experience is thrown away. This is the
@@ -197,11 +184,8 @@ hardware-dependent.
 
 `BattleShareRewards` (`level_gain.c:264-278`):
 
-```c
-member_gains(0, ...); wr16(spoils_experience, gained);
-member_gains(1, ...); wr16(spoils_experience, gained);
-member_gains(2, ...); wr16(spoils_experience, gained);
-```
+The same saved `gained` value is **restored before each of the three members**, so each
+receives the whole amount rather than a division of it.
 
 **The same `gained` value is restored before each member**, so each of the three standing
 members receives the **full** experience — *"Each of the three members who still stands
@@ -213,10 +197,8 @@ gets all of the experience, **not a share**."*
 
 `BattleShareWithReserve` (`level_gain.c:301-336`):
 
-```c
-c = multiply(gained, 15, c);
-(void)divide(rd16(battle_product_or_quotient), 20, c);   /* 15/20 = 3/4 */
-```
+The reserve member's share is the battle's experience **multiplied by 15 then divided by
+20** — three quarters.
 
 **`×15/20` is three quarters.** Then `BattleAddExperience` and a **single**
 `BattleGainLevel()` call — **not** the `do/while` loop battle members use.

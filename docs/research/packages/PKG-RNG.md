@@ -47,9 +47,7 @@ behavioural content.
 **S1** — `CT@6d93df1:src/ct/field/place_setup.c:325`, the last write in the
 field's reset sequence:
 
-```c
-wr8(field_random_index, rd8(play_time_frames));
-```
+The field stream's index is seeded from the low byte of the play-time frame counter.
 
 The index is seeded from the low byte of the **play-time frame counter** every
 time a place is entered. It is not seeded randomly and not seeded from a fixed
@@ -68,11 +66,8 @@ u8 arithmetic (it wraps naturally at 256). Two distinct advance patterns exist:
 **Pattern A — advance-then-read** (event command `$7F`), `S1`
 `CT@6d93df1:src/ct/field/event_variables.c:601-608`:
 
-```c
-u8 step = (u8)(rd8(field_random_index) + 1);
-wr8(field_random_index, step);
-wr8(field_scratch_word, rd8(random_numbers + step));
-```
+The index is **advanced first**, then the table entry at the new index is read. So the
+first draw uses index 1, not 0 — the seeding value is the index of the *previous* draw.
 
 The new index is written **before** the table read, and the read uses `step`, not
 the index. Since the table is 256 bytes and the index is u8, `random_numbers +
@@ -82,10 +77,8 @@ is consistent, not an overflow bug.
 **Pattern B — increment-in-place**, `S1` `field/party_pictures.c:355-356` and
 `field/object_heading.c:224-225`:
 
-```c
-inc8(field_random_index);
-if (rd8(random_numbers + rd8(field_random_index)) < 8) { ... }
-```
+The party-idle sampler advances the index, reads the entry, and acts **only when that
+entry is below 8** — a rate-limited sampler rather than a per-frame draw.
 
 Behaviourally identical to Pattern A; the difference is mechanical only.
 
@@ -211,20 +204,15 @@ original defect (see §5).
 
 **At battle entry** (`prepare_battle`, lines 128-155):
 
-```c
-v = rd8(draw_place_between_battles);
-wr8(draw_place, v);
-wr8(second_draw_place, v);        // both counters seeded from the same value
-...
-draw_order_of_fighters();         // consumes
-draw_order_of_enemies();          // consumes
-```
+A single value is read from the between-battles counter and stored into **both** battle
+draw counters, so they start equal. Both the fighter-order and enemy-order draws then
+consume from their own counter.
 
 **At battle end** (line 512):
 
-```c
-wr8(draw_place_between_battles, rd8(draw_place));   // ONLY draw_place is written back
-```
+At the end of the battle, **only the first counter** is written back to the persistent
+between-battles slot. The second is discarded, so the two streams diverge across battles
+even though they start together.
 
 **`second_draw_place` is never written back.** It is re-seeded from the carried
 value at every battle entry, so **the aside counter's consumption does not

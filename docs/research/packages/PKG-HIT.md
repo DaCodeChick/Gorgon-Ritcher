@@ -124,16 +124,11 @@ evasion branch B is exclusive, evasion branch C is cumulative. Recorded as obser
 
 `hit_chance.c:158-171`:
 
-```c
-if (level >= rd8(fighter_level + target)) {
-    level = (u8)(level - rd8(fighter_level + target));
-    (void)divide(W(high, level), 20, true);          // first /20
-    wr16(battle_factor_or_dividend, rd16(battle_product_or_quotient));
-    (void)BattleDivide(true);                         // second /20
-    extra = rd8(battle_product_or_quotient);
-    ...
-}
-```
+The block runs only when the attacker's level **meets or exceeds** the target's. The
+difference is formed, then divided by 20 **twice in succession** — the quotient of the
+first becoming the dividend of the second. **The extra is the low byte of the second
+quotient.** The upper word carried into the first division is the shared scratch value
+discussed in §8B.
 
 The routine's own header records it (`hit_chance.c:110-113`):
 
@@ -159,10 +154,8 @@ re-examined here. Registered as **VER-037**.
 
 ### The carry-only clamp
 
-```c
-add8(extra, rd8(attack_number_2), &carry);
-if (carry) { wr8(attack_number_2, 0xFF); }
-```
+The extra is added to the target's evasion, and **if the addition overflows 8 bits the
+evasion is forced to 255**. Otherwise it is left unchanged.
 
 The sum is used **only when it overflows 8 bits**; otherwise the computed sum is
 **thrown away** and the original evasion stands. The header: *"The sum with the
@@ -323,11 +316,10 @@ which treats the divisions as 16-bit. **They are not.**
 `BattleDivide` shifts `battle_product_high` as part of its dividend
 (`CT@6d93df1:src/ct/battle/battle_arithmetic.c:76-78`):
 
-```c
-word_up(battle_factor_or_dividend, &c);
-word_up(battle_product_high, &c);      // <-- the uncleared upper word, consumed
-word_up(battle_division_rest, &c);
-```
+The long-division loop shifts three values one bit at a time: the dividend, the
+**upper word**, and the remainder. The upper word is shifted in as part of the dividend
+even though **nothing cleared it beforehand** — that is the mechanism by which stale state
+enters the calculation.
 
 The dividend is **32-bit**. Dividing a small number does not zero the upper word —
 it **shifts** it. So `floor(floor(255/20)/20) = 0` answers a question the code does

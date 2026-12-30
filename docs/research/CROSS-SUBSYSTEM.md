@@ -46,10 +46,10 @@ Only one instance found, but it is load-bearing.
 
 `PKG-SPOILS` REQ-SPOILS-008 — `battle_spoils.c:99`:
 
-```c
-if ((rd8(loot_marks_or_member_checked + 3 + word) & 0x40)
-    && LO(BattleFarRandom(100, 0).a) < 90) {
-```
+The mark-bit test and the draw are joined by **short-circuit conjunction**: when the mark
+bit is clear the draw expression is **never evaluated**, so the RNG stream does not advance.
+The same expression with the draw hoisted into an intermediate variable would consume a
+draw unconditionally.
 
 When the mark bit is clear, **`BattleFarRandom` is never called**. The observable
 consequence is that the RNG stream does not advance.

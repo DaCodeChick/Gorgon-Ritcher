@@ -34,18 +34,13 @@ The first is **persistent** (in the saved-RAM region); the second is **work RAM*
 
 **On choosing a file** (`choose_file.c:91`):
 
-```c
-wr8(rounds_finished, rd8(saved_rounds));
-```
+The work-RAM copy is set from the persistent counter.
 
 **On completing a save** (`save_files.c:124-127`):
 
-```c
-rounds = rd8(saved_rounds);
-if (rounds == rd8(rounds_finished)) {
-    wr8(saved_rounds, (u8)(rounds + 1));
-}
-```
+The persistent counter is incremented **only if it still equals the work-RAM copy**. So
+the increment happens at most once per session: once it moves, the equality fails and
+further saves do not increment it.
 
 **`saved_rounds` increments only when it still equals the value copied at file-selection
 time.** So the increment happens at most once per session: if the player selects a file,
@@ -90,15 +85,8 @@ edge case rather than assumed benign.
 
 ### Story items are removed
 
-```c
-for (place = 0; place < BAG_END; place++) {          /* 0xF2 = 242 slots */
-    u8 item = rd8(bag_items + place);
-    if (item != 0 && (rd8(item_or_tech_flags + item) & OF_THE_STORY)) {   /* 0x10 */
-        wr8(bag_items + place, 0);
-        wr8(bag_counts + place, 0);
-    }
-}
-```
+Every one of the **242 bag slots** is examined. Where the slot holds an item whose flag
+byte has bit `0x10` (**of the story**) set, both the slot's item and its count are cleared.
 
 **Every item flagged `OF_THE_STORY` (bit 0x10) is stripped from the bag**, with both its
 count and its slot cleared. So New Game+ does **not** carry story items — they would

@@ -17,7 +17,11 @@ written.
 
 Method constraints, from the owner's R2 brief and prior dispositions:
 
-- **Static research only.** No execution (OD-R0-02), no nativeshvc (OD-R0-03).
+- **No ROM acquisition, and neither corpus may be built or run** (OD-R0-02, OD-R0-03).
+  Verification uses independently authored harnesses under `verification/`, bounded in
+  execution and validated against reference calculations. Per `OD-R0-03A` these can reach
+  **S4 for the primitives they exercise** — class E2 — but an S4 result does not propagate
+  beyond what was executed.
 - **Six evidence states** (OD-R1-07), applied per claim in
   [VERIFICATION-REGISTER.md](VERIFICATION-REGISTER.md). S2 is never reported as S4.
 - **No de-aliasing assumed** anywhere until usage is investigated (OD-R1-02).
@@ -234,9 +238,9 @@ tracked as **four independent states** and are never conflated.
 cartridge SRAM, but *which* eight is a list stored in the cartridge at
 `VER(0xFA7B, 0xF2AF)` (US/JP), read at runtime:
 
-```c
-copy(menu_work_block, AT(DATA_BANK, VER(0xFA7B, 0xF2AF)), LIST_BYTES - 1);
-```
+The list of saved ranges is itself copied from the cartridge into work RAM before use —
+the eight ranges are described by a table at `VER(0xFA7B, 0xF2AF)` in the USA bank
+(`VER(0xF2AF)` in Japan), not held as literals in the routine.
 
 That address is cartridge **data**, and `STANDARD.md` §7 forbids committing ROM
 data — so the list is not in the corpus and cannot be read. What *is* statically

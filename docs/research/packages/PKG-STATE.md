@@ -109,11 +109,9 @@ timers — see `PKG-BARRIER` REQ-BARRIER-008.
 most HP divided by 8 more than half his stamina. The next countdown is longer the more
 stamina he has."*
 
-```c
-wr8(state_countdowns + 11 + who, (u8)(v + rd8(fighter_stamina + record)));
-wr8(battle_factor_or_divisor, (u8)((rd8(fighter_stamina + record) >> 1) + 8));
-wr8(battle_factor_or_dividend, rd8(fighter_max_hp + record));
-```
+The routine sets the fighter's next countdown to a base value **plus their stamina**, so
+more stamina means a longer interval between ticks. It then forms a division whose divisor
+is **half the stamina plus 8**, and whose dividend is the fighter's **maximum hit points**.
 
 **Poison damage = `max_hp / (8 + stamina/2)`.** Higher stamina means less damage per
 tick. The countdown between ticks also grows with stamina.
@@ -131,9 +129,8 @@ on a high-HP character does not scale with their HP above 255.
 
 ### An aliasing artifact
 
-```c
-wr8(record_weapon, rd8(fighter_max_hp + 1 + record));
-```
+The **high byte of maximum hit points** is stored into a field whose name belongs to
+weapon data.
 
 The **high byte of maximum HP** is stashed into `record_weapon` — a field named for
 weapon data. This is the address-aliasing pattern `GR-R1-004` describes: a field is reused

@@ -52,11 +52,9 @@ It's to decompiled SNES games what Unity is to its games."*
 
 **Engine API version 6.41.4** — `NSHVC@9f26b1e:include/nshvc/nshvc.h:18-20`:
 
-```c
-#define NSHVC_VERSION_MAJOR 6
-#define NSHVC_VERSION_MINOR 41
-#define NSHVC_VERSION_PATCH 4
-```
+The public header defines three version macros — major, minor, and patch — at
+`include/nshvc/nshvc.h:18-20`, resolving to **6.41.4**. They are named for the engine and
+are the authoritative version source for the registered revision.
 
 Stated independently at `NSHVC@9f26b1e:docs/api.md:1135` — *"This version is
 6.41.4."*
@@ -93,9 +91,9 @@ Trigger native port."*
 
 `CT@6d93df1:native/ct/CMakeLists.txt:4`:
 
-```cmake
-set(NSHVC_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../nativeshvc CACHE PATH "the engine")
-```
+The file declares a cache variable naming the engine's root, defaulting to a path three
+directory levels up from `native/ct/` and into a sibling directory called `nativeshvc`
+(the build line is at `:4`; it is described rather than reproduced, per OD-R0-04).
 
 Relative to `native/ct/`, `../../../nativeshvc` resolves to a **sibling directory of
 the chronotrigger repository** — exactly where nativeshvc now is. The path contract

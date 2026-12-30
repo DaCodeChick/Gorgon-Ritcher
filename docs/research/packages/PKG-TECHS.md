@@ -26,13 +26,12 @@ the nominal fraction.** A cost of 3 becomes 2, not 1.
 
 `cost_of_part` (`tech_lists.c:10-20`):
 
-```c
-wr16(battle_factor_or_dividend, a);
-wr16(battle_factor_or_divisor, W(HI(a), TECH_RECORD));
-r = BattleMultiply(c);
-at = W(HI(r.a), rd8(part + rd16(battle_product_or_quotient)) & 0x7F);
-return W(HI(r.a), rd8(tech_costs + at));
-```
+The helper multiplies the tech number by the size of a tech record to locate that record,
+reads the relevant cost-index byte from it, **masks off bit 7**, and uses the result as an
+index into the separate cost table. The byte at that index is the cost.
+
+The high byte of the caller's input is carried through into the returned value's high byte,
+so the function returns a packed pair rather than a bare cost.
 
 The tech's 11-byte record holds a **cost-table index** at bytes 5, 6, and 7 for the first,
 second, and third participant (`BattleTechCostFirst/Second/Third`,
@@ -48,18 +47,16 @@ tech record → index → cost.
 
 `BattleSaveMp` (`tech_lists.c:320-337`):
 
-```c
-enum { HALF_MP = 0xA2, QUARTER_MP = 0xA3 };
+Two accessory identities are recognised — `0xA2` and `0xA3`:
 
-if (LO(a) == HALF_MP) {
-    cost = (u8)((cost >> 1) + (cost & 1));              /* ceil(cost / 2) */
-} else if (LO(a) == QUARTER_MP) {
-    cost = (u8)((cost >> 1) + (cost & 1));
-    cost = (u8)((cost >> 1) + (cost & 1));              /* applied twice  */
-} else {
-    r.c = LO(a) > QUARTER_MP;
-}
-```
+| Accessory | Operation |
+|---|---|
+| `0xA2` | cost is **halved, rounding up** — `(cost div 2) + (cost mod 2)` |
+| `0xA3` | the same halving **applied twice** |
+| any other | cost unchanged, and the carry is set **only if** the accessory identity is **above `0xA3`** |
+
+`(cost div 2) + (cost mod 2)` is **ceiling division by 2**. So the halving rounds in the
+player's disfavour: an odd cost loses part of its saving.
 
 `(cost >> 1) + (cost & 1)` is **ceiling division by 2**. So:
 
@@ -98,12 +95,11 @@ reading the carry without checking which branch ran would misread it.
 
 `BattlePayMp` (`tech_lists.c:371-391`):
 
-```c
-y = LO(BattleSaveMp(W(HI(a), rd8(saver)), y).y);   /* gear reduction applied here */
-left = rd16(mp);
-left = sub16(left, rd16(battle_work_table), &r.c);
-wr16(mp, left);
-```
+Payment reads the character's current MP, applies the **gear reduction at this point**
+(not when the cost is displayed or the tech is chosen), and subtracts. The subtraction's
+borrow is returned as the carry, and the header states the carry is **false when more was
+taken than there was** — so underflow is signalled rather than trapped, and the
+subtraction wraps on borrow.
 
 Two findings:
 

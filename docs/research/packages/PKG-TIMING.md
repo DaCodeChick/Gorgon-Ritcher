@@ -123,19 +123,12 @@ at its own site:
 **The per-turn command bound is explicit in code** (S1)
 `CT@6d93df1:src/ct/field/event_run.c:189-201`:
 
-```c
-void EventRunObject(u8 x)
-{
-    wr8(script_commands_left, rd8(script_commands_a_turn));   // budget renewed
-    at = rd16(object_script_position + x);
-    wr8(current_object, x);
-    do {
-        next = run_command(rd8(script_data + at), at);
-        at = next.x;
-    } while (next.c && dec8(script_commands_left) != 0);       // bounded loop
-    wr16(object_script_position + rd16(current_object), at);
-}
-```
+The routine **renews the command budget from the per-turn allowance**, reads the object's
+saved position, then executes commands in a loop. The loop continues **while the command
+reports continuation and the decremented budget is nonzero**. The object's position is
+written back afterwards.
+
+Two bounds are visible: the budget renews each turn, and the loop cannot exceed it.
 
 The budget is **renewed at every turn**, so it is a per-turn cap and not a lifetime
  allowance. Its default is **5** (`place_setup.c:294`, `wr8(script_commands_a_turn,
@@ -156,10 +149,12 @@ two.**
 A wait command returns one of two results, and the distinction is the whole
 mechanism:
 
-```c
-go_on(at)   -> { position, true  }   // "The script goes on there at once."
-stop_at(at) -> { position, false }   // "The object is done for this frame, and goes on there."
-```
+A command handler reports continuation through a flag alongside the next position:
+
+- **continue** — *"the script goes on there at once"*;
+- **stop** — *"the object is done for this frame, and goes on there."*
+
+The same position is returned either way; **only the flag differs**.
 
 The carry bit carries this. **A wait does not spin — it ends the object's turn and
 yields the frame.** No CPU time is consumed while waiting.
@@ -168,12 +163,9 @@ yields the frame.** No CPU time is consumed while waiting.
 
 `wait_turns` has a third branch that is easy to miss and matters:
 
-```c
-if (turns < count) {
-    wr8(object_wait_turns + object, 0);
-    return go_on(command);      // re-reads the SAME command at once
-}
-```
+While the wait counter has not reached its target, the counter is cleared and the command
+is reported as **continuing at its own position** — so the **same command is re-read at
+once**, and the wait **does not consume a turn**.
 
 The header explains it: *"If the count is past the length already, which happens
 when another wait was cut off, it starts again at 0 and the same command is read
@@ -201,13 +193,9 @@ wrappers — mechanical, `HW-MECH`.
 
 `CT@6d93df1:src/ct/scene/scene_main.c:192-198`:
 
-```c
-void SceneWaitForBlank(void)
-{
-    while (rd8(HVBJOY) & IN_VBLANK) { }
-    while ((rd8(HVBJOY) & IN_VBLANK) == 0) { }
-}
-```
+Two empty loops: the first spins **while** the vertical-blank flag is set, the second spins
+**until** it clears. Neither does any work between tests. This is a hardware spin-wait —
+there is no semantic content in the waiting itself, only in its completion.
 
 **A spin-wait on the display's vertical-blank flag**, waiting for blank to end then
 for it to begin. `HW-MECH`, unambiguously. It has no behavioural content: it exists

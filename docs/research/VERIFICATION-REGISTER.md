@@ -20,7 +20,7 @@ Per OD-R1-07. Each research claim in R2 and later carries exactly one.
 | **S1** | Statically established implementation fact | Read directly from inspected source; the code says what it does. | Yes — as fact about the reconstruction |
 | **S2** | Statically derived behavioural semantics | Inferred from source what the program *does* observably; not executed. | Yes — as the working specification, labelled derived |
 | **S3** | Upstream-reported verification | Upstream's own equivalence/build/check results, as reported in the corpus. | Reference only. Not independent. |
-| **S4** | Independently executed verification | Verified by execution in this project. | Authoritative. **Currently unreachable** — no ROMs (OD-R0-02), no nativeshvc (OD-R0-03). |
+| **S4** | Independently executed verification | Verified by execution in this project. | Authoritative **within the scope actually executed**. Reachable for **class E2** activities only; see §Evidence classes below. |
 | **S5** | Inference requiring runtime confirmation | A specific claim that static reading cannot settle. | Not without confirmation. Each gets a required-activity entry. |
 | **S6** | Unresolved behavioural question | Insufficient evidence even to state a testable claim. | No. Registered as an open question. |
 
@@ -34,10 +34,24 @@ Per OD-R1-07. Each research claim in R2 and later carries exactly one.
   the *reconstruction's* fidelity, produced by upstream's own tooling on hardware
   this project cannot run. It is reported, never adopted. `GR-R1-017` records
   upstream's ten self-declared limits; those limits apply to every S3 claim.
-- **S4 is currently empty by circumstance, not by oversight.** OD-R0-02 forbids
-  obtaining ROMs independently; OD-R0-03 excludes nativeshvc. No S4 claim exists
-  and none can until the owner changes that. Any future claim promoted to S4 must
-  record how it was executed.
+- **S4 is per-activity, not globally empty or globally blocked.** An earlier revision of
+  this bullet stated that no S4 claim could exist until the owner changed OD-R0-02 or
+  OD-R0-03. **That over-stated the restriction and is superseded.** `OD-R0-03A` replaced
+  the blanket rule with four classes (E1–E4); **class E2 needs neither the ROM nor the
+  port** and is therefore executable. It has been used: the `verification/hit_chance/`
+  harnesses yield S4 **for the modelled primitives they exercised**.
+
+  Three constraints on any S4 claim:
+
+  1. **Scope.** An S4 result covers the primitives executed. It does **not** propagate to
+     claims built on them — `PKG-HIT`'s percentages describe an enumerated input space,
+     not gameplay frequency.
+  2. **Eligibility is not verification.** Registering nativeshvc reclassified nothing.
+     Reclassification requires performing the verification.
+  3. **Neither corpus may be built or run.** E2 verification uses independently authored
+     harnesses. ROM-dependent classes (E3, E4) remain blocked by `GR-R0-005`.
+
+  Any claim promoted to S4 must record how it was executed and what it does **not** cover.
 - **S5 and S6 differ by testability.** S5 has a specified experiment; S6 does not
   yet. An S6 that later gains a specified test becomes S5.
 
@@ -174,3 +188,58 @@ reported as such rather than estimated around.
 
 A single claim may appear in several registers; the evidence state here governs
 how it may be described elsewhere.
+---
+
+## Provenance remediation record
+
+Recorded so the correction history stays visible rather than being silently repaired.
+
+### Reproduced source text removed from R2 packages
+
+An independent review found that R2 research packages quoted **verbatim reconstructed
+upstream C**. Measurement across `docs/research/`:
+
+| Measure | Before | After |
+|---|---:|---:|
+| Fenced `c` blocks in R2 packages | 45 | **0** |
+| Substantive quoted lines found byte-identical in `src/ct/` | 95 of 168 (56.5%) | **0** |
+
+**Twelve packages were affected**, not one: PKG-ASTR, PKG-BFORM, PKG-BARRIER, PKG-HEAL,
+PKG-HIT, PKG-LEVEL, PKG-PROG, PKG-RNG, PKG-SPOILS, PKG-STATE, PKG-TECHS, PKG-TIMING, plus
+`CROSS-SUBSYSTEM.md` and `R2-semantic-recovery.md`. `R0S-nativeshvc-registration.md` also
+carried three lines from nativeshvc and one build line from the corpus; those are
+restated as description.
+
+Every quotation was replaced by an **independently authored** semantic description,
+mathematical expression, or precise citation. **No behavioural claim was withdrawn** —
+each was restated, and the citations remain so a reader can check it against the corpus.
+
+The removal follows **OD-R0-04**: reconstructed game code is studied, never copied. The
+policy was not new; its application to *research prose* had not been enforced. That gap is
+the actual defect, and it is wider than the one file the review named.
+
+### Owner disposition requested — previously published revisions
+
+**This is reported, not corrected by me.** The affected text was committed and, per the
+unexplained remote synchronisation recorded in `README.md`, may already be published.
+Remediating published history would require a rewrite or force-push, both of which are
+outside authorization.
+
+**Action requested:** decide whether already-published revisions need separate handling,
+or whether the corrected commits are sufficient going forward.
+
+### Documents deliberately NOT rewritten
+
+| Document | Why |
+|---|---|
+| `R1-reference-architecture-audit.md` | **Closed and accepted.** Carries 16 corpus-verbatim lines. Reported here rather than edited, because altering an accepted deliverable is an owner decision. |
+| `R0-corpus-inventory.md` | Closed. Its `GR-R0-006` text is **annotated** with the `OD-R0-03A` amendment rather than replaced, preserving the record as written. |
+
+### What was reconciled
+
+| Item | Was | Now |
+|---|---|---|
+| S4 reachability | "currently unreachable", stated globally | **Per-activity.** Class E2 is executable; scope and eligibility limits recorded |
+| nativeshvc | "absent" | **Available, registered `NSHVC@9f26b1e`, research access only**; `OD-R0-03` stands verbatim |
+| Corpus pin | `6d93df1` presented as the pin, working tree as ahead | **Two load-bearing revisions**: `6d93df1` historical, `f7e8a6a` active baseline |
+| Native-port drift | "Native-port code (`native/ct/**`) is also unchanged" | **Wrong.** 21 files changed there, 18 under `native/ct/src/`. The delta audit was right; the README was not. |

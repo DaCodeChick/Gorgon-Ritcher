@@ -21,26 +21,46 @@ CT@6d93df1:src/ct/field/battle_handover.c:31-46
 ```
 
 `CT` denotes the local read-only checkout described in
-[R0 corpus inventory](R0-corpus-inventory.md), pinned at commit `6d93df1`
-(tag `v1.3`). All repository-relative paths in this directory resolve against
-that commit unless another commit is stated.
+[R0 corpus inventory](R0-corpus-inventory.md). **Two revisions are load-bearing:**
 
-**The working checkout has moved ahead of the pin.** An external `git pull --ff`
-advanced it to `f7e8a6a` (tag `v1.4`) during R2; the reflog records
-`pull --ff --recurse-submodules --progress -- origin: Fast-forward`. **This was not
-performed by the research.** Every finding in this directory cites `6d93df1` and
-resolves against that commit; readers must not assume the working tree matches.
+| Revision | Tag | Role |
+|---|---|---|
+| `6d93df1` | `v1.3` | the **historical citation pin**. Every finding recorded before the R2 baseline move cites it. |
+| `f7e8a6a` | `v1.4` | the **authorized active research baseline**, adopted after a bounded delta audit. |
 
-Verified at the time of writing: **every source file cited in R2 is byte-identical
-between `6d93df1` and `f7e8a6a`.** The only changed file among those cited is
-`docs/ct/native/ORIGINAL_BUGS.md` (1 line), and the specific line cited
-(`:117`) is identical at both commits. **No R2 citation is invalidated by the
-drift.** Native-port code (`native/ct/**`) is also unchanged.
+All repository-relative paths resolve against the commit **stated in the citation**.
+A `6d93df1` citation must be resolved against that commit, **not** the working tree.
+
+**The move was made externally, not by the research.** An `git pull --ff` advanced the
+working checkout during R2; the reflog records
+`pull --ff --recurse-submodules --progress -- origin: Fast-forward`. Owner acceptance
+followed.
+
+Verified at the time of the move: **every source file cited in R2 is byte-identical
+between the two revisions.** The only changed file among those cited is
+`docs/ct/native/ORIGINAL_BUGS.md` (1 line), and the specific line cited (`:117`) is
+identical at both. **No R2 citation is invalidated by the drift.**
 
 **The delta was audited and the new revision adopted.** See
-[corpus delta audit](CORPUS-DELTA-6d93df1-f7e8a6a.md). 29 files changed, all in the
-native port, cinematics, touch input and documentation. **`src/ct/`, `asm/ct/`,
-`config/` and `tools/` are byte-identical**, so no existing finding is affected.
+[corpus delta audit](CORPUS-DELTA-6d93df1-f7e8a6a.md). 29 files changed:
+
+| Area | Files |
+|---|---:|
+| `native/ct/**` — the upstream native port | 21 |
+| `docs/ct/**` — documentation | 6 |
+| `release/**` | 2 |
+
+**Unchanged:** `src/ct/**` (the certified C reconstruction), `asm/ct/**` (verified
+assembly), `config/ct/**` (ROM/RAM/dispatch definitions), and `tools/ct/**`,
+`tools/common/**` (conversion tooling). **Every existing finding cites one of the
+unchanged areas, so none is affected.**
+
+**Correction.** An earlier revision of this README stated that native-port code
+(`native/ct/**`) was unchanged. **That was wrong** and contradicted the delta audit,
+which records 21 changed files there — 18 of them under `native/ct/src/`, including the
+new cinematics path (`movie_neural.h/.m`) and touch-input work. The audit was right; the
+README was not. Corrected here. **`native/ct/**` remains comparative evidence only**
+(evidence class 4) and has no bearing on original game behaviour.
 
 **Citation policy:** new findings cite `CT@f7e8a6a`; existing findings **keep**
 `CT@6d93df1` and remain accurate. Commit identifiers were not mechanically replaced.
@@ -146,11 +166,39 @@ Every research claim carries one of six evidence states, tracked in the
 | **S1** | Statically established implementation fact |
 | **S2** | Statically derived behavioural semantics |
 | **S3** | Upstream-reported verification |
-| **S4** | Independently executed verification — **currently unreachable** |
+| **S4** | Independently executed verification — **reachable for some activities**, see below |
 | **S5** | Inference requiring runtime confirmation |
 | **S6** | Unresolved behavioural question |
 
 S2 must never be reported as S4. Upstream-reported results are always S3.
+
+### S4 reachability is per-activity, not global
+
+An earlier revision of this table described S4 as **currently unreachable**, full stop.
+That over-stated the restriction. `OD-R0-03A` replaced the blanket prohibition with four
+per-activity classes, so reachability depends on **what** is being verified:
+
+| Class | What it needs | S4 possible? |
+|---|---|---|
+| **E1** | Statically resolvable | No — S4 is not the right state; S1/S2 apply |
+| **E2** | Executable **without** the ROM or the port | **Yes** |
+| **E3** | Requires execution against the ROM | No — blocked by `GR-R0-005` |
+| **E4** | Requires ROM-resident data | No — blocked by `GR-R0-005` |
+
+**Class E2 is where executed verification is available.** It has been used: the
+`verification/hit_chance/` harnesses produce S4 for the **modelled primitives only**.
+
+**Two limits on any S4 result, both load-bearing:**
+
+1. **Scope.** An S4 result covers the primitives it exercised. It **does not propagate**
+   to claims built on them. `PKG-HIT`'s percentages describe an enumerated input space,
+   not gameplay.
+2. **Eligibility is not verification.** Registering nativeshvc under `OD-R0-03A` did not
+   reclassify a single activity. Reclassification requires actually performing the
+   verification.
+
+Neither reference corpus may be **built or run** to produce S4. Executing them is not
+authorized; E2 verification uses independently authored harnesses instead.
 
 ## Standing conditions
 
@@ -161,8 +209,14 @@ characteristics of the research environment, not defects:
    and verification cannot be performed. ROM images must not be obtained
    independently. Findings needing ROM-backed confirmation are marked
    `PENDING VERIFICATION` and carried forward.
-2. **nativeshvc absent** (`GR-R0-006`). It is a comparative research subject,
-   never a Gorgon Ritcher build or runtime dependency.
+2. **nativeshvc: research access only** (`GR-R0-006`, amended by `OD-R0-03A`). The
+   original condition recorded it as *absent*. **That is superseded**: nativeshvc has
+   since been made available and is registered at `NSHVC@9f26b1e` — see
+   [nativeshvc registration](R0S-nativeshvc-registration.md). **`OD-R0-03`'s directive
+   stands verbatim**: it is comparative material only, never a Gorgon Ritcher build or
+   runtime dependency, and no code is copied from it (`OD-R0-04` applies more firmly
+   under its AGPL-3.0 licence). It has **no authority on original game behaviour**.
+   The condition's *substance* is unchanged; only the word "absent" is out of date.
 3. **Licensing boundary unresolved by design** (`GR-R0-007`). Reconstructed game
    code is studied, never copied; every reuse decision must classify its source.
 

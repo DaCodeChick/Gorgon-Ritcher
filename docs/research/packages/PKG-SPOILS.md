@@ -46,11 +46,9 @@ This matches the header: *"His record of 7 bytes has them."*
 
 ## 2. Two guards
 
-```c
-if (rd8(fighter_place_flags + who) & 0x40) return;   /* already collected */
-kind = rd8(who_takes_part + who);
-if (kind == NOTHING) return;                          /* leaves nothing */
-```
+Collection returns early in two cases: the enemy's place-flag byte has bit `0x40` set
+(**already harvested**), or the enemy's participation byte names no loot record at all
+(**leaves nothing**).
 
 An enemy already harvested leaves nothing, and an enemy with no loot record leaves
 nothing.
@@ -61,11 +59,12 @@ nothing.
 
 Experience and money are **added** to running totals, not assigned:
 
-```c
-spoils_experience    += enemy_loot_records[record + 0..1];
-spoils_money         += enemy_loot_records[record + 2..3];
-spoils_technique_points += enemy_loot_records[record + 6];   /* 3-byte, carry into +2 */
-```
+Each pool is **added to**, not assigned:
+
+- experience — the record's 16-bit field at offset 0, added to the running experience total;
+- money — the record's 16-bit field at offset 2, added to the running money total;
+- technique points — the record's single byte at offset 6, added to a **three-byte**
+  running total, with any carry incrementing that total's third byte.
 
 **Technique points are a three-byte value** — the carry increments `spoils_technique_points + 2`.
 Experience and money are two bytes. **The three pools have different widths**, which is
@@ -79,21 +78,20 @@ Multiple enemies are collected in sequence, so the totals accumulate across the 
 
 This is the part with real structure:
 
-```c
-item = rd8(enemy_loot_records + 4 + record);
-if (item == 0) return;                                    /* nothing to drop */
+The dropped-item field is read first; if it is zero there is nothing to drop and
+collection ends.
 
-if (item == rd8(enemy_loot_records + 5 + record)) {
-    keep_item(spoils_items + 3);                           /* ALWAYS drops */
-    return;
-}
+Otherwise the record's **dropped item** (offset 4) is compared against its **robbable
+item** (offset 5):
 
-word = rd16(battle_work_record);
-if ((rd8(loot_marks_or_member_checked + 3 + word) & 0x40)
-    && LO(BattleFarRandom(100, 0).a) < 90) {
-    keep_item(spoils_items);
-}
-```
+- **If the two are equal**, the item is placed into the **second** of the two keep-lists
+  (`spoils_items + 3`) and collection returns. **No draw occurs.**
+- **If they differ**, the enemy's loot-mark byte is tested for bit `0x40`. Only when that
+  bit is set is a draw made from the battle stream over the range 0–99, and the item is
+  placed into the **first** keep-list only if the draw is **below 90**.
+
+The two tests are joined by short-circuit conjunction, so **a clear mark bit prevents the
+draw from happening at all** (§4).
 
 Three cases:
 
@@ -132,13 +130,11 @@ a range above 255 would silently wrap.
 
 `keep_item` (`battle_spoils.c:~130`) scans three slots:
 
-```c
-for (i = 0; i < 3; i++) {
-    u8 item = rd8(places + i);
-    if (item == 0) { wr8(places + i, ...); set TELL_ITEMS; return; }
-    if (item == rd8(battle_work_fifth)) return;    /* already present */
-}
-```
+The helper walks **three slots** in order. The first **empty** slot receives the item and
+sets the "items won" message flag. If a slot already holds **the same item**, the helper
+returns having done nothing — the duplicate is discarded. If **no slot is empty and no
+slot matches**, the walk ends without action and **the item is lost without a trace**;
+there is no fourth case and no error path.
 
 - First empty slot takes the item.
 - **A duplicate is silently discarded** — *"no item twice"*.
@@ -154,14 +150,11 @@ So a battle that would drop four distinct items yields three, silently. This is
 
 `BattleExperienceToMoney` (`battle_spoils.c:104-…`, `FD:B201`):
 
-```c
-if (rd8(money_for_experience) != 0) {
-    spoils_money += spoils_experience;
-    spoils_experience = 0;
-    tell = spoils_to_tell & 0x7F;
-    spoils_to_tell = tell | TELL_MONEY;
-}
-```
+When the count of experience-for-money accessories is nonzero, the **whole** experience
+reward is added to the money reward, experience is zeroed, and the message-flag byte is
+rewritten: its low seven bits are cleared and the "money won" flag set. The flag rewrite
+matters because the display routine keys off that byte — **the conversion changes what the
+player is told, not just the numbers.**
 
 **An accessory converts the entire experience reward into money**, zeroing experience and
 rewriting the message flags: bit 0x7F is cleared and `TELL_MONEY` set. The flag rewrite
