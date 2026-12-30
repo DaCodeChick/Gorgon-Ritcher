@@ -68,3 +68,7 @@ Testing/
 .cache/
 
 .DS_Store
+
+# Python bytecode from research-support tooling
+__pycache__/
+*.pyc
