@@ -154,8 +154,41 @@ Recorded so that scope can be set against evidence rather than impression.
 2. **PKG-AUDIO is 87% SPC700 driver**, which §3.1 places outside the engine. Its S-CPU side
    (row 12, the command set) is roughly 23 routines and is unambiguously in scope.
 
-**Neither is resolved here.** Both are raised for owner decision before work begins, because
-guessing wrong would waste the largest remaining effort in R2.
+**Both are now resolved by owner decision.**
+
+### OD-R2-06 — PKG-RENDER: split by kind, not by layer
+
+The presentation cluster is divided by **whether the code is content-driven or machine-driven**,
+not by which screen it belongs to.
+
+| In scope — recovered at formula depth | Out of scope — recorded as `HW-MECH` |
+|---|---|
+| `btlgfx` **screen scripts** (the scripted presentation layer) | PPU register behaviour |
+| **Palette animation** and colour-effect scripting | VRAM / CGRAM layout and addressing |
+| **Scroll scripting** | OAM composition, DMA/HDMA |
+| Timing and sequencing those produce | Sprite/tile composition mechanics |
+
+**Rationale.** The scripted layer is *content* — it decides **what happens and when**. The
+composition layer is *machine* — it decides how the console draws it. The guiding principle
+("preserve the game, not the machine") and §3.1 both point the same way, and the kind of code,
+not the layer it renders, is what separates them.
+
+**Consequence:** PKG-CINEMA, PKG-PALETTE and PKG-SCROLL inherit this split. Each recovers its
+scripted semantics; none recovers hardware composition.
+
+### OD-R2-07 — PKG-AUDIO: S-CPU side recovered, driver as documentation only
+
+| In scope | Treatment |
+|---|---|
+| **S-CPU side** (R1 row 12) — the door and command set, ~23 routines | **Recovered properly** |
+| **SPC700 driver** (R1 row 13) — 152 routines | **`HW-MECH` background only** |
+
+The driver may be documented — memory map, observable quirks — to the extent that it **explains
+what a command produces**, but its emulation semantics are **not recovered**.
+
+**Evidence caution.** Upstream has documented the driver's memory map and some oddities. Under
+OD-R0-03A that is **evidence tier 5** and carries **no authority on original behaviour**. Any
+driver detail used must be attributed as upstream-reported, not project-verified.
 | **PKG-STATE** | Address-scoped state analysis | 1–3, all | A→semantic | OD-R1-02 mandate (9 dimensions) | Cross-cutting; runs alongside |
 | **PKG-PROG** | Party, progression, stats, campaign | 24, **31** | **C** | R2-REC-3, R2-REC-5 | PKG-ITEMS, PKG-TECHS |
 | **PKG-AUDIO** | Audio sequencing and playback | 12, 13 | A/B→semantic | Q13 | PKG-TIMING |
