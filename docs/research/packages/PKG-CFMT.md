@@ -70,11 +70,11 @@ two modes.
 **A documentation/code discrepancy, recorded rather than reconciled.** The implementation's own
 description says the boundary byte "says how that word is split", which reads as per-part
 selection. The code assigns the split once, before the loop, and never revisits it. **The code
-governs.** Two readings are available and the evidence does not separate them: either the encoder
-always uses a single mode per block, making per-part selection unnecessary; or the description
-describes an encoding the decoder does not actually exercise. Either way, **a decoder that honoured
-per-part selection would still decode every block this encoder produces**, which is why the
-discrepancy has not surfaced as a defect.
+governs.** **A claim withdrawn.** An earlier draft asserted that *a decoder honouring per-part selection would
+still decode every block this encoder produces.* That is a statement about the **encoder**, and no
+encoder analysis was performed — the evidence gathered is decoder-side only. **The claim is
+withdrawn as unsupported**, not merely unverified. Whether the encoder ever emits per-part selection
+is R3-Q11 and requires shipped data.
 
 *An earlier draft of this requirement stated that a block may mix both widths. That was wrong, and
 the correction came from checking the assignment sites rather than from re-reading the description.*
@@ -146,17 +146,27 @@ Decompressing at conversion time and re-encoding in a chosen form is therefore t
 and doing so removes the codec from the runtime entirely. Whether the *replacement* form should be a
 portable schema or something self-describing is **R3-Q3**.
 
-## 4. Open questions
+## 4. Open questions — and which kind each one is
 
-| ID | Question |
-|---|---|
-| **R3-Q8** | Is the boundary-byte encoding fully determined, or does the "how many items that part's last group had" field admit unused values? |
-| **R3-Q11** | Does any shipped block exercise more than one width mode across its parts — which would mean the decoder's once-only selection is a reconstruction simplification rather than a property of the data? |
-| **R3-Q9** | Can a block end exactly at a part boundary, or must it always carry a terminating zero-item group? |
-| **R3-Q10** | Is there any block in the original that exercises the 12-bit distance mode, or is the wide mode never used in shipped data? |
+**Four questions, and they are not all the same kind.** Two ask about the codec's logic, which static
+reading can settle. Two ask about **shipped data**, which no amount of source reading can answer.
 
-**All three are answerable statically from the codec's own logic, and none is answered yet.** They
-are bounded rather than dropped.
+| ID | Question | Kind | Resolvable without ROM? |
+|---|---|---|---|
+| **R3-Q8** | Is the boundary-byte encoding fully determined, or does the item-count field admit unused values? | **codec logic** | **yes** |
+| **R3-Q9** | Can a block end exactly at a part boundary, or must it always carry a terminating zero-item group? | **codec logic** | **yes** |
+| **R3-Q10** | Does any shipped block exercise the 12-bit distance mode? | **shipped data** | **no** |
+| **R3-Q11** | Does any shipped block use more than one width mode across its parts? | **shipped data** | **no** |
+
+**The distinction is load-bearing.** R3-Q10 and R3-Q11 ask whether the original's *content* makes use
+of capacity the codec *permits*. A decoder that fixes the width once may faithfully reflect the data,
+or be a simplification the data never exercises — and no static reading separates those.
+
+**An earlier version said "all three are answerable statically from the codec's own logic."** Wrong
+twice over: there are four questions, not three, and the two shipped-data questions are not
+statically answerable at all.
+
+**All four remain open. None is dropped.**
 
 ## 5. What would falsify this package
 

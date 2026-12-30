@@ -363,6 +363,10 @@ how Gorgon Ritcher could declare content provenance without coupling the engine 
 
 ## 10. Dimensions recovered versus still open
 
+**Twelve dimensions**, matching the owner's list. An earlier draft carried a thirteenth row —
+"dependencies between categories" stated twice, once as recovered and once as partial, with
+contradictory verdicts. The accurate one is retained.
+
 | §5 dimension | State |
 |---|---|
 | Input assumptions, ROM revisions | **recovered** — two pinned hashes |
@@ -373,8 +377,7 @@ how Gorgon Ritcher could declare content provenance without coupling the engine 
 | Regional differences | **recovered** — `ver()`, language classes |
 | Generated content organization | **recovered** — 394 sections, see inventory |
 | Validation and error handling | **recovered** — strict, no fallbacks |
-| Dependencies between categories | **recovered** — largely independent |
 | Relocation and transformation | **partial** — memory normalisation seen; full transform not traced |
 | Information retained or discarded | **open** — needs ROM supply to bound |
 | Runtime dependencies introduced | **partially inferred** — `data.c` consumer identified; not traced |
-| Dependencies between content categories | **partial** — import structure recovered; **content-level references not traced** |
+| Dependencies between content categories | **partial** — import structure recovered; **content-level references not traced**. This row appears once; an earlier draft carried it twice under two different verdicts. |

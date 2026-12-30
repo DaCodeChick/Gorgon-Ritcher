@@ -1,0 +1,3746 @@
+{
+  "_generated_by": "inventory_rebuild.py",
+  "_source": {
+    "corpus": "chronotrigger",
+    "revision": "f7e8a6a",
+    "path": "native/ct/tools/convert",
+    "revision_observed": "f7e8a6a"
+  },
+  "counts": {
+    "call_sites": 394,
+    "distinct_literal_names": 392,
+    "dynamic_name_expressions": [
+      "menu_"
+    ],
+    "names_emitted_more_than_once": [
+      "menu_",
+      "title_tiles"
+    ],
+    "emitted_sections_lower_bound": 392
+  },
+  "primitives": {
+    "records": 92,
+    "numbers": 98,
+    "raw": 161,
+    "blocks": 43
+  },
+  "categories": {
+    "Visual art": {
+      "memberships": 151,
+      "primitives": {
+        "records": 19,
+        "raw": 88,
+        "numbers": 35,
+        "blocks": 9
+      }
+    },
+    "Field & world": {
+      "memberships": 83,
+      "primitives": {
+        "blocks": 15,
+        "raw": 35,
+        "records": 19,
+        "numbers": 14
+      }
+    },
+    "Battle": {
+      "memberships": 54,
+      "primitives": {
+        "records": 26,
+        "numbers": 5,
+        "raw": 17,
+        "blocks": 6
+      }
+    },
+    "Menu & UI": {
+      "memberships": 73,
+      "primitives": {
+        "records": 19,
+        "raw": 25,
+        "blocks": 10,
+        "numbers": 19
+      }
+    },
+    "Text & dialogue": {
+      "memberships": 54,
+      "primitives": {
+        "numbers": 15,
+        "raw": 27,
+        "blocks": 11,
+        "records": 1
+      }
+    },
+    "Scene & cinematic": {
+      "memberships": 36,
+      "primitives": {
+        "raw": 19,
+        "blocks": 1,
+        "records": 7,
+        "numbers": 9
+      }
+    },
+    "Characters & progression": {
+      "memberships": 12,
+      "primitives": {
+        "records": 4,
+        "numbers": 5,
+        "raw": 3
+      }
+    },
+    "Audio": {
+      "memberships": 9,
+      "primitives": {
+        "records": 5,
+        "numbers": 2,
+        "raw": 2
+      }
+    },
+    "Shell & platform": {
+      "memberships": 1,
+      "primitives": {
+        "blocks": 1
+      }
+    }
+  },
+  "membership": {
+    "total_memberships": 473,
+    "classified_sections": 337,
+    "unclassified_sections": 57,
+    "additional_memberships": 136,
+    "multi_category_sections": 129,
+    "by_match_count": {
+      "0": 57,
+      "1": 208,
+      "2": 122,
+      "3": 7
+    }
+  },
+  "record_formats": [
+    "10B2H",
+    "14B",
+    "16H",
+    "16I16B",
+    "16b",
+    "18B",
+    "19B3B3H",
+    "24B",
+    "25B",
+    "29B",
+    "2B",
+    "2B4H7BB2x2I3B5B3B2B4Bx2H7B7B2BH",
+    "2BH2BBx",
+    "2BH4B",
+    "2H",
+    "2b",
+    "2b4B",
+    "32I",
+    "3B",
+    "3H",
+    "4B",
+    "4B2H",
+    "4B2H5Bx",
+    "4BH4B",
+    "4I10B4b3B3x",
+    "5BxH",
+    "6B",
+    "6b",
+    "7B",
+    "8B",
+    "8H",
+    "9B",
+    "B",
+    "B2b3B",
+    "BBHB3x",
+    "BBHH",
+    "BBHii",
+    "BBhH",
+    "Bx",
+    "H21Bx",
+    "H2B",
+    "H6B",
+    "HBB",
+    "HH",
+    "HH3Bx",
+    "HHBB",
+    "bb",
+    "bb??H",
+    "hH",
+    "hh",
+    "ii",
+    "s16",
+    "s8",
+    "u16",
+    "u32",
+    "u8"
+  ],
+  "sections": [
+    {
+      "name": "attack_steps",
+      "primitive": "records",
+      "format": "",
+      "module": "battle_attacks.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "enemy_techniques",
+      "primitive": "records",
+      "format": "29B",
+      "module": "battle_attacks.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "enemy_blows",
+      "primitive": "records",
+      "format": "29B",
+      "module": "battle_attacks.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "added_effects",
+      "primitive": "records",
+      "format": "7B",
+      "module": "battle_attacks.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "strike_areas",
+      "primitive": "records",
+      "format": "4B",
+      "module": "battle_attacks.py",
+      "categories": []
+    },
+    {
+      "name": "enemy_scripts",
+      "primitive": "records",
+      "format": "HBB",
+      "module": "battle_enemies.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "script_parts",
+      "primitive": "records",
+      "format": "HHBB",
+      "module": "battle_enemies.py",
+      "categories": []
+    },
+    {
+      "name": "script_conditions",
+      "primitive": "records",
+      "format": "5BxH",
+      "module": "battle_enemies.py",
+      "categories": []
+    },
+    {
+      "name": "script_actions",
+      "primitive": "records",
+      "format": "25B",
+      "module": "battle_enemies.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "enemy_records",
+      "primitive": "records",
+      "format": "H21Bx",
+      "module": "battle_enemies.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "enemy_loot",
+      "primitive": "records",
+      "format": "HH3Bx",
+      "module": "battle_enemies.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "growth_of_characters",
+      "primitive": "records",
+      "format": "7B",
+      "module": "battle_party.py",
+      "categories": [
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "experience_for_level",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "battle_party.py",
+      "categories": [
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "points_for_technique",
+      "primitive": "records",
+      "format": "8H",
+      "module": "battle_party.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "wait_added_by_speed",
+      "primitive": "records",
+      "format": "16b",
+      "module": "battle_party.py",
+      "categories": []
+    },
+    {
+      "name": "show_points",
+      "primitive": "records",
+      "format": "",
+      "module": "battle_party.py",
+      "categories": []
+    },
+    {
+      "name": "show_orders",
+      "primitive": "records",
+      "format": "",
+      "module": "battle_party.py",
+      "categories": []
+    },
+    {
+      "name": "battle_random_numbers",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "battle_party.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "weapon_looks",
+      "primitive": "records",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "party_technique_looks",
+      "primitive": "records",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle",
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "item_looks",
+      "primitive": "records",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "enemy_attack_looks",
+      "primitive": "records",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "enemy_technique_looks",
+      "primitive": "records",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "character_attack_scripts",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Battle",
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "weapon_sounds",
+      "primitive": "records",
+      "format": "2B",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Menu & UI",
+        "Audio"
+      ]
+    },
+    {
+      "name": "weapon_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "action_scripts",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "action_script_heads",
+      "primitive": "records",
+      "format": "32I",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "script_common_pieces",
+      "primitive": "numbers",
+      "format": "u32",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "action_frames",
+      "primitive": "records",
+      "format": "B2b3B",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "action_frame_sets",
+      "primitive": "records",
+      "format": "16I16B",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "action_colours",
+      "primitive": "records",
+      "format": "4B",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_small_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_large_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "fighter_effect_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_pieces",
+      "primitive": "records",
+      "format": "2BH4B",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_layouts",
+      "primitive": "records",
+      "format": "2H",
+      "module": "btlgfx_actions.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_screen_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_records",
+      "primitive": "records",
+      "format": "4B2H",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_maps",
+      "primitive": "blocks",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Field & world",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_side_maps",
+      "primitive": "blocks",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Field & world",
+        "Battle"
+      ]
+    },
+    {
+      "name": "effect_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "screen_script_code",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "screen_script_starts",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "screen_opcode_operands",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "fall_curve",
+      "primitive": "numbers",
+      "format": "s8",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "screen_edge_points",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "triangle_models",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "scene_fades",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "flash_kinds",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_effects.py",
+      "categories": []
+    },
+    {
+      "name": "battle_sines",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_effects.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "state_looks",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art",
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "state_marks",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "state_mark_frames",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art",
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "glow_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "state_figure_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art",
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "pointer_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "mark_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "number_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "panel_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "hop_ways",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "number_bounces",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "fallen_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "path_turns",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "path_looks",
+      "primitive": "records",
+      "format": "6b",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "enemy_moves",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "strikes_from_near",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "speed_steps",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "walk_pauses",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "shake_frames",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "shake_layers",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "dissolve_fade",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "dissolve_steps",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "flash_times",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "flash_steps",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "special_enemies",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_figures.py",
+      "categories": []
+    },
+    {
+      "name": "enemy_names_hidden",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_figures.py",
+      "categories": [
+        "Battle",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "scene_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "last_battle_maps",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Field & world",
+        "Battle"
+      ]
+    },
+    {
+      "name": "scene_wide_maps",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Field & world",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_side_art",
+      "primitive": "blocks",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_other_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_colour_sets",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_starts",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_waves",
+      "primitive": "records",
+      "format": "2b",
+      "module": "btlgfx_scene.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "battle_font",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "battle_common_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "battle_text_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Visual art",
+        "Battle",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "window_frames",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "message_frame",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "command_window_frame",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "command_words",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "technique_window_side",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "technique_headings",
+      "primitive": "raw",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "message_times",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "message_sounds",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Text & dialogue",
+        "Audio"
+      ]
+    },
+    {
+      "name": "battle_messages",
+      "primitive": "blocks",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Battle",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "enemy_speeches",
+      "primitive": "blocks",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "technique_helps",
+      "primitive": "blocks",
+      "format": "",
+      "module": "btlgfx_windows.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "figure_tiles",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "figure_poses",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "figure_animations",
+      "primitive": "records",
+      "format": "3H",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "figure_animation_poses",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "figure_animation_times",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "figure_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "character_looks",
+      "primitive": "records",
+      "format": "2BH2BBx",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art",
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "person_looks",
+      "primitive": "records",
+      "format": "2BH2BBx",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "enemy_looks",
+      "primitive": "records",
+      "format": "2BH2BBx",
+      "module": "field_figures.py",
+      "categories": [
+        "Visual art",
+        "Battle"
+      ]
+    },
+    {
+      "name": "enemy_bodies",
+      "primitive": "records",
+      "format": "2b4B",
+      "module": "field_figures.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "moving_tile_sheets",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_moving.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "place_moving_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_moving.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "place_moving_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_moving.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "moving_colour_pictures",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "field_moving.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "moving_colour_lists",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "field_moving.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "ground_slopes",
+      "primitive": "records",
+      "format": "4B",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "quarter_directions",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "facing_of_angle",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "sine_table",
+      "primitive": "numbers",
+      "format": "s8",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "fine_sine_table",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "random_numbers",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "small_wave_offsets",
+      "primitive": "numbers",
+      "format": "s16",
+      "module": "field_numbers.py",
+      "categories": []
+    },
+    {
+      "name": "place_records",
+      "primitive": "records",
+      "format": "4B2H5Bx",
+      "module": "field_places.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "place_layouts",
+      "primitive": "records",
+      "format": "4I10B4b3B3x",
+      "module": "field_places.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "layout_tiles",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "field_places.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "layout_ground",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "field_places.py",
+      "categories": []
+    },
+    {
+      "name": "ground_kinds",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_places.py",
+      "categories": []
+    },
+    {
+      "name": "place_tile_sets",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_places.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "place_over_sets",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_places.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "ground_sheet_sets",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_places.py",
+      "categories": []
+    },
+    {
+      "name": "ground_sheets",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_places.py",
+      "categories": []
+    },
+    {
+      "name": "over_sheets",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_places.py",
+      "categories": []
+    },
+    {
+      "name": "place_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_places.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "place_exits",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_places.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "place_chests",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_places.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "window_frame_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_screen.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "window_design_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_screen.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "window_pointer_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_screen.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "small_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_screen.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "credits_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_screen.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "credits_texts",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_screen.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "tunnel_window_sizes",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "field_screen.py",
+      "categories": []
+    },
+    {
+      "name": "tunnel_flicker_levels",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "field_screen.py",
+      "categories": [
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "place_scripts",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_scripts.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "own_scripts",
+      "primitive": "raw",
+      "format": "",
+      "module": "field_scripts.py",
+      "categories": []
+    },
+    {
+      "name": "chest_texts",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_scripts.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "place_rooms",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_sides.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "side_set_of_place",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "field_sides.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "side_sets",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_sides.py",
+      "categories": []
+    },
+    {
+      "name": "side_tiles",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "field_sides.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "side_looks",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_sides.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "side_art",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_sides.py",
+      "categories": []
+    },
+    {
+      "name": "side_over_art",
+      "primitive": "blocks",
+      "format": "",
+      "module": "field_sides.py",
+      "categories": []
+    },
+    {
+      "name": "item_facts",
+      "primitive": "records",
+      "format": "H6B",
+      "module": "items.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "figure_raises",
+      "primitive": "records",
+      "format": "2B",
+      "module": "items.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "weapon_records",
+      "primitive": "records",
+      "format": "3B",
+      "module": "items.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "armour_records",
+      "primitive": "records",
+      "format": "3B",
+      "module": "items.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "accessory_records",
+      "primitive": "records",
+      "format": "4B",
+      "module": "items.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "item_uses",
+      "primitive": "records",
+      "format": "9B",
+      "module": "items.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "technique_records",
+      "primitive": "records",
+      "format": "24B",
+      "module": "items.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "technique_groups",
+      "primitive": "records",
+      "format": "14B",
+      "module": "items.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "start_characters",
+      "primitive": "records",
+      "format": "2B4H7BB2x2I3B5B3B2B4Bx2H7B7B2BH",
+      "module": "items.py",
+      "categories": [
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "character_elements",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "items.py",
+      "categories": [
+        "Characters & progression"
+      ]
+    },
+    {
+      "name": "menu_item_help",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_technique_help",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Battle",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_setting_help",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_notices",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_chapter_names",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "menu_era_names",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "menu_item_kinds",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_place_names",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Field & world",
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "menu_name_letters",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "menu_shop_wares",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_technique_heals",
+      "primitive": "records",
+      "format": "2B",
+      "module": "menu_lists.py",
+      "categories": [
+        "Battle",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_bare_hand_attack",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "menu_lists.py",
+      "categories": [
+        "Battle",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_chapter_starts",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_place_eras",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "menu_lists.py",
+      "categories": [
+        "Field & world",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_exchange_waves",
+      "primitive": "numbers",
+      "format": "s16",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_number_heights",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "menu_lists.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_first_techniques",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "menu_lists.py",
+      "categories": [
+        "Battle",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_loaded_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_loaded_front_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_loaded_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_shop_number_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_face_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_mode_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_exchange_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_no_data_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_",
+      "primitive": "records",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_",
+      "primitive": "numbers",
+      "format": "",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_first_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_face_colours",
+      "primitive": "records",
+      "format": "16H",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_element_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_element_pictures",
+      "primitive": "records",
+      "format": "H2B",
+      "module": "menu_pictures.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_list_starts",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "menu_screens.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_commands",
+      "primitive": "records",
+      "format": "10B2H",
+      "module": "menu_screens.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_run_lists",
+      "primitive": "records",
+      "format": "Bx",
+      "module": "menu_screens.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_hand_places",
+      "primitive": "records",
+      "format": "6B",
+      "module": "menu_screens.py",
+      "categories": [
+        "Field & world",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_mixes",
+      "primitive": "records",
+      "format": "18B",
+      "module": "menu_screens.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_shadings",
+      "primitive": "records",
+      "format": "B",
+      "module": "menu_screens.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "menu_texts",
+      "primitive": "blocks",
+      "format": "",
+      "module": "menu_screens.py",
+      "categories": [
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "move_costs",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "pack.py",
+      "categories": []
+    },
+    {
+      "name": "attack_records",
+      "primitive": "records",
+      "format": "BBHB3x",
+      "module": "pack.py",
+      "categories": [
+        "Battle"
+      ]
+    },
+    {
+      "name": "title_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "pack.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "messages",
+      "primitive": "blocks",
+      "format": "",
+      "module": "pack.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "pause_letters_kana",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "pause_letter_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "pause_window_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_window_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_window_pattern",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_window_shades",
+      "primitive": "numbers",
+      "format": "s8",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_hand",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_hand_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "pause.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_faces",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_face_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_chapters",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_chapter_starts",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_eras",
+      "primitive": "raw",
+      "format": "",
+      "module": "pause.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "pause_place_eras",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "pause.py",
+      "categories": [
+        "Field & world",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "title_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "pictures.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "title_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "pictures.py",
+      "categories": [
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "scene_scripts",
+      "primitive": "records",
+      "format": "BBhH",
+      "module": "scene_core.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_script_starts",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_core.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_letter_widths",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_core.py",
+      "categories": [
+        "Text & dialogue",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_letter_tiles",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_core.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_digits",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_core.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "scene_sines",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_core.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "craft_rock_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_rock_map",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_craft.py",
+      "categories": [
+        "Field & world",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_craft.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_cabin_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_cabin_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Field & world",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_side_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_turn_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Visual art",
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_glows",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_sparks",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_craft.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "craft_motion",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_craft.py",
+      "categories": [
+        "Menu & UI"
+      ]
+    },
+    {
+      "name": "flight_land_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "flight_night_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "flight_day_map",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_flight.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "flight_night_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "flight_day_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "flight_sprite_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "flight_more_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "firework_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "firework_steps",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_flight.py",
+      "categories": []
+    },
+    {
+      "name": "firework_motions",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": []
+    },
+    {
+      "name": "ready_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "ready_tile_starts",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "ready_sizes",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": []
+    },
+    {
+      "name": "flyer_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "flyer_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "moon_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "moon_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "cloud_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "cloud_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "cloud_far_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "cloud_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "star_dust_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "falling_star_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "star_dust_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_flight.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "falling_star",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_flight.py",
+      "categories": []
+    },
+    {
+      "name": "flight_names",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_flight.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "scene_letter_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_future.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "future_light_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_future.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "future_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_future.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "future_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_future.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "future_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_future.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "future_goals",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_future.py",
+      "categories": []
+    },
+    {
+      "name": "future_letter_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_future.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "future_light",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_future.py",
+      "categories": []
+    },
+    {
+      "name": "future_text",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_future.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "race_bike_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_city_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_mountain_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_mountains",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_sky_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_sky",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_wide_city_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_land_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_land",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_wide_land",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_wide_land_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Visual art",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_large_parts",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_small_parts",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_boosts",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_markers",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_steer_buttons",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "race_equal_digits",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_race.py",
+      "categories": [
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "roll_letters",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_staff.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "page_letters",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_staff.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "star_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_staff.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "star_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_staff.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "last_words_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_staff.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "last_words_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_staff.py",
+      "categories": [
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "last_words_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_staff.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "last_words_parts",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_staff.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "title_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_title.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "title_picture_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_title.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "title_pendulum",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_title.py",
+      "categories": [
+        "Text & dialogue",
+        "Scene & cinematic"
+      ]
+    },
+    {
+      "name": "title_word",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_title.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "title_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_title.py",
+      "categories": [
+        "Visual art",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "title_group_speeds",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_title.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "turning_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_turning.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "turning_map",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_turning.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "turning_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_turning.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "turning_sprite_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "scene_turning.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "turning_edge",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_turning.py",
+      "categories": []
+    },
+    {
+      "name": "turning_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "scene_turning.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "turning_edge_beyond",
+      "primitive": "records",
+      "format": "",
+      "module": "scene_turning.py",
+      "categories": []
+    },
+    {
+      "name": "whirl_motions",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_whirl.py",
+      "categories": []
+    },
+    {
+      "name": "whirl_looks",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "scene_whirl.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "first_names",
+      "primitive": "raw",
+      "format": "",
+      "module": "shell.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "lock_letters",
+      "primitive": "raw",
+      "format": "",
+      "module": "shell.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "touch_pictures",
+      "primitive": "blocks",
+      "format": "",
+      "module": "shell.py",
+      "categories": [
+        "Visual art",
+        "Shell & platform"
+      ]
+    },
+    {
+      "name": "era_map_pictures",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "shell.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "sound_events",
+      "primitive": "records",
+      "format": "",
+      "module": "sound.py",
+      "categories": [
+        "Audio"
+      ]
+    },
+    {
+      "name": "sound_songs",
+      "primitive": "records",
+      "format": "",
+      "module": "sound.py",
+      "categories": [
+        "Audio"
+      ]
+    },
+    {
+      "name": "sound_effects",
+      "primitive": "records",
+      "format": "",
+      "module": "sound.py",
+      "categories": [
+        "Battle",
+        "Audio"
+      ]
+    },
+    {
+      "name": "sound_instruments",
+      "primitive": "records",
+      "format": "",
+      "module": "sound.py",
+      "categories": [
+        "Audio"
+      ]
+    },
+    {
+      "name": "sound_sample_values",
+      "primitive": "numbers",
+      "format": "s16",
+      "module": "sound.py",
+      "categories": [
+        "Audio"
+      ]
+    },
+    {
+      "name": "note_pitches",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "sound.py",
+      "categories": []
+    },
+    {
+      "name": "vibrato_ranges",
+      "primitive": "raw",
+      "format": "",
+      "module": "sound.py",
+      "categories": []
+    },
+    {
+      "name": "sound_echo_filters",
+      "primitive": "raw",
+      "format": "",
+      "module": "sound.py",
+      "categories": [
+        "Audio"
+      ]
+    },
+    {
+      "name": "short_song_requests",
+      "primitive": "raw",
+      "format": "",
+      "module": "sound.py",
+      "categories": [
+        "Audio"
+      ]
+    },
+    {
+      "name": "help_texts",
+      "primitive": "blocks",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "text_glyphs",
+      "primitive": "raw",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "text_glyph_widths",
+      "primitive": "numbers",
+      "format": "u8",
+      "module": "text.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "text_common_words",
+      "primitive": "blocks",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "item_names",
+      "primitive": "raw",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Menu & UI",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "technique_names",
+      "primitive": "raw",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Battle",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "enemy_names",
+      "primitive": "raw",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Battle",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "text_second_nickname",
+      "primitive": "raw",
+      "format": "",
+      "module": "text.py",
+      "categories": [
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "dial_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "dial_colours",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "dial_ground",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": []
+    },
+    {
+      "name": "dial_ground_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": [
+        "Visual art"
+      ]
+    },
+    {
+      "name": "dial_places",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_dial.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "dial_angles",
+      "primitive": "numbers",
+      "format": "s16",
+      "module": "world_dial.py",
+      "categories": []
+    },
+    {
+      "name": "dial_needle",
+      "primitive": "records",
+      "format": "bb",
+      "module": "world_dial.py",
+      "categories": []
+    },
+    {
+      "name": "dial_signs",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": []
+    },
+    {
+      "name": "era_map_sprite_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "era_map_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_dial.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "era_map_sizes",
+      "primitive": "records",
+      "format": "hh",
+      "module": "world_dial.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "era_map_name_places",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_dial.py",
+      "categories": [
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "era_map_names",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_dial.py",
+      "categories": [
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "world_quarter_directions",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_facing_of_angle",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_sines",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_fine_sines",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_chance_numbers",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_noise",
+      "primitive": "numbers",
+      "format": "s16",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_way_to_look",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_walking_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_standing_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_epoch_speeds",
+      "primitive": "records",
+      "format": "hh",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_epoch_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_dactyl_speeds",
+      "primitive": "records",
+      "format": "hh",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_dactyl_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_dactyl_shadows",
+      "primitive": "records",
+      "format": "hH",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_wing_places",
+      "primitive": "records",
+      "format": "hh",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_wing_pictures",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_chance_speeds",
+      "primitive": "records",
+      "format": "ii",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_ground_tilts",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_dot_patterns",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_name_sprites",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Visual art",
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "world_name_offsets",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_figures.py",
+      "categories": [
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "world_tile_blocks",
+      "primitive": "blocks",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_sprite_blocks",
+      "primitive": "blocks",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_colour_blocks",
+      "primitive": "blocks",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_fixed_colours",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_map.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_big_tiles",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_maps",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_ground_kinds",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_regions",
+      "primitive": "raw",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_layer_3_maps",
+      "primitive": "blocks",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_long_layer_3_maps",
+      "primitive": "blocks",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_records",
+      "primitive": "records",
+      "format": "19B3B3H",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_exits",
+      "primitive": "records",
+      "format": "4BH4B",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_events",
+      "primitive": "records",
+      "format": "4B",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_marks",
+      "primitive": "records",
+      "format": "4B",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_place_names",
+      "primitive": "blocks",
+      "format": "",
+      "module": "world_map.py",
+      "categories": [
+        "Field & world",
+        "Text & dialogue"
+      ]
+    },
+    {
+      "name": "world_picture_scripts",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_script.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_picture_steps",
+      "primitive": "records",
+      "format": "BBHH",
+      "module": "world_script.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_pictures",
+      "primitive": "records",
+      "format": "HH",
+      "module": "world_script.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_parts",
+      "primitive": "records",
+      "format": "bb??H",
+      "module": "world_script.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_steps",
+      "primitive": "records",
+      "format": "BBHii",
+      "module": "world_script.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_first_steps",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_script.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_event_scripts",
+      "primitive": "records",
+      "format": "HH",
+      "module": "world_script.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_engine_scripts",
+      "primitive": "numbers",
+      "format": "u16",
+      "module": "world_script.py",
+      "categories": [
+        "Field & world"
+      ]
+    },
+    {
+      "name": "world_tile_copies",
+      "primitive": "records",
+      "format": "8B",
+      "module": "world_script.py",
+      "categories": [
+        "Visual art",
+        "Field & world"
+      ]
+    }
+  ]
+}

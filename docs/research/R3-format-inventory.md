@@ -7,23 +7,30 @@
 | Method | **mechanical parse** of every `pack.<primitive>(...)` call site |
 | Status | **Comparative evidence only.** Not an authorized native format. |
 
-## 1. Totals, and why they are not one number
+## 1. Four different quantities, not one number
 
-| Quantity | Value |
-|---|---:|
-| `pack` call sites | **394** |
-| Distinct literal section names | **392** |
+**"How many sections are there?" has four different answers, and conflating them is how this
+section went wrong twice.**
 
-**The two numbers differ for two unrelated reasons, and neither is a rounding artifact:**
+| Quantity | Value | What it counts |
+|---|---:|---|
+| **Call sites** | **394** | invocations of a packing primitive in the tool's source |
+| **Distinct literal names** | **392** | distinct string literals passed as the section name |
+| **Dynamic naming expressions** | **1** | a literal that is a *prefix*, not a name |
+| **Actual emitted sections** | **≥ 392** | sections the tool really produces at run time |
+
+The two lower rows explain the gap between the first two, and neither is a rounding artifact:
 
 | Name | Why it repeats |
 |---|---|
-| `menu_` | **not a section name at all.** It is a prefix, and the full name is built at run time. My parse captured only literal arguments, so a dynamically-constructed name entered the count truncated. **This is a defect in the inventory method, not a property of the tool.** |
-| `title_tiles` | emitted from **two modules** — `pack.py` and `pictures.py`. A genuine second emission site. |
+| `menu_` | **not a section name at all.** It is a prefix; the full name is assembled at run time. The parse captures only literal arguments, so a dynamically-built name enters the count truncated. **This is a defect in the inventory method, not a property of the tool.** |
+| `title_tiles` | emitted from **two modules** — a genuine second emission site for one name. |
 
-So the honest statement is **394 call sites producing at least 392 named sections**, with the caveat
-that dynamic names mean the true section count is **higher** than 392 by however many the tool
-constructs at run time. That remainder is not bounded here.
+**The last row is the honest one and it is an inequality.** Because at least one name is built at
+run time, the true section count is **higher than 392** by however many further names the tool
+assembles. **That remainder is not bounded here** and no figure in this document should be read as
+the exact section count. The validator therefore checks *call sites* and *literal names*, which are
+derivable, and does not assert a total it cannot derive.
 
 ## 2. What a section count does and does not tell you
 
@@ -62,8 +69,20 @@ ordering of the same list reports **151**. Neither is right, because:
 | exactly one | **208** |
 | **two or more** | **129** |
 
-**129 of 394 sections genuinely belong to more than one category** — 79 overlapping memberships in
-total. A forced partition is therefore not available, and any table presenting one is an artifact of
+**129 of 394 sections genuinely belong to more than one category.**
+
+The overlap is measured against **classified** sections, not against all of them — the 57
+unclassified sections contribute zero memberships and must not dilute the figure:
+
+```
+473 memberships  −  337 classified sections  =  136 additional memberships
+```
+
+**An earlier version reported 79.** That figure subtracted 394, silently treating the 57
+unclassified sections as though they each held one membership. It could not coexist with the 129
+multi-category figure stated beside it, which is how the error surfaced. **136 is correct.**
+
+A forced partition is therefore not available, and any table presenting one is an artifact of
 keyword ordering.
 
 Membership counts, with overlap disclosed:
@@ -81,7 +100,8 @@ Membership counts, with overlap disclosed:
 | **Shell & platform** | **1** | blocks=1 |
 | *unclassified* | *57* | *no keyword match* |
 
-Sum of memberships **473** against **394** sections.
+Sum of memberships **473** across **337** classified sections — **136** additional memberships.
+A further **57** sections match no category and are retained unclassified.
 
 ## 5. Corrections made to this section
 
@@ -90,7 +110,8 @@ Sum of memberships **473** against **394** sections.
 | visual art = **128** sections | **151** — the 128 came from a different keyword ordering |
 | visual art is "**three-quarters**" raw | **58.3%** raw (88 of 151) |
 | categories partition the 394 | **they do not** — 129 sections match two or more |
-| 394 = 392 by unexplained duplication | explained: one dynamic name, one double emission |
+| overlap stated as **79** | **136** — the earlier figure used all 394 sections as the denominator instead of the 337 classified ones |
+| "at least 392 named sections" | an inequality, now separated into four distinct quantities (§1) |
 
 The 128-versus-151 discrepancy was the symptom; **an order-dependent classifier** was the disease.
 
