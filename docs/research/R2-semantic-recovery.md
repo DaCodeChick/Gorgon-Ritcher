@@ -279,7 +279,7 @@ tracked as **four independent states** and are never conflated.
 | PKG-CINEMA | ✓ | — | pending | blocked |
 | PKG-PALETTE | ✓ | — | pending | blocked |
 | PKG-SCROLL | ✓ | — | pending | blocked |
-| PKG-RENDER | ✓ | ✓ (partly) | pending | — |
+| PKG-RENDER | ✓ | ✓ (partly) | **partial** — scripted layer | 120 opcodes recovered; composition descoped by OD-R2-06; dispatch table absent |
 | PKG-STATE | ✓ | ✓ (partly) | pending | partly blocked (Q12) |
 | PKG-PROG | ✓ (**new**, R2-REC-5) | — | pending | blocked |
 | PKG-AUDIO | ✓ | ✓ | pending | partly blocked (VER-003) |
