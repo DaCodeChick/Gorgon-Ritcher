@@ -109,9 +109,18 @@ reader takes the remainder of the bank as raw bytes instead.
 
 Every other call site passes an address it already knows to be packed.
 
-**Consequence for Gorgon Ritcher:** a converter **cannot detect** whether a region is compressed. It
-must carry a **map of which regions are packed**, derived from knowledge of the original layout. That
-map is *convention*, and convention does not survive into content that was never in the cartridge.
+**Bounded to what was examined.** No compression discriminator was found **at the call sites
+examined**. That is a negative finding over that evidence, and it does not establish that compression
+is **universally undetectable** — an unexamined region, or a discriminator reached by a route this
+reading did not follow, could carry one.
+
+**What the evidence supports:** at every site examined, the packed-or-not decision came from the
+caller's knowledge of what it was reading, not from the bytes at that address. **What it does not
+support:** a general claim about the format.
+
+**Consequence for Gorgon Ritcher, on that narrower basis:** a conversion built the same way would
+need a **map of which regions are packed**, derived from knowledge of the original layout. That map
+is *convention*, and convention does not survive into content that was never in the cartridge.
 
 This is a direct argument for R3's position that converted content should be **self-describing**.
 The original's encoding works only because the decoder was written alongside the encoder and both
@@ -146,6 +155,12 @@ Decompressing at conversion time and re-encoding in a chosen form is therefore t
 and doing so removes the codec from the runtime entirely. Whether the *replacement* form should be a
 portable schema or something self-describing is **R3-Q3**.
 
+**Note on the boundary.** Recovering an encoding's *source format* is not the same as excluding its
+*meaning*. Where a hardware-derived encoding carries content a player experiences — sample data, and
+with it pitch, tuning, loop points, and a song's relation to the samples it addresses — the decoded
+result is **R3 content scope** even though the container was machine-shaped. PKG-CAUD is the place
+that distinction is applied, and it is not yet started.
+
 ## 4. Open questions — and which kind each one is
 
 **Four questions, and they are not all the same kind.** Two ask about the codec's logic, which static
@@ -162,9 +177,9 @@ reading can settle. Two ask about **shipped data**, which no amount of source re
 of capacity the codec *permits*. A decoder that fixes the width once may faithfully reflect the data,
 or be a simplification the data never exercises — and no static reading separates those.
 
-**An earlier version said "all three are answerable statically from the codec's own logic."** Wrong
-twice over: there are four questions, not three, and the two shipped-data questions are not
-statically answerable at all.
+> **SUPERSEDED** — an earlier version said "all three are answerable statically from the codec's own
+> logic." Wrong twice over: there are four questions, not three, and the two shipped-data questions
+> are not statically answerable at all.
 
 **All four remain open. None is dropped.**
 

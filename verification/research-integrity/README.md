@@ -19,8 +19,9 @@ This utility exists so that class of error fails loudly instead of being publish
 
 | File | Role |
 |---|---|
-| `inventory_rebuild.py` | Derives the authoritative inventory record from the reference corpus. Writes `R3-inventory.json`. |
-| `validate_research.py` | Checks the research documents against that record and against each other. |
+| `inventory_rebuild.py` | Derives the authoritative inventory record from the reference corpus by **AST analysis**. Writes `R3-inventory.json`. |
+| `validate_research.py` | Checks the research documents against that record, re-deriving every aggregate independently. |
+| `test_validate_research.py` | **26 regression tests.** Proves the validator rejects the defects it exists to catch. |
 | `R3-inventory.json` | **The single source of truth for inventory figures.** Generated, never hand-edited. |
 
 ## The rule this enforces
@@ -64,15 +65,46 @@ necessarily contains the wrong number. The validator detects correction markers 
 rather than requiring errors to be scrubbed from the record — the project's standing rule is to
 preserve withdrawn findings and supersession records.
 
+## Provenance is enforced, not observed
+
+`inventory_rebuild.py` **refuses to write** unless the corpus is at the pinned commit
+(`f7e8a6ad…`, tag `v1.4`), has no modifications under the inspected path, and has no untracked
+files there. It writes to a temporary file and renames, so a failed run **cannot replace** a good
+record. A provenance failure exits **3** and writes nothing.
+
+Recording the revision you happened to observe alongside the one you expected is not enforcement.
+
+## AST, not text matching
+
+The first version used regular expressions. It silently mis-parsed expressions that concatenate
+names — reporting `menu_` as though it were a section name, when the source actually builds that
+name at run time. **The defect was in the parser, not the tool.** AST analysis finds all fourteen
+dynamic name expressions and none of them is a name.
+
+The change moved every figure. Supersession records are kept in the generated JSON rather than
+silently overwriting the earlier numbers.
+
+**No figure is asserted for runtime-emitted sections.** Fourteen call sites are conditional and may
+never execute, so a static count supports no bound on emission.
+
 ## Usage
 
 ```
-python3 inventory_rebuild.py            # regenerate the record from the corpus
+python3 inventory_rebuild.py            # regenerate; exits 3 on provenance failure
 python3 validate_research.py            # check the documents; non-zero on failure
+python3 test_validate_research.py       # run the regression suite
 ```
 
 Standard library only. **Read-only against the reference corpus** — it never writes there. Set
 `CT_CORPUS` if the corpus is not at its default location.
+
+## The validator does not vouch for itself
+
+A clean run means the checks it performs passed. It does not mean a requirement is true, a
+classification is right, or an inference is sound.
+
+Informational observations and skipped checks are **reported separately and never counted as
+passes**, so a run cannot look healthy by accumulating notes.
 
 ## Limits
 

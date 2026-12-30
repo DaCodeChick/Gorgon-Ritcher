@@ -41,7 +41,7 @@ PKG-XVAL), which are not content domains and are listed separately in §3.2.
 
 | Pkg | Scope | Depends on | Status |
 |---|---|---|---|
-| **PKG-CONV** | The upstream converter: assumptions, ROM identification, extraction boundaries, validation | — | **9 of 12 dimensions recovered** — see [R3-format-inventory.md](R3-format-inventory.md) |
+| **PKG-CONV** | The upstream converter: assumptions, ROM identification, extraction boundaries, validation | — | **complete — 8 of 12 dimensions recovered**; see [PKG-CONV.md](packages/PKG-CONV.md) |
 | **PKG-CFMT** | Compression and packed representations | PKG-CONV | **10 REQs** — compression is conventional, not self-describing |
 | **PKG-CFIELD** | Field maps, world maps, tiles, collision, traversal | PKG-CFMT | pending |
 | **PKG-CART** | Sprites, animation, palettes, visual effects | PKG-CFMT | pending |
@@ -363,9 +363,10 @@ how Gorgon Ritcher could declare content provenance without coupling the engine 
 
 ## 10. Dimensions recovered versus still open
 
-**Twelve dimensions**, matching the owner's list. An earlier draft carried a thirteenth row —
-"dependencies between categories" stated twice, once as recovered and once as partial, with
-contradictory verdicts. The accurate one is retained.
+**Twelve dimensions**, matching the owner's list. Dispositions use exactly three values —
+`recovered`, `partial`, `open` — so the table is machine-checkable. An earlier draft used a fourth
+wording ("partially inferred") that the validator could not classify, and carried a thirteenth row
+stating the dependency dimension twice with contradictory verdicts. Both corrected.
 
 | §5 dimension | State |
 |---|---|
@@ -379,5 +380,5 @@ contradictory verdicts. The accurate one is retained.
 | Validation and error handling | **recovered** — strict, no fallbacks |
 | Relocation and transformation | **partial** — memory normalisation seen; full transform not traced |
 | Information retained or discarded | **open** — needs ROM supply to bound |
-| Runtime dependencies introduced | **partially inferred** — `data.c` consumer identified; not traced |
+| Runtime dependencies introduced | **partial** — `data.c` consumer identified; not traced |
 | Dependencies between content categories | **partial** — import structure recovered; **content-level references not traced**. This row appears once; an earlier draft carried it twice under two different verdicts. |
