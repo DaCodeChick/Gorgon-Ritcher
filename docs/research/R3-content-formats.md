@@ -41,8 +41,8 @@ PKG-XVAL), which are not content domains and are listed separately in §3.2.
 
 | Pkg | Scope | Depends on | Status |
 |---|---|---|---|
-| **PKG-CONV** | The upstream converter: assumptions, ROM identification, extraction boundaries, validation | — | **in progress** — see [R3-format-inventory.md](R3-format-inventory.md) |
-| **PKG-CFMT** | Compression and packed representations | PKG-CONV | pending |
+| **PKG-CONV** | The upstream converter: assumptions, ROM identification, extraction boundaries, validation | — | **9 of 12 dimensions recovered** — see [R3-format-inventory.md](R3-format-inventory.md) |
+| **PKG-CFMT** | Compression and packed representations | PKG-CONV | **10 REQs** — compression is conventional, not self-describing |
 | **PKG-CFIELD** | Field maps, world maps, tiles, collision, traversal | PKG-CFMT | pending |
 | **PKG-CART** | Sprites, animation, palettes, visual effects | PKG-CFMT | pending |
 | **PKG-CEVT** | Field events, object scripts, dialogue, localization | PKG-CFMT | pending |
