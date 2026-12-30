@@ -320,25 +320,40 @@ tracked as **four independent states** and are never conflated.
 
 | PKG | Identified | Inventoried | Semantics recovered | Verification |
 |---|---|---|---|---|
-| PKG-RNG | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
-| PKG-TIMING | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
-| PKG-EVENT | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
-| PKG-BSCRIPT | ✓ | — | **partial** — 23-action command space | Q32 narrowed; encoding E4-blocked |
-| PKG-BFORM | ✓ (new, R2-REC-1) | ✓ | **partial** — attack strength + damage | S1–S6 registered |
-| PKG-ITEMS | ✓ | — | **partial** — inventory mechanics | item data E4-blocked (VER-004); scope was over-broad |
-| PKG-TECHS | ✓ | — | pending | blocked (VER-004) |
-| PKG-EAI | ✓ | — | pending | blocked |
-| PKG-SAVE | ✓ | ✓ (partly) | pending | **partly blocked** — see below |
-| PKG-CINEMA | ✓ | — | pending | blocked |
-| PKG-PALETTE | ✓ | — | pending | blocked |
-| PKG-SCROLL | ✓ | — | pending | blocked |
-| PKG-RENDER | ✓ | ✓ (partly) | **partial** — scripted layer | 120 opcodes recovered; composition descoped by OD-R2-06; dispatch table absent |
-| PKG-STATE | ✓ | ✓ (partly) | pending | partly blocked (Q12) |
-| PKG-PROG | ✓ (**new**, R2-REC-5) | — | pending | blocked |
-| PKG-AUDIO | ✓ | ✓ | pending | partly blocked (VER-003) |
-| PKG-WORLD | ✓ | ✓ (partly) | pending | — |
-| PKG-MENU | ✓ | ✓ (partly) | pending | — |
-| PKG-XSUB | ✓ | — | pending | depends on all |
+| PKG | Depth | Disposition | Named remainder |
+|---|---|---|---|
+| PKG-RNG | ✓ | **Recovered** — semantics; verification activities still open | VER-012/013/020/021/022 |
+| PKG-TIMING | ✓ | **Recovered** | Q11 narrowed |
+| PKG-EVENT | ✓ | **Recovered** — encoding not binding per OD-R0-05 | — |
+| PKG-HIT | ✓ | **Recovered** | VER-042, VER-043 open |
+| PKG-BARRIER | ✓ | **Recovered** | — |
+| PKG-ASTR | ✓ | **Recovered** — all ten attack kinds | — |
+| PKG-HEAL | ✓ | **Recovered** | — |
+| PKG-LEVEL | ✓ | **Recovered** | Q27 (New Game+ levels) |
+| PKG-SPOILS | ✓ | **Recovered** | loot tables E4-blocked |
+| PKG-TECHS | ✓ | **Recovered** — cost and payment | **Q24** — where effects are scaled |
+| PKG-PROG | ✓ | **Recovered** | Q26 (`u8` wrap), Q28 (partly answered) |
+| PKG-SAVE | ✓ | **Recovered** — mechanics | block layout E4-blocked |
+| PKG-BFORM | **partial** | attack strength and damage | seven areas remain (§8) |
+| PKG-STATE | **partial** | four bits established | **Q29** three ailment bits, Q30, Q31 |
+| PKG-EAI | **partial** | selection, targeting, readiness | **scoped negatives**; condition files unread |
+| PKG-BSCRIPT | **partial** | 23-action command space | encoding E4; **Q32** open; Q14 |
+| PKG-ITEMS | **partial** | inventory mechanics | item data E4 (VER-004) |
+| PKG-MENU | **partial** | text pipeline recovered | **row 10 partial**; code table absent |
+| PKG-WORLD | **partial** | traversal semantics | map data E4; 48 of 650 routines' worth of scope |
+| PKG-RENDER | **partial** | 120 screen-script opcodes | composition descoped; **dispatch table absent** |
+| PKG-SCROLL | ✓ | **Recovered within OD-R2-06** | limits not enumerated |
+| PKG-PALETTE | ✓ | **Recovered within OD-R2-06** | kinds not enumerated |
+| PKG-CINEMA | **partial** | scene structure | **individual scenes not examined** |
+| PKG-AUDIO | **partial** | S-CPU side recovered | driver descoped; **`0x40`–`0x6F` uncharacterized** |
+| PKG-XSUB | ✓ | Served by `CROSS-SUBSYSTEM.md` | seven behaviours, all instances located |
+
+**Totals: 24 packages, 337 requirements.** Twelve are fully recovered within their declared
+scope; twelve are partial with the remainder **named in each package**, not implied.
+
+**"Partial" is not "blocked".** Every partial package above has a named, bounded remainder —
+either an evidence class (E3/E4), an open question, or an area explicitly not examined. None is
+open-ended.
 
 ### A blocker found during planning
 
