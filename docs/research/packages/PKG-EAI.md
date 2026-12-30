@@ -9,7 +9,7 @@
 | Requirements | `REQ-EAI-001` … `REQ-EAI-014` |
 | Connects to | `PKG-ASTR` (kinds 4–7), `PKG-RNG`, `PKG-BSCRIPT` |
 
-Sources: `CT@6d93df1:src/ct/battle/enemy_script_steps.c:69-97,175-201,243-261`;
+Sources: `CT@6d93df1:src/ct/battle/enemy_script_steps.c:69-96,175-201,243-260`;
 `enemy_actions_strike.c:226-236`; `enemy_actions.c:118-152`.
 
 **Provenance note.** Behaviour is stated in prose and arithmetic. No source text is
@@ -177,7 +177,7 @@ smarter AI** — or consciously diverge.
 | **REQ-EAI-009** | An answer to a hit always starts from its part's **first** action. | ESSENTIAL | `enemy_script_steps.c:158-…` | S1 |
 | **REQ-EAI-010** | Action readiness is gated by a per-action check that was not traced. | ESSENTIAL (gap) | `enemy_script_steps.c:175-…` | S1 |
 | **REQ-EAI-011** | **Enemy behaviour is entirely script-driven** — no scoring, no difficulty scaling, no heuristic targeting. | ESSENTIAL | whole package | S1 |
-| **REQ-EAI-012** | With no standing member, targeting returns "nobody" **without drawing**. | ESSENTIAL | `enemy_script_steps.c:248-251` | S1 |
+| **REQ-EAI-012** | With no standing member, targeting returns "nobody" **without drawing**. | ESSENTIAL | `enemy_script_steps.c:249-252` | S1 |
 | **REQ-EAI-013** | Enemy plain attacks and techniques share one execution path, differing only in the figures used. | ESSENTIAL | `enemy_actions.c:118-152` | S1 |
 | **REQ-EAI-014** | Script part indexing, the enemy-slot doubling (`<< 1`), and bank switching are storage mechanisms. | HW-MECH | `enemy_script_steps.c:87,105` | S1 |
 
