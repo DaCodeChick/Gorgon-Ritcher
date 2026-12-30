@@ -25,18 +25,64 @@ Identification did not rest on the filename.
 **None present.** The size is exactly 0x400000 with no 512-byte prefix, and the SHA-1 matches the
 headerless expectation. A copier header would have shifted every offset and changed the hash.
 
-### Region and revision
+### Region and revision — header fields, not the title string
 
-| Marker | Value |
+The internal header at file offset `0xFFC0` (canonical address `0xC0FFC0`) parses as:
+
+| Field | File offset | Value | Meaning |
+|---|---:|---|---|
+| Title | `0xFFC0`–`0xFFD4` | `CHRONO TRIGGER` + spaces (21 bytes) | cosmetic; space-padded |
+| Map mode | `0xFFD5` | `0x31` | HiROM, fast |
+| Chip type | `0xFFD6` | `0x02` | ROM + RAM + battery |
+| ROM size code | `0xFFD7` | `0x0C` | 1<<12 KB = 4 MiB |
+| RAM size code | `0xFFD8` | `0x03` | 1<<3 KB |
+| Country | `0xFFD9` | `0x01` | North America |
+| Developer ID | `0xFFDA` | `0x33` | indicates the expanded header at `0xFFB0` |
+| **Version** | **`0xFFDB`** | **`0x00`** | **revision 0 (first)** |
+| Checksum complement | `0xFFDC` | `0x8773` (LE) | checksum ^ `0xFFFF` |
+| Checksum | `0xFFDE` | `0x788C` (LE) | see below |
+
+The expanded header at `0xFFB0` holds the product code `C3ACTE`.
+
+> **Correction.** An earlier draft of this record read the title as 22 bytes ending in `1` and
+> called that revision 1. The title is 21 bytes; the `0x31` at `0xFFD5` is the map-mode byte
+> (ASCII `1` by coincidence), and the revision field `0xFFDB` is `0x00`. Revision 1 is **not**
+> supported by this header. Identity is in any case settled by the pinned SHA-1 match, which is
+> decisive on its own.
+
+### Checksum — independently computed, not merely complementary
+
+Two distinct checks were made with `verification/rom/romlib.py`:
+
+1. **Complement relationship:** `0x8773 ^ 0xFFFF = 0x788C`. This alone only shows the two
+   stored words are inverses of each other.
+2. **Independent computation:** normalising the checksum fields to `0x0000` / `0xFFFF`
+   (any value plus its complement contributes the same amount modulo 2^16, so the result is
+   independent of the stored pair) and summing every byte of the image modulo 2^16 gives
+   **`0x788C`, matching the stored checksum.**
+
+The ROM checksum is therefore validated, not merely the complement pair.
+
+### Address mapping — corrected
+
+The header string sits at **file offset 0xFFC0**, which under canonical HiROM mapping is SNES
+address **`0xC0FFC0`**. There is no anomaly to explain.
+
+> **Superseded.** An earlier revision of this record said the expected offset was 0x3FFC0 and that
+> the header's position was "not explained here". That was **my own arithmetic error**, not a
+> spec-derived expectation. I computed `0xFFC0 − 0xC00000`, which is **negative** (−12,517,440) and
+> is not an offset at all, then separately guessed 0x3FFC0 — which is address `0xC3FFC0`, not the
+> header. The correct identity is `offset = address − 0xC00000`, so address `0xC0FFC0` → offset
+> `0xFFC0`, exactly where the string was found.
+
+Four distinct notions, kept separate from here on:
+
+| Notion | Meaning |
 |---|---|
-| Header title string | `CHRONO TRIGGER       1` — **revision 1** |
-| Product code | `C3ACTE` |
-| Checksum complement at 0xFFDC / 0xFFDE | `0x8773` / `0x788C` — **valid** |
-
-The header string sits at **file offset 0xFFC0**. The offset a naive `address − 0xC00000` reading
-would predict (0x3FFC0) is **all zeros**, so the header's position is a property of this dump's
-layout and is **not explained here**. It does not affect content addressing, which was verified
-separately below.
+| **Canonical ROM address** | a full address in banks C0–FF |
+| **Mirrored address** | an alias produced by address-line repetition |
+| **Bank-relative pointer** | a low-half value whose bank comes from context |
+| **File offset** | `canonical address − 0xC00000` |
 
 ## 2. Address convention — verified, not assumed
 
@@ -58,18 +104,44 @@ checked against the ROM:
 
 ## 3. The 23-byte world record, empirically confirmed
 
-The world-record table's entries increase by **0x17 = 23 bytes** between successive entries:
+The table at `0xC6FD00` holds **8 `u16` entries**, strictly increasing:
 
 ```
-0xfd10, 0xfd27, 0xfd3e, 0xfd55, 0xfd6c, 0xfd83, 0xfd9a, 0xfd83 …
+0xfd10  0xfd27  0xfd3e  0xfd55  0xfd6c  0xfd83  0xfd9a  0xfdb1
 ```
 
-**The stride is 23 in the shipped data.** This independently corroborates the corrected
-representation established in the dependency register — the world record is 23 bytes and the
-offsets 21 and 22 belong to it. What was previously source-derived is now **ROM-confirmed for its
-size and layout**.
+Each differs from its predecessor by **0x17 = 23**.
 
-What is *not* confirmed: the meaning of any individual field within the record, or whether offsets
+> **Superseded.** An earlier revision printed the sequence with `0xfd83` repeated in place of
+> `0xfdb1`, which made it look as though the table stepped backwards. That was a **transcription
+> error in my own record**, not a property of the data. The table has no backward step.
+
+The corpus declares `RECORDS, WORLDS, RECORD_BYTES = 0xC6FD00, 8, 23`.
+**Both the entry count and the record size are now ROM-confirmed.**
+
+Distinguished, because they are easy to conflate:
+
+| Property | Value | Established |
+|---|---|---|
+| Pointer-table entries | 8 — **no repeats** | observed |
+| Ordering | strictly increasing | observed |
+| Spacing between entries | 23 bytes | observed |
+| Record size | 23 bytes | observed spacing; declared constant |
+| Logical world count | 8 | declared constant |
+
+Spacing equal to record size means the records are **tightly packed with no alignment padding**.
+That the table is monotonic and repeat-free is a property of *this* table and is **not** a general
+claim about pointer tables elsewhere in the ROM: the field-script pointer table at `0xFCF9F0`
+repeats 20 pointer values (466 distinct of 513), and dialogue pointer lists repeat addresses
+(e.g. list 16: 256 entries, 200 distinct). Record size, table cardinality, spacing, and the
+number of *unique* records are distinct measures; only the first three coincide here, and the
+logical world count (8) is the declared constant, not a count derived from the pointer values.
+
+Also not generalized: the three addresses verified in §2 confirm the offset convention for those
+addresses. They are **not** proof that every address in the ROM follows the same rule, and mirrored
+regions were not investigated.
+
+What remains unconfirmed: the meaning of any individual field within a record, and whether offsets
 21 and 22 are populated in every record. Field semantics remain source-derived.
 
 ## 4. What this authorization does and does not settle
@@ -77,8 +149,8 @@ What is *not* confirmed: the meaning of any individual field within the record, 
 | Question | State |
 |---|---|
 | Is this the ROM the corpus pins? | **yes — verified by SHA-1** |
-| Is the address convention sound? | **yes — three addresses checked** |
-| Is the world record 23 bytes? | **yes — stride observed** |
+| Is the offset convention sound? | **yes for three addresses checked** — not generalized |
+| Are there 8 worlds of 23 bytes? | **yes — both ROM-confirmed** |
 | Do dual-ROM or Japanese comparisons become possible? | **no** — only the US ROM is supplied |
 | Does it authorize running the converter or the game? | **no** — separate authorization |
 | Does it make static findings runtime-verified? | **no** — no code was executed |

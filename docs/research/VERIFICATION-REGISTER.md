@@ -75,7 +75,7 @@ is preserved in the notes column.
 | **VER-001** | **E4** | open — blocked | Upstream's byte-exact ROM rebuild (0 differing bytes, both versions). Would move S3→S4. Blocks: confidence in the whole reconstruction. |
 | **VER-002** | **E4** | open — blocked | Upstream's C↔assembly equivalence, 3,825 US / 3,820 JP routines. Would move S3→S4. Blocks: all S2 semantics resting on certified C. |
 | **VER-003** | **E4** | open — blocked | Sound driver equivalence (spcequiv.py, every instruction). Blocks: audio semantics. |
-| **VER-004** | **E4** | open — blocked | Actual extracted content: record widths, offsets, compression behaviour. Blocks: R3 format work. |
+| **VER-004** | **E4** | partial — field scripts only | Actual extracted content: record widths, offsets, compression behaviour. Blocks: R3 format work. **Field-script slice resolved for the US candidate population (VER-044–VER-049); other domains remain open.** |
 | **VER-005** | **E4** | open — blocked | Untested instruction coverage (70 US / 66 JP routines). Blocks: whether unreached code matters. |
 | **VER-006** | **E4** | open — blocked | --plant false-negative rate. Blocks: how much to trust VER-002. |
 | **VER-010** | **E1** | partial | Scanline gate load-bearing (Q11). Done in part — PKG-TIMING resolved it into three separable constraints; the throughput framing is answered. |
@@ -92,9 +92,15 @@ is preserved in the notes column.
 | **VER-024** | **E4** | open — blocked | Whether any place overrides script_commands_a_turn from its default of 5. Default verified in code (place_setup.c:294); overrides are content. |
 | **VER-025** | **E3** | open — blocked | Whether a script turn can actually be truncated by the frame deadline in play. The bound is S1 in code; whether the branch is ever taken is unknown. |
 | **VER-026** | **E3** | open — blocked | Whether the cut-off-wait restart path is reachable in practice. wait_turns handles it deliberately; reachability unknown. |
-| **VER-027** | **E4** | open — blocked | Whether script position 0 is ever a valid function start, which would collide with the sentinel. REQ-EVENT-006. |
-| **VER-028** | **E4** | open — blocked | Which of the 226 documented command IDs shipped scripts actually use. Separates dead handlers from merely-unreferenced ones. |
-| **VER-029** | **E4** | open — blocked | Whether the 16-function and 64-object bounds are approached in real content. Design limits or address-arithmetic artifacts. |
+| **VER-027** | **E4** | partial — US candidate population only | Whether script position 0 is ever a valid function start, which would collide with the sentinel. REQ-EVENT-006. **US: no zero entry in 122,352 entries across 488 candidate scripts (E4).** Own scripts and skipped blocks unexamined. |
+| **VER-028** | **E4** | partial — US candidate population only | Which of the 224 implemented command IDs shipped scripts actually use. Separates dead handlers from merely-unreferenced ones. **US: 220 of 224 statically reachable; $3B, $3C, $5D, $7B never reached (E4).** JP and own scripts unexamined. |
+| **VER-029** | **E4** | partial — US candidate population only | Whether the 16-function and 64-object bounds are approached in real content. Design limits or address-arithmetic artifacts. **US: 16 functions/object is structural; object count reaches exactly 64 (E4).** JP unexamined. |
+| **VER-044** | **E4** | resolved — US only | Field-event dispatch table `EventCommand` (256 entries, 225 distinct handlers, 32 unused) verified entry-by-entry against the US ROM. JP inferred from shared `%at` directives only. See `R3-DISPATCH-TABLES.md`. |
+| **VER-045** | **E4** | resolved — US only | Screen-presentation dispatch `BattleGfxScreenOpcode` (122 entries) and scene dispatch `SceneScriptCommands` (16) verified against the US ROM. |
+| **VER-046** | **E4** | resolved — US candidate population only | All 443 `$B8` dialogue-list references resolve to one of the 26 listed addresses; all 4,475 dialogue entries terminate; 0 show/ask text numbers exceed their list count. |
+| **VER-047** | **E4** | resolved — US candidate population only | All 1,585 `$48`–`$4E` memory operands classify into the 34 converter memory places; all 34 used. Validates the whitelist against shipped data, not the handlers' runtime behaviour. |
+| **VER-048** | **E4** | resolved — US candidate population only | Compression behaviour for field scripts: 488/488 candidates decompress, ≤2 parts, one boundary mode. Domain-specific; does not generalise. |
+| **VER-049** | **E4** | partial — US only | Whether the 17 non-candidate script pointers hold valid packed blocks. 16 fail decompression; index 24 decompresses but is referenced only by place records 496–511. Skipped blocks (231–235, 320–322) are used by place records but fail decompression as packed blocks. |
 | **VER-030** | **E3** | open — blocked | Whether the equal-level discarded-call behaviour is observable in play. A same-level call is silently dropped (REQ-EVENT-007). |
 | **VER-031** | **n/a** | open — unresolvable | Whether enter_level's countdown reset is intentional or an artifact of a shared helper. SOURCE SILENCE — no evidence class can settle upstream intent. The effect is real either way (REQ-EVENT-022). |
 | **VER-032** | **E4** | open — blocked | Whether any shipped attack uses kind 9 or 10, making the dispatch defect observable. REQ-BFORM-003. |
@@ -384,3 +390,27 @@ none of it matches the corpus line-for-line.
 
 **This is an assessment, not a waiver.** If the owner reads the policy more strictly, the
 fix is trivial: rename the aliases. It is recorded rather than silently accepted.
+
+## Reconciliation — US ROM supplemental registration (R3)
+
+The supplemental US ROM registration (SHA-1
+`de5822f4f2f7a55acb8926d4c0eaa63d5d989312`) moved **E4 ROM-content**
+claims only. It does not move any S4 runtime claim, does not settle
+JP-only questions, and does not reopen closed phases.
+
+| ID | Before | After | Basis |
+|---|---|---|---|
+| VER-027 | open — blocked | partial (US candidate population) | 0 zero entries in 122,352 |
+| VER-028 | open — blocked | partial (US candidate population) | 220 of 224 implemented statically reachable |
+| VER-029 | open — blocked | partial (US candidate population) | object count reaches exactly 64 |
+| VER-044–VER-049 | (new) | resolved / partial as recorded above | `verification/rom/`, `R3-DISPATCH-TABLES.md`, `packages/PKG-CEVT.md` §10 |
+
+**Not moved:** VER-001–VER-006 (upstream equivalence requires building/running the corpus),
+VER-012 (save-data list is ROM content, but save inspection was not performed), VER-020,
+VER-022–VER-026, VER-030–VER-035, VER-038, VER-041 (runtime or JP-only). E4 evidence about
+data shape is not S4 evidence about execution; the two must not be conflated in future
+entries.
+
+The distribution counts in the normalised index predate this
+reconciliation and are not restated here; the index rows themselves
+are the authoritative record.

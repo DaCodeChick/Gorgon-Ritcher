@@ -23,10 +23,10 @@ R2 established five interpreters. This package states what is now known about ea
 
 | # | Family | Command space | Content container | State |
 |---|---|---|---|---|
-| 1 | **Field event** | 226 documented IDs | per-world script blocks, unpacked to a fixed offset | **container and addressing recovered**; dispatch table absent in the corpus |
-| 2 | **Object / scene** | `$F0`–`$FF` | scene script sections with a start table | **dispatch partially traced**; nibble structure observed |
+| 1 | **Field event** | 224 implemented IDs (219 fixed-length + 5 variable-length); 32 unused | per-world script blocks, unpacked to a fixed offset | **container and addressing recovered**; dispatch table `EventCommand` recovered and ROM-verified (R3) |
+| 2 | **Object / scene** | `$FF` subcommands `0x00`–`0x0F` (scene) and `$90`–`$A3` (special) | scene script sections with a start table | **dispatch recovered** — `SceneScriptCommands` (16) and `EventSpecialCommand` (20), both ROM-verified (R3) |
 | 3 | **Battle script** | 23 actions | enemy script sections | recovered in R2; **container not re-examined here** |
-| 4 | **Screen presentation** | 120 opcodes | screen script sections | recovered in R2; **dispatch table absent** |
+| 4 | **Screen presentation** | 122 opcodes | screen script sections | recovered in R2; dispatch table `BattleGfxScreenOpcode` recovered and ROM-verified (R3) |
 | 5 | **Animation** | 71 commands | animation script sections | recovered in R2; **container not re-examined here** |
 
 **The nibble-dispatch pattern is observed in family 2 only**, and R2 found nibble semantics in family
@@ -69,8 +69,11 @@ what a player can reach.
 
 ### Shared fragments and unused content
 
-Scripts share fragments, and the traversal is per-world. **Whether any shipped fragment is shared
-across worlds, and whether unused content exists, are ROM-dependent** and remain blocked.
+Scripts share fragments, and the traversal is per-world. Whether any shipped fragment is shared
+across worlds was ROM-checked in §10: the 513-entry pointer table repeats 20 pointer values
+(466 distinct), so sharing is real at the block level; whether *fragments within* distinct blocks
+are shared was not measured. Unused content is likewise answered only for the candidate
+population in §10.
 
 ## 4. Extraction and relocation transformations
 
@@ -97,8 +100,7 @@ establishes nothing about the original content or about the converter's adequacy
 
 ### Text is organized into numbered lists
 
-**20… corrected: 26 dialogue text lists**, each described by a US address, a Japanese address, and a
-count.
+**26 dialogue text lists**, each described by a US address, a Japanese address, and a count.
 
 | Measure | Value |
 |---|---:|
@@ -107,15 +109,18 @@ count.
 | Entries per list | **39 – 256** |
 | Lists at the **same address** in both regions | **3** |
 
-**Three lists are byte-identical across regions** — the same content, not two copies. That is the
-tool's own regional deduplication, and it is a precedent for per-section provenance rather than
-per-ROM storage.
+**Three lists name the same address in both regions** (`0xF70000`, `0xF701B2`, `0xF9B000`). That
+establishes only that the converter selects one address for both regions; it does **not** show
+the bytes are identical, since the two ROMs are different images. Treat it as an address-pair
+coincidence in the table, not as byte-identity evidence.
 
 ### A script reaches text by list number, not by address
 
-Command `$B8` supplies **the list's number**, and the converter resolves it. **Scripts therefore
-reference dialogue through an index into a table**, not through a text address. Renumbering a list
-would break every reference to it — the same hazard as DEP-001, one level up.
+Command `$B8` supplies **the list's address** (a 24-bit operand), and the converter resolves
+that address through the list table to a list number. **Scripts therefore reference dialogue
+through an address that resolves to an index**, not through a raw text offset. Renumbering a
+list would break every reference to it — the same hazard as DEP-001, one level up. (ROM-checked
+in §10: all 443 `$B8` occurrences in candidate scripts resolve to one of the 26 listed addresses.)
 
 ### Section naming is dynamic
 
@@ -144,8 +149,21 @@ untested and is not treated as a finding.
 
 **Essential.** Script content contains work-RAM-referenced targets resolved against a fixed base. A
 conversion that moves script bytes must rewrite those references or eliminate the address entirely.
-**Evidence:** source-derived. **Preservation significance:** load-bearing — get it wrong and content
-resolves to the wrong place.
+**Evidence:** source-derived; ROM-checked for the candidate population in §10.2.
+**Preservation significance:** load-bearing — get it wrong and content resolves to the wrong place.
+
+Address-bearing operands are classified by **semantic responsibility**, not by byte shape:
+
+| Operand class | Commands | Responsibility |
+|---|---|---|
+| Dialogue-list address | `$B8` | selects which numbered text list subsequent show/ask commands index into; carries no text offset |
+| Memory address | `$48`–`$4E` | names a variable or field in work RAM; the converter classifies it against a place table, but the handler itself takes a raw address |
+| Script position | `$10`–`$18`, `$1A`, `$27`, `$28`, `$C9`, `$CC`, `$CF`, `$D2` (jump-family) | a distance from the instruction's own position, not an absolute address |
+| Text number | `$BB`, `$C0`–`$C2` | an index into the list selected by `$B8`, not an address |
+
+A conversion that rewrites addresses must therefore distinguish *which* address it is rewriting;
+a single address-rebasing rule applied to all 24-bit operands would corrupt jump distances and
+text indices.
 
 ### REQ-CEVT-002 — Instruction length is content-dependent
 
@@ -189,11 +207,11 @@ from that is for the authorized decision phases.**
 
 | Question | Why blocked |
 |---|---|
-| Which of the 226 field-event command IDs shipped scripts use | needs shipped data |
-| Whether script fragments are shared across worlds | needs shipped data |
-| Whether unused script content exists | needs shipped data |
-| Whether any text reference resolves to an empty list | needs shipped data |
-| Whether the ending's indexed place is present in shipped data | needs shipped data |
+| Which of the 224 implemented field-event command IDs shipped scripts use | **resolved for the candidate population in §10 (US)** |
+| Whether script fragments are shared across worlds | **partially resolved**: block-level sharing verified (§10); within-block fragment sharing unmeasured |
+| Whether unused script content exists | **resolved for the candidate population in §10 (US)** |
+| Whether any text reference resolves to an empty list | **resolved for the candidate population in §10 (US)** |
+| Whether the ending's indexed place is present in shipped data | JP / runtime only — remains blocked for US static research |
 | What `restored/` actually restores | **not blocked — unexamined**, and recoverable statically |
 
 ## 9. Coverage against scope
@@ -221,3 +239,104 @@ from that is for the authorized decision phases.**
 **Partially recovered, not complete.** The largest gaps are object lifecycle, state references, and
 text control codes — the last of which is blocked by a dispatch table absent from the corpus, not by
 ROM.
+
+## 10. ROM-backed disposition (US, E4)
+
+All figures below come from `verification/rom/analyze_field_scripts.py` against the pinned US
+ROM, after the harness's 19 synthetic tests passed. **Every result is about the shipped data's
+static shape. None is runtime evidence (S4), and population 7 (gameplay-observed) remains
+unverified.**
+
+### 10.1 Containers and cardinalities
+
+| Measure | Value |
+|---|---:|
+| Script pointer table `0xFCF9F0` entries | 513 `u24` |
+| Distinct pointers | 466 (20 values repeated; largest group 9) |
+| Script numbers used by the first 496 place records | 496 distinct (every record names a different script number; maximum 512) |
+| Script numbers not used by the first 496 records | 17 (24, 75–81, 102–110) |
+| Skipped by the converter (US) | 8 (231–235, 320–322), all of them *used* by place records |
+| **Candidate population** (used, not skipped) | **488** |
+
+Decompression of the candidate population: **488/488 succeed**; unpacked sizes 104–5,882 bytes
+(none above `0x1700`); at most 2 compression parts per block; all 488 use wide first-boundary
+mode and none differ between the two boundary readings. Object counts range 1–64.
+
+The 25 non-candidate pointers behave differently, and that difference is informative:
+
+- Index 24 decompresses (109 bytes) but is referenced only by place records 496–511, which the
+  script filter does not consult. It is not "unused" in an absolute sense.
+- The other 16 unreferenced indices and all 8 skipped indices **fail decompression as packed
+  blocks** (their pointers land on zeroed or unrelated data). Decompression failure proves the
+  pointer does not hold a valid packed block under this codec; it does not prove the bytes are
+  garbage in every interpretation.
+
+Entry tables: 122,352 `u16` entries across the candidate population (16 slots per object),
+23,674 distinct positions; every script's table contains repeats, and only 372 of 488 tables are
+monotonic. Entry aliasing is structural (many slots default to one position), not padding.
+
+### 10.2 Instruction boundaries and traversal
+
+Boundaries were computed with the recovered length model (219 fixed-length commands plus the
+five variable-length ones) from entry points only. Strict traversal visited **155,465
+instructions**; converter-style traversal (continuing past `$FF` scene handovers) visited
+155,496 — a difference of 31 instructions, all downstream of scene handovers. Both models see
+the same 220 distinct implemented command ids.
+
+Problems found, and what they mean:
+
+| Problem | Occurrences | Interpretation |
+|---|---:|---|
+| `entry_past_end` | 11 scripts | entry value equals the last byte of the unpacked block — a sentinel-style entry, not a decode error |
+| `fallthrough_past_end` | 478 | linear walk reaches the end of the block; the block ends without a `$00` return on that path |
+| `unknown_command` / `truncated_command` / negative or jump-past-end targets | **0** | no unreachable-byte decoding was needed; no jump target was invalid |
+
+The absence of `unknown_command` is a strong result: every instruction boundary reached from an
+entry point decodes under the recovered length model. It does not prove the length model is
+complete for bytes that are never reached (see §10.4).
+
+### 10.3 Address-bearing operands and dialogue
+
+- `$B8` (set text list): **443 occurrences, all 443 resolve to one of the 26 listed addresses**;
+  all 26 lists are used. No unresolved or unlisted address occurs.
+- `$48`–`$4E` (memory): **1,585 occurrences, all 1,585 classify** into the 34 converter memory
+  places, and all 34 places are used. Note this validates the converter's whitelist against
+  shipped data; it is not evidence the original handlers restricted themselves to those places
+  (they take raw addresses).
+- Show/ask commands (`$BB`, `$C0`–`$C2`): 5,594 occurrences in 334 scripts; every such script
+  sets exactly one list, and **0 text numbers exceed their list's count**. No script mixes lists.
+- Dialogue lists: 4,475 entries total; all 4,475 texts terminate under the text-code model;
+  pointer lists are monotonic in every list; 59 entries are duplicate pointers (4,416 distinct
+  of 4,475; e.g. list 16 has 256 entries but 200 distinct pointers). Duplicate pointers are
+  shared text, not corruption.
+
+### 10.4 Command coverage, by population
+
+| Population | Count | Status |
+|---|---:|---|
+| 1 Representable (byte values) | 256 | ROM-verified dispatch |
+| 2 Dispatchable (non-unused handler) | 224 | ROM-verified |
+| 3 Documented in corpus | 224 distinct command ids | source-derived |
+| 4 Handler-recovered in corpus | 224 | source-derived |
+| 5 Shipped-stream-observed in candidate population | 220 distinct ids | **E4** |
+| 6 Statically reachable from entry points | 220 distinct ids | **E4** (strict and converter models agree) |
+| 7 Gameplay-observed | — | **unverified** — requires original-game execution, not authorised |
+
+The 4 implemented commands never statically reached are $3B (`EventIfDashPressed`),
+$3C (`EventIfConfirmPressed`), $5D (`EventAddByte`), and $7B (`EventJumpBySpeed`). They may
+occur in the game's own scripts, in non-candidate blocks, or beyond a strict-model stop.
+Populations 5 and 6 coincide here because every observed instruction was observed *via* a
+reachable boundary; the distinction is kept because it is not a tautology in general.
+
+### 10.5 Compression behaviour
+
+Field scripts use at most 2 parts per block and all 488 candidates read cleanly under one
+boundary mode. This is a property of *this* content domain only; it does not generalise to
+other compressed domains in the ROM, and the harness rejects non-terminating or out-of-bounds
+blocks rather than assuming the pattern.
+
+### 10.6 What §10 does not settle
+
+JP applicability of any figure here (no JP ROM); runtime behaviour of any handler (no
+Execution); whether the 4 unreached commands execute in play; within-block fragment sharing;
+and the semantics of object slots, state, and scheduling. Those remain as recorded elsewhere.
