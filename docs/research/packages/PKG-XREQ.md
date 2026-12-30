@@ -7,15 +7,13 @@ preserve, not how a native engine is built.
 
 ## 1. Requirements by origin package
 
-| Requirement | Source | Statement |
-|---|---|---|
-| REQ-CEVT-001 | PKG-CEVT | Script references must survive relocation (address-bearing operands classified by responsibility) |
-| REQ-CEVT-002 | PKG-CEVT | Instruction length is content-dependent; no fixed-stride walking |
-| REQ-CEVT-003 | PKG-CEVT | Dialogue addressed through an index table |
-| REQ-CEVT-004 | PKG-CEVT | Regional text is a pair, may coincide by address |
-| REQ-CEVT-005 | PKG-CEVT | Known instruction absent from content is an error (coverage assertion, one direction) |
-| REQ-CEVT-006 | PKG-CEVT | Static reachability ≠ gameplay reachability |
-| REQ-CFMT-* | PKG-CFMT | Compression is conventional, not self-describing; decode must be bounded and reject malformed input |
+Requirement statements live in their origin packages and are not
+duplicated here (duplication would corrupt the identifier index):
+REQ-CEVT-001…006 in PKG-CEVT §6 (relocation, content-dependent
+lengths, index-addressed dialogue, regional pairs, coverage
+assertion, static ≠ gameplay reachability) and the REQ-CFMT set
+in PKG-CFMT (compression is conventional, not self-describing;
+decode must be bounded and reject malformed input).
 
 ## 2. Cross-domain invariants (R3)
 
