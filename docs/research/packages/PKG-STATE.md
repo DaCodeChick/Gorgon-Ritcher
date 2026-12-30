@@ -141,16 +141,20 @@ per tick, and the countdown between ticks also grows with stamina.
 **But that formula is not the complete effective dividend.** See §5A — the dividend is
 assembled from three components, only one of which the poison routine initialises.
 
-**Both the divisor and the dividend are written with `wr8`,** zero-extending into 16-bit
-slots. `fighter_max_hp` is a 16-bit value but only its **low byte** is used as the
-dividend — so a fighter with more than 255 maximum HP has their poison damage computed
-from the wrapped value. **Maximum HP caps at 999** (`PKG-HEAL` REQ-HEAL-003), so this is
-reachable: a 999-HP fighter's dividend is `999 & 0xFF = 231`.
+**The dividend is written completely; the divisor is not.** The routine makes **two**
+byte-width stores that together form the full 16-bit maximum HP: one to the dividend's low
+byte, one to its **high byte** through a differently-named slot at the next address.
 
-**That is a concrete, observable consequence of the `wr8` and worth recording** — poison
-on a high-HP character does not scale with their HP above 255.
+**Maximum HP reaches the division in full.** A 999-HP fighter's dividend is **999**.
 
-`REQ-STATE-006`, `REQ-STATE-007`.
+**The divisor is the value written one byte wide** — half the stamina plus 8, into the low
+byte only. That value never exceeds `(255 >> 1) + 8 = 135`, so it **fits** in the byte that
+is written; the exposure is the divisor's **upper byte**, which is left as whatever was there.
+
+The routine's own header says this, and names the divisor: *"Only the low byte of the divisor
+is set; the high byte is what was there."*
+
+`REQ-STATE-006`, `REQ-STATE-007` — **both corrected; see §5A.**
 
 ## 5A. The complete dividend construction — corrected
 
@@ -158,13 +162,28 @@ on a high-HP character does not scale with their HP above 255.
 the division, so a 999-HP fighter's dividend is 231. That is incomplete and was corrected
 on review: a byte-width write does not establish the effective dividend.**
 
-### What the routine actually initialises
+### What the routine actually initialises — corrected twice
 
-The poison path writes the dividend slot **once**, and writes it **one byte wide**. It does
-not write the slot's upper byte, and it does not write `battle_product_high` at all.
+**An earlier revision of this section said the poison path writes the dividend one byte wide
+and leaves its upper byte stale. That is wrong, and the error propagated into a published
+consequence.**
 
-Counting across the battle code, the dividend slot is written with a full-width store in
-**62** places and with a **byte-width store in 10**. The poison path is one of the latter.
+The path makes **two** byte-width stores:
+
+| Store | Address | What it is |
+|---|---|---|
+| dividend low byte | `0x7E0028` | `max_hp` low byte |
+| **dividend high byte** | `0x7E0029` | `max_hp` **high byte** |
+
+The second store reaches the dividend's upper byte **through a slot named for something else
+entirely** — a fighter-record field alias. Reading the code by name, one sees a single
+byte-width write to the dividend and concludes the upper byte is untouched. **Reading it by
+address shows the opposite.**
+
+This is the same aliasing hazard recorded in `PKG-RNG` REQ-RNG-018, where the RNG clears its
+divide operands through record-named bytes. **Two subsystems, same pattern, same trap.**
+
+The one genuinely byte-width operand is the **divisor**.
 
 ### What `BattleDivide` consumes
 
@@ -177,24 +196,32 @@ The routine clears exactly two slots on entry — the quotient and the remainder
 runs thirty-two steps in which it shifts **three** values: the dividend, `battle_product_high`,
 and the remainder.
 
-So the effective dividend has **three** contributions:
+So the division the poison routine actually performs is:
 
-| Component | Source | Initialised by the poison routine? |
-|---|---|---|
-| Dividend **low byte** | `max_hp & 0xFF` | **yes** |
-| Dividend **high byte** | whatever the previous full-width write left | **no** |
-| `battle_product_high` | the last multiply or division in the battle | **no** |
+```
+( battle_product_high : max_hp )  ÷  ( stale_hi_byte : (stamina>>1)+8 )
+```
 
-**Only one of the three is determined by the fighter.** The other two carry state from
-preceding battle arithmetic.
+| Word | Initialised by the poison routine? |
+|---|---|
+| Dividend, 16-bit — `max_hp` | **yes, completely** |
+| Divisor, low byte | **yes** — at most 135 |
+| **Divisor, high byte** | **no — stale** |
+| **`battle_product_high`** — the divide's upper word | **no — stale** |
+
+**The dividend is fully determined by the fighter. Two *other* words are not**, and they sit on
+opposite sides of the operator. My earlier framing placed one stale word *inside* the dividend;
+the stale words are one above the dividend and one in the divisor.
 
 ### Two consequences I had not recorded
 
-**1. The zero-guard tests the whole word.** `BattleDivide` returns 0 when the full 16-bit
-dividend is zero. Since the high byte is stale, a fighter whose maximum-HP low byte is zero
-— 256, 512, or 768, all reachable under the 999 cap — does **not** necessarily take the
-zero path. If the stale high byte is nonzero, the division proceeds using **only** that
-stale byte as its dividend.
+**1. The zero-guard now behaves correctly.** `BattleDivide` returns 0 when the 16-bit
+dividend is zero. Because the dividend **is** fully written, that guard tests the fighter's
+real maximum HP — a fighter at 0 takes the zero path, and a fighter at 256, 512 or 768 does
+**not**. The earlier claim that these values might take the zero path on a stale byte was an
+artefact of the error above and is withdrawn.
+
+The divisor's zero-guard likewise never trips: `(stamina >> 1) + 8` is at least 8.
 
 **2. Poison damage is not a function of the fighter alone.** The nominal formula depends on
 maximum HP and stamina. The effective result also depends on prior battle arithmetic. Two
@@ -215,10 +242,10 @@ arithmetic routine is to consume an uncleared upper word.
 
 **So the corrected claim is narrower than the original and weaker:** the low byte of maximum
 HP is the only fighter-determined part of the dividend. Everything else about the effective
-dividend is untraced. **Q31 is reopened accordingly** — it is no longer "does the `wr8`
-produce 231", but "what does the assembled dividend actually evaluate to in play".
-
-`REQ-STATE-007` is restated accordingly.
+**Q31 is closed as far as static analysis allows.** It is no longer "does the `wr8` produce
+231" — that premise was wrong. **The dividend is complete.** What remains is: *are the divisor's
+high byte and `battle_product_high` nonzero when the tick runs?* That is **E3** — it depends on
+what executed earlier in the frame — and is carried by **VER-043**.
 
 ### An aliasing artifact
 
@@ -242,9 +269,9 @@ established**; most likely it preserves the high byte across the arithmetic.
 | **REQ-STATE-004** | Timer slots 0–5 and 8–10 are named; **6 and 7 are absent** from the enum. | ESSENTIAL | `state_timers.c:7-15` | S1 |
 | **REQ-STATE-005** | `ROUNDS = 10` is the countdown limit behind the barrier timers. | ESSENTIAL | `state_timers.c:19` | S1 |
 | **REQ-STATE-006** | **Poison damage = `max_hp / (8 + stamina/2)`.** | ESSENTIAL | `state_timers.c:108-110` | S1 |
-| **REQ-STATE-007** | **Corrected.** The poison routine initialises **only the low byte** of the dividend. The effective dividend has **three** components — that low byte, a stale dividend high byte, and `battle_product_high` — of which **only the first is determined by the fighter**. `BattleDivide`'s own header states the upper word is never cleared. | ESSENTIAL | `state_timers.c:109`, `battle_arithmetic.c:55-93` | S1 |
-| **REQ-STATE-007A** | The zero-guard tests the **full 16-bit** dividend, so a maximum-HP low byte of zero (256/512/768) does not necessarily take the zero path when the stale high byte is nonzero. | ESSENTIAL | `battle_arithmetic.c:69-71` | S1 |
-| **REQ-STATE-007B** | **Poison damage is not a function of the fighter alone**; it depends on preceding battle arithmetic through two uninitialised components. | ESSENTIAL | §5A | S1 |
+| **REQ-STATE-007** | **Corrected twice.** The poison routine initialises the **dividend completely** — both bytes, the high byte through an aliasing slot. It writes the **divisor** one byte wide. **Two stale words remain: the divisor's high byte and `battle_product_high`.** An earlier revision placed a stale word *inside* the dividend; that was wrong and is withdrawn. | ESSENTIAL | `state_timers.c:108-111`; `ram.h:146-164` | S1 |
+| **REQ-STATE-007A** | **Withdrawn.** The claim that a maximum-HP low byte of zero might not take the zero path rested on a stale dividend high byte. The dividend **is** fully written, so the guard tests real maximum HP and behaves correctly. | WITHDRAWN | `battle_arithmetic.c:69-71` | S1 |
+| **REQ-STATE-007B** | **Poison damage is not a function of the fighter alone** — two stale words feed the divide, one above the dividend and one inside the divisor. **Whether either is nonzero at runtime is E3-blocked.** | ESSENTIAL | §5A; VER-043 | S1 |
 | **REQ-STATE-008** | The high byte of maximum HP is stashed into `record_weapon` — an aliasing artifact. | ESSENTIAL (aliasing) | `state_timers.c:111` | S1 |
 | **REQ-STATE-009** | The countdown between poison ticks grows with stamina. | ESSENTIAL | `state_timers.c:107` | S1 |
 | **REQ-STATE-010** | Poison is shown to the player with `HARM = 3` as the message kind. | ESSENTIAL | `state_timers.c:97,113` | S1 |
