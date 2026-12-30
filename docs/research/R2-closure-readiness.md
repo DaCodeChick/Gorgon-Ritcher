@@ -14,12 +14,19 @@ enough to design a hardware-independent engine — **"preserve the game, not the
 
 ## 2. Where it stands
 
-**24 packages, 337 requirements.**
+**24 package files, 343 requirements**, plus `PKG-XSUB` discharged by
+`CROSS-SUBSYSTEM.md`.
 
 | Disposition | Count | Meaning |
 |---|---:|---|
-| **Recovered** | 12 | Semantics complete **within the package's declared scope** |
-| **Partial** | 12 | A **named, bounded** remainder in each package |
+| **Recovered** | **14** | Semantics complete **within the package's declared scope** |
+| **Partial** | **10** | A **named, bounded** remainder in each package |
+| **Served separately** | 1 | `PKG-XSUB`, discharged by `CROSS-SUBSYSTEM.md` |
+
+**The partial ten:** BFORM, STATE, EAI, BSCRIPT, ITEMS, MENU, WORLD, RENDER, CINEMA, AUDIO.
+
+**The recovered fourteen:** RNG, TIMING, EVENT, HIT, BARRIER, ASTR, HEAL, LEVEL, SPOILS, TECHS,
+PROG, SAVE, SCROLL, PALETTE — plus `PKG-XSUB` served by the cross-subsystem register.
 
 **Partial is not blocked, and partial is not complete.** Every partial names its remainder as one
 of: an evidence class (E3/E4), an open question, or an area explicitly not examined. None is

@@ -348,8 +348,9 @@ tracked as **four independent states** and are never conflated.
 | PKG-AUDIO | **partial** | S-CPU side recovered | driver descoped; **`0x40`–`0x6F` uncharacterized** |
 | PKG-XSUB | ✓ | Served by `CROSS-SUBSYSTEM.md` | seven behaviours, all instances located |
 
-**Totals: 24 packages, 337 requirements.** Twelve are fully recovered within their declared
-scope; twelve are partial with the remainder **named in each package**, not implied.
+**Totals: 24 package files, 343 requirements**, plus `PKG-XSUB` served by `CROSS-SUBSYSTEM.md`.
+**Fourteen are fully recovered** within their declared scope; **ten are partial** with the remainder
+**named in each package**, not implied.
 
 **"Partial" is not "blocked".** Every partial package above has a named, bounded remainder —
 either an evidence class (E3/E4), an open question, or an area explicitly not examined. None is
