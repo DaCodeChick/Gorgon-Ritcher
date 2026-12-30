@@ -128,6 +128,7 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | R0-S | Supplemental corpus registration: nativeshvc | [R0S-nativeshvc-registration.md](R0S-nativeshvc-registration.md) | **registered** — `NSHVC@9f26b1e`, research access only |
 | — | Corpus delta audit `6d93df1`→`f7e8a6a` | [CORPUS-DELTA-6d93df1-f7e8a6a.md](CORPUS-DELTA-6d93df1-f7e8a6a.md) | **adopted** `f7e8a6a`; reconstruction untouched |
 | R2 | Hardware-independent semantic recovery | [R2-semantic-recovery.md](R2-semantic-recovery.md) | in progress |
+[R2-closure-readiness.md](R2-closure-readiness.md) — **R2 disposition basis**: 24 packages, 337 requirements, consolidated questions and verification state
 | R3 | Content formats and ROM conversion | not started | — |
 | R4 | Modern engine architecture | not started | — |
 | R5 | Modding and extensibility | not started | — |
