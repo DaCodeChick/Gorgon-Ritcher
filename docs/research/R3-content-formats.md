@@ -212,3 +212,98 @@ or supplies content the ROM cannot yield at all is **R3-Q6**, and remains open.
 | All **E4** activities (18) | blocked until ROM supply; several are R3-shaped |
 | The **three absent dispatch tables** | R3 must resolve or confirm absent |
 | **Q24**, **Q33**, **Q34** | statically answerable, not exhausted |
+## 7. Extraction model — how a script actually becomes content
+
+Four findings from `field_scripts.py`, the module that converts the field event interpreter.
+
+### 7.1 Scripts carry absolute work-RAM addresses
+
+`memory(address)` resolves a script operand by classifying which **memory range** it falls in, and
+returns an *(index, offset)* pair rather than the address. Before classification it applies a
+normalisation:
+
+```
+if (address & 0xFFFF) < 0x2000 and (address >> 16) < 0x40:
+        address = 0x7E0000 | (address & 0xFFFF)
+```
+
+**That is a mirror-resolution rule** — direct-page addresses below `0x2000` are rewritten into
+work RAM. It is exactly the aliasing hazard R2 recorded as *"an address outranks a name"*, now
+expressed as executable conversion logic.
+
+**An address outside every known range is a hard failure:** `raise ValueError('a script reaches for
+%06X')`. There is no lenient default and no placeholder.
+
+**Direct bearing on R2's VER-011.** The memory-range table the converter must carry out is the same
+classification VER-011 asks for. R2's 53,727 aliased bytes are not an abstraction; they are the
+input this function consumes.
+
+### 7.2 Command length is mostly tabulated, occasionally computed
+
+Most commands take a fixed length from a table. Five do not:
+
+| Command | Length rule |
+|---|---|
+| `COPY` | `4 + u16` |
+| `0x2E` | by kind nibble — `6`, `3 + u16`, or `2` |
+| `0x88` | by kind nibble — `2 + u16`, a fixed small set, else `2` |
+| `0xF1` | `3` or `2` by its operand |
+| `0xFF` | `5` or `2` by its operand |
+
+**A converter cannot precompute section sizes from the command space alone.** Length is a function
+of the command *and* its kind nibble.
+
+### 7.3 Reachability is computed, not assumed
+
+`commands_of()` walks the script from its entry points — a jump table of 16-bit offsets — following
+forward, backward and jump targets, collecting **only the offsets actually reached**.
+
+The comment explains why this matters:
+
+> *"Scripts of places that nobody comes to can be too short for their objects."*
+
+**The jump table may point past the end of the script for places no player reaches.** Any tool that
+trusted the table blindly would read out of bounds.
+
+This is the converter independently observing the discipline this project's standing rules already
+require — *do not label enumerated states reachable unless reachability is established*. It is also
+the mechanism by which **VER-028** (which command IDs shipped scripts actually use) and **VER-027**
+(whether position 0 is a valid function start) would be answered, given ROM supply.
+
+### 7.4 Error handling is strict
+
+Across the whole tool: **38 `raise ValueError`**, **15 `assert`**, **2 `SystemExit`**. No fallback
+paths, no defaulting, no "best effort" extraction.
+
+**Assessment:** strictness is correct for a fidelity converter — a silently wrong extraction is
+worse than a refusal. But it is the wrong model for a tool that must ingest **independently
+authored** content, where partial and recoverable input is the normal case. This reinforces the
+**R3-Q1** split: two use cases, likely two validation policies.
+
+## 8. Compression — scope and shape
+
+**60 call sites**, one implementation, in `cartridge.py`. Not used everywhere:
+
+| Heaviest users | Sites |
+|---|---:|
+| `world_map.py` | 15 |
+| `shell.py` | 8 |
+| `field_scripts.py` | 7 |
+| `scene_program.py` | 6 |
+| `field_sides.py` | 6 |
+| `field_places.py` | 6 |
+
+**Format** (recovered statically from the implementation and its docstring): an LZ77-family packer
+with a **variable-width back-reference**:
+
+- a block begins with a 16-bit word giving the end of its first part;
+- a part is groups of **one flags byte plus up to eight items**, lowest bit first;
+- flag `0` → a literal byte; flag `1` → a 16-bit copy — *how far back*, and *length less 3*;
+- the byte at the part boundary selects the split: **12 bits back / 4 of length** when its top two
+  bits are set, otherwise **11 / 5**;
+- a terminating group of `0` items ends the block.
+
+**Assessment for R3:** this is content-adjacent, not hardware-adjacent. It is the cartridge's own
+storage encoding and carries no meaning the engine needs — decompressing at conversion time and
+re-encoding in a chosen form is the natural split. Whether *that* form should be a portable schema
+or something self-describing is **R3-Q3**.
