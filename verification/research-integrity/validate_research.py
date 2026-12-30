@@ -47,6 +47,9 @@ SCOPED_VARIANCES = {
 
 DIMENSION_COUNT = 12
 
+# Closed vocabulary. A status outside it is a defect, not a free-text field.
+PACKAGE_STATUSES = {"complete", "active", "pending"}
+
 
 class Report:
     """Passes and everything-else are counted separately, on purpose."""
@@ -115,7 +118,8 @@ def check_provenance(rep: Report, corpus: str | None = None) -> bool:
 
     ok = rep.check(head == PINNED_COMMIT, "corpus at the pinned commit",
                    f"corpus {head[:12]}, expected {PINNED_COMMIT[:12]}")
-    rep.check(not dirty, "corpus unmodified under the inspected path", dirty[:120])
+    rep.check(not dirty, "corpus unmodified under the CONVERTER path",
+              dirty[:120] + " — this covers the inspected path only, not the whole corpus")
 
     inv = json.loads(read(INVENTORY))
     rep.check(inv.get("_source", {}).get("commit") == PINNED_COMMIT,
@@ -156,16 +160,26 @@ def load_category_keywords() -> None:
     })
 
 
+def _tally(per_record, field: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r, _ in per_record:
+        k = str(r.get(field))
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
 def rederive(records: list[dict]) -> dict:
     """Recompute every aggregate from individual records. Nothing here reads a stored summary."""
     per_record = [(r, categorise(r.get("name"))) for r in records]
-    literals = [r for r, _ in per_record if r.get("name_is_literal") and r.get("name")]
-    dynamic = [r for r, _ in per_record if not r.get("name_is_literal")]
+    # An AST string constant is a literal whatever it spells. Spelling-based rules were removed:
+    # a trailing underscore is not evidence of run-time assembly.
+    literals = [r for r, _ in per_record if r.get("name_kind") == "literal"]
+    dynamic = [r for r, _ in per_record if r.get("name_kind") == "dynamic"]
+    missing = [r for r, _ in per_record if r.get("name_kind") == "missing"]
+    unresolved = [r for r, _ in per_record if r.get("name_kind") == "unresolved"]
 
     names: dict[str, int] = {}
     for r in literals:
-        if r["name"].endswith("_"):
-            continue
         names[r["name"]] = names.get(r["name"], 0) + 1
 
     hist: dict[int, int] = {}
@@ -179,17 +193,28 @@ def rederive(records: list[dict]) -> dict:
         primitives[r["primitive"]] = primitives.get(r["primitive"], 0) + 1
 
     per_category: dict[str, int] = {}
+    per_cat_prim: dict[str, dict[str, int]] = {}
     for cat in CATEGORY_KEYWORDS:
-        per_category[cat] = sum(1 for _, c in per_record if cat in c)
+        members = [r for r, c in per_record if cat in c]
+        per_category[cat] = len(members)
+        prim: dict[str, int] = {}
+        for r in members:
+            prim[r["primitive"]] = prim.get(r["primitive"], 0) + 1
+        per_cat_prim[cat] = prim
 
     return {
         "call_sites": len(records),
         "literal_named": len(literals),
         "dynamic_named": len(dynamic),
+        "missing_name": len(missing),
+        "unresolved_name": len(unresolved),
+        "kinds": _tally(per_record, "name_kind"),
+        "structures": _tally(per_record, "name_structure"),
         "distinct_literal_names": len(names),
         "repeated_literal_names": sorted(n for n, v in names.items() if v > 1),
         "primitives": primitives,
         "per_category": per_category,
+        "per_category_primitives": per_cat_prim,
         "histogram": {str(k): v for k, v in sorted(hist.items())},
         "total_memberships": memberships,
         "classified": classified,
@@ -244,12 +269,23 @@ def check_inventory(rep: Report) -> dict | None:
               == derived["total_memberships"],
               "histogram weights equal total memberships")
 
-    # Dynamic-name classification: a trailing-underscore literal is NOT proof of assembly.
-    for r in inv["records"]:
-        if r.get("name_is_literal") and str(r.get("name", "")).endswith("_"):
-            rep.check(False, f"{r['module']}:{r['line']} prefix-like literal is not counted as a name",
-                      "'%s' is an expression, not a complete section name" % r["name"])
+    # Every record must carry a recognised name kind; nothing may fall through unclassified.
+    for kind in stored.get("name_kinds", {}):
+        if kind not in {"literal", "dynamic", "missing", "unresolved"}:
+            rep.check(False, f"name kind '{kind}' is recognised", "unknown classification")
+    classified = sum(stored.get("name_kinds", {}).values())
+    rep.check(classified == derived["call_sites"],
+              "every record has exactly one name kind",
+              f"{classified} classified against {derived['call_sites']} records")
 
+    # Per-category primitive distributions, not merely totals.
+    for cat, prim in derived["per_category_primitives"].items():
+        stored_prim = inv["categories"].get(cat, {}).get("primitives")
+        if stored_prim is None:
+            continue
+        rep.check(stored_prim == prim,
+                  f"category '{cat}' primitive distribution matches re-derivation",
+                  f"stored {stored_prim}, derived {prim}")
     # Coverage limitation must be disclosed, not silent.
     n_unres = len(inv.get("unresolved", []))
     if n_unres:
@@ -300,18 +336,7 @@ def check_inventory_doc(rep: Report, inv: dict) -> None:
                       f"document category '{cat}' matches re-derivation",
                       f"document {m.group(1)}, derived {want}")
 
-    # Machine-readable figure block, so wording changes cannot hide a stale number.
-    figs = dict(re.findall(r"^\*\*INVENTORY-FIGURE\*\*\s+(\w+)\s*=\s*(\d+)", text, re.M))
-    if not figs:
-        rep.skip("document figure block", "no **INVENTORY-FIGURE** markers present")
-    else:
-        for key, want in [("call_sites", derived["call_sites"]),
-                          ("distinct_literal_names", derived["distinct_literal_names"]),
-                          ("total_memberships", derived["total_memberships"]),
-                          ("additional_memberships", derived["additional"])]:
-            if key in figs:
-                rep.check(int(figs[key]) == want, f"figure block {key} matches re-derivation",
-                          f"document {figs[key]}, derived {want}")
+    check_figure_block(rep, text, derived)
 
     # The uncorrected overlap figure must be gone.
     stale = derived["total_memberships"] - derived["call_sites"]
@@ -320,6 +345,58 @@ def check_inventory_doc(rep: Report, inv: dict) -> None:
                   "stale overlap figure absent",
                   f"'overlap {stale}' still present; correct is {derived['additional']}")
     rep.check("unclassified" in text.lower(), "unclassified entries retained")
+
+
+# The complete required field set. A key that is merely unrecognised is a FAILURE, not an
+# accepted-and-ignored extra, and an absent key is a failure too -- a skip here would let the
+# whole block disappear unnoticed.
+REQUIRED_FIGURES = {
+    "call_sites": "call_sites",
+    "literal_named_call_sites": "literal_named",
+    "dynamic_named_call_sites": "dynamic_named",
+    "missing_name_arguments": "missing_name",
+    "unresolved_name_arguments": "unresolved_name",
+    "distinct_literal_names": "distinct_literal_names",
+    "total_memberships": "total_memberships",
+    "classified_records": "classified",
+    "unclassified_records": "unclassified",
+    "additional_memberships": "additional",
+    "multi_category_records": "multi",
+}
+
+FIGURE_LINE = re.compile(r"^<!--\s*INVENTORY-FIGURE\s+(\w+)\s*=\s*(\S+?)\s*-->$", re.M)
+
+
+def check_figure_block(rep: Report, text: str, derived: dict) -> None:
+    lines = FIGURE_LINE.findall(text)
+    if not lines:
+        rep.check(False, "machine-readable inventory figure block present",
+                  "no INVENTORY-FIGURE markers found; the document has lost its only "
+                  "wording-independent handle on its figures")
+        return
+
+    keys = [k for k, _ in lines]
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    rep.check(not dupes, "no duplicate figure keys", ", ".join(dupes))
+
+    seen = set(keys)
+    for required in REQUIRED_FIGURES:
+        if required not in seen:
+            rep.check(False, f"figure block declares required key '{required}'", "absent")
+    for key in seen:
+        if key not in REQUIRED_FIGURES:
+            rep.check(False, f"figure key '{key}' is a required field",
+                      "not in the required set; the field list and the document disagree")
+
+    for key, value in lines:
+        if key not in REQUIRED_FIGURES:
+            continue
+        if not value.lstrip("-").isdigit():
+            rep.check(False, f"figure '{key}' has a well-formed integer value", repr(value))
+            continue
+        want = derived[REQUIRED_FIGURES[key]]
+        rep.check(int(value) == want, f"figure '{key}' matches re-derivation",
+                  f"document {value}, derived {want}")
 
 
 DIM_ROW = re.compile(r"^\|\s*([A-Za-z][^|]*?)\s*\|\s*\*\*(recovered|partial|open)\*\*", re.M)
@@ -336,6 +413,10 @@ def check_dimensions(rep: Report) -> None:
     rows = DIM_ROW.findall(text[i:])
     rep.check(len(rows) == DIMENSION_COUNT, "investigation dimensions number twelve",
               f"found {len(rows)}")
+    labels = [name.strip().lower() for name, _ in rows]
+    dupes = sorted({x for x in labels if labels.count(x) > 1})
+    rep.check(not dupes, "investigation dimensions are unique",
+              "; ".join(dupes))
     counts: dict[str, int] = {}
     for _, state in rows:
         counts[state] = counts.get(state, 0) + 1
@@ -376,24 +457,38 @@ def check_packages(rep: Report) -> None:
     on_disk = {f[:-3] for f in os.listdir(PACKAGES) if f.startswith("PKG-")}
 
     for pid, status in planned.items():
-        if status.startswith("complete") or "REQs" in status:
-            if pid not in on_disk:
-                rep.check(False, f"completed package {pid} has a document",
-                          "claimed complete but no file exists")
+        verb = status.split()[0].strip("*").strip("—").lower() if status else ""
+        if verb not in PACKAGE_STATUSES:
+            rep.check(False, f"package {pid} has a recognized status",
+                      f"'{verb}' is not one of {sorted(PACKAGE_STATUSES)}")
+            continue
+
+        doc = os.path.join(PACKAGES, pid + ".md")
+        body = read(doc) if os.path.isfile(doc) else None
+        declared_reqs = re.findall(r"(\d+)\s+REQs?", status)
+        survey = body is not None and re.search(r"\|\s*Kind\s*\|\s*\*\*?survey", body, re.I)
+
+        if verb in {"complete", "active"}:
+            if body is None:
+                rep.check(False, f"{verb} package {pid} has a document", "no file exists")
+                continue
+            actual = set(re.findall(r"^###\s+(REQ-[A-Z]+-\d+)", body, re.M)) | \
+                     set(re.findall(r"^\|\s*\*{0,2}(REQ-[A-Z]+-\d+)", body, re.M))
+            if survey:
+                rep.note(f"{pid} is a declared survey; requirements are not expected")
+            elif declared_reqs:
+                rep.check(int(declared_reqs[0]) == len(actual),
+                          f"package {pid} declared requirement count matches its definitions",
+                          f"declared {declared_reqs[0]}, defined {len(actual)}")
             else:
-                body = read(os.path.join(PACKAGES, pid + ".md"))
-                reqs = set(re.findall(r"REQ-[A-Z]+-\d+", body))
-                if reqs:
-                    rep.check(True, f"completed package {pid} carries requirements")
-                elif re.search(r"\|\s*Kind\s*\|\s*\*\*?survey", body, re.I):
-                    rep.note(f"{pid} is a declared survey package; no requirements expected")
-                else:
-                    rep.check(False, f"completed package {pid} carries requirements or a survey "
-                                     f"designation", "neither found")
-        elif status.startswith("pending") or status.startswith("planned"):
-            rep.note(f"{pid} is planned and not yet started — legitimately has no document")
-        else:
-            rep.note(f"{pid} status '{status}' not classified as planned or complete")
+                rep.check(len(actual) > 0,
+                          f"requirement-bearing package {pid} defines requirements",
+                          "no requirements and no survey designation")
+        elif verb == "pending":
+            if body is not None:
+                rep.note(f"{pid} is pending yet has a document; reconcile at completion")
+            else:
+                rep.note(f"{pid} is pending and not yet started — legitimately has no document")
 
     # An R3-shaped document that the plan does not mention is unexpected, whatever the roster.
     for pid in sorted(on_disk):

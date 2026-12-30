@@ -30,11 +30,10 @@ CONVERT_REL = os.path.join("native", "ct", "tools", "convert")
 
 def synth_records() -> list[dict]:
     """Four records with known, hand-checkable properties."""
-    def rec(name, prim, mod, line, literal=True, expr=None):
-        return {"name": name, "name_is_literal": literal,
-                "name_expression": expr or repr(name), "primitive": prim,
-                "format": "", "module": mod, "line": line, "enclosing": [],
-                "categories": V.categorise(name)}
+    def rec(name, prim, mod, line, kind="literal", structure="str"):
+        return {"name": name, "name_kind": kind, "name_structure": structure,
+                "primitive": prim, "format": "", "module": mod, "line": line,
+                "enclosing": [], "categories": V.categorise(name)}
     return [
         rec("world_map_tiles", "raw", "world_map.py", 10),
         rec("world_places", "records", "field_places.py", 20),
@@ -87,6 +86,23 @@ def synth_inventory(records: list[dict]) -> dict:
         "record_formats": [], "dynamic_expressions": [], "unresolved": [],
         "records": records,
     }
+
+
+def name_tally(records: list[dict], field: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in records:
+        k = str(r.get(field))
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
+def with_counts(inv: dict, records: list[dict]) -> dict:
+    d = V.rederive(records)
+    inv["counts"]["name_kinds"] = name_tally(records, "name_kind")
+    inv["counts"]["name_structures"] = name_tally(records, "name_structure")
+    inv["counts"]["missing_name_arguments"] = d["missing_name"]
+    inv["counts"]["unresolved_name_arguments"] = d["unresolved_name"]
+    return inv
 
 
 GOOD_CONV_PHASE = "| Phase | R3 |\n"
@@ -164,11 +180,11 @@ class Fixture(unittest.TestCase):
         self._write(os.path.join(self.research, "R3-content-formats.md"), GOOD_PLAN)
         self.records = synth_records()
         self._write(os.path.join(self.research, "R3-format-inventory.md"),
-                    good_inv_doc(self.records))
+                    good_inv_doc(self.records) + "\n" + figure_block(self.records))
         self._write(os.path.join(self.research, "packages", "PKG-CONV.md"), GOOD_PKG_CONV)
         self._write(os.path.join(self.research, "packages", "PKG-CEVT.md"), GOOD_PKG_PENDING)
         self.inventory = os.path.join(self.tmp, "R3-inventory.json")
-        self.write_inventory(synth_inventory(self.records))
+        self.write_inventory(with_counts(synth_inventory(self.records), self.records))
         V.configure(self.research, self.inventory)
 
     def tearDown(self) -> None:
@@ -188,6 +204,11 @@ class Fixture(unittest.TestCase):
         with redirect_stdout(buf):
             code = V.main()
         return code, buf.getvalue()
+
+    def set_doc_for(self, records: list[dict]) -> None:
+        """Regenerate the inventory document's tables and figure block for a given record set."""
+        self._write(os.path.join(self.research, "R3-format-inventory.md"),
+                    good_inv_doc(records) + "\n" + figure_block(records))
 
     def write_pkg(self, name: str, body: str) -> None:
         with open(os.path.join(self.research, "packages", name), "w", encoding="utf-8") as fh:
@@ -210,10 +231,16 @@ class TestValidRecord(Fixture):
         self.assertEqual(code, 0, out)
         self.assertIn("All executed checks passed", out)
 
-    def test_pending_package_is_not_a_missing_document(self) -> None:
+    def test_pending_package_without_document_is_not_a_failure(self) -> None:
+        os.remove(os.path.join(self.research, "packages", "PKG-CEVT.md"))
         code, out = self.run_validator()
         self.assertEqual(code, 0, out)
-        self.assertIn("PKG-CEVT is planned and not yet started", out)
+        self.assertIn("legitimately has no document", out)
+
+    def test_pending_package_with_document_is_noted_not_failed(self) -> None:
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+        self.assertIn("pending yet has a document", out)
 
     def test_informational_does_not_count_as_pass(self) -> None:
         _, out = self.run_validator()
@@ -229,6 +256,24 @@ class TestValidRecord(Fixture):
 # --------------------------------------------------------------------- inventory defects
 
 class TestInventoryDefects(Fixture):
+    def test_unclassified_name_kind_is_rejected(self) -> None:
+        recs = synth_records()
+        recs[0]["name_kind"] = "something-else"
+        self.write_inventory(with_counts(synth_inventory(recs), recs))
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+
+    def test_missing_name_argument_counted_separately(self) -> None:
+        recs = synth_records()
+        recs.append({"name": None, "name_kind": "missing", "name_structure": "no argument",
+                     "primitive": "raw", "format": "", "module": "m.py", "line": 9,
+                     "enclosing": [], "categories": []})
+        inv = with_counts(synth_inventory(recs), recs)
+        self.assertEqual(inv["counts"]["name_kinds"]["missing"], 1)
+        self.write_inventory(inv)
+        self.set_doc_for(recs)
+        self.assertEqual(self.run_validator()[0], 0)
+
     def test_wrong_aggregate_total_rejected(self) -> None:
         inv = synth_inventory(self.records)
         inv["counts"]["call_sites"] += 1
@@ -260,16 +305,17 @@ class TestInventoryDefects(Fixture):
         self.write_inventory(inv)
         self.assertNotEqual(self.run_validator()[0], 0)
 
-    def test_prefix_like_literal_is_not_a_name(self) -> None:
-        """A trailing underscore proves an expression, never a complete name."""
+    def test_trailing_underscore_literal_IS_a_name(self) -> None:
+        """The corrected rule: an AST string constant is a literal whatever it spells. The old
+        spelling heuristic wrongly excluded this."""
         recs = synth_records()
-        recs.append({"name": "menu_", "name_is_literal": True, "name_expression": "'menu_'",
+        recs.append({"name": "menu_", "name_kind": "literal", "name_structure": "str",
                      "primitive": "raw", "format": "", "module": "menu_pictures.py",
-                     "line": 143, "enclosing": [], "categories": []})
-        self.write_inventory(synth_inventory(recs))
+                     "line": 143, "enclosing": [], "categories": ["Menu & UI"]})
+        self.write_inventory(with_counts(synth_inventory(recs), recs))
+        self.set_doc_for(recs)
         code, out = self.run_validator()
-        self.assertNotEqual(code, 0)
-        self.assertIn("not counted as a name", out)
+        self.assertEqual(code, 0, out)
 
     def test_stale_corpus_revision_rejected(self) -> None:
         inv = synth_inventory(self.records)
@@ -284,9 +330,135 @@ class TestInventoryDefects(Fixture):
         self.assertIn("inventory record exists", out)
 
 
+def figure_block(records: list[dict]) -> str:
+    d = V.rederive(records)
+    keys = {
+        "call_sites": d["call_sites"],
+        "literal_named_call_sites": d["literal_named"],
+        "dynamic_named_call_sites": d["dynamic_named"],
+        "missing_name_arguments": d["missing_name"],
+        "unresolved_name_arguments": d["unresolved_name"],
+        "distinct_literal_names": d["distinct_literal_names"],
+        "total_memberships": d["total_memberships"],
+        "classified_records": d["classified"],
+        "unclassified_records": d["unclassified"],
+        "additional_memberships": d["additional"],
+        "multi_category_records": d["multi"],
+    }
+    return "\n".join(f"<!-- INVENTORY-FIGURE {k} = {v} -->" for k, v in keys.items()) + "\n"
+
+
+class TestFigureBlock(Fixture):
+    FIGS = ("<!-- INVENTORY-FIGURE call_sites = {call_sites} -->\n"
+            "<!-- INVENTORY-FIGURE literal_named_call_sites = {literal_named} -->\n"
+            "<!-- INVENTORY-FIGURE dynamic_named_call_sites = {dynamic_named} -->\n"
+            "<!-- INVENTORY-FIGURE missing_name_arguments = 0 -->\n"
+            "<!-- INVENTORY-FIGURE unresolved_name_arguments = 0 -->\n"
+            "<!-- INVENTORY-FIGURE distinct_literal_names = {distinct_literal_names} -->\n"
+            "<!-- INVENTORY-FIGURE total_memberships = {total_memberships} -->\n"
+            "<!-- INVENTORY-FIGURE classified_records = {classified} -->\n"
+            "<!-- INVENTORY-FIGURE unclassified_records = {unclassified} -->\n"
+            "<!-- INVENTORY-FIGURE additional_memberships = {additional} -->\n"
+            "<!-- INVENTORY-FIGURE multi_category_records = {multi} -->\n")
+
+    def good_block(self, **over) -> str:
+        d = V.rederive(self.records)
+        ctx = {k: d[k] for k in ("call_sites", "literal_named", "dynamic_named",
+                                 "distinct_literal_names", "total_memberships", "classified",
+                                 "unclassified", "additional", "multi")}
+        ctx.update(over)
+        return self.FIGS.format(**ctx)
+
+    def set_doc(self, body: str) -> None:
+        self._write(os.path.join(self.research, "R3-format-inventory.md"), body)
+
+    def test_absent_block_is_a_failure_not_a_skip(self) -> None:
+        self.set_doc(good_inv_doc(self.records))
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("figure block present", out)
+        self.assertNotIn("SKIP", out.split("skipped")[0])
+
+    def test_missing_required_key_fails(self) -> None:
+        self.set_doc(good_inv_doc(self.records) + "\n" + self.good_block().replace(
+            "<!-- INVENTORY-FIGURE additional_memberships = %d -->"
+            % V.rederive(self.records)["additional"], ""))
+        self.assertNotEqual(self.run_validator()[0], 0)
+
+    def test_duplicate_key_fails(self) -> None:
+        block = self.good_block()
+        dup = [l for l in block.splitlines() if "call_sites =" in l][0]
+        self.set_doc(good_inv_doc(self.records) + "\n" + block + dup + "\n")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("duplicate figure keys", out)
+
+    def test_malformed_value_fails(self) -> None:
+        self.set_doc(good_inv_doc(self.records) + "\n" +
+                     self.good_block().replace("call_sites = ", "call_sites = not-a-number"))
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("well-formed", out)
+
+    def test_unknown_key_fails(self) -> None:
+        self.set_doc(good_inv_doc(self.records) + "\n" +
+                     self.good_block() + "<!-- INVENTORY-FIGURE invented_key = 1 -->\n")
+        self.assertNotEqual(self.run_validator()[0], 0)
+
+    def test_complete_block_passes(self) -> None:
+        # The base fixture already carries a complete block; assert it is treated as complete.
+        self.set_doc(good_inv_doc(self.records) + "\n" + figure_block(self.records))
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+
+
 # --------------------------------------------------------------------- package defects
 
 class TestPackageDefects(Fixture):
+    def test_unrecognized_status_rejected(self) -> None:
+        self.write_plan(GOOD_PLAN.replace("| pending |", "| roughly finished |"))
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("recognized status", out)
+
+    def test_declared_requirement_count_mismatch_rejected(self) -> None:
+        plan = GOOD_PLAN.replace("| **PKG-CEVT** | events | PKG-CFMT | pending |",
+                                 "| **PKG-CEVT** | events | PKG-CFMT | "
+                                 "**complete — 5 REQs** |")
+        self.write_plan(plan)
+        self.write_pkg("PKG-CEVT.md",
+                       "| Phase | R3 |\n\n"
+                       "| REQ-CEVT-001 | a | ESSENTIAL | `x` | S1 |\n"
+                       "| REQ-CEVT-002 | b | ESSENTIAL | `x` | S1 |\n")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("declared requirement count", out)
+
+    def test_declared_requirement_count_match_accepted(self) -> None:
+        plan = GOOD_PLAN.replace("| **PKG-CEVT** | events | PKG-CFMT | pending |",
+                                 "| **PKG-CEVT** | events | PKG-CFMT | "
+                                 "**complete — 2 REQs** |")
+        self.write_plan(plan)
+        self.write_pkg("PKG-CEVT.md",
+                       "| Phase | R3 |\n\n"
+                       "| REQ-CEVT-001 | a | ESSENTIAL | `x` | S1 |\n"
+                       "| REQ-CEVT-002 | b | ESSENTIAL | `x` | S1 |\n")
+        self.assertEqual(self.run_validator()[0], 0)
+
+    def test_survey_is_not_required_to_have_requirements(self) -> None:
+        self.write_pkg("PKG-CONV.md",
+                       "| Field | Value |\n|---|---|\n| Phase | R3 |\n"
+                       "| Kind | **survey** |\n\nProse findings only.\n")
+        self.assertEqual(self.run_validator()[0], 0)
+
+    def test_duplicate_dimension_labels_rejected(self) -> None:
+        body = GOOD_PLAN.replace("| Pointer resolution | **recovered** |",
+                                 "| input assumptions | **recovered** |")
+        self.write_plan(body)
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("dimensions are unique", out)
+
     def test_missing_completed_package_document_rejected(self) -> None:
         os.remove(os.path.join(self.research, "packages", "PKG-CONV.md"))
         code, out = self.run_validator()
@@ -303,10 +475,11 @@ class TestPackageDefects(Fixture):
         self.assertIn("listed once", out)
 
     def test_completed_package_without_requirements_rejected(self) -> None:
-        self.write_pkg("PKG-CONV.md", "# PKG-CONV\n\nNothing here but prose.\n")
+        self.write_pkg("PKG-CONV.md",
+                       "| Field | Value |\n|---|---|\n| Phase | R3 |\n\nProse only.\n")
         code, out = self.run_validator()
         self.assertNotEqual(code, 0)
-        self.assertIn("carries requirements", out)
+        self.assertIn("defines requirements", out)
 
     def test_unexpected_r3_package_document_rejected(self) -> None:
         """An R3-named document with no plan entry and no pending status."""

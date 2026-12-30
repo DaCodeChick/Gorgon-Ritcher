@@ -120,22 +120,64 @@ def func_is_pack_call(node: ast.Call) -> bool:
             and isinstance(f.value, ast.Name) and f.value.id == "pack")
 
 
-def describe_name(node: ast.expr | None) -> tuple[str | None, str, bool]:
-    """(literal name, expression text, is_literal)."""
+def classify_name(node: ast.expr | None) -> tuple[str, str | None, str]:
+    """Classify a name argument by its SYNTACTIC STRUCTURE.
+
+    Returns (kind, literal, structure). An AST string constant is a literal whatever it spells:
+    a trailing underscore is not evidence of run-time assembly, and the previous implementation's
+    heuristic there was simply wrong.
+
+      missing     no argument was passed
+      literal     a string constant
+      dynamic     an expression that computes the name
+      unresolved  a form this classifier does not recognise
+    """
     if node is None:
-        return None, "<no argument>", False
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value, repr(node.value), True
-    return None, ast.unparse(node), False
+        return "missing", None, "no argument"
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, str):
+            return "literal", node.value, "str"
+        return "unresolved", None, f"constant of type {type(node.value).__name__}"
+    if isinstance(node, ast.JoinedStr):
+        return "dynamic", None, "f-string"
+    if isinstance(node, ast.BinOp):
+        return "dynamic", None, f"binary {type(node.op).__name__}"
+    if isinstance(node, ast.BinOp) or isinstance(node, ast.Mod):
+        return "dynamic", None, "modulo format"
+    if isinstance(node, ast.Call):
+        return "dynamic", None, f"call {ast.unparse(node.func)[:24]}"
+    if isinstance(node, (ast.IfExp, ast.BoolOp)):
+        return "dynamic", None, type(node).__name__
+    if isinstance(node, ast.Name):
+        # A bare name is still not a literal: its value is not known from the source text here.
+        return "dynamic", None, "name reference"
+    return "unresolved", None, type(node).__name__
 
 
-def extract(convert_dir: str) -> tuple[list[dict], list[dict]]:
+def extract(convert_dir: str, root: str) -> tuple[list[dict], list[dict]]:
+    """Walk only the tracked Python inventory of the pinned path.
+
+    Directory listing alone would also pick up ignored or stray files that no revision vouches
+    for, which would silently widen the evidence base beyond what was verified.
+    """
     records: list[dict] = []
     unresolved: list[dict] = []
 
-    for fname in sorted(os.listdir(convert_dir)):
-        if not fname.endswith(".py"):
-            continue
+    tracked = subprocess.run(
+        ["git", "-C", root, "ls-files", "-z", "--", CONVERT_SUBPATH],
+        capture_output=True, text=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+        check=True).stdout.split("\0")
+    allowed = {os.path.basename(t) for t in tracked
+               if t.endswith(".py") and os.path.dirname(t) == CONVERT_SUBPATH}
+
+    on_disk = {f for f in os.listdir(convert_dir) if f.endswith(".py")}
+    unexpected = sorted(on_disk - allowed)
+    if unexpected:
+        raise ProvenanceError(
+            "untracked Python files present under the inspected path; refusing to widen the "
+            "evidence base: " + ", ".join(unexpected))
+
+    for fname in sorted(allowed):
         path = os.path.join(convert_dir, fname)
         with open(path, encoding="utf-8") as fh:
             source = fh.read()
@@ -153,14 +195,14 @@ def extract(convert_dir: str) -> tuple[list[dict], list[dict]]:
                 continue
             # A pack.* call: record it.
             if func_is_pack_call(node):
-                lit, expr, is_lit = describe_name(node.args[0] if node.args else None)
+                kind, lit, structure = classify_name(node.args[0] if node.args else None)
                 fmt = None
                 if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
                     fmt = node.args[1].value
                 records.append({
                     "name": lit,
-                    "name_expression": expr,
-                    "name_is_literal": is_lit,
+                    "name_kind": kind,
+                    "name_structure": structure,
                     "primitive": node.func.attr,
                     "format": fmt or "",
                     "module": fname,
@@ -210,17 +252,21 @@ def build(records: list[dict], unresolved: list[dict], prov: dict) -> dict:
     for r in records:
         r["categories"] = categorise(r["name"])
 
-    literals = [r for r in records if r["name_is_literal"] and r["name"]]
-    dynamic = [r for r in records if not r["name_is_literal"]]
-    # An expression that merely LOOKS like a name is not one. A trailing underscore is evidence of
-    # assembly, never proof of a complete name, so such records are excluded from literal counts.
-    suspect = [r for r in literals if r["name"].endswith("_")]
+    literals = [r for r in records if r["name_kind"] == "literal"]
+    dynamic = [r for r in records if r["name_kind"] == "dynamic"]
+    missing = [r for r in records if r["name_kind"] == "missing"]
+    unresolved_args = [r for r in records if r["name_kind"] == "unresolved"]
 
     by_name: dict[str, list[int]] = {}
     for r in literals:
-        if r["name"].endswith("_"):
-            continue
         by_name.setdefault(r["name"], []).append(r["line"])
+
+    kinds: dict[str, int] = {}
+    for r in records:
+        kinds[r["name_kind"]] = kinds.get(r["name_kind"], 0) + 1
+    structures: dict[str, int] = {}
+    for r in records:
+        structures[r["name_structure"]] = structures.get(r["name_structure"], 0) + 1
 
     hist: dict[int, int] = {}
     for r in records:
@@ -249,6 +295,10 @@ def build(records: list[dict], unresolved: list[dict], prov: dict) -> dict:
     return {
         "_generated_by": "inventory_rebuild.py",
         "_method": "Python AST analysis; not text matching",
+        "_coverage": ("Syntactic coverage of packing-shaped invocation patterns in the tracked "
+                      "Python inventory of the pinned path. Not a proof of run-time emission and "
+                      "not exhaustive invocation resolution: a call reached through an alias or a "
+                      "dynamically resolved attribute would not appear as a pack.* call."),
         "_source": prov,
         "_category_basis": ("KEYWORD-DERIVED HEURISTIC. Categories are a navigation aid, not a "
                             "verified content taxonomy. Memberships overlap by construction and "
@@ -256,13 +306,20 @@ def build(records: list[dict], unresolved: list[dict], prov: dict) -> dict:
         "_runtime_note": ("No figure below is a bound on sections emitted at run time. Emission "
                           "depends on execution conditions not established here, and conditional "
                           "call sites may not execute at all."),
+        "_dynamic_vs_conditional": ("Name dynamism and conditional execution are INDEPENDENT "
+                                    "properties. A dynamic name says how the label is computed; a "
+                                    "conditional site says whether the call runs. They may "
+                                    "coincide in count while describing different call sites."),
         "counts": {
             "call_sites": len(records),
+            "name_kinds": kinds,
+            "name_structures": structures,
             "literal_named_call_sites": len(literals),
             "dynamic_named_call_sites": len(dynamic),
+            "missing_name_arguments": len(missing),
+            "unresolved_name_arguments": len(unresolved_args),
             "distinct_literal_names": len(by_name),
             "repeated_literal_names": sorted(n for n, v in by_name.items() if len(v) > 1),
-            "prefix_like_expressions": sorted({r["name"] for r in suspect}),
             "conditionally_executed": len(conditional),
             "unresolved_patterns": len(unresolved),
         },
@@ -277,8 +334,10 @@ def build(records: list[dict], unresolved: list[dict], prov: dict) -> dict:
             "by_match_count": {str(k): v for k, v in sorted(hist.items())},
         },
         "record_formats": sorted({r["format"] for r in records if r["format"]}),
+        # OD-R0-04: source references and described STRUCTURE only. Reproducing the upstream
+        # expression text would copy reconstructed source for no research gain.
         "dynamic_expressions": [{"module": r["module"], "line": r["line"],
-                                 "expression": r["name_expression"]} for r in dynamic],
+                                 "structure": r["name_structure"]} for r in dynamic],
         "unresolved": unresolved,
         "records": records,
     }
@@ -311,7 +370,7 @@ def main(argv: list[str]) -> int:
         return 3
 
     convert = os.path.join(root, CONVERT_SUBPATH)
-    records, unresolved = extract(convert)
+    records, unresolved = extract(convert, root)
     record = build(records, unresolved, prov)
     record["_supersessions"] = SUPERSESSION
 
@@ -327,8 +386,9 @@ def main(argv: list[str]) -> int:
     print(f"  call sites              {c['call_sites']}")
     print(f"  literal-named           {c['literal_named_call_sites']}")
     print(f"  dynamic-named           {c['dynamic_named_call_sites']}")
+    print(f"  name kinds              {c['name_kinds']}")
     print(f"  distinct literal names  {c['distinct_literal_names']}")
-    print(f"  prefix-like excluded    {c['prefix_like_expressions']}")
+    print(f"  unresolved arguments    {c['unresolved_name_arguments']}")
     print(f"  conditionally executed  {c['conditionally_executed']}")
     print(f"  unresolved patterns     {c['unresolved_patterns']}")
     print(f"  memberships {m['total_memberships']} / classified {m['classified_records']}"

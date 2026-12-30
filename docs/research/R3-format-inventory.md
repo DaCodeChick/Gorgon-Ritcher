@@ -18,6 +18,8 @@ quantities that were previously conflated. Every figure is generated from the re
 <!-- INVENTORY-FIGURE call_sites = 398 -->
 <!-- INVENTORY-FIGURE literal_named_call_sites = 384 -->
 <!-- INVENTORY-FIGURE dynamic_named_call_sites = 14 -->
+<!-- INVENTORY-FIGURE missing_name_arguments = 0 -->
+<!-- INVENTORY-FIGURE unresolved_name_arguments = 0 -->
 <!-- INVENTORY-FIGURE distinct_literal_names = 384 -->
 <!-- INVENTORY-FIGURE total_memberships = 460 -->
 <!-- INVENTORY-FIGURE classified_records = 328 -->
@@ -59,9 +61,18 @@ expressions correctly and none of them is a name.
 ### No bound is asserted on emitted sections
 
 **An earlier version stated "at least 392 sections."** That was a lower bound inferred from a static
-call-site count, which does not support one. **Fourteen call sites are conditionally executed** —
-they sit inside a conditional and may never run. Emission depends on runtime conditions that are not
-established here, and a call site that never executes emits nothing.
+call-site count, which does not support one.
+
+**Dynamism and conditionality are different properties and must not be conflated.** Fourteen call
+sites have a *dynamically computed name* and fourteen sit inside a *conditional* — and these are
+**not the same fourteen**. Only seven are in common. A dynamic name says how a label is computed; a
+conditional site says whether the call runs. They coincide in count here by accident.
+
+**Coverage is syntactic, not exhaustive.** The AST walk sees packing-shaped `pack.*` invocations in
+the tracked Python inventory. It is not proof of runtime emission, and it does not resolve calls
+reached through an alias or a dynamically resolved attribute. Six packing-shaped calls on other
+receivers are recorded as unresolved rather than silently dropped — five are the container's own
+internal delegation, one is an ambiguous same-named method.
 
 **No figure for runtime-emitted sections is given, and none should be inferred from this document.**
 

@@ -84,8 +84,16 @@ dynamic name expressions and none of them is a name.
 The change moved every figure. Supersession records are kept in the generated JSON rather than
 silently overwriting the earlier numbers.
 
-**No figure is asserted for runtime-emitted sections.** Fourteen call sites are conditional and may
-never execute, so a static count supports no bound on emission.
+**No figure is asserted for runtime-emitted sections**, and coverage is described as **syntactic**:
+the walk sees packing-shaped invocations in the tracked inventory, which is neither proof of emission
+nor exhaustive invocation resolution.
+
+**Dynamism and conditionality are separate properties.** Fourteen dynamic names and fourteen
+conditional sites share only seven records. The coincidence in count is not a coincidence of meaning.
+
+**The provenance check covers the inspected converter path**, not the whole reference corpus. It
+verifies the pinned commit, that the tree is clean there, and that no untracked files sit there —
+and the extractor independently refuses to widen its evidence base beyond the tracked inventory.
 
 ## Usage
 
