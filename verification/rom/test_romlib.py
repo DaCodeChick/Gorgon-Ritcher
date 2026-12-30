@@ -190,6 +190,37 @@ class TraverseTests(unittest.TestCase):
         rep = traverse(make_script([0xFF, 0x80, 0x00]), 1, strict=False)
         self.assertEqual(rep["visited"], [32, 34])
 
+    def test_conditional_jump_past_end_recorded_not_skipped(self):
+        # 0x12 len 5, distance byte at 36, value 200 -> target 236, past
+        # the 39-byte script.  Fall-through (37, 38) must still be
+        # visited, and the bad target must be recorded, not dropped.
+        rep = traverse(make_script([0x12, 0, 0, 0, 200, 0x00, 0x00]), 1)
+        self.assertEqual(rep["visited"], [32, 37, 38])
+        # The bad jump target is recorded; the trailing $00's
+        # fall-through past the block end is the normal terminal
+        # signature of a block ending in a return.
+        self.assertEqual(rep["problems"],
+                         [("fallthrough_past_end", 39),
+                          ("jump_target_past_end", 236)])
+
+    def test_stay_here_does_not_fall_through(self):
+        # $B2 returns its own position forever; the byte after it
+        # is not a fall-through boundary.
+        rep = traverse(make_script([0xB2, 0x00]), 1)
+        self.assertEqual(rep["visited"], [32])
+        self.assertEqual(rep["problems"], [])
+
+    def test_press_condition_uses_distance_byte_at_offset_1(self):
+        # 0x3B len 2, distance byte at 33, value 2 -> target 35.
+        rep = traverse(make_script([0x3B, 2, 0x00, 0x00]), 1)
+        self.assertEqual(rep["visited"], [32, 34, 35])
+
+    def test_duplicate_entries_collapse_to_one_visit(self):
+        # make_script fills all 16 entries with the same value.
+        rep = traverse(make_script([0xB0, 0x00]), 1)
+        self.assertEqual(rep["visited"], [32, 33])
+        self.assertEqual(rep["command_counts"], {"B0": 1, "00": 1})
+
     def test_return_byte_is_a_resumption_boundary(self):
         # $00 is one byte; the byte after it is visited by fall-through.
         rep = traverse(make_script([0x00, 0xB0, 0x00]), 1)

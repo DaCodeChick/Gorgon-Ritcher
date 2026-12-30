@@ -11,7 +11,7 @@ ROM-content evidence about data, never S4 runtime evidence.
 | File | Role |
 |---|---|
 | `romlib.py` | Checked canonical-address reads, header/checksum validation, bounded decompression, asm `%at` symbol and dispatch-table parsing, field-event instruction-length and static-reachability traversal |
-| `test_romlib.py` | 19 synthetic tests (hand-built compressed blocks and scripts; no ROM read) |
+| `test_romlib.py` | 23 synthetic tests (hand-built compressed blocks and scripts; no ROM read) |
 | `analyze_field_scripts.py` | Aggregate-only analysis of the 513-entry field-script pointer table, dispatch tables, and the 26 US dialogue lists |
 
 ## Rules
@@ -39,7 +39,7 @@ timeout 120 python3 verification/rom/analyze_field_scripts.py \
     --corpus /path/to/chronotrigger --out /tmp/rom-report.json
 ```
 
-The corpus path must be at the active baseline `f7e8a6a`.  The JSON
+The corpus path must be at the active baseline `f4e5f42`.  The JSON
 report is a transient artefact; the research record cites only its
 aggregate figures.
 

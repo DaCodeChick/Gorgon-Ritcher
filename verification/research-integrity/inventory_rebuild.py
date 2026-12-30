@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONVERT_SUBPATH = os.path.join("native", "ct", "tools", "convert")
 
 # ENFORCED. Not a preference: a mismatch aborts.
-PINNED_COMMIT = "f7e8a6adf6aeebb2cccfbcb19fa9998e46cf7997"
+PINNED_COMMIT = "f4e5f42038dc3b1c8fbc3a8276f394045cc90602"
 PINNED_REVISION_TAG = "v1.4"
 
 PACK_PRIMITIVES = ("numbers", "records", "raw", "blocks")
@@ -85,9 +85,14 @@ def verify_provenance(root: str) -> dict:
         raise ProvenanceError(
             "untracked files present under the inspected path:\n" + untracked)
 
-    tags = git(root, "tag", "--points-at", head) or ""
-    if PINNED_REVISION_TAG not in tags.split():
-        raise ProvenanceError(f"pinned commit is not tagged {PINNED_REVISION_TAG} (tags: {tags or 'none'})")
+    # The release tag sits on the pinned ancestor (f7e8a6a, v1.4);
+    # HEAD may advance past it with changes outside the inspected
+    # path.  Require the tag to be an ancestor of HEAD, not at HEAD.
+    if not git(root, "tag", "--list", PINNED_REVISION_TAG):
+        raise ProvenanceError(f"release tag {PINNED_REVISION_TAG} not present")
+    tagged = git(root, "rev-parse", f"{PINNED_REVISION_TAG}^{{commit}}")
+    if tagged not in git(root, "rev-list", head).splitlines():
+        raise ProvenanceError(f"release tag {PINNED_REVISION_TAG} is not an ancestor of HEAD")
 
     return {"commit": head, "tag": PINNED_REVISION_TAG, "path": CONVERT_SUBPATH}
 

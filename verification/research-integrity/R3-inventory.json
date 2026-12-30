@@ -3,7 +3,7 @@
   "_method": "Python AST analysis; not text matching",
   "_coverage": "Syntactic coverage of packing-shaped invocation patterns in the tracked Python inventory of the pinned path. Not a proof of run-time emission and not exhaustive invocation resolution: a call reached through an alias or a dynamically resolved attribute would not appear as a pack.* call.",
   "_source": {
-    "commit": "f7e8a6adf6aeebb2cccfbcb19fa9998e46cf7997",
+    "commit": "f4e5f42038dc3b1c8fbc3a8276f394045cc90602",
     "tag": "v1.4",
     "path": "native/ct/tools/convert"
   },

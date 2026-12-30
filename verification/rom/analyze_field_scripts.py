@@ -36,7 +36,7 @@ PLACE_RECORDS = 0xF60000   # 14-byte records
 SKIPPED_US = set(range(231, 236)) | {320, 321, 322}
 
 # US dialogue text lists: (address, count).  Specification from
-# CT@f7e8a6a:native/ct/tools/convert/field_scripts.py TEXT_LISTS.
+# CT@f4e5f42:native/ct/tools/convert/field_scripts.py TEXT_LISTS.
 TEXT_LISTS = [
     (0xD8D000, 78), (0xD8DD80, 254), (0xDEC000, 187), (0xDEE300, 145),
     (0xF6A000, 106), (0xF6B230, 144), (0xF70000, 217), (0xF701B2, 110),
@@ -48,7 +48,7 @@ TEXT_LISTS = [
 ]
 
 # Converter-side memory classification ranges (first, count), from
-# CT@f7e8a6a:native/ct/tools/convert/field_scripts.py MEMORY_PLACES.
+# CT@f4e5f42:native/ct/tools/convert/field_scripts.py MEMORY_PLACES.
 # This is a conversion whitelist, not an original-runtime restriction:
 # the $48-$4E handlers take a raw 24-bit address.
 MEMORY_PLACES = [

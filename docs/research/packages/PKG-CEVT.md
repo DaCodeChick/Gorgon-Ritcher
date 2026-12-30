@@ -4,9 +4,9 @@
 |---|---|
 | Package | **PKG-CEVT** |
 | Phase | R3 |
-| Source | `CT@f7e8a6adf6aeebb2cccfbcb19fa9998e46cf7997` (v1.4) |
-| Evidence | **S1 / S2 — static.** Nothing executed; no ROM read. |
-| Status | **partially recovered** — see §9 |
+| Source | `CT@f4e5f42038dc3b1c8fbc3a8276f394045cc90602` (v1.4 ancestor `f7e8a6a`; delta is native video rendering only) |
+| Evidence | **S1 / S2 — static**, plus **E4 US ROM** in §10. Nothing executed. |
+| Status | **closed for US static scope, with carry-forwards** — see §9 and §11 |
 
 ## 1. Scope and method
 
@@ -89,12 +89,14 @@ population in §10.
 script. That is a *coverage* assertion about the shipped data in one direction: it proves the tool's
 command table is not merely speculative, without establishing that the table is complete.
 
-### `field_side_patches.py` — no inference drawn
+### `field_side_patches.py` — map scenery, not script patching
 
-The module is large. **I have not read it, and I draw no conclusion from its size.** Two readings fit
-and the evidence does not separate them: field content genuinely requires per-case handling, or the
-extraction is compensating for a property of the source format. **Neither is asserted.** Its existence
-establishes nothing about the original content or about the converter's adequacy.
+Read during R3 reconciliation: the module is **data tables** (`SIDES`, `ENDS`) consumed by
+`field_sides.py`, describing where scenery beside narrow places is cut from other maps with the
+same art and how pieces are joined. It is not a script patch or a per-script correction list.
+Its size therefore says nothing about script-content regularity; the earlier agnosticism was
+unwarranted. It belongs to PKG-CFIELD (map presentation), not to this package. **Disposition:
+carried to PKG-CFIELD.**
 
 ## 5. Dialogue and localization
 
@@ -139,8 +141,12 @@ studied in PKG-CONV. **They are not the same mechanism and must not be merged.**
 
 ### Upstream restoration
 
-`restored/` supplies a parallel script subsystem with a language class standing behind both. **Its
-contents remain unexamined**; the inference that upstream found extraction insufficient for text is
+`restored/` is a parallel subsystem for **re-presenting dialogue text** (from American, DS and
+Japanese sources, with editorial decisions and markup), not a second script interpreter. Its
+`dialogue.py` builds restored text from three sources and a decisions table; it does not execute
+field-event scripts. What it restores is therefore a localization/typography question, not a
+script-semantics one. **Disposition: carried to PKG-CSTAT/PKG-XREQ as localization provenance;
+not a PKG-CEVT blocker.** Whether upstream found extraction insufficient for text is still
 untested and is not treated as a finding.
 
 ## 6. Content preservation requirements
@@ -214,31 +220,35 @@ from that is for the authorized decision phases.**
 | Whether the ending's indexed place is present in shipped data | JP / runtime only — remains blocked for US static research |
 | What `restored/` actually restores | **not blocked — unexamined**, and recoverable statically |
 
-## 9. Coverage against scope
+## 9. Coverage against scope — R3 disposition
 
-| Area | State |
-|---|---|
-| Script containers and boundaries | **recovered** |
-| Entry-point tables | **recovered** |
-| Address spaces and relocation | **recovered** |
-| Instruction-boundary identification | **partially recovered** — mechanism known, full length table not enumerated |
-| Branch and continuation references | **partially recovered** — traversal understood, not exhaustively traced |
-| Interpreter ownership per family | **partially recovered** — family 2 partially, others not re-examined |
-| Object identity and lifecycle | **not recovered** |
-| Persistent and transient state references | **not recovered** |
-| Scheduling, suspension, resumption | **not recovered** |
-| Cross-interpreter coordination | **partially recovered** — via R2's scene-list finding |
-| Dialogue containers and regional text | **recovered** |
-| Control codes and variable substitution | **not recovered** — text codes table absent from the corpus |
-| Character-name substitution | **not recovered** |
-| Font and glyph dependencies | **partially recovered** — via R2's PKG-MENU |
-| Extraction and relocation transformations | **recovered** |
-| Validation and rejection | **recovered** |
-| Shipped-data coverage | **blocked** — ROM |
+| Area | State | Disposition |
+|---|---|---|
+| Script containers and boundaries | **recovered** (US, E4: §10.1) | closed for US candidate population |
+| Entry-point tables | **recovered** (122,352 entries; 23,674 distinct positions) | closed |
+| Address spaces and relocation | **recovered** | closed |
+| Instruction-boundary identification | **recovered** — full length model enumerated (219 fixed + 5 variable) and ROM-tested | closed |
+| Branch and continuation references | **recovered for intra-script control flow** (155,200 strict-reachable); inter-object calls and `$FF` scene handovers not followed | carry-forward: call-graph recovery needs object-identity model (PKG-EVENT) |
+| Interpreter ownership per family | **recovered** — all five dispatch tables ROM-verified (`R3-DISPATCH-TABLES.md`) | closed |
+| Object identity and lifecycle | **recovered in PKG-EVENT** (level stack, call semantics, preemptive levels) | closed by reference; not duplicated here |
+| Persistent and transient state references | **partially recovered** — memory-operand categories ROM-validated (§10.3); widths, ownership, lifetime, aliasing open | carry-forward to PKG-STATE / PKG-EVENT; no SNES memory-map abstraction |
+| Scheduling, suspension, resumption | **recovered in PKG-EVENT** (level stack, wait/resume contract; `$B2`, `$7B` modelled in traversal) | closed by reference |
+| Cross-interpreter coordination | **partially recovered** — scene handovers identified as traversal boundaries; coordination semantics not fully traced | carry-forward to PKG-CFIELD / PKG-CINEMA |
+| Dialogue containers and regional text | **recovered** (US, E4: 4,475 entries, all terminate) | closed for US; JP blocked (no ROM) |
+| Control codes and variable substitution | **not recovered** — dispatch tables now ROM-verified, handler semantics open | carry-forward: text-control semantics (see §11) |
+| Character-name substitution | **not recovered** | carry-forward with text-control work |
+| Font and glyph dependencies | **partially recovered** — via R2's PKG-MENU | carry-forward to PKG-CART |
+| Extraction and relocation transformations | **recovered** | closed |
+| `field_side_patches.py` | **recovered** — map-scenery data tables, not script patching | carried to PKG-CFIELD |
+| `restored/` | **recovered as localization re-presentation**, not a script subsystem | carried to PKG-CSTAT / PKG-XREQ |
+| Validation and rejection | **recovered** | closed |
+| Shipped-data coverage | **recovered for US candidate population** (§10); JP and gameplay-observed remain unverified | closed for US static scope; JP/runtime genuinely blocked |
 
-**Partially recovered, not complete.** The largest gaps are object lifecycle, state references, and
-text control codes — the last of which is blocked by a dispatch table absent from the corpus, not by
-ROM.
+**Disposition: PKG-CEVT is closed for its US static scope, with explicit carry-forwards.**
+It is not marked complete as a whole: text-control semantics, variable/name substitution,
+state ownership/lifetime, and inter-object call-graph recovery remain open, and JP or
+runtime evidence is genuinely unavailable. Those items are assigned above rather than
+held open indefinitely.
 
 ## 10. ROM-backed disposition (US, E4)
 
@@ -278,17 +288,19 @@ monotonic. Entry aliasing is structural (many slots default to one position), no
 ### 10.2 Instruction boundaries and traversal
 
 Boundaries were computed with the recovered length model (219 fixed-length commands plus the
-five variable-length ones) from entry points only. Strict traversal visited **155,465
+five variable-length ones) from entry points only. Strict traversal visited **155,200
 instructions**; converter-style traversal (continuing past `$FF` scene handovers) visited
-155,496 — a difference of 31 instructions, all downstream of scene handovers. Both models see
-the same 220 distinct implemented command ids.
+155,231 — a difference of 31 instructions, all downstream of scene handovers. Both models see
+the same 220 distinct implemented command ids. (An earlier harness revision visited 155,465
+by falling through `$B2` (stay here forever, which never advances); that over-approximation
+is corrected: `$B2` now stops the linear walk in both models.)
 
 Problems found, and what they mean:
 
 | Problem | Occurrences | Interpretation |
 |---|---:|---|
 | `entry_past_end` | 11 scripts | entry value equals the last byte of the unpacked block — a sentinel-style entry, not a decode error |
-| `fallthrough_past_end` | 478 | linear walk reaches the end of the block; the block ends without a `$00` return on that path |
+| `fallthrough_past_end` | 445 | **all 445 are immediately after a final `$00` return** — the normal terminal signature of a block ending in a return, not an anomaly |
 | `unknown_command` / `truncated_command` / negative or jump-past-end targets | **0** | no unreachable-byte decoding was needed; no jump target was invalid |
 
 The absence of `unknown_command` is a strong result: every instruction boundary reached from an
@@ -340,3 +352,16 @@ blocks rather than assuming the pattern.
 JP applicability of any figure here (no JP ROM); runtime behaviour of any handler (no
 Execution); whether the 4 unreached commands execute in play; within-block fragment sharing;
 and the semantics of object slots, state, and scheduling. Those remain as recorded elsewhere.
+## 11. Carry-forward register
+
+| ID | Item | Owner package | Missing evidence |
+|---|---|---|---|
+| CEVT-CF-01 | Text-control handler semantics (menu `tbl_C2EFD4`, world `TextCode`) | PKG-CEVT (continuation) / PKG-CART | Handler-level reading; dispatch tables already ROM-verified |
+| CEVT-CF-02 | Variable and character-name substitution in dialogue | PKG-CEVT (continuation) | Text-code operand recovery |
+| CEVT-CF-03 | Memory-operand state identity: width, ownership, lifetime, aliasing | PKG-STATE / PKG-EVENT | Handler-level recovery; US ROM available |
+| CEVT-CF-04 | Inter-object call graph (calls resolved by object identity, not followed by traversal) | PKG-EVENT | Object-identity model join with traversal |
+| CEVT-CF-05 | Scene-handover coordination (`$FF` < `$90`) | PKG-CFIELD / PKG-CINEMA | Scene-script entry tracing |
+| CEVT-CF-06 | JP dialogue, dispatch applicability, command usage | genuinely blocked | JP ROM (not supplied) |
+| CEVT-CF-07 | Gameplay-observed command coverage (population 7) | genuinely blocked | Original-game execution (not authorised) |
+| CEVT-CF-08 | Field-side scenery patch semantics | PKG-CFIELD | Map-presentation recovery |
+| CEVT-CF-09 | Regional sharing behaviour (3 same-address lists) | PKG-XREQ | JP ROM for byte-level comparison |

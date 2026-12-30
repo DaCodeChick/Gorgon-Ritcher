@@ -4,8 +4,8 @@
 |---|---|
 | Evidence class | **E4 — ROM content** for entry values; **source-derived** for handler bodies, lengths, and index semantics |
 | ROM | US, SHA-1 `de5822f4f2f7a55acb8926d4c0eaa63d5d989312` |
-| Corpus | `chronotrigger` @ `f7e8a6a` |
-| Harness | `verification/rom/romlib.py` (19 synthetic tests passing) |
+| Corpus | `chronotrigger` @ `f4e5f42` |
+| Harness | `verification/rom/romlib.py` (23 synthetic tests passing) |
 
 ## Method (what was and was not checked)
 

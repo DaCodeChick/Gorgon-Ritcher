@@ -558,6 +558,10 @@ def traverse(script, objects, *, strict=True, max_steps=100000):
                 at += length
                 origin = "fallthrough"
                 continue
+            if cmd == 0xB2:
+                # EventStayHere hands back its own position forever;
+                # fall-through past it is never established.
+                break
             if strict and cmd == 0xFF and script[at + 1] < 0x90:
                 break
             at += length
