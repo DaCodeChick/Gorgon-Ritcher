@@ -214,9 +214,9 @@ tracked as **four independent states** and are never conflated.
 | PKG-RNG | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
 | PKG-TIMING | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
 | PKG-EVENT | ✓ | ✓ | **✓ recovered** | S1–S6 registered |
-| PKG-BSCRIPT | ✓ | — | pending | blocked (Q14) |
+| PKG-BSCRIPT | ✓ | — | **partial** — 23-action command space | Q32 narrowed; encoding E4-blocked |
 | PKG-BFORM | ✓ (new, R2-REC-1) | ✓ | **partial** — attack strength + damage | S1–S6 registered |
-| PKG-ITEMS | ✓ | — | pending | blocked (VER-004) |
+| PKG-ITEMS | ✓ | — | **partial** — inventory mechanics | item data E4-blocked (VER-004); scope was over-broad |
 | PKG-TECHS | ✓ | — | pending | blocked (VER-004) |
 | PKG-EAI | ✓ | — | pending | blocked |
 | PKG-SAVE | ✓ | ✓ (partly) | pending | **partly blocked** — see below |
