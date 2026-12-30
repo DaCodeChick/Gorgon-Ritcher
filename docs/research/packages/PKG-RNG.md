@@ -8,7 +8,7 @@
 | Status | **Semantics recovered; verification pending** |
 | Mandated by | OD-R1-05 |
 | Corpus | `CT@6d93df1` |
-| Requirements | `REQ-RNG-001` … `REQ-RNG-014` |
+| Requirements | `REQ-RNG-001` … `REQ-RNG-018` |
 
 ## Summary
 
@@ -347,6 +347,10 @@ storage schema.
 | **REQ-RNG-012** | Whether RNG state persists across saves is **undetermined**; the saved ranges are cartridge data absent from the corpus. | UNRESOLVED | `save_files.c:107,145` | S6 / VER-012 |
 | **REQ-RNG-013** | Whether the field and battle tables hold the same 256-byte permutation is **undetermined** from the corpus. | UNRESOLVED | `rom/common.csv:14,456` | S6 |
 | **REQ-RNG-014** | The demonstration battle forces draws to the low bound. Whether this mode is reachable in normal play is undetermined. | UNRESOLVED | `battle_main.c:12,139-151` | S6 |
+| **REQ-RNG-015** | The draw's end is **exclusive**: values are `least … end−1`, so the count is `end − least`. | ESSENTIAL | `battle_random.c` header + `draw` | S1 |
+| **REQ-RNG-016** | **Forced draws.** While bit `0x20` of the battle setup flags is set, every draw returns the **end** and **does not advance the counter**. | ESSENTIAL | `draw`, `battle_setup_flags & 0x20` | S1 |
+| **REQ-RNG-017** | **A sixth conditional-consumption pattern.** Four of five special cases (least `0xFF`; forced; `width == 0`; `width == least`; `width == 0xFF`) leave the counter unchanged. Only the normal path advances it. | ESSENTIAL | §added | S1 |
+| **REQ-RNG-018** | The RNG clears **both** high bytes of its divide operands via byte-level aliases (`record_weapon`, `record_experience_wanted`) and **never touches** `battle_product_high`. | ESSENTIAL | `ram.h:146-164`; `draw` | S1, VER-042 input |
 
 \* REQ-RNG-002 is `ESSENTIAL` conditional on REQ-RNG-005 resolving in the
 affirmative. If the seed source is not player-observable, only the distribution
@@ -424,3 +428,61 @@ From `ORIGINAL_BUGS.md` and `GR-R1-016`:
 | VER-020 | Compare field and battle table permutations | S6 | S1, needs ROM |
 | VER-021 | Confirm the 767/128 idle-draw cadence against observed behaviour | S5 | S2/S4 |
 | VER-022 | Determine whether the demonstration battle is reachable in normal play | S6 | S6→S5 |
+
+---
+
+## Added under PKG-BSCRIPT — the draw's own divide path
+
+`BattleRandomBetween` is a thin wrapper; the behaviour lives in a shared static `draw`. Tracing
+it recovered four cases that bear on determinism, and one finding relevant to `VER-042`.
+
+**Range semantics.** The draw takes an *end* and a *least*, and yields a number from the least
+**up to one below the end**. The end is **exclusive**; the value count is `end − least`. Every
+range count in this project depends on that, and it is stated in the routine's own header.
+
+### Four cases, only one of which consumes
+
+| Case | Result | Counter |
+|---|---|---|
+| `least == 0xFF` | guarded out before any draw | unchanged |
+| **bit `0x20` of the battle setup flags is set** | **the end is returned** — a forced draw | **unchanged** |
+| `width == 0`, or `width == least` | nothing drawn | unchanged |
+| **`width == 0xFF`** | **the random byte is taken as-is** — no division | **unchanged** |
+| otherwise | divide by width, take the **remainder**, add `least` | **advanced** |
+
+**A sixth conditional-consumption pattern**, alongside the five already registered: the normal
+path advances the counter, and **four of the five special cases do not**. Any replay or seed
+test must model all of them.
+
+**Forced draws are the most consequential.** While bit `0x20` of the battle setup flags is set,
+every draw returns the end and **none advances the counter**. That is a deliberate debugging or
+determinism override, and it makes the stream state-independent for as long as the bit is set.
+
+**The result is the remainder, not the quotient.** The divide is performed, its remainder is
+taken and offset by `least`, and the carry is set if that sum exceeds 8 bits.
+
+### Finding for VER-042: the RNG sets its high bytes explicitly
+
+The divide operands are 16-bit, and the routine clears **both** high bytes before calling
+`BattleDivide` — but it does so through **byte-level aliases of those words**, not through the
+words themselves:
+
+| Word written | Address | Byte alias used | Bytes affected |
+|---|---|---|---|
+| `battle_factor_or_divisor` | `0x7E002A` | `record_experience_wanted` | `0x7E002B` — divisor high |
+| `battle_factor_or_dividend` | `0x7E0028` | `record_weapon` | `0x7E0029` — dividend high |
+
+Two consequences:
+
+1. **The RNG performs a clean 16-bit divide.** A correct convention for setting up the shared
+   scratch demonstrably exists in this codebase. That makes the poison path's failure to clear
+   `battle_product_high` (PKG-STATE REQ-STATE-010) look like an **omission rather than a
+   convention** — a useful input to defect disposition.
+2. **The RNG never touches `battle_product_high` (`0x7E002E`).** It neither reads nor clears
+   it. So the RNG is not a source of dirt for that slot, and not a cleaner of it either.
+
+**Readability hazard worth recording.** Writing a word's high byte through a name borrowed from
+an unrelated subsystem means the arithmetic setup is invisible at the call site. `GR-R1-017`
+(assembly outranks comments) has a structural analogue here: the *address* outranks the *name*.
+
+`REQ-RNG-015`, `REQ-RNG-016`, `REQ-RNG-017`, `REQ-RNG-018`.
