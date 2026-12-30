@@ -129,8 +129,8 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | — | Corpus delta audit `6d93df1`→`f7e8a6a` | [CORPUS-DELTA-6d93df1-f7e8a6a.md](CORPUS-DELTA-6d93df1-f7e8a6a.md) | **adopted** `f7e8a6a`; reconstruction untouched |
 | R2 | Hardware-independent semantic recovery | [R2-semantic-recovery.md](R2-semantic-recovery.md) | **24 packages, 343 requirements** — 14 recovered, 10 partial |
 | R2 | Closure readiness and disposition basis | [R2-closure-readiness.md](R2-closure-readiness.md) | superseded by the formal audit below |
-| R2 | **Formal closure audit** | [R2-closure-audit.md](R2-closure-audit.md) | **CONDITIONAL PASS recommended** — 8 findings, 3 conditions; not closed |
-| R3 | Content formats and ROM conversion | not started | — |
+| R2 | **Formal closure audit** | [R2-closure-audit.md](R2-closure-audit.md) | **CLOSED — CONDITIONAL PASS** — 8 findings, C-01/C-03 carried forward |
+| R3 | Content formats and ROM conversion | [R3-content-formats.md](R3-content-formats.md) | **in progress** |
 | R4 | Modern engine architecture | not started | — |
 | R5 | Modding and extensibility | not started | — |
 | R6 | Requirements reconciliation | not started | — |

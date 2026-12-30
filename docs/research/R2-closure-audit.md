@@ -333,9 +333,24 @@ breached.
 
 ---
 
-## 14. What is not claimed
+## 14. Disposition and what is not claimed
 
-- **R2 is not closed.** This audit recommends; the owner disposes.
+### Owner disposition — recorded
+
+**R2 is CLOSED with CONDITIONAL PASS**, accepted by the owner on 2026-07-29 following the bounded
+closure corrections. Conditions C-01, C-02 and C-03 carry forward:
+
+| Condition | Carried by |
+|---|---|
+| **C-01** — `REQ-TECH` prefix migration with supersession mappings | R3, when identifiers are next touched |
+| **C-02** — the register's heterogeneous tables normalized | **discharged** during closure |
+| **C-03** — no R2 requirement may be treated as runtime-confirmed | standing, through R3–R6 |
+
+The acceptance **does not** establish original gameplay equivalence, resolve outstanding defect
+dispositions, or freeze the requirements baseline.
+
+Originally this section read "R2 is not closed. This audit recommends; the owner disposes." That
+has been superseded by the owner's decision.
 - **The requirements baseline is not frozen.** 343 requirements are proposed, not ratified.
 - **No original-game behaviour is confirmed.** All claims are static.
 - **No implementation, architecture decision, or R3 activity has begun.**
