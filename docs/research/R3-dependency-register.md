@@ -68,8 +68,8 @@ points at. The indirection is real; it simply does not involve the place record.
 
 ### The place record's consumers, correctly stated
 
-Three modules touch it, and the layout is written out three times — once where it is produced, twice
-where it is read:
+**One producer and two consumers.** The layout string is written out three times: once where it is
+produced, once per consumer:
 
 | Consumer | Use |
 |---|---|
@@ -80,6 +80,24 @@ where it is read:
 **The duplication is a converter-side hazard**, not a property of the original data. It is still
 worth recording: a change to the record's shape must be made in three places with nothing enforcing
 agreement.
+
+### Two access modes, not one
+
+The two consumers reach the record **differently**, and the distinction matters because it changes
+what a conversion must preserve:
+
+| Consumer | Mode | What it means |
+|---|---|---|
+| `field_sides.py` | **iterates every record** | the record set is traversed in full |
+| `the_end.py` | **selects one by index** | a single place is named by a constant and read directly |
+
+**Direct consumption** — taking a record and interpreting its fields — is what `field_sides.py`
+does. **Indexed selection** — naming a record and reading it — is what `the_end.py` does.
+
+Only indexed selection creates a *reference* that could dangle. Direct iteration cannot point at a
+record that does not exist; it can only see fewer or more of them. **A conversion that treats both
+as "reading a record" loses that difference**, and with it the question of whether the ending's
+named place survives a renumbering.
 
 ## 3b. `0xFF` as a sentinel — bounded
 
@@ -163,7 +181,25 @@ structural reference is not an extraction dependency, and neither is a runtime d
 
 ### DEP-002 — world record → script data
 
-Identical in form to DEP-001, at byte **22**, resolving to script content.
+| Field | Value |
+|---|---|
+| **Kind** | structural reference |
+| **Source domain** | world script content |
+| **Source representation** | **23-byte ROM record** (original storage) |
+| **Source location** | byte **22** of that record |
+| **Destination domain** | script content |
+| **Reference encoding** | a byte index |
+| **Resolution mechanism** | index into a table of 10-byte entries, then decompress the pointed-to block |
+| **Sentinel semantics** | not established for this field |
+| **Regional applicability** | **not established** |
+| **Boundary** | ROM → extracted; the table is decompressed at extraction |
+| **Consumer** | world script builder |
+| **Evidence** | the same call site as DEP-001, a separate statement within it — `world_script.py`, script-list construction; source-derived |
+| **Verification** | **structural only** — shipped-data usage is ROM-dependent |
+
+DEP-001 and DEP-002 share a call site but are **separate references**: distinct fields, distinct
+destination tables, distinct content domains. They are recorded separately because a conversion may
+preserve one and not the other.
 
 ### DEP-003 — place record: producer → consumers
 
@@ -174,11 +210,12 @@ Identical in form to DEP-001, at byte **22**, resolving to script content.
 | **Source representation** | **14-byte converter-produced record** — *not a ROM representation* |
 | **Source location** | the record as a whole |
 | **Destination domain** | field-side content; ending content |
-| **Reference encoding** | none — the record is consumed directly, not by reference |
+| **Access mode** | **two distinct modes, not one** — see below |
+| **Reference encoding** | none — neither consumer dereferences an index held in the record |
 | **Sentinel semantics** | fields carry `0xFF` for "no such set / no such sheet"; **consumers test before use** (§3b) |
 | **Regional applicability** | declared version-shared; **simultaneity not established** (§3c) |
 | **Boundary** | produced and consumed entirely on the converter side |
-| **Consumers** | three modules; **the layout string is written three times** |
+| **Consumers** | **two** — `field_sides.py`, `the_end.py`. `field_places.py` is the **producer**, not a consumer. **The layout string is written three times.** |
 | **Evidence** | source-derived |
 | **Verification** | structural; the duplication is an observed converter-side hazard |
 

@@ -45,7 +45,7 @@ PKG-XVAL), which are not content domains and are listed separately in §3.2.
 | **PKG-CFMT** | Compression and packed representations | PKG-CONV | **complete — 10 REQs**; compression is conventional, not self-describing |
 | **PKG-CFIELD** | Field maps, world maps, tiles, collision, traversal | PKG-CFMT | pending |
 | **PKG-CART** | Sprites, animation, palettes, visual effects | PKG-CFMT | pending |
-| **PKG-CEVT** | Field events, object scripts, dialogue, localization | PKG-CFMT | pending |
+| **PKG-CEVT** | Field events, object scripts, dialogue, localization | PKG-CFMT | **active — 6 REQs**; scripts are address-bearing; see [PKG-CEVT.md](packages/PKG-CEVT.md) |
 | **PKG-CBTL** | Battle scripts, enemies, encounters, targeting | PKG-CFMT | pending |
 | **PKG-CSTAT** | Characters, statistics, progression, equipment, items, shops, techs | PKG-CFMT | pending |
 | **PKG-CAUD** | Music, instruments, samples, effects — **musical semantics**, not the SPC700 driver OD-R2-07 excludes | PKG-CFMT | pending |
