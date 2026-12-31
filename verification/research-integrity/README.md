@@ -20,8 +20,8 @@ This utility exists so that class of error fails loudly instead of being publish
 | File | Role |
 |---|---|
 | `inventory_rebuild.py` | Derives the authoritative inventory record from the reference corpus by **AST analysis**. Writes `R3-inventory.json`. |
-| `validate_research.py` | Checks the R3 research documents against that record, re-deriving every aggregate independently; also runs narrow consistency checks for the R4 owner-review records. |
-| `test_validate_research.py` | **68 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4 checks. |
+| `validate_research.py` | Checks the R3 research documents against that record, re-deriving every aggregate independently; also runs narrow consistency checks for the R4 owner-review records and the R5 research/ADR/owner-review records. |
+| `test_validate_research.py` | **100 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4 and R5 checks (32 R5 regression tests). |
 | `R3-inventory.json` | **The single source of truth for inventory figures.** Generated, never hand-edited. |
 
 ## The rule this enforces
@@ -45,10 +45,15 @@ confirms it.
 | **R4 ADRs** | 14 unique `ADR-R4-001…014` identifiers, headings, required fields and at least one valid requirement reference per ADR; every `ADR-R4-*` reference resolves |
 | **R4 owner decisions** | D1–D5 membership agrees between ADR register, owner status register and ADR status lines; group/sub-decision headings exist; proposed-versus-accepted status matches the recorded owner decision |
 | **R4 carry-forward and coverage** | 18 disposition rows match the R3 register, dispositions are from the closed vocabulary, summary counts match rows; architecture coverage covers domains A–K and all 14 ADRs; closure audit covers A–K and states a disposition |
+| **R5 requirements** | 48 definitions with unique `REQ-R5-001…048` IDs and `ESS`/`BND`/`ADV` classes; every `REQ-R5-*` reference resolves; definitions unique across research documents |
+| **R5 ADRs** | 16 unique `ADR-R5-001…016` identifiers, headings, required fields, at least one valid `REQ-R5-*` and at least one accepted `ADR-R4-*` dependency per ADR; all `ADR-R5-*` and `ADR-R4-*` references resolve |
+| **R5 decision groups/status** | D1–D5 membership agrees between ADR register, owner status register and ADR status lines; group/sub-decision headings exist; proposed-versus-accepted status matches the recorded owner decision |
+| **R5 coverage/scenarios/closure** | Research coverage table covers domains A–L and all 16 ADRs; scenario table covers S1–S14 with valid requirements, accepted R4 ADRs, proposed R5 ADRs and non-empty evaluation fields; closure audit covers A–L and S1–S14, references all 16 R5 ADRs and states `CONDITIONAL PASS` with proposed-only status |
 
 R4 checks are skipped with a note when a research tree has no R4 documents,
-so the older R3 fixtures still pass unchanged. They check structure and internal
-consistency only, not the truth or quality of the prose.
+and R5 checks are skipped when it has no R5 documents, so older fixtures still
+pass unchanged. They check structure and internal consistency only, not the
+truth or quality of the prose.
 
 ## Failure is blocking
 

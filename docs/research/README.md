@@ -81,6 +81,8 @@ on the original game's behaviour**.
 
 Both corpora are read-only. Research never modifies either, checks out other
 revisions, copies contents into this repository, or builds or executes either.
+R5 inspected both read-only on 2026-12-31: both were clean at the active pins
+(`CT@21d4d3d`, `NSHVC@4bd88999`); no advance and no delta audit was needed.
 
 ## Finding identifiers
 
@@ -138,11 +140,14 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | — | Corpus delta audit `f4e5f42`→`21d4d3d` | [CORPUS-UPDATE-f4e5f42-21d4d3d.md](CORPUS-UPDATE-f4e5f42-21d4d3d.md) | **adopted** `21d4d3d` (v1.5); release docs only |
 | — | nativeshvc delta audit `9f26b1e`→`4bd88999` | [CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md](CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md) | **adopted** `4bd88999` (6.43.1); engine/render only |
 | R4 | Carry-forward resolution | [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) | resolved/dispositioned US static scope; blocked remainders recorded |
-| R4 | Modern engine architecture | [R4-architecture-research.md](R4-architecture-research.md) | **CONDITIONAL PASS** — candidate designs, requirements, provisional recommendations; owner qualifications applied |
+| R4 | Modern engine architecture | [R4-architecture-research.md](R4-architecture-research.md) | **CONDITIONAL PASS** — final owner acceptance; all 14 ADRs accepted as conceptual directions; qualifications and deferred decisions retained |
 | R4 | Architecture decision register | [R4-ADR-register.md](R4-ADR-register.md) | all 14 ADRs (ADR-R4-001–014) **accepted as conceptual directions** (D1–D5, 2026-12-31); no ADR pending |
 | R4 | Owner decision review | [R4-owner-decisions.md](R4-owner-decisions.md) | D1–D5 decided — owner decision process complete; all options 1 except D2.1 option 2; conceptual only; no implementation or R5 authorization |
 | R4 | R4 closure audit | [R4-closure-audit.md](R4-closure-audit.md) | **CONDITIONAL PASS — owner decisions D1–D5 recorded; no ADR pending** |
-| R5 | Modding and extensibility | not started | — |
+| R5 | Modding, extensibility and content authoring research | [R5-research.md](R5-research.md) | **CONDITIONAL PASS** — domains A–L, 48 requirements, 14 scenarios, 16 proposed ADRs; owner review prepared; no R5 ADR accepted |
+| R5 | Proposed architecture decision register | [R5-ADR-register.md](R5-ADR-register.md) | 16 ADRs (ADR-R5-001–016) **proposed — pending owner authorization**; 0 accepted |
+| R5 | Owner decision review preparation | [R5-owner-decisions.md](R5-owner-decisions.md) | D1–D5 **prepared only**; none presented; owner decision process not begun |
+| R5 | R5 closure audit | [R5-closure-audit.md](R5-closure-audit.md) | **CONDITIONAL PASS — R5 research complete; owner review prepared; stop here** |
 | R6 | Requirements reconciliation | not started | — |
 
 ## Owner disposition identifiers

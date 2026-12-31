@@ -933,6 +933,295 @@ def check_r4_records(rep: Report) -> None:
               "closure audit states CONDITIONAL PASS", "disposition text absent")
 
 
+# --------------------------------------------------------------------- R5 records
+
+R5_DOCS = {
+    "research": "R5-research.md",
+    "adr": "R5-ADR-register.md",
+    "owner": "R5-owner-decisions.md",
+    "closure": "R5-closure-audit.md",
+}
+R5_REQ_IDS = {f"REQ-R5-{n:03d}" for n in range(1, 49)}
+R5_ADR_IDS = {f"ADR-R5-{n:03d}" for n in range(1, 17)}
+R5_GROUPS = {
+    "D1": {"ADR-R5-001", "ADR-R5-002", "ADR-R5-003", "ADR-R5-004"},
+    "D2": {"ADR-R5-005", "ADR-R5-006", "ADR-R5-007"},
+    "D3": {"ADR-R5-008", "ADR-R5-009", "ADR-R5-010", "ADR-R5-011"},
+    "D4": {"ADR-R5-012", "ADR-R5-013", "ADR-R5-014", "ADR-R5-015"},
+    "D5": {"ADR-R5-016"},
+}
+R5_SUBDECISIONS = {
+    "D1.1", "D1.2", "D1.3", "D1.4",
+    "D2.1", "D2.2", "D2.3",
+    "D3.1", "D3.2", "D3.3", "D3.4",
+    "D4.1", "D4.2", "D4.3", "D4.4",
+    "D5.1",
+}
+R5_REQUIRED_ADR_FIELDS = (
+    "Status", "Decision subject", "Relevant requirements", "Evidence and basis",
+    "Dependencies on accepted R4 ADRs", "Viable alternatives and comparison",
+    "Advantages and disadvantages", "Original-content fidelity implications",
+    "Authored-content and total-conversion implications",
+    "Security and determinism implications", "Verification strategy",
+    "Outstanding assumptions", "Deferred implementation decisions",
+    "Owner authorization status",
+)
+
+
+def check_r5_records(rep: Report) -> None:
+    """Narrow internal-consistency checks for the R5 research/ADR/owner-review records.
+
+    Skips cleanly when no R5 documents are present. Validates structure and internal
+    consistency only, never the truth or quality of prose.
+    """
+    paths = {key: os.path.join(RESEARCH, fname) for key, fname in R5_DOCS.items()}
+    missing = [fname for key, fname in R5_DOCS.items() if not os.path.isfile(paths[key])]
+    if len(missing) == len(R5_DOCS):
+        rep.skip("R5 research records", "no R5 research documents present in this research tree")
+        return
+    if not rep.check(not missing, "all R5 research documents exist", ", ".join(missing)):
+        return
+    texts = {key: read(path) for key, path in paths.items()}
+
+    # --- 48 requirements: definitions, uniqueness, classes, reference resolution
+    req_sec = _between(texts["research"], "## 3.", "## 4.")
+    req_rows: list[tuple[str, str]] = []
+    for cells in _table_rows(req_sec):
+        if len(cells) >= 2 and re.fullmatch(r"REQ-R5-\d+", cells[0].strip("* ")):
+            req_rows.append((cells[0].strip("* "), cells[1].strip("* ")))
+    req_ids = [rid for rid, _ in req_rows]
+    rep.check(len(req_rows) == 48, "research defines 48 R5 requirements", f"found {len(req_rows)}")
+    dupes = sorted({rid for rid in req_ids if req_ids.count(rid) > 1})
+    rep.check(not dupes, "R5 requirement IDs are unique in the research table", ", ".join(dupes))
+    missing_ids = sorted(R5_REQ_IDS - set(req_ids))
+    extra_ids = sorted(set(req_ids) - R5_REQ_IDS)
+    rep.check(not missing_ids and not extra_ids, "research requirement IDs are REQ-R5-001…048",
+              f"missing {missing_ids}, extra {extra_ids}")
+    bad_classes = [f"{rid}:{cls}" for rid, cls in req_rows if cls not in {"ESS", "BND", "ADV"}]
+    rep.check(not bad_classes, "every R5 requirement carries one of ESS/BND/ADV",
+              ", ".join(bad_classes))
+
+    definitions: dict[str, list[str]] = {}
+    for fname in sorted(os.listdir(RESEARCH)):
+        if not fname.endswith(".md"):
+            continue
+        txt = read(os.path.join(RESEARCH, fname))
+        for pat in (r"(?m)^\|\s*\*{0,2}(REQ-R5-\d+)\*{0,2}\s*\|",
+                    r"(?m)^#{2,4}\s+(REQ-R5-\d+)\b"):
+            for m in re.finditer(pat, txt):
+                definitions.setdefault(m.group(1), []).append(fname)
+    duplicate_defs = sorted(rid for rid, files in definitions.items() if len(files) > 1)
+    rep.check(not duplicate_defs, "R5 requirement definitions are unique across research documents",
+              ", ".join(duplicate_defs))
+    rep.check(set(definitions) == R5_REQ_IDS,
+              "research documents define exactly the 48 R5 requirements",
+              f"defined {len(definitions)}, missing {sorted(R5_REQ_IDS - set(definitions))}, "
+              f"extra {sorted(set(definitions) - R5_REQ_IDS)}")
+    bad_req_refs: set[str] = set()
+    for key in R5_DOCS:
+        for m in re.finditer(r"REQ-R5-\d+", texts[key]):
+            if m.group(0) not in R5_REQ_IDS:
+                bad_req_refs.add(m.group(0))
+    rep.check(not bad_req_refs, "every REQ-R5 reference resolves to a defined requirement",
+              ", ".join(sorted(bad_req_refs)))
+
+    # --- 16 ADRs: identifiers, required fields, status, R5/R4 references
+    adr_sec = _between(texts["adr"], "## 1.", "## 2.")
+    parts = re.split(r"(?m)^### (ADR-R5-\d+)[^\n]*\n", adr_sec)
+    adr_ids = parts[1::2]
+    adr_pairs = [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
+    rep.check(len(adr_ids) == 16, "ADR register defines 16 R5 ADRs", f"found {len(adr_ids)}")
+    dupes = sorted({aid for aid in adr_ids if adr_ids.count(aid) > 1})
+    rep.check(not dupes, "R5 ADR identifiers are unique", ", ".join(dupes))
+    rep.check(set(adr_ids) == R5_ADR_IDS, "R5 ADR identifiers are ADR-R5-001…016",
+              f"missing {sorted(R5_ADR_IDS - set(adr_ids))}, extra {sorted(set(adr_ids) - R5_ADR_IDS)}")
+    heading_adrs: list[str] = []
+    for key in R5_DOCS:
+        heading_adrs += re.findall(r"(?m)^#{2,4}\s+(ADR-R5-\d+)\b", texts[key])
+    rep.check(len(heading_adrs) == 16 and set(heading_adrs) == R5_ADR_IDS,
+              "R5 ADR headings are unique across R5 documents",
+              f"found {len(heading_adrs)} headings")
+    adr_status_text: dict[str, str] = {}
+    for aid, body in adr_pairs:
+        labels = [m.group(1).strip()
+                  for m in re.finditer(r"(?m)^-\s*\*\*([^*]+?):\*\*", body)]
+        missing_fields = [f for f in R5_REQUIRED_ADR_FIELDS if f not in labels]
+        rep.check(not missing_fields, f"{aid} has all required fields", ", ".join(missing_fields))
+        rep.check(any(label.startswith("Recommendation") for label in labels),
+                  f"{aid} has a recommendation field", "no Recommendation field")
+        reqs = re.findall(r"REQ-R5-\d+", body)
+        rep.check(any(rid in R5_REQ_IDS for rid in reqs),
+                  f"{aid} references at least one R5 requirement", "no valid REQ-R5 reference")
+        r4refs = re.findall(r"ADR-R4-\d+", body)
+        rep.check(any(rid in R4_ADR_IDS for rid in r4refs),
+                  f"{aid} references an accepted R4 ADR dependency", "no valid ADR-R4 reference")
+        sm = re.search(r"(?m)^-\s*\*\*Status:\*\*\s*(.+)$", body)
+        adr_status_text[aid] = sm.group(1).strip() if sm else ""
+
+    bad_adr_refs: set[str] = set()
+    bad_r4_refs: set[str] = set()
+    for key in R5_DOCS:
+        for m in re.finditer(r"ADR-R5-\d+", texts[key]):
+            if m.group(0) not in R5_ADR_IDS:
+                bad_adr_refs.add(m.group(0))
+        for m in re.finditer(r"ADR-R4-\d+", texts[key]):
+            if m.group(0) not in R4_ADR_IDS:
+                bad_r4_refs.add(m.group(0))
+    rep.check(not bad_adr_refs, "every ADR-R5 reference resolves to a defined ADR",
+              ", ".join(sorted(bad_adr_refs)))
+    rep.check(not bad_r4_refs, "every ADR-R4 reference resolves to an accepted R4 ADR",
+              ", ".join(sorted(bad_r4_refs)))
+
+    # --- decision-group membership and status consistency
+    grp_sec = _between(texts["adr"], "## 2.", "## 3.")
+    group_rows: list[tuple[str, list[str]]] = []
+    for cells in _table_rows(grp_sec):
+        if len(cells) >= 2:
+            m = re.match(r"^\*{0,2}(D[1-5])\b", cells[0])
+            if m:
+                group_rows.append((m.group(1), re.findall(r"ADR-R5-\d{3}", cells[1])))
+    flat = [aid for _, ids in group_rows for aid in ids]
+    rep.check(len(group_rows) == 5 and {g for g, _ in group_rows} == set(R5_GROUPS),
+              "R5 ADR register lists all five decision groups",
+              f"found {sorted(g for g, _ in group_rows)}")
+    rep.check(len(flat) == len(set(flat)), "each R5 ADR appears once in the decision-group table",
+              ", ".join(sorted({aid for aid in flat if flat.count(aid) > 1})))
+    rep.check(set(flat) == R5_ADR_IDS, "R5 decision-group table covers all 16 ADRs",
+              f"missing {sorted(R5_ADR_IDS - set(flat))}, extra {sorted(set(flat) - R5_ADR_IDS)}")
+    reg_groups = {g: set(ids) for g, ids in group_rows}
+    for g, want in R5_GROUPS.items():
+        rep.check(reg_groups.get(g) == want, f"register group {g} membership preserved",
+                  f"found {sorted(reg_groups.get(g, set()))}")
+
+    status_rows: list[tuple[str, str, str, str]] = []
+    for cells in _table_rows(texts["owner"]):
+        if len(cells) >= 4 and re.fullmatch(r"ADR-R5-\d{3}", cells[0].strip("* ")):
+            status_rows.append((cells[0].strip("* "), cells[1].strip(),
+                                cells[2].strip("* ").strip(), cells[3].strip()))
+    s_ids = [r[0] for r in status_rows]
+    rep.check(len(status_rows) == 16, "owner status register has 16 R5 rows", f"found {len(status_rows)}")
+    rep.check(len(s_ids) == len(set(s_ids)), "owner status register R5 ADR IDs are unique",
+              ", ".join(sorted({x for x in s_ids if s_ids.count(x) > 1})))
+    rep.check(set(s_ids) == R5_ADR_IDS, "owner status register covers ADR-R5-001…016",
+              f"missing {sorted(R5_ADR_IDS - set(s_ids))}, extra {sorted(set(s_ids) - R5_ADR_IDS)}")
+    for aid, group, status, decision in status_rows:
+        reg_grp = next((g for g, ids in reg_groups.items() if aid in ids), None)
+        rep.check(group == reg_grp, f"{aid} group matches the R5 decision-group table",
+                  f"status {group}, register {reg_grp}")
+        low = status.lower()
+        st = adr_status_text.get(aid, "")
+        if low == "pending owner review":
+            rep.check("Proposed — pending owner authorization" in st,
+                      f"{aid} is marked proposed while pending", st[:100])
+        elif low.startswith("accepted"):
+            rep.check("Accepted — owner authorized" in st,
+                      f"{aid} is marked accepted after owner decision", st[:100])
+            rep.check(decision not in ("", "—", "-"),
+                      f"{aid} accepted status records the owner decision", "empty decision")
+        else:
+            rep.check(False, f"{aid} has a recognized owner status", repr(status))
+        gm = re.search(r"\(Group (D[1-5])\)", st)
+        rep.check(bool(gm) and gm.group(1) == group,
+                  f"{aid} ADR status names its R5 decision group", st[:100])
+
+    group_heads = re.findall(r"(?m)^##\s+(D[1-5])\s+—", texts["owner"])
+    rep.check(len(group_heads) == 5 and set(group_heads) == set(R5_GROUPS),
+              "owner decision preparation has D1–D5 group headings", f"found {group_heads}")
+    sub_heads = re.findall(r"(?m)^###\s+(D[1-5]\.\d+)\s+—", texts["owner"])
+    rep.check(len(sub_heads) == len(set(sub_heads)),
+              "owner R5 sub-decision headings are unique",
+              ", ".join(sorted({x for x in sub_heads if sub_heads.count(x) > 1})))
+    rep.check(set(sub_heads) == R5_SUBDECISIONS,
+              "owner decision preparation has all expected R5 sub-decision headings",
+              f"missing {sorted(R5_SUBDECISIONS - set(sub_heads))}, "
+              f"extra {sorted(set(sub_heads) - R5_SUBDECISIONS)}")
+
+    # --- research domain coverage table
+    cov = _between(texts["research"], "## 20.")
+    cov_rows: list[tuple[str, str]] = []
+    for cells in _table_rows(cov):
+        if len(cells) >= 3:
+            m = re.match(r"^([A-L])\b", cells[0])
+            if m:
+                cov_rows.append((m.group(1), cells[2]))
+    cov_doms = [d for d, _ in cov_rows]
+    rep.check(set(cov_doms) == set("ABCDEFGHIJKL"), "R5 coverage table covers domains A–L",
+              f"found {sorted(set(cov_doms))}")
+    rep.check(len(cov_doms) == len(set(cov_doms)),
+              "R5 coverage table has one row per domain",
+              ", ".join(sorted({x for x in cov_doms if cov_doms.count(x) > 1})))
+    covered_adrs: set[str] = set()
+    bad_cov: set[str] = set()
+    for _, cell in cov_rows:
+        for m in re.finditer(r"ADR-R5-(\d{3})", cell):
+            aid = f"ADR-R5-{m.group(1)}"
+            (covered_adrs if aid in R5_ADR_IDS else bad_cov).add(aid)
+    rep.check(not bad_cov, "R5 coverage table references only defined R5 ADRs",
+              ", ".join(sorted(bad_cov)))
+    missing_cov = sorted(R5_ADR_IDS - covered_adrs)
+    rep.check(not missing_cov, "R5 coverage table includes every R5 ADR", ", ".join(missing_cov))
+
+    # --- capability-scenario coverage (S1–S14)
+    scn_sec = _between(texts["research"], "## 17.", "## 18.")
+    scn_rows: list[list[str]] = []
+    for cells in _table_rows(scn_sec):
+        if len(cells) >= 10 and re.fullmatch(r"S\d+", cells[0].strip("* ")):
+            scn_rows.append(cells)
+    scn_ids = [c[0].strip("* ") for c in scn_rows]
+    want_scn = {f"S{n}" for n in range(1, 15)}
+    rep.check(len(scn_rows) == 14, "R5 scenario table has 14 scenarios", f"found {len(scn_rows)}")
+    rep.check(len(scn_ids) == len(set(scn_ids)), "R5 scenario identifiers are unique",
+              ", ".join(sorted({x for x in scn_ids if scn_ids.count(x) > 1})))
+    rep.check(set(scn_ids) == want_scn, "R5 scenarios are S1–S14",
+              f"missing {sorted(want_scn - set(scn_ids))}, extra {sorted(set(scn_ids) - want_scn)}")
+    for cells in scn_rows:
+        sid = cells[0].strip("* ")
+        reqs = set(re.findall(r"REQ-R5-\d+", cells[2]))
+        rep.check(bool(reqs) and reqs <= R5_REQ_IDS,
+                  f"{sid} scenario references defined R5 requirements",
+                  ", ".join(sorted(reqs - R5_REQ_IDS)) or "none")
+        r4refs = set(re.findall(r"ADR-R4-\d+", cells[3]))
+        rep.check(bool(r4refs) and r4refs <= R4_ADR_IDS,
+                  f"{sid} scenario references accepted R4 ADRs",
+                  ", ".join(sorted(r4refs - R4_ADR_IDS)) or "none")
+        r5refs = set(re.findall(r"ADR-R5-\d+", cells[4]))
+        rep.check(bool(r5refs) and r5refs <= R5_ADR_IDS,
+                  f"{sid} scenario references defined R5 ADRs",
+                  ", ".join(sorted(r5refs - R5_ADR_IDS)) or "none")
+        rep.check(all(cells[i].strip() not in ("", "—", "-") for i in (5, 6, 7, 8, 9)),
+                  f"{sid} scenario records mechanisms, boundaries, validation, compatibility/security and gaps/decisions",
+                  "empty required evaluation cell")
+
+    # --- closure audit: domain/scenario coverage, disposition, ADR references
+    cl_sec = _between(texts["closure"], "## 2.", "## 3.")
+    cl_doms: list[str] = []
+    for cells in _table_rows(cl_sec):
+        if cells:
+            m = re.match(r"^([A-L])\b", cells[0])
+            if m:
+                cl_doms.append(m.group(1))
+    rep.check(set(cl_doms) == set("ABCDEFGHIJKL"), "R5 closure audit domain table covers A–L",
+              f"found {sorted(set(cl_doms))}")
+    rep.check(len(cl_doms) == len(set(cl_doms)),
+              "R5 closure audit domain table has one row per domain",
+              ", ".join(sorted({x for x in cl_doms if cl_doms.count(x) > 1})))
+    rep.check("CONDITIONAL PASS" in texts["closure"],
+              "R5 closure audit states CONDITIONAL PASS", "disposition text absent")
+    closure_r5 = set(re.findall(r"ADR-R5-\d{3}", texts["closure"]))
+    missing_cl = sorted(R5_ADR_IDS - closure_r5)
+    bad_cl = sorted(closure_r5 - R5_ADR_IDS)
+    rep.check(not missing_cl, "R5 closure audit references all 16 R5 ADRs", ", ".join(missing_cl))
+    rep.check(not bad_cl, "R5 closure audit references only defined R5 ADRs", ", ".join(bad_cl))
+    cl_scn = _between(texts["closure"], "## 3.", "## 4.")
+    cl_sids = {m.group(1) for m in re.finditer(r"(?m)^\|\s*(S\d+)\b", cl_scn)}
+    rep.check(cl_sids == {f"S{n}" for n in range(1, 15)},
+              "R5 closure audit scenario table covers S1–S14",
+              f"missing {sorted({f'S{n}' for n in range(1, 15)} - cl_sids)}")
+    low_cl = texts["closure"].lower()
+    rep.check("no r5 adr is accepted" in low_cl or "remain proposed" in low_cl,
+              "R5 closure audit records R5 ADRs as proposed only", "no proposed-only statement")
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -948,6 +1237,7 @@ def main() -> int:
     check_questions(rep)
     check_stale_status(rep)
     check_r4_records(rep)
+    check_r5_records(rep)
 
     print(f"passed         {len(rep.passed)}")
     for x in rep.failed:

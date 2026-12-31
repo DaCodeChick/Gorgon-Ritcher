@@ -1059,5 +1059,447 @@ class TestR4CoverageAndClosureDefects(R4Fixture):
         self.assertIn("CONDITIONAL PASS", out)
 
 
+# --------------------------------------------------------------------- R5 record fixtures
+
+R5_GROUP_TITLES = {
+    "D1": "Content identity, provenance and composition",
+    "D2": "Packaging, dependencies and trust",
+    "D3": "Scripting, editable content and authoring",
+    "D4": "Rules, campaigns, persistence and presentation",
+    "D5": "Modding verification and validation",
+}
+R5_GROUP_ADRS = {
+    "D1": ["ADR-R5-001", "ADR-R5-002", "ADR-R5-003", "ADR-R5-004"],
+    "D2": ["ADR-R5-005", "ADR-R5-006", "ADR-R5-007"],
+    "D3": ["ADR-R5-008", "ADR-R5-009", "ADR-R5-010", "ADR-R5-011"],
+    "D4": ["ADR-R5-012", "ADR-R5-013", "ADR-R5-014", "ADR-R5-015"],
+    "D5": ["ADR-R5-016"],
+}
+R5_SUB_HEADINGS = [
+    ("D1.1", "Identity (ADR-R5-001)"), ("D1.2", "Provenance (ADR-R5-002)"),
+    ("D1.3", "Composition (ADR-R5-003)"), ("D1.4", "Resolved trace (ADR-R5-004)"),
+    ("D2.1", "Packages (ADR-R5-005)"), ("D2.2", "Dependencies (ADR-R5-006)"),
+    ("D2.3", "Trust (ADR-R5-007)"),
+    ("D3.1", "Luau host (ADR-R5-008)"), ("D3.2", "Sandbox (ADR-R5-009)"),
+    ("D3.3", "Editable content (ADR-R5-010)"), ("D3.4", "Editor (ADR-R5-011)"),
+    ("D4.1", "Rules (ADR-R5-012)"), ("D4.2", "Campaigns (ADR-R5-013)"),
+    ("D4.3", "Persistence (ADR-R5-014)"), ("D4.4", "Presentation (ADR-R5-015)"),
+    ("D5.1", "Verification (ADR-R5-016)"),
+]
+R5_DOMAIN_ADRS = {
+    "A": "ADR-R5-001, ADR-R5-002", "B": "ADR-R5-005, ADR-R5-006",
+    "C": "ADR-R5-003, ADR-R5-004", "D": "ADR-R5-008, ADR-R5-009",
+    "E": "ADR-R5-010", "F": "ADR-R5-012", "G": "ADR-R5-013",
+    "H": "ADR-R5-011", "I": "ADR-R5-014", "J": "ADR-R5-015",
+    "K": "ADR-R5-007, ADR-R5-009", "L": "ADR-R5-016",
+}
+R5_DOMAIN_NAMES = {
+    "A": "A Identity", "B": "B Packaging", "C": "C Composition", "D": "D Luau",
+    "E": "E Editable content", "F": "F Rules", "G": "G Campaigns",
+    "H": "H Editor", "I": "I Persistence", "J": "J Presentation",
+    "K": "K Security", "L": "L Verification",
+}
+
+
+def r5_adr_block(n: int, group: str) -> str:
+    aid = f"ADR-R5-{n:03d}"
+    return f"""### {aid} — Decision {n}
+
+- **Status:** Proposed — pending owner authorization (Group {group}).
+- **Decision subject:** Subject {n}.
+- **Relevant requirements:** REQ-R5-001, REQ-R5-002.
+- **Evidence and basis:** Evidence {n}.
+- **Dependencies on accepted R4 ADRs:** ADR-R4-001.
+- **Viable alternatives and comparison:** Comparison {n}.
+- **Recommendation (provisional):** Option 1.
+- **Advantages and disadvantages:** Advantages {n}.
+- **Original-content fidelity implications:** Fidelity {n}.
+- **Authored-content and total-conversion implications:** Authored {n}.
+- **Security and determinism implications:** Security {n}.
+- **Verification strategy:** Verify {n}.
+- **Outstanding assumptions:** Assumption {n}.
+- **Deferred implementation decisions:** Deferred {n}.
+- **Owner authorization status:** Proposed; not authorized. Group {group} decision.
+"""
+
+
+def build_r5_docs() -> dict[str, str]:
+    req_rows = "\n".join(
+        f"| REQ-R5-{n:03d} | {'ESS' if n % 2 else 'BND'} | Requirement {n}. | Basis {n}. |"
+        for n in range(1, 49)
+    )
+    scn_rows = "\n".join(
+        f"| S{n} | Scenario {n} | REQ-R5-001 | ADR-R4-001 | ADR-R5-001 |"
+        " mechanisms | boundaries | validation | compatibility | gaps and decisions |"
+        for n in range(1, 15)
+    )
+    research = f"""# R5 Research
+
+## 3. Derived R5 requirements
+
+| ID | Class | Requirement | Basis |
+|---|---|---|---|
+{req_rows}
+
+## 17. Cross-domain capability scenarios
+
+| # | Scenario | Requirements | R4 ADRs | R5 ADRs | Mechanisms | Boundaries | Validation | Compatibility | Gaps |
+|---|---|---|---|---|---|---|---|---|---|
+{scn_rows}
+
+## 18. Security synthesis
+
+Text.
+
+## 19. Unresolved questions
+
+Text.
+
+## 20. R5 coverage and handoff summary
+
+| Domain | Requirements | ADR(s) | Disposition |
+|---|---|---|---|
+""" + "\n".join(
+        f"| {R5_DOMAIN_NAMES[d]} | REQ-R5-001 | {R5_DOMAIN_ADRS[d]} | covered |"
+        for d in "ABCDEFGHIJKL"
+    ) + "\n"
+    adr_blocks = "\n".join(
+        r5_adr_block(int(aid[-3:]), group)
+        for group, ids in R5_GROUP_ADRS.items() for aid in ids
+    )
+    group_rows = "\n".join(
+        f"| **{g} — {R5_GROUP_TITLES[g]}** | {', '.join(ids)} | choices |"
+        for g, ids in R5_GROUP_ADRS.items()
+    )
+    adr = f"""# R5 Proposed Architecture Decision Register
+
+## 1. Proposed ADRs
+
+{adr_blocks}
+## 2. Owner decision groups (prepared; none presented or accepted)
+
+| Group | ADRs / topics | Consequential choices |
+|---|---|---|
+{group_rows}
+
+## 3. Register status summary
+
+All 16 proposed.
+"""
+    status_rows = "\n".join(
+        f"| {aid} | {group} | pending owner review | — |"
+        for group, ids in R5_GROUP_ADRS.items() for aid in ids
+    )
+    briefs = []
+    for g in R5_GROUP_ADRS:
+        briefs.append(f"## {g} — {R5_GROUP_TITLES[g]}\n")
+        for sid, title in R5_SUB_HEADINGS:
+            if sid.startswith(g + "."):
+                briefs.append(f"### {sid} — {title}\n\nBrief for {sid}.\n")
+    owner = f"""# R5 Owner Decision Review Preparation
+
+## 2. Decision status register
+
+| ADR | Group | Status | Owner decision |
+|---|---|---|---|
+{status_rows}
+
+""" + "\n".join(briefs) + "\nPreparation only.\n"
+    closure = """# R5 Closure Audit
+
+Disposition: **CONDITIONAL PASS**
+
+All 16 R5 ADRs remain proposed; no R5 ADR is accepted.
+
+## 2. Domain coverage audit
+
+| Domain | Required questions covered | Research location | ADR | Audit result |
+|---|---|---|---|---|
+""" + "\n".join(
+        f"| {R5_DOMAIN_NAMES[d]} | covered | §x | {R5_DOMAIN_ADRS[d]} | Covered |"
+        for d in "ABCDEFGHIJKL"
+    ) + "\n\n## 3. Scenario coverage audit\n\n| Scenario | Result |\n|---|---|\n" + "\n".join(
+        f"| S{n} | Covered |" for n in range(1, 15)
+    ) + "\n\n## 4. Residual risks\n\nText.\n"
+    return {
+        "R5-research.md": research,
+        "R5-ADR-register.md": adr,
+        "R5-owner-decisions.md": owner,
+        "R5-closure-audit.md": closure,
+    }
+
+
+class R5Fixture(Fixture):
+    def setUp(self) -> None:
+        super().setUp()
+        self.r5_docs = build_r5_docs()
+        self.write_r5()
+
+    def write_r5(self) -> None:
+        for name, body in self.r5_docs.items():
+            self._write(os.path.join(self.research, name), body)
+
+    def edit_r5(self, name: str, old: str, new: str, count: int = 1) -> None:
+        self.assertIn(old, self.r5_docs[name])
+        self.r5_docs[name] = self.r5_docs[name].replace(old, new, count)
+        self.write_r5()
+
+
+class TestR5ValidFixture(R5Fixture):
+    def test_valid_r5_fixture_passes(self) -> None:
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no R5 research documents present", out)
+
+    def test_consistent_accepted_decision_is_accepted(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "- **Status:** Proposed — pending owner authorization (Group D1).",
+                     "- **Status:** Accepted — owner authorized (Group D1).", count=1)
+        self.edit_r5("R5-owner-decisions.md",
+                     "| ADR-R5-001 | D1 | pending owner review | — |",
+                     "| ADR-R5-001 | D1 | accepted — option 1 | Owner accepted D1.1 option 1. |")
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+
+
+class TestR5RequirementDefects(R5Fixture):
+    def test_missing_requirement_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| REQ-R5-048 | BND | Requirement 48. | Basis 48. |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("48 R5 requirements", out)
+
+    def test_duplicate_requirement_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| REQ-R5-048 | BND | Requirement 48. | Basis 48. |",
+                     "| REQ-R5-048 | BND | Requirement 48. | Basis 48. |\n"
+                     "| REQ-R5-048 | BND | Duplicate. | Basis. |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("unique", out)
+
+    def test_unknown_requirement_reference_rejected(self) -> None:
+        self.r5_docs["R5-closure-audit.md"] += "\nSee REQ-R5-099 for detail.\n"
+        self.write_r5()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("REQ-R5-099", out)
+
+    def test_invalid_requirement_class_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| REQ-R5-001 | ESS |", "| REQ-R5-001 | WIDGET |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("ESS/BND/ADV", out)
+
+    def test_duplicate_definition_across_documents_rejected(self) -> None:
+        self.r5_docs["R5-closure-audit.md"] += "\n| REQ-R5-001 | ESS | Duplicate. | x |\n"
+        self.write_r5()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("definitions are unique", out)
+
+
+class TestR5AdrDefects(R5Fixture):
+    def test_missing_adr_field_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "- **Verification strategy:** Verify 1.\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("required fields", out)
+
+    def test_missing_recommendation_field_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "- **Recommendation (provisional):** Option 1.",
+                     "- **Suggestion:** Option 1.")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("recommendation field", out)
+
+    def test_missing_r4_dependency_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "- **Dependencies on accepted R4 ADRs:** ADR-R4-001.\n",
+                     "- **Dependencies on accepted R4 ADRs:** none.\n")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("accepted R4 ADR dependency", out)
+
+    def test_duplicate_adr_identifier_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "### ADR-R5-016 — Decision 16", "### ADR-R5-015 — Decision 15")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("R5 ADR identifiers are unique", out)
+
+    def test_unknown_adr_reference_rejected(self) -> None:
+        self.r5_docs["R5-owner-decisions.md"] += "\nSee ADR-R5-099 for detail.\n"
+        self.write_r5()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("ADR-R5-099", out)
+
+    def test_unknown_r4_adr_reference_rejected(self) -> None:
+        self.r5_docs["R5-owner-decisions.md"] += "\nSee ADR-R4-099 for detail.\n"
+        self.write_r5()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("ADR-R4-099", out)
+
+
+class TestR5GroupAndStatusDefects(R5Fixture):
+    def test_group_mismatch_rejected(self) -> None:
+        self.edit_r5("R5-owner-decisions.md",
+                     "| ADR-R5-001 | D1 | pending owner review | — |",
+                     "| ADR-R5-001 | D2 | pending owner review | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("group matches the R5 decision-group table", out)
+
+    def test_group_membership_missing_adr_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "| **D5 — Modding verification and validation** | ADR-R5-016 |",
+                     "| **D5 — Modding verification and validation** | ADR-R5-015 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("covers all 16 ADRs", out)
+
+    def test_missing_owner_group_heading_rejected(self) -> None:
+        self.edit_r5("R5-owner-decisions.md",
+                     "## D4 — Rules, campaigns, persistence and presentation\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("D1–D5 group headings", out)
+
+    def test_missing_subdecision_heading_rejected(self) -> None:
+        self.edit_r5("R5-owner-decisions.md",
+                     "### D5.1 — Verification (ADR-R5-016)", "### Verification")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("sub-decision headings", out)
+
+    def test_pending_register_with_accepted_adr_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "- **Status:** Proposed — pending owner authorization (Group D1).",
+                     "- **Status:** Accepted — owner authorized (Group D1).", count=1)
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("marked proposed while pending", out)
+
+    def test_accepted_register_with_proposed_adr_rejected(self) -> None:
+        self.edit_r5("R5-owner-decisions.md",
+                     "| ADR-R5-001 | D1 | pending owner review | — |",
+                     "| ADR-R5-001 | D1 | accepted — option 1 | Owner accepted option 1. |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("marked accepted after owner decision", out)
+
+    def test_accepted_status_without_decision_rejected(self) -> None:
+        self.edit_r5("R5-ADR-register.md",
+                     "- **Status:** Proposed — pending owner authorization (Group D1).",
+                     "- **Status:** Accepted — owner authorized (Group D1).", count=1)
+        self.edit_r5("R5-owner-decisions.md",
+                     "| ADR-R5-001 | D1 | pending owner review | — |",
+                     "| ADR-R5-001 | D1 | accepted — option 1 | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("records the owner decision", out)
+
+    def test_unknown_owner_status_rejected(self) -> None:
+        self.edit_r5("R5-owner-decisions.md",
+                     "| ADR-R5-001 | D1 | pending owner review | — |",
+                     "| ADR-R5-001 | D1 | deferred maybe | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("recognized owner status", out)
+
+
+class TestR5CoverageScenarioClosureDefects(R5Fixture):
+    def test_coverage_missing_domain_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| L Verification | REQ-R5-001 | ADR-R5-016 | covered |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("domains A–L", out)
+
+    def test_coverage_missing_adr_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| A Identity | REQ-R5-001 | ADR-R5-001, ADR-R5-002 | covered |",
+                     "| A Identity | REQ-R5-001 | ADR-R5-001, ADR-R5-001 | covered |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("includes every R5 ADR", out)
+        self.assertIn("ADR-R5-002", out)
+
+    def test_coverage_unknown_adr_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| L Verification | REQ-R5-001 | ADR-R5-016 | covered |",
+                     "| L Verification | REQ-R5-001 | ADR-R5-099 | covered |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("only defined R5 ADRs", out)
+
+    def test_scenario_missing_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| S14 | Scenario 14 | REQ-R5-001 | ADR-R4-001 | ADR-R5-001 |"
+                     " mechanisms | boundaries | validation | compatibility | gaps and decisions |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("14 scenarios", out)
+
+    def test_scenario_missing_r4_adr_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| S1 | Scenario 1 | REQ-R5-001 | ADR-R4-001 |",
+                     "| S1 | Scenario 1 | REQ-R5-001 | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("references accepted R4 ADRs", out)
+
+    def test_scenario_empty_gaps_rejected(self) -> None:
+        self.edit_r5("R5-research.md",
+                     "| S1 | Scenario 1 | REQ-R5-001 | ADR-R4-001 | ADR-R5-001 |"
+                     " mechanisms | boundaries | validation | compatibility | gaps and decisions |",
+                     "| S1 | Scenario 1 | REQ-R5-001 | ADR-R4-001 | ADR-R5-001 |"
+                     " mechanisms | boundaries | validation | compatibility | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("gaps/decisions", out)
+
+    def test_closure_domain_table_missing_domain_rejected(self) -> None:
+        self.edit_r5("R5-closure-audit.md",
+                     "| L Verification | covered | §x | ADR-R5-016 | Covered |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("closure audit domain table covers A–L", out)
+
+    def test_closure_without_conditional_pass_rejected(self) -> None:
+        self.edit_r5("R5-closure-audit.md", "**CONDITIONAL PASS**", "**PASS**")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("CONDITIONAL PASS", out)
+
+    def test_closure_missing_adr_rejected(self) -> None:
+        self.edit_r5("R5-closure-audit.md",
+                     "| L Verification | covered | §x | ADR-R5-016 | Covered |",
+                     "| L Verification | covered | §x | ADR-R5-015 | Covered |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("references all 16 R5 ADRs", out)
+
+    def test_closure_missing_scenario_rejected(self) -> None:
+        self.edit_r5("R5-closure-audit.md", "| S14 | Covered |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("scenario table covers S1–S14", out)
+
+    def test_closure_proposed_only_statement_required(self) -> None:
+        self.edit_r5("R5-closure-audit.md",
+                     "All 16 R5 ADRs remain proposed; no R5 ADR is accepted.",
+                     "Closure complete.")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("records R5 ADRs as proposed only", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

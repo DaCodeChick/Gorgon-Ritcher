@@ -437,3 +437,19 @@ as in [R3-CARRY-FORWARD.md](R3-CARRY-FORWARD.md) and the R4 carry-forward record
 **Evidence limit.** R4 results are S1/S2 source-derived semantics and E4 static
 ROM content. They are not S4 runtime verification and do not change the R3
 CONDITIONAL PASS disposition.
+
+## Reconciliation — R5 modding, extensibility and content authoring research
+
+R5 is research and architectural planning only. It adds no ROM-backed
+measurement and executes no original game, upstream converter or corpus, so no
+verification row is newly resolved, reclassified or upgraded. The R3/R4
+blocked, partial and dispositioned rows remain unchanged, including VER-001–006,
+VER-011/012, VER-020 and runtime/JP rows. R5 inspected both reference corpora
+read-only and found both clean at the active pins (`CT@21d4d3d`, `NSHVC@4bd88999`):
+no corpus advanced and no delta audit was needed. R5 requirements, proposed ADRs,
+scenarios and residual risks are recorded in [R5-research.md](R5-research.md),
+[R5-ADR-register.md](R5-ADR-register.md) and [R5-closure-audit.md](R5-closure-audit.md).
+R5 evidence is derived project-level research; there is no S4 upgrade and no
+original-game equivalence claim. Future modding verification seams
+(ADR-R5-016 / ADR-R4-014) remain conceptual, and independently observed runtime
+evidence remains blocked.
