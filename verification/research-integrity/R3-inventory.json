@@ -3,8 +3,8 @@
   "_method": "Python AST analysis; not text matching",
   "_coverage": "Syntactic coverage of packing-shaped invocation patterns in the tracked Python inventory of the pinned path. Not a proof of run-time emission and not exhaustive invocation resolution: a call reached through an alias or a dynamically resolved attribute would not appear as a pack.* call.",
   "_source": {
-    "commit": "f4e5f42038dc3b1c8fbc3a8276f394045cc90602",
-    "tag": "v1.4",
+    "commit": "21d4d3d294a559fdac7b7f01661db0d1b462fdd7",
+    "tag": "v1.5",
     "path": "native/ct/tools/convert"
   },
   "_category_basis": "KEYWORD-DERIVED HEURISTIC. Categories are a navigation aid, not a verified content taxonomy. Memberships overlap by construction and must not be read as a semantic classification of content.",

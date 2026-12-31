@@ -62,7 +62,7 @@ def synth_inventory(records: list[dict]) -> dict:
     for r in records:
         prim_all[r["primitive"]] = prim_all.get(r["primitive"], 0) + 1
     return {
-        "_source": {"commit": PINNED, "tag": "v1.4", "path": CONVERT_REL},
+        "_source": {"commit": PINNED, "tag": "v1.5", "path": CONVERT_REL},
         "counts": {
             "call_sites": derived["call_sites"],
             "literal_named_call_sites": derived["literal_named"],

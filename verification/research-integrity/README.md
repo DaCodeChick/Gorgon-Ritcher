@@ -68,7 +68,7 @@ preserve withdrawn findings and supersession records.
 ## Provenance is enforced, not observed
 
 `inventory_rebuild.py` **refuses to write** unless the corpus is at the pinned commit
-(`f7e8a6ad…`, tag `v1.4`), has no modifications under the inspected path, and has no untracked
+(`21d4d3d2…`, tag `v1.5` ancestor), has no modifications under the inspected path, and has no untracked
 files there. It writes to a temporary file and renames, so a failed run **cannot replace** a good
 record. A provenance failure exits **3** and writes nothing.
 

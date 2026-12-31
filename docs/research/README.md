@@ -26,10 +26,11 @@ CT@6d93df1:src/ct/field/battle_handover.c:31-46
 | Revision | Tag | Role |
 |---|---|---|
 | `6d93df1` | `v1.3` | the **historical citation pin**. Every finding recorded before the R2 baseline move cites it. |
-| `f7e8a6a` | `v1.4` | the **authorized active research baseline**, adopted after a bounded delta audit. |
+| `f7e8a6a` | `v1.4` | R2/R3 citation pin, adopted after a bounded delta audit. |
+| `21d4d3d` | `v1.5` (tag at parent `70c6290`) | the **authorized active research baseline** as of R4, adopted after a bounded delta audit. |
 
 All repository-relative paths resolve against the commit **stated in the citation**.
-A `6d93df1` citation must be resolved against that commit, **not** the working tree.
+A `6d93df1` or `f7e8a6a` citation must be resolved against that commit, **not** the working tree.
 
 **The move was made externally, not by the research.** An `git pull --ff` advanced the
 working checkout during R2; the reflog records
@@ -62,19 +63,21 @@ new cinematics path (`movie_neural.h/.m`) and touch-input work. The audit was ri
 README was not. Corrected here. **`native/ct/**` remains comparative evidence only**
 (evidence class 4) and has no bearing on original game behaviour.
 
-**Citation policy:** new findings cite `CT@f7e8a6a`; existing findings **keep**
-`CT@6d93df1` and remain accurate. Commit identifiers were not mechanically replaced.
-Both revisions are load-bearing documents — a `6d93df1` citation must be resolved
-against that commit, not the working tree.
+**Citation policy:** new findings cite `CT@21d4d3d`; existing findings **keep** the
+revision they cite and remain accurate. Commit identifiers were not mechanically
+replaced. Every named revision is load-bearing — a citation resolves against its
+stated commit, not the working tree.
 
 **A corpus update is not adopted by moving the baseline.** It requires a bounded delta
 audit establishing what changed, what did not, and whether unchanged code is
 re-interpreted by changed callers.
 
 `NSHVC` denotes the supplemental read-only checkout registered in
-[R0S nativeshvc registration](R0S-nativeshvc-registration.md), pinned at commit
-`9f26b1e`. It is engine research material only: not a build, runtime, or
-architectural dependency, and **not authority on the original game's behaviour**.
+[R0S nativeshvc registration](R0S-nativeshvc-registration.md). Its active comparative
+pin is `4bd88999` (API 6.43.1), adopted after a bounded delta audit; historical
+`NSHVC@9f26b1e` (6.41.4) citations are preserved as written. It is engine research
+material only: not a build, runtime, or architectural dependency, and **not authority
+on the original game's behaviour**.
 
 Both corpora are read-only. Research never modifies either, checks out other
 revisions, copies contents into this repository, or builds or executes either.
@@ -130,8 +133,11 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | R2 | Hardware-independent semantic recovery | [R2-semantic-recovery.md](R2-semantic-recovery.md) | **24 packages, 343 requirements** — 14 recovered, 10 partial |
 | R2 | Closure readiness and disposition basis | [R2-closure-readiness.md](R2-closure-readiness.md) | superseded by the formal audit below |
 | R2 | **Formal closure audit** | [R2-closure-audit.md](R2-closure-audit.md) | **CLOSED — CONDITIONAL PASS** — 8 findings, C-01/C-03 carried forward |
-| R3 | Content formats and ROM conversion | [supplemental ROM](R3-SUPPLEMENTAL-ROM.md) · [R3-content-formats.md](R3-content-formats.md) | **in progress** |
-| R4 | Modern engine architecture | not started | — |
+| R3 | Content formats and ROM conversion | [supplemental ROM](R3-SUPPLEMENTAL-ROM.md) · [R3-content-formats.md](R3-content-formats.md) | **CONDITIONAL PASS — accepted by owner; closed** |
+| — | Corpus delta audit `f7e8a6a`→`f4e5f42` | [CORPUS-UPDATE-f7e8a6a-f4e5f42.md](CORPUS-UPDATE-f7e8a6a-f4e5f42.md) | **adopted** `f4e5f42`; native video only |
+| — | Corpus delta audit `f4e5f42`→`21d4d3d` | [CORPUS-UPDATE-f4e5f42-21d4d3d.md](CORPUS-UPDATE-f4e5f42-21d4d3d.md) | **adopted** `21d4d3d` (v1.5); release docs only |
+| — | nativeshvc delta audit `9f26b1e`→`4bd88999` | [CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md](CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md) | **adopted** `4bd88999` (6.43.1); engine/render only |
+| R4 | Modern engine architecture | [R4-architecture-research.md](R4-architecture-research.md) | **in progress** |
 | R5 | Modding and extensibility | not started | — |
 | R6 | Requirements reconciliation | not started | — |
 
@@ -213,7 +219,8 @@ characteristics of the research environment, not defects:
    `PENDING VERIFICATION` and carried forward.
 2. **nativeshvc: research access only** (`GR-R0-006`, amended by `OD-R0-03A`). The
    original condition recorded it as *absent*. **That is superseded**: nativeshvc has
-   since been made available and is registered at `NSHVC@9f26b1e` — see
+   since been made available and is registered (active pin `NSHVC@4bd88999`;
+   historical registration `NSHVC@9f26b1e`) — see
    [nativeshvc registration](R0S-nativeshvc-registration.md). **`OD-R0-03`'s directive
    stands verbatim**: it is comparative material only, never a Gorgon Ritcher build or
    runtime dependency, and no code is copied from it (`OD-R0-04` applies more firmly

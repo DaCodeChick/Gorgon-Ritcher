@@ -39,7 +39,7 @@ timeout 120 python3 verification/rom/analyze_field_scripts.py \
     --corpus /path/to/chronotrigger --out /tmp/rom-report.json
 ```
 
-The corpus path must be at the active baseline `f4e5f42`.  The JSON
+The corpus path must be at the active baseline `21d4d3d` (v1.5).  The JSON
 report is a transient artefact; the research record cites only its
 aggregate figures.
 

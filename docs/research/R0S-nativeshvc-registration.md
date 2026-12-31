@@ -425,3 +425,29 @@ than asserted.
    do", never "what does Chrono Trigger do".
 6. **`GIT_OPTIONAL_LOCKS=0`** used for all corpus inspection, as with the primary
    corpus.
+
+## 13. Active pin reconciliation — `NSHVC@4bd88999` (6.43.1)
+
+Recorded during R4 under the standing corpus-maintenance authorization. This
+section **does not rewrite** the registration above: `NSHVC@9f26b1e` remains the
+historical citation pin for every finding that names it, and every limit stated in
+§1 and §4 still applies.
+
+| Field | Previous | Active |
+|---|---|---|
+| Commit | `9f26b1e3eb14b49d5834fc88f583774237ef1b3d` | `4bd88999197840fb145c3bacb028a2e7639bbf5d` |
+| API version | 6.41.4 | **6.43.1** |
+| Tracked files | 271 | 277 |
+| Access | research only, read-only | unchanged |
+
+Six commits change Python-free engine/rendering/host code, shader sources, test
+scenes and docs; `include/nshvc/nshvc.h` changes only its version macros and one
+comment (6.42 shader function `nshvc_image_between`). No C API declaration is
+added, changed or removed; `LICENSE` and `NOTICE` are unchanged. All 75 distinct
+`nshvc_*` symbols named by `CT@21d4d3d:native/ct/src` still occur in the 6.43.1
+header.
+
+The §4 **S6** question — whether nativeshvc is behaviourally compatible with the
+revision the port was developed against — **remains open**. Symbol presence is
+not behavioural verification, and neither corpus is built or run. The delta audit
+is in [CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md](CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md).

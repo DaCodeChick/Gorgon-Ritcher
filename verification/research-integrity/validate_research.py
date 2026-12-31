@@ -28,7 +28,7 @@ INVENTORY = os.path.join(HERE, "R3-inventory.json")
 PLAN = os.path.join(RESEARCH, "R3-content-formats.md")
 INVENTORY_DOC = os.path.join(RESEARCH, "R3-format-inventory.md")
 
-PINNED_COMMIT = "f4e5f42038dc3b1c8fbc3a8276f394045cc90602"
+PINNED_COMMIT = "21d4d3d294a559fdac7b7f01661db0d1b462fdd7"
 
 EVIDENCE_CLASSES = {
     "ESSENTIAL", "ADVISORY", "INCIDENTAL", "BOUNDARY", "HW-MECH", "LIMITATION",
