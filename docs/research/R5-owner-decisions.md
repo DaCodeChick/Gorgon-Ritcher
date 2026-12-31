@@ -2,21 +2,24 @@
 
 | Field | Value |
 |---|---|
-| Status | **Prepared only.** The R5 owner decision process has not begun. No group has been presented and no R5 ADR is accepted. |
+| Status | **Owner decision process open for D1.** Decision Group D1 was presented on 2026-12-31 and awaits the owner response. D2–D5 are prepared only. No R5 ADR is accepted. |
 | ADR status | All 16 ADRs (ADR-R5-001–016) are **proposed — pending owner authorization**. No R5 ADR is accepted; no implementation or final format/API is authorized. |
-| Presentation state | **None presented.** Decision groups D1–D5 are prepared here for a later owner process, subject to explicit owner review authorization. |
-| Basis | R5 authorization (2026-12-31); [R5-research.md](R5-research.md), [R5-ADR-register.md](R5-ADR-register.md), accepted R4 architecture ADR-R4-001–014, R0–R4 records |
+| Presentation state | **D1 presented — awaiting owner response.** D2–D5 are prepared only and not presented. |
+| Basis | R5 authorization, provisional CONDITIONAL PASS acceptance, targeted qualifications A/B and R5 owner decision review authorization (owner, 2026-12-31); [R5-research.md](R5-research.md), [R5-ADR-register.md](R5-ADR-register.md), accepted R4 architecture ADR-R4-001–014, R0–R4 records |
 
-This record prepares five proposed owner decision groups for R5. The owner has
-authorized R5 research and preparation of proposed groups, but has **not**
-started the R5 owner decision process. Nothing here is presented for decision,
-and no R5 ADR is accepted. If the owner later opens the process, each group can
-be handled one at a time with the same alternatives as R4: accept the
-recommendation, select another candidate, accept with qualifications, request
-investigation, supply a custom decision, or defer. Acceptance of one conceptual
-direction must never automatically accept another group or sub-decision, and
-must never authorize implementation, final APIs/schemas/formats/package formats,
-editor development, prototypes, captures, converter work or R6.
+This record holds five proposed owner decision groups for R5. The owner
+provisionally accepted R5 research as CONDITIONAL PASS and authorized the R5
+owner decision process on 2026-12-31. **Decision Group D1 is presented and
+awaits the owner response; D2–D5 are not presented.** No R5 ADR is accepted.
+Each group is handled one at a time with the same alternatives as R4: accept
+the recommendation, select another candidate, accept with qualifications,
+request a bounded investigation, supply a custom decision, or defer. The
+owner may respond concisely with option numbers (for example, "D1.1 option 1;
+D1.2 option 1; D1.3 option 1; D1.4 option 1") plus any qualifications.
+Acceptance of one conceptual direction must never automatically accept another
+group or sub-decision, and must never authorize implementation, final
+APIs/schemas/formats/package formats, editor development, prototypes, captures,
+converter work or R6.
 
 ## 1. Review preparation
 
@@ -31,6 +34,34 @@ Any R5 proposal that goes beyond accepted R4 seams (campaign bootstrap/selection
 rules-provider contracts, editable family operation models, authoring-core
 boundaries) is recorded as a new R5 gap/proposal for owner decision, not as a
 silent revision of an accepted R4 decision.
+
+**Governing engine mandate (owner, 2026-12-31).** Gorgon Ritcher is a modern,
+hardware-independent, PC-class 2D JRPG engine; it is not a SNES compatibility
+engine, emulator, source port or Chrono Trigger-specific runtime. **Chrono
+Trigger establishes the fidelity baseline, not the capability ceiling.**
+Preserve observable original gameplay semantics where required, but do not
+reproduce historical hardware limitations as universal engine constraints.
+Every proposed engine-wide restriction must have an independent modern
+engineering justification; historical precedent alone is insufficient.
+Converted original content and independently authored content remain
+first-class participants in the same engine and authoring ecosystem. This
+mandate governs every R5 owner decision.
+
+**Targeted qualifications applied (owner, 2026-12-31).** Qualification A
+updates ADR-R5-012/Domain F and the D4.1 brief: retain the five-way separation;
+dynamically scalable capacities instead of unlimited-capacity claims; meaningful
+author-level gameplay rules extensibility (native reusable providers,
+declarative definitions, sandboxed Luau rules or combinations) without C++
+engine modification or recompilation for ordinary extensions; explicit deferred
+native-versus-Luau boundary; deterministic, capability-scoped, budgeted and
+mod-aware execution retained. Qualification B updates ADR-R5-015/Domain J and
+the D4.4 brief: retain backend-neutral logical presentation (ADR-R4-009) and
+qualified audio (ADR-R4-010), but permit modern logical capabilities beyond
+SNES limits with explicit capability negotiation, permitted fallback and
+diagnostics/refusal, and no lowest-common-denominator restriction; all backend,
+shader, effects, audio-engine, format, capability-syntax and fallback-policy
+choices remain deferred. Neither qualification materially conflicts with an
+accepted R4 decision, and neither creates a new requirement or ADR identifier.
 
 ### 1.2 Reference corpus status
 
@@ -72,19 +103,23 @@ review remains required for:** semantic quality, correctness of derived
 requirements, sufficiency of alternatives/risks/consequences, evidence labels,
 and whether any recommendation implies unauthorized scope.
 
-### 1.5 Owner review procedure (not started)
+### 1.5 Owner review procedure (D1 open)
 
-For each group when authorized: the owner may accept a recommendation, select
-another candidate, qualify, request investigation, supply a custom decision or
-defer. After any owner response, record the exact decision, preserve
-qualifications, update ADR status, reconcile requirements/dependencies, commit
-locally and only then present the next group. This preparation record does not
-start that procedure and keeps every R5 ADR proposed/pending.
+Decision Group D1 was presented on 2026-12-31 and awaits the owner response;
+D2–D5 are not presented. For each group: the owner may accept a recommendation,
+select another candidate, qualify, request a bounded investigation, supply a
+custom decision or defer. After any owner response, record the exact decision,
+preserve qualifications, update ADR status, reconcile requirements/dependencies,
+run applicable validation checks, commit locally and only then present the next
+group. Acceptance of a conceptual direction does not authorize implementation,
+final interfaces, schemas, formats, prototypes or expanded scope. Every R5 ADR
+remains proposed/pending until explicitly accepted.
 
 ## 2. Decision status register
 
-`pending owner review` here means the ADR remains proposed and no owner review
-has begun. No row records a decision. Any future accepted row must record the
+`pending owner review` here means the ADR remains proposed and no owner
+decision is recorded. D1 rows await the owner response; D2–D5 rows are not yet
+presented. No row records a decision. Any future accepted row must record the
 exact authorized decision and qualifications and match the ADR status.
 
 | ADR | Group | Status | Owner decision |
@@ -108,7 +143,7 @@ exact authorized decision and qualifications and match the ADR status.
 
 ## D1 — Content identity, provenance and composition
 
-**Presentation status:** Prepared only — not presented; pending owner authorization. No decision is requested by this preparation record.
+**Presentation status:** Presented 2026-12-31 — awaiting owner response. No ADR is accepted and no decision is recorded here. Owner may respond with D1.1–D1.4 option numbers and any qualifications; each sub-decision is independent.
 
 **Scope:** Four independently consequential directions for content identity and composition: D1.1 scoped semantic IDs and resolution, D1.2 provenance/original traceability, D1.3 composition/replacement/conflict handling, D1.4 resolved-content traceability/reproducibility.
 
@@ -116,11 +151,13 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Relevant R5 requirements:** REQ-R5-001–004, REQ-R5-008–012, REQ-R5-041.
 
-**Accepted R4 inputs and constraints:** ADR-R4-003, ADR-R4-004, ADR-R4-011, ADR-R4-013, ADR-R4-014. Content identity is semantic, storage-independent and ROM-free; no original addresses/indices/converter section names become universal IDs; no implicit last-loaded-wins; no implementation or final format authorization.
+**Accepted R4 inputs and constraints:** ADR-R4-003, ADR-R4-004, ADR-R4-011, ADR-R4-013, ADR-R4-014. Content identity is semantic, storage-independent and ROM-free; no original addresses/indices/converter section names become universal IDs; no implicit last-loaded-wins; no implementation or final format authorization. The governing engine mandate applies; qualifications A/B directly strengthen D4.1/D4.4 and do not change D1.1–D1.4 recommendations or identifiers.
 
 ### D1.1 — Scoped semantic content identities and resolution (ADR-R5-001)
 
 **What accepting commits the project to:** stable typed semantic IDs owned by content sets and namespaces, resolved through declared dependencies/visibility, with collision/ambiguity/reference diagnostics and declared aliases, independent of storage or original cartridge layout.
+
+**Established requirements and accepted R4 dependencies:** REQ-R5-001, REQ-R5-002, REQ-R5-004; accepted ADR-R4-003, ADR-R4-011, ADR-R4-013.
 
 | # | Alternative | Practical consequences if accepted | Main risks |
 |---|---|---|---|
@@ -134,11 +171,19 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Significant risks:** namespace registration/discovery and alias precedence; cross-set reference validation complexity; unresolved questions Q-R5-01.
 
-**Consequences:** *Original fidelity:* converted semantic IDs stay independent of cartridge addresses/indices; provenance carries mapping. *Authored/modding:* campaigns/mods define their own namespaces/IDs without original numeric limits. *Verification/security:* deterministic resolution, collision/impersonation diagnostics; no ambient lookup. *Deferred:* ID/namespace syntax, visibility, aliases, generated IDs, storage binding, resolver implementation.
+**Consequences:** *Original fidelity:* converted semantic IDs stay independent of cartridge addresses/indices; provenance carries mapping. *Authored/modding:* campaigns/mods define their own namespaces/IDs without original numeric conventions or limits. *Security:* deterministic resolution, collision/impersonation diagnostics; no ambient lookup.
+
+**Verification implications:** structural validation of ID syntax/namespace/ownership, deterministic reference resolution, collision/ambiguity tests, alias/migration tests and synthetic cross-set reference scenarios. No runtime claim.
+
+**Dependencies and outstanding assumptions:** consumes accepted R4-003/011/013; provides identity/resolution for D1.2–D1.4, D2 packaging, D3 authoring, D4 persistence and D5 verification; assumes A-R5-01 and A-R5-04 (declared ownership/dependencies can be unambiguous without a central service).
+
+**Deferred implementation decisions:** ID/namespace syntax, visibility, aliases, generated IDs, storage binding and resolver implementation.
 
 ### D1.2 — Conversion provenance and original content traceability (ADR-R5-002)
 
 **What accepting commits the project to:** preserving provenance records for converted content as metadata linked to semantic IDs, separate from identity, with no required original mapping for authored content.
+
+**Established requirements and accepted R4 dependencies:** REQ-R5-003, REQ-R5-004; accepted ADR-R4-004, ADR-R4-011, ADR-R4-013, ADR-R4-014.
 
 | # | Alternative | Practical consequences if accepted | Main risks |
 |---|---|---|---|
@@ -152,11 +197,19 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Significant risks:** provenance retention across edits; schema/churn; provenance must not be mistaken for runtime equivalence evidence.
 
-**Consequences:** *Original fidelity:* audit trail to recovered evidence/static content; provenance is advisory metadata. *Authored/modding:* no original mappings required; optional attribution. *Verification/security:* provenance is untrusted content where user-supplied and parsed/validated with limits. *Deferred:* record schema, edit-history representation, converter metadata/evidence-reference syntax.
+**Consequences:** *Original fidelity:* audit trail to recovered evidence/static content; provenance is advisory metadata. *Authored/modding:* no original mappings required; optional attribution. *Security:* provenance is untrusted content where user-supplied and parsed/validated with limits.
+
+**Verification implications:** structural provenance presence/format checks on converted fixtures, evidence/semantic-ID reference checks, edit-retention tests and inspection checks. Provenance never counts as runtime equivalence evidence.
+
+**Dependencies and outstanding assumptions:** consumes D1.1 identities; used by D3.3 editing/provenance retention and D5 verification; assumes A-R5-02 and that original mapping can stay metadata without ROM-address public IDs.
+
+**Deferred implementation decisions:** provenance record schema, edit-history representation, converter metadata/evidence-reference syntax, storage placement and UI presentation.
 
 ### D1.3 — Content composition, replacement and conflict resolution (ADR-R5-003)
 
 **What accepting commits the project to:** explicit dependency-aware typed operations (add, replace, extend, patch, disable/remove, declared hooks) with conflict detection and explicit precedence; no universal last-loaded-wins.
+
+**Established requirements and accepted R4 dependencies:** REQ-R5-009, REQ-R5-010, REQ-R5-011; accepted ADR-R4-004, ADR-R4-011, ADR-R4-013, ADR-R4-014.
 
 | # | Alternative | Practical consequences if accepted | Main risks |
 |---|---|---|---|
@@ -170,11 +223,19 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Significant risks:** operation/extension-point vocabulary fragmentation; conflict-precedence complexity; conditional mods can hide intent if overused.
 
-**Consequences:** *Original fidelity:* original content is a base set; edits are explicit and never silently correct original behavior. *Authored/modding:* same operations for adds/extends/overrides in campaigns/mods. *Verification/security:* deterministic conflict rejection, untrusted hooks bounded, validation before live state. *Deferred:* operation/extension catalog, patch language, precedence/diagnostics syntax, hook declarations.
+**Consequences:** *Original fidelity:* original content is a base set; edits are explicit and never silently correct original behavior. *Authored/modding:* same operations for adds/extends/overrides in campaigns/mods. *Security:* deterministic conflict rejection, untrusted hooks bounded, validation before live state.
+
+**Verification implications:** structural operation/manifest validation, semantic target/extension-point/precondition/conflict tests, resolved-graph determinism/trace checks and compatibility-patch conflict tests.
+
+**Dependencies and outstanding assumptions:** consumes D1.1/D1.2; D2 resolves profiles; D3 scripts use declared hooks; assumes A-R5-01 and A-R5-04 (target kinds expose public extension points and operation schemas).
+
+**Deferred implementation decisions:** operation/extension-point vocabulary, patch language, precedence declaration syntax, conflict diagnostics format and hook declarations.
 
 ### D1.4 — Resolved-content traceability and reproducibility (ADR-R5-004)
 
 **What accepting commits the project to:** an immutable deterministic resolved-content graph per profile with per-node contributor/operation trace, reproducible from profile inputs and explainable to authors/tools/saves.
+
+**Established requirements and accepted R4 dependencies:** REQ-R5-008, REQ-R5-010, REQ-R5-012; accepted ADR-R4-002, ADR-R4-011, ADR-R4-013, ADR-R4-014.
 
 | # | Alternative | Practical consequences if accepted | Main risks |
 |---|---|---|---|
@@ -188,7 +249,13 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Significant risks:** trace storage/serialization overhead; caching/invalidation design; requires complete declared inputs.
 
-**Consequences:** *Original fidelity:* original profile resolves deterministically; no behavior change from tracing. *Authored/modding:* every campaign/mod profile gets identical resolution guarantees. *Verification/security:* deterministic order, immutable graph, trace diagnostics; trace does not grant privilege. *Deferred:* graph/trace format, hashing, caching, inspection tooling, save references.
+**Consequences:** *Original fidelity:* original profile resolves deterministically; no behavior change from tracing. *Authored/modding:* every campaign/mod profile gets identical resolution guarantees. *Security:* deterministic order, immutable graph, trace diagnostics; trace does not grant privilege.
+
+**Verification implications:** repeated-resolution and ordering determinism checks, conflict rejection tests, trace-completeness checks that every effective node names contributors, and synthetic profile-reproduction tests.
+
+**Dependencies and outstanding assumptions:** consumes D1.1–D1.3; D2 pins profiles; D4 saves and D5 verification reference the resolved graph; assumes A-R5-01 (resolution is a pure function of declared profile/content inputs).
+
+**Deferred implementation decisions:** graph representation, trace/serialization format, hashing, caching/invalidation, inspection tooling and save-reference format.
 
 ### D1 — group summary, dependencies and deferred items
 
@@ -374,31 +441,43 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Presentation status:** Prepared only — not presented; pending owner authorization. No decision is requested by this preparation record.
 
-**Scope:** Four independently consequential directions: D4.1 gameplay rules/profiles vs engine services and no universal combat schema, D4.2 first-class campaigns/total conversions with explicit R4 gaps, D4.3 mod-aware persistence/migration without silent loss, D4.4 presentation/audio/localization extension preserving R4-009/010.
+**Scope:** Four independently consequential directions: D4.1 gameplay rules/profiles vs engine services with dynamically scalable capacities, meaningful author-level rules extensibility without C++ forks (native-versus-Luau boundary deferred) and no universal combat schema, D4.2 first-class campaigns/total conversions with explicit R4 gaps, D4.3 mod-aware persistence/migration without silent loss, D4.4 presentation/audio/localization with modern logical capabilities, explicit capability negotiation/fallback/refusal and no lowest-common-denominator restriction, preserving R4-009/010.
 
 **Affected ADRs:** ADR-R5-012 (D4.1), ADR-R5-013 (D4.2), ADR-R5-014 (D4.3), ADR-R5-015 (D4.4).
 
 **Relevant R5 requirements:** REQ-R5-021–028, REQ-R5-033–040.
 
-**Accepted R4 inputs and constraints:** ADR-R4-002, R4-003, R4-005, R4-007–013. Original limitations belong to the original profile; authored content may exceed original limits; no silent behavior correction; original-save import deferred; backend-neutral rendering and qualified audio direction preserved; no premature backend/audio engine/original-music representation selection; no implementation/R6.
+**Accepted R4 inputs and constraints:** ADR-R4-002, R4-003, R4-005, R4-007–013. Governing engine mandate and qualifications A/B (2026-12-31) apply: Chrono Trigger is the fidelity baseline, not the capability ceiling; original limitations belong to the original profile; authored content uses dynamically scalable capacities and does not inherit original limits; ordinary gameplay extensions need no C++ engine fork; native-versus-Luau boundary deferred; no silent behavior correction; original-save import deferred; backend-neutral rendering and qualified audio direction preserved but not as lowest-common-denominator restrictions; modern logical presentation capabilities and explicit capability negotiation/fallback/refusal required; no premature backend/shader/effects/audio-engine/format selection; no implementation/R6.
 
 ### D4.1 — Gameplay rules, profiles and engine-service boundaries (ADR-R5-012)
 
-**What accepting commits the project to:** a five-way separation—fundamental engine services, replaceable gameplay rules/profile providers, content-defined behavior, original-profile compatibility policies and future engine-extension capabilities—so CT is one rules/content profile and authored games can differ substantially; no universal CT combat schema.
+**What accepting commits the project to:** the retained five-way separation—fundamental engine services, replaceable gameplay rules/providers, content-defined behavior, original-profile compatibility policies and future engine-extension capabilities—with dynamically scalable capacities and meaningful author-level rules extensibility (native reusable providers, declarative definitions, sandboxed Luau rules or combinations) without modifying or recompiling the C++ engine for ordinary extensions; CT is one rules/content profile and authored games can differ substantially; the native-versus-Luau rules boundary remains an explicit deferred decision; no universal CT combat schema.
+
+**Established requirements and accepted R4 dependencies:** REQ-R5-021–024; accepted ADR-R4-002, ADR-R4-003, ADR-R4-008, ADR-R4-011, ADR-R4-013; owner qualification A and governing engine mandate (2026-12-31).
 
 | # | Alternative | Practical consequences if accepted | Main risks |
 |---|---|---|---|
-| 1 | Engine services + replaceable rules/profile providers + content-defined behavior + declared extension hooks; CT as one profile (recommended) | Supports CT fidelity and very different authored games; avoids universal schema; keeps trusted deterministic core | Provider/hook interfaces and validation deferred; upfront separation work |
+| 1 | Engine services + replaceable gameplay providers (native reusable providers, declarative definitions, sandboxed Luau rules and combinations) + content-defined behavior + declared extension hooks; CT as one profile (recommended) | Supports CT fidelity and very different authored games; avoids universal schema; keeps trusted deterministic core; ordinary extensions need no C++ fork; dynamically scalable capacities | Provider/hook interfaces, native-versus-Luau boundary, capacity/resource-budget justification and validation deferred; upfront separation work |
 | 2 | One universal flexible combat/rules schema | Common tooling/editor model | Leaks CT assumptions or becomes a programming language; hard validation; limits novel mechanics |
 | 3 | Fixed CT battle engine with tunable parameter tables | Direct CT fidelity; simpler | Authored games cannot change rules; original limits leak; fails general engine goal |
-| 4 | Content scripts own full battle loop/scheduling | Maximum flexibility | Moves deterministic clock/scheduling/state into untrusted content; harder verification/security; duplicates engine services; unequal classes |
-| 5 | Custom/other direction supplied by owner | Depends on explicit custom decision | Must preserve service/rules/profile/content separation and no universal CT schema |
+| 4 | Content scripts own full battle loop/scheduling | Maximum flexibility | Moves deterministic clock/scheduling/state into untrusted content; harder verification/security; duplicates engine services; unequal content classes |
+| 5 | Custom/other direction supplied by owner | Depends on explicit custom decision | Must preserve service/rules/profile/content separation, meaningful author-level extensibility, scalable capacities and no universal CT schema |
 
-**Recommended alternative and rationale:** Option 1 (ADR-R5-012). Engine services own deterministic timing/scheduling phases, identity/state, event/continuation execution, content resolution, validation, persistence and presentation/audio event transport. Profiles/providers define calculations, scheduling policies, progression, inventory/equipment, abilities/statuses, targeting/enemy policy, rewards, party, encounter composition, movement/collision/traversal and victory/defeat/transition policies through declared contracts. Content defines specific data/scripts/encounters/maps; original quirks/limits live in the original profile; new engine capabilities are explicit future extensions.
+**Recommended alternative and rationale:** Option 1 (ADR-R5-012), qualified by owner Qualification A (2026-12-31). Retain the five-way separation. Engine services own deterministic timing/scheduling phases, identity/state, event/continuation execution, content resolution, validation, persistence and presentation/audio event transport. Replaceable rules/providers may be native reusable providers, declarative definitions, sandboxed Luau-authored rules or combinations; they define or vary attributes, progression/experience, equipment/inventory, abilities/status effects, damage/healing/combat calculations, target selection, party composition/participants, encounter construction, action scheduling/turn policies, enemy decision-making, movement/traversal, victory/defeat/rewards and campaign-specific mechanics through declared contracts. Ordinary gameplay innovation within the declared JRPG capability scope must not require C++ engine modification or recompilation; extensibility is not reduced to configuring predefined CT formulas or a fixed CT schema. Content defines specific data/scripts/encounters/maps. Original quirks/observable limits live in the original profile as compatibility policy, never engine-wide limits; authored content uses dynamically scalable capacities subject to justified modern engineering, safety, performance and resource constraints and does not inherit original limits on playable characters, active party members, battle participants, enemy types, items/equipment, abilities/techniques, status effects, maps/world regions, event objects, script instances, campaign progression or presentation/audio resources. Any engine-wide limit needs independent modern justification; original-profile policy is distinct from engine capacity/resource-budget policy; no arbitrary replacement limits are selected. The native-versus-Luau rules boundary remains an explicit deferred architectural decision whose eventual resolution must preserve meaningful author-level gameplay extensibility. The project does not promise every conceivable mechanic without new native capability; genuinely new primitives are explicit future extensions for owner authorization. Qualification A.3 retains deterministic simulation, domain-owned semantic state, host-mediated scheduling/continuations, capability-scoped script access, explicit RNG ownership, resource/execution budgets, validation/diagnostics, failure isolation, reproducible content resolution and mod-aware persistence. No final rules-provider API, combat schema, Luau interface or implementation is authorized.
 
-**Significant risks:** boundary between scheduling services and replaceable scheduling policies; provider interface granularity; trusted-native vs script rules; validation contract; scope creep into engine implementation.
+**Significant risks:** boundary between scheduling services and replaceable scheduling policies; provider interface granularity; deferred native-versus-Luau boundary; validation contract; capacity/resource-budget justification and performance; scope creep into engine implementation.
 
-**Consequences:** *Original fidelity:* original profile preserves recovered rules/quirks/limits where observable; no engine hardcoding/silent correction. *Authored/modding:* campaigns can define substantially different rules and exceed original counts; no CT characters/formulas required. *Verification/security:* trusted deterministic host; untrusted rule hooks capability-scoped/budgeted; no script-owned scheduling loop. *Deferred:* provider interfaces, participant/targeting/status/encounter/movement contracts, native-vs-Luau rules, validation schemas, hook catalog, future engine-extension process.
+**Original-content fidelity implications:** original profile preserves recovered rules, quirks and observable limits; original caps are profile-scoped compatibility policies, not engine capacity; no engine hardcoding or silent correction; original battle/timing/state behavior remains governed by accepted ADR-R4-002/003/008.
+
+**Authored-content and total-conversion implications:** campaigns can define substantially different attributes, progression, equipment/inventory, abilities/statuses, damage/healing, targeting, party/participants, encounters, scheduling/turn policy, enemy decisions, movement/traversal, victory/defeat/rewards and campaign mechanics via native reusable providers, declarative definitions, sandboxed Luau or combinations; dynamically scalable capacities avoid original limits; ordinary extensions need no C++ fork; new engine primitives require future native development and owner authorization; not every conceivable mechanic is promised; no CT characters/formulas required.
+
+**Security and determinism implications:** trusted host services remain deterministic and privileged; untrusted rule hooks are capability-scoped/budgeted; no script-owned scheduling loop; security and determinism are not weakened for scripting flexibility; Qualification A.3's full retention list applies.
+
+**Verification implications:** rules-contract structural/semantic validation, deterministic scheduling/formula/profile tests under synthetic content, capability/budget tests for rule hooks, capacity-policy distinction checks (original-profile policy versus engine capacity/resource budget), provider-form/profile-difference tests against modeled expectations. No original-game equivalence claim.
+
+**Dependencies on other decisions and outstanding assumptions:** depends on D1 identities/composition, D2 profiles/trust, D3.1/D3.2 Luau host/sandbox, D4.2 rules-profile/campaign integration and D4.3 persistence; provides the rules/provider contract for D5; assumes A-R5-03, that most authored gameplay fits provider layers without new primitives, and that the native-versus-Luau boundary can be resolved later without losing meaningful author-level extensibility.
+
+**Deferred implementation decisions:** rule-provider interfaces, scheduling-policy boundary, participant/targeting/status/encounter/movement contracts, the explicit native-versus-Luau rules boundary/decision, capacity/resource-budget policy and justified numbers, validation schemas, hook catalog and future engine-extension process; no final API, combat schema or Luau interface is authorized.
 
 ### D4.2 — Original campaigns and total conversions (ADR-R5-013)
 
@@ -438,31 +517,44 @@ exact authorized decision and qualifications and match the ADR status.
 
 ### D4.4 — Presentation, audio and localization extensibility (ADR-R5-015)
 
-**What accepting commits the project to:** logical content-scoped visual/animation/effect/UI/font/glyph/localization/audio resources, cues, sync metadata and campaign presentation policies realized by backend-neutral providers with declared capability negotiation; backend/audio-engine/original-music representation not selected.
+**What accepting commits the project to:** logical content-scoped visual/animation/effect/UI/font/glyph/localization/audio resources, cues, sync metadata and campaign presentation policies realized by backend-neutral providers, permitting modern logical capabilities beyond SNES limits, with explicit capability negotiation and permitted fallback or diagnostics/refusal; R4-009/010 retained; no lowest-common-denominator restriction; backend/shader/effects/audio-engine/original-music/format choices remain deferred.
+
+**Established requirements and accepted R4 dependencies:** REQ-R5-037–040; accepted ADR-R4-007, ADR-R4-009, ADR-R4-010, ADR-R4-013; owner qualification B and governing engine mandate (2026-12-31).
 
 | # | Alternative | Practical consequences if accepted | Main risks |
 |---|---|---|---|
-| 1 | Logical presentation/audio/localization definitions + provider-neutral contracts + declared capability negotiation (recommended) | Backend-independent authored content; can exceed original capabilities; supports mods/campaigns/localization; matches R4-009/010 | Capability/layout/effect vocabulary and fallback rules needed; backend feasibility unproven without prototypes |
+| 1 | Logical presentation/audio/localization definitions + provider-neutral contracts + declared capability negotiation permitting modern capabilities beyond SNES (recommended) | Backend-independent authored content; can exceed original capabilities; supports mods/campaigns/localization; matches R4-009/010; explicit validation/fallback/refusal | Capability/layout/effect vocabulary, declaration syntax and fallback rules needed; backend feasibility unproven without prototypes |
 | 2 | Fixed engine resource types/layouts approximating original hardware | Direct CT path | Limits authored content/UI/effects; leaks old constraints |
 | 3 | Content directly loads backend assets/APIs | Few abstractions | Couples content to backend; breaks portability/modularity; unsafe/unverifiable |
 | 4 | One global visual/audio/localization policy | Simple | Campaigns/mods cannot vary policies safely; conflicts with composition/campaign identity |
-| 5 | Custom/other direction supplied by owner | Depends on explicit custom decision | Must preserve R4-009/010 and avoid premature backend/audio decisions |
+| 5 | Backend-neutral contract restricted to the lowest common capability subset every backend can implement | Simple uniform contract; broad backend support | Prohibits advanced capabilities merely because a simpler backend lacks them; blocks modern authored presentation; turns neutrality into a capability ceiling |
+| 6 | Custom/other direction supplied by owner | Depends on explicit custom decision | Must preserve R4-009/010, modern capability expression, explicit negotiation/fallback/refusal and deferred backend choices |
 
-**Recommended alternative and rationale:** Option 1 (ADR-R5-015). Content declares logical presentation resources, animations, effects, UI definitions/layouts, font/glyph resources, localization bundles, music/SFX, audio cues/sync metadata and campaign policies. Backends/providers realize them and report capabilities; content can request capabilities beyond original hardware; fallback/validation is explicit, never silent degradation. Localization stays separable/moddable with distinct menu/world/help semantics where used. Audio preserves R4-010 cue/policy/backend/resource separation and sequence-capable model; playback fidelity/original-music representation remain conditional/deferred. No backend or audio engine selected.
+**Recommended alternative and rationale:** Option 1 (ADR-R5-015), qualified by owner Qualification B (2026-12-31). Retain R4-009 backend-neutral logical presentation and R4-010 qualified audio; backend neutrality must not become a lowest-common-denominator restriction. Content declares logical presentation resources, animations, effects, UI definitions/layouts, font/glyph resources, localization bundles, music/SFX, audio cues/sync metadata and campaign policies. The logical model permits modern presentation capabilities beyond SNES limits—conceptually high-resolution rendering, widescreen and configurable aspect ratios, full-color resources, resolution-independent UI/text, additional visual layers, flexible animation systems, advanced blending/masking, programmable visual effects, 2D-appropriate dynamic lighting, particle effects, richer scene transitions, modern camera behavior, higher-resolution assets, independently paced presentation and modern audio resources/playback capabilities; these examples are not a final feature list or implementation authorization. Original palette behavior, screen effects, layering semantics and other observable presentation characteristics remain supported where required by the original content profile without defining the engine maximum. Capability negotiation distinguishes core engine-required, additional standardized, optional provider-supported, content-required, explicitly permitted fallback and unsupported capabilities requiring diagnostics or refusal to load; it gives predictable validation/diagnostics, does not require every backend to implement every advanced capability identically, and does not prohibit advanced capabilities merely because a simpler backend lacks them. Authored campaigns/mods can declare modern requirements; fallback is explicit and permitted by applicable content/presentation policy, never silent degradation as a universal default. Backend-specific handles, APIs and hardware state are not exposed as the ordinary authoring interface. Localization stays separable/moddable with distinct menu/world/help semantics where used. Audio preserves R4-010 cue/policy/backend/resource separation and sequence-capable model. R5 does not select SDL_Renderer versus SDL_GPU, a final rendering backend, a shader language/interface, a final effects architecture, an audio engine, an original-music playback representation, final visual/audio resource formats, a capability declaration syntax or a final fallback policy; no rendering/audio/runtime prototype is authorized.
 
-**Significant risks:** capability vocabulary/layout/effect/font/cue schemas; backend feasibility and audio fidelity unproven; prototypes/captures blocked; fallback policy gaps.
+**Significant risks:** capability vocabulary/declaration syntax and layout/effect/font/cue schemas; fallback policy semantics; backend feasibility and audio fidelity unproven; prototypes/captures blocked; risk of silent degradation or accidental lowest-common-denominator restriction.
 
-**Consequences:** *Original fidelity:* original profile declares original-like policies through the same logical model; R4-009/010 preserved; no visual/audio equivalence claim. *Authored/modding:* campaigns/mods replace/extend all listed resources/policies without CT asset/resolution/audio-format dependencies. *Verification/security:* untrusted resources/fonts/audio parsed/validated with limits; providers mediate access; presentation cannot affect simulation outcomes; deterministic fallback/diagnostics. *Deferred:* capability vocabulary, effect/layout contract, font/glyph pipeline, cue/sync schema, localization format, fallback policy, backend/audio-engine selection, prototypes, original-music representation/fidelity.
+**Original-content fidelity implications:** original profile declares original-like policies through the same logical model, retaining original palette/color behavior, screen effects, layering semantics and other observable presentation characteristics where required; R4-009/010 preserved; original characteristics do not define the engine maximum; no visual/audio equivalence claim.
+
+**Authored-content and total-conversion implications:** campaigns/mods can replace/extend all listed resources, declare modern presentation requirements (high resolution, widescreen/aspect ratios, full color, resolution-independent UI/text, extra layers, flexible animation, blending/masking, programmable effects, 2D-appropriate lighting, particles, richer transitions, modern camera behavior, higher-resolution assets, independently paced presentation, modern audio), define campaign-specific policies and select permitted fallback or require diagnostics/refusal; no CT asset/resolution/audio-format dependency.
+
+**Security and determinism implications:** untrusted resources/fonts/audio parsed/validated with limits; providers mediate access; no backend-specific handles/APIs/hardware state in the ordinary authoring interface; presentation cannot affect simulation outcomes; capability negotiation, permitted fallback and unsupported-capability refusal are deterministic and diagnosable; silent degradation is not a universal default.
+
+**Verification implications:** structural resource/capability/localization validation; semantic layout/animation/cue/policy checks; capability-negotiation tests across core/standardized/optional/content-required requirements with explicit fallback or diagnostics/refusal; synthetic presentation/audio-event contract tests; localization coverage/format checks; backend/audio fidelity verification blocked/deferred; no prototype authorized.
+
+**Dependencies on other decisions and outstanding assumptions:** depends on D1 identity/composition, D2 packaging/trust, D3 authoring/preview, D4.2 campaign presentation policies and D4.3 persistence of content references; provides the presentation contract for D5; assumes A-R5-08 and that logical capability negotiation can express authored needs across future backends without exposing handles.
+
+**Deferred implementation decisions:** capability vocabulary and declaration syntax, effect/layout contract, font/glyph pipeline, audio cue/sync schema, localization format, final fallback policy, SDL_Renderer versus SDL_GPU, final rendering backend, shader language/interface, final effects architecture, audio engine, original-music playback representation, final visual/audio resource formats, prototypes and original-music fidelity. No backend, shader, audio engine, format or prototype is selected or authorized.
 
 ### D4 — group summary, dependencies and deferred items
 
 **Recommended combination:** D4.1 option 1 + D4.2 option 1 + D4.3 option 1 + D4.4 option 1. Each is a separate choice; selecting one does not accept the others.
 
-**Significant disadvantages and risks across the group:** provider/hook design effort; campaign lifecycle gaps beyond R4; migration discipline/burden; backend/audio feasibility unproven; broad scope requires strict deferral discipline.
+**Significant disadvantages and risks across the group:** provider/hook design effort and deferred native-versus-Luau boundary; capacity/resource-budget justification; campaign lifecycle gaps beyond R4; migration discipline/burden; capability negotiation/fallback design; backend/audio/shader/effects feasibility unproven; broad scope requires strict deferral discipline.
 
 **Dependencies on other groups:** D4 consumes D1 identity/resolved content, D2 profiles/trust, D3 scripts/editing/authoring, and accepted R4-002/003/005/007–013; D5 verifies rules/campaigns/migrations/presentation extensions. Acceptance of D4 must not accept D1–D3 or D5.
 
-**Decisions deferred after acceptance:** rules-provider contracts, campaign bootstrap/selection/registry/distribution, save/migration formats and policies, presentation capability/layout/effect/font/cue schemas, backend/audio-engine/prototype choices, original-music fidelity, original-save import, implementation, R6.
+**Decisions deferred after acceptance:** rules-provider contracts and the explicit native-versus-Luau rules boundary, concrete engine capacity limits and resource-budget policy/justification, campaign bootstrap/selection/registry/distribution, save/migration formats and policies, presentation capability vocabulary/declaration syntax/final fallback policy/layout/effect/font/cue schemas, SDL_Renderer versus SDL_GPU, final rendering backend, shader language/interface, final effects architecture, audio engine, original-music playback representation, final visual/audio resource formats, prototypes, original-music fidelity, original-save import, implementation, R6.
 
 ## D5 — Modding verification and validation
 
@@ -504,4 +596,4 @@ exact authorized decision and qualifications and match the ADR status.
 
 **Decisions deferred after acceptance:** validation rule catalogs, fixture provenance format, test harness design, capability/security negative suites, cross-version matrix, migration fixtures, runtime/differential capture authorization, implementation, R6.
 
-**Preparation stop point.** All five groups are prepared only. No group has been presented, no R5 ADR is accepted and the R5 owner decision process has not begun. Further action requires explicit owner direction.
+**Stop point.** Decision Group D1 was presented on 2026-12-31 and awaits the owner response; D2–D5 are prepared and not presented. No R5 ADR is accepted and the R5 owner decision process is open only for D1. Do not present D2–D5 prematurely or accept any R5 ADR without an explicit owner decision. Further action requires the owner's D1 response or explicit owner direction.
