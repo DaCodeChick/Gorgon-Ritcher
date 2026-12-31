@@ -79,8 +79,8 @@ is preserved in the notes column.
 | **VER-005** | **E4** | open — blocked | Untested instruction coverage (70 US / 66 JP routines). Blocks: whether unreached code matters. |
 | **VER-006** | **E4** | open — blocked | --plant false-negative rate. Blocks: how much to trust VER-002. |
 | **VER-010** | **E1** | partial | Scanline gate load-bearing (Q11). Done in part — PKG-TIMING resolved it into three separable constraints; the throughput framing is answered. |
-| **VER-011** | **E1** | **open — BOUNDED DISPOSITION** | Per-address classification of the 53,727 aliased bytes (Q12). Mechanically tractable but large; **carried forward to R3**, where the alias structure bears directly on content record layouts. |
-| **VER-012** | **E4** | open — blocked | Whether RNG state persists across saves. Re-assessed: NO — originally marked statically resolvable, and it is not. Requires save inspection. |
+| **VER-011** | **E1** | **resolved — bounded disposition (R4)** | Per-address classification of aliased state. R4 US static disposition in [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) §§4–5: byte-accurate metric 57,977 US aliased bytes (57,981 incl. JP); saved aliases (205) classified persistent; handover/script-whitelisted state mapped; remaining non-saved aliases dispositioned as incidental mode scratch. No native field per address. |
+| **VER-012** | **E4** | **resolved — US static scope (R4)** | Whether RNG state persists across saves. US ROM save-block list at `$FF:FA7B` inspected in R4: only `draw_place_between_battles` (`$7E:29AD`) is saved; field/scene/active-battle indices are not. JP/runtime save equivalence remains unverified. See [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) §§5, 12. |
 | **VER-013** | **E1** | partial | Whether conditional RNG consumption shifts later draws. PKG-RNG establishes the rules and four field consumers; battle consumers enumerated in part. |
 | **VER-014** | **E1** | **resolved, with a bounded remainder** | **824 lines / 873 occurrences** of `VER()`. **725 address-shaped**, **108 small-constant** (a changed *value*, not a changed location), **40 unclassified** (non-numeric operands; 29 are bare `VER(SYM, SYM)` needing name resolution). By file count: menu 39, scene 18, world 9, btlgfx 8, battle 5, include 4, system 3, field 2, sound 1. **The 108 are the significant ones**: item-name bytes, letters-per-call, visible entries, row steps, tile counts. **Correction:** an earlier entry reported "824 sites" beside "725 + 108" — different units, lines versus occurrences. The denominator is **873**, and 40 sites remain unexamined. |
 | **VER-015** | **E1** | partial | Whether voice/sound contention is observable (Q13). Partly — upstream removed one instance. |
@@ -130,15 +130,13 @@ is preserved in the notes column.
 
 | Evidence class | Count | | Activity status | Count |
 |---|---:|---|---|---:|
-| E4 — ROM content/supply | 18 | | open | 27 |
+| E4 — ROM content/supply | 18 | | open | 25 |
 | E1 — statically resolvable | 8 | | partial | 5 |
-| E3 — needs execution | 7 | | resolved | 4 |
+| E3 — needs execution | 7 | | resolved | 6 |
 | E1/E3 — partial, remainder E3 | 2 | | retracted | 1 |
 | n/a — unresolvable or retracted | 2 | | | |
 
-**E1 activities still open: one — VER-011**, bounded to R3. VER-014 was resolved during the
-closure corrections. An earlier report stated zero actionable E1 activities; that came from a
-parse that could not read an evidence class out of a heterogeneous table, and was wrong.
+**R4 addendum:** VER-011 and VER-012 moved to resolved (VER-011 bounded disposition; VER-012 US static scope), so the counts above are restated from open 27/resolved 4 to open 25/resolved 6. The R3-era statement that VER-011 was the one open E1 activity is historical; see the R4 resolution section at the end. An earlier R3 report stated zero actionable E1 activities; that came from a parse that could not read an evidence class out of a heterogeneous table, and was wrong.
 
 ### Currently blocked on ROM supply
 
@@ -156,8 +154,8 @@ parse that could not read an evidence class out of a heterogeneous table, and wa
 | ID | Claim / activity | Now | Would become | Method available? |
 |---|---|---|---|---|
 | **VER-010** | Whether the scanline gate is load-bearing (Q11) | S5 | S2/S6 | **Done in part** — see `packages/PKG-TIMING.md`. The question was resolved into three separable constraints; the throughput framing is answered. REQ-TIMING-012 remains S6. |
-| **VER-011** | Per-address classification of the 53,727 aliased bytes (Q12) | S6 | S1+S2 | Yes, by systematic source analysis. Large. |
-| **VER-012** | Whether RNG state persists across saves | S5 | S1 | **Re-assessed: NO.** Originally marked statically resolvable. R2 found the eight saved ranges are a *list stored in cartridge data* at `VER(0xFA7B, 0xF2AF)`, read at runtime (`src/ct/menu/save_files.c:107,145`). `STANDARD.md` §7 forbids committing ROM data, so the list is absent from the corpus. **Now blocked on ROM supply.** |
+| **VER-011** | Per-address classification of the 53,727 aliased bytes (Q12) | **resolved in R4** | S1+S2 (bounded disposition) | US static state-ownership analysis; see [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) §§4–5. Historical R3 row retained; metric corrected to byte-accurate 57,977 US aliases. |
+| **VER-012** | Whether RNG state persists across saves | **resolved in R4 (US static)** | S1 / E4 | US ROM save list inspected read-only: `draw_place_between_battles` (`$7E:29AD`) saved; field `$7E:01F8`, scene indices and active battle draw indices not saved. JP/runtime equivalence remains unverified. |
 | **VER-013** | Whether conditional RNG consumption shifts later draws | S5 | S2 | **Done in part** — `packages/PKG-RNG.md` establishes the consumption rules and four field consumers (closed list). Battle consumers are enumerated by count only; PKG-BFORM/PKG-EAI must finish. |
 | **VER-014** | US vs JP behavioural differences per subsystem (Q15) | S6 | S1+S2 | Yes — `VER()` sites and `config/ct/ram/jp.csv`. |
 | **VER-015** | Whether voice/sound contention is observable (Q13) | S5 | S2/S6 | Partly — upstream removed one instance. |
@@ -405,8 +403,8 @@ JP-only questions, and does not reopen closed phases.
 | VER-029 | open — blocked | partial (US candidate population) | object count reaches exactly 64 |
 | VER-044–VER-049 | (new) | resolved / partial as recorded above | `verification/rom/`, `R3-DISPATCH-TABLES.md`, `packages/PKG-CEVT.md` §10 |
 
-**Not moved:** VER-001–VER-006 (upstream equivalence requires building/running the corpus),
-VER-012 (save-data list is ROM content, but save inspection was not performed), VER-020,
+**Not moved by R3:** VER-001–VER-006 (upstream equivalence requires building/running the corpus),
+VER-012 (save-data list is ROM content, but save inspection was not performed in R3), VER-020,
 VER-022–VER-026, VER-030–VER-035, VER-038, VER-041 (runtime or JP-only). E4 evidence about
 data shape is not S4 evidence about execution; the two must not be conflated in future
 entries.
@@ -414,3 +412,28 @@ entries.
 The distribution counts in the normalised index predate this
 reconciliation and are not restated here; the index rows themselves
 are the authoritative record.
+
+## Reconciliation — R4 architecture carry-forward resolution
+
+R4 resolved or dispositioned the statically recoverable carry-forwards using the
+US ROM and pinned source. This section supersedes the R3-era status text for
+VER-011 and VER-012 only; all other entries remain as recorded. Full evidence,
+counts, boundaries and blocked remainders are in
+[R4-carry-forward-resolution.md](R4-carry-forward-resolution.md).
+
+| ID | R4 status | Basis | Remainder / blocked boundary |
+|---|---|---|---|
+| VER-011 | Resolved — bounded state-ownership disposition | US state CSV byte-accurate expansion + save blocks + script memory-operand classification (1,585 sites, 34 places, 3,117 whitelist bytes). 57,977 US aliased bytes (57,981 incl. JP); 205 saved aliases; 1,807 aliased whitelist bytes; 3,109 whitelist bytes with CSV rows. R1 figure 53,727 of 88,718 reproduced only by count-only expansion excluding JP (methodology correction). | No per-address proof; non-saved aliases dispositioned as incidental mode scratch; JP parity not claimed. |
+| VER-012 | Resolved — US static scope | US ROM save list `$FF:FA7B` decoded (8 ranges, 2,100 bytes). Only RNG field saved is `draw_place_between_battles` (`$7E:29AD`); field index `$7E:01F8`, scene indices, active battle indices not saved; field seed source play-time frames (`$7E:0400`) saved. | JP/runtime save equivalence unverified. |
+| VER-020 | Closed (unchanged) | R3 US field/battle 256-byte permutation identity. | Not outstanding; no new claim. |
+
+**R4 carry-forward result:** VER-011 and VER-012 no longer count as outstanding
+in the R3 carry-forward register. R3 rows CEVT-CF-01/03/04/05/08, CBTL-CF-01 and
+CART-CF-01 are resolved for US static scope; CIN-CF-01 and CFIELD-CF-01 remain
+partial with explicit blocked remainders; CEVT-CF-06/07/09, CAUD-CF-01,
+VER-001…006 and runtime verification rows remain blocked/dispositioned exactly
+as in [R3-CARRY-FORWARD.md](R3-CARRY-FORWARD.md) and the R4 carry-forward record.
+
+**Evidence limit.** R4 results are S1/S2 source-derived semantics and E4 static
+ROM content. They are not S4 runtime verification and do not change the R3
+CONDITIONAL PASS disposition.

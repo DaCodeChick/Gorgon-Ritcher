@@ -1,5 +1,19 @@
 # R3 Carry-Forward Register — Consolidated
 
+> **R4 status addendum (supersedes the historical Destination column for R4
+> planning; the original register rows are retained unchanged):** all rows have
+> been reconciled in [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md).
+> Resolved for US static scope: CEVT-CF-01, CEVT-CF-03, CEVT-CF-04, CEVT-CF-05,
+> CEVT-CF-08, CBTL-CF-01, CART-CF-01, VER-011 (bounded disposition), plus
+> VER-012 (US static save-list inspection). Partially resolved with explicit
+> blocked remainder: CIN-CF-01 (runtime ending/JP), CFIELD-CF-01 (JP place
+> `0x58`). Dispositioned unchanged: CAUD-CF-01 (driver-level semantics out of
+> authorized depth). Closed unchanged: VER-020 (not outstanding). Blocked
+> unchanged: CEVT-CF-06, CEVT-CF-09 (JP ROM); CEVT-CF-07 (runtime execution);
+> VER-001…006 (corpus execution); VER-022…026, 030–035, 038, 041 (runtime/JP).
+> These are US static/source-derived resolutions only; JP parity and runtime
+> equivalence remain unverified, and the R3 CONDITIONAL PASS is not upgraded.
+
 Every remaining R3 question, limitation, and verification
 activity, consolidated from package carry-forwards, the
 verification register, and the closure review. Transfer to a
@@ -30,8 +44,9 @@ unauthorized-runtime-dependent items are explicitly blocked.
 ## Consequences for later phases
 
 R4 architecture research may proceed on the recovered structural
-and semantic findings. It must not assume: encounter generation,
-ending selection, JP parity, runtime observability, or driver
-semantics. CEVT-CF-03/04 and CBTL-CF-01 are statically
-recoverable and should be attempted before any architecture
-decision that depends on them.
+and semantic findings. It must not assume: JP parity, runtime
+observability, or driver semantics. The R4 addendum resolves the
+statically recoverable US questions (including CEVT-CF-03/04 and
+CBTL-CF-01) and dispositions the rest; runtime ending selection
+remains blocked. No decision may silently rely on unresolved
+JP/runtime evidence.
