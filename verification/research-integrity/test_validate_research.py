@@ -629,5 +629,435 @@ class TestExitStatus(unittest.TestCase):
         self.assertTrue(proc.stdout.strip())
 
 
+# --------------------------------------------------------------------- R4 record fixtures
+
+R4_GROUP_TITLES = {
+    "D1": "Engine shape, timing and state",
+    "D2": "Scripts, scenes and text",
+    "D3": "Battle, presentation and audio",
+    "D4": "Content, persistence and extensibility",
+    "D5": "Verification and evidence scope",
+}
+R4_GROUP_ADRS = {
+    "D1": ["ADR-R4-001", "ADR-R4-002", "ADR-R4-003"],
+    "D2": ["ADR-R4-004", "ADR-R4-005", "ADR-R4-006", "ADR-R4-007"],
+    "D3": ["ADR-R4-008", "ADR-R4-009", "ADR-R4-010"],
+    "D4": ["ADR-R4-011", "ADR-R4-012", "ADR-R4-013"],
+    "D5": ["ADR-R4-014"],
+}
+R4_SUB_HEADINGS = [
+    ("D1.1", "Engine decomposition (ADR-R4-001)"),
+    ("D1.2", "Timing and determinism (ADR-R4-002)"),
+    ("D1.3", "State ownership (ADR-R4-003)"),
+    ("D2.1", "Event execution (ADR-R4-004)"),
+    ("D2.2", "Scene handover (ADR-R4-005)"),
+    ("D2.3", "Inter-object calls (ADR-R4-006)"),
+    ("D2.4", "Text execution (ADR-R4-007)"),
+    ("D3.1", "Battle (ADR-R4-008)"),
+    ("D3.2", "Rendering (ADR-R4-009)"),
+    ("D3.3", "Audio (ADR-R4-010)"),
+    ("D4.1", "Content (ADR-R4-011)"),
+    ("D4.2", "Persistence (ADR-R4-012)"),
+    ("D4.3", "Extensibility (ADR-R4-013)"),
+    ("D5.1", "Verification (ADR-R4-014)"),
+]
+R4_DISPOSITIONS_FIXTURE = (
+    ["resolved"] * 6 + ["partial"] * 2 + ["dispositioned"] * 2 + ["closed"] * 2 + ["blocked"] * 6
+)
+R4_DOMAIN_ADRS = {
+    "A": "ADR-R4-001", "B": "ADR-R4-002", "C": "ADR-R4-003",
+    "D": "ADR-R4-004, 005, 006, 007", "E": "ADR-R4-008", "F": "ADR-R4-009",
+    "G": "ADR-R4-010", "H": "ADR-R4-011", "I": "ADR-R4-012", "J": "ADR-R4-013",
+    "K": "ADR-R4-014",
+}
+R4_DOMAIN_NAMES = {
+    "A": "A Decomposition", "B": "B Timing/determinism", "C": "C State/identity",
+    "D": "D Events/Luau", "E": "E Battle", "F": "F Rendering", "G": "G Audio",
+    "H": "H Content", "I": "I Persistence", "J": "J Extensibility", "K": "K Verification",
+}
+
+
+def r4_adr_block(n: int, group: str) -> str:
+    aid = f"ADR-R4-{n:03d}"
+    return f"""### {aid} — Decision {n}
+
+- **Status:** Proposed — pending owner authorization (Group {group}).
+- **Decision subject:** Subject {n}.
+- **Relevant requirements:** REQ-R4-001, REQ-R4-002.
+- **Supporting evidence:** Evidence {n}.
+- **Constraints:** Constraints {n}.
+- **Candidate approaches and comparison:** Candidate comparison {n}.
+- **Recommendation (provisional):** Recommendation {n}.
+- **Compatibility consequences:** Compatibility {n}.
+- **Modding consequences:** Modding {n}.
+- **Verification consequences:** Verification {n}.
+- **Outstanding assumptions:** Assumptions {n}.
+- **Owner authorization status:** Not authorized. Group {group} decision.
+"""
+
+
+def build_r4_docs() -> dict[str, str]:
+    req_rows = "\n".join(
+        f"| REQ-R4-{n:03d} | {'ESS' if n % 2 else 'BND'} | Requirement {n}. | Evidence {n}. |"
+        for n in range(1, 43)
+    )
+    architecture = f"""# R4 Architecture Research
+
+## 3. Derived architectural requirements
+
+| ID | Class | Requirement | Evidence / basis |
+|---|---|---|---|
+{req_rows}
+
+## 4. Cross-subsystem responsibility and dependency map
+
+## 16. R4 coverage and handoff summary
+
+| Domain | Requirements | ADR(s) | Disposition |
+|---|---|---|---|
+""" + "\n".join(
+        f"| {R4_DOMAIN_NAMES[d]} | REQ-R4-{i:03d} | {R4_DOMAIN_ADRS[d]} | covered |"
+        for i, d in enumerate("ABCDEFGHIJK", start=1)
+    ) + "\n"
+
+    adr_blocks = "\n".join(
+        r4_adr_block(int(aid[-3:]), group)
+        for group, ids in R4_GROUP_ADRS.items() for aid in ids
+    )
+    group_rows = "\n".join(
+        f"| **{g} — {R4_GROUP_TITLES[g]}** | {', '.join(ids)} | choices |"
+        for g, ids in R4_GROUP_ADRS.items()
+    )
+    adr = f"""# R4 Provisional Architecture Decision Register
+
+## 1. Provisional ADRs
+
+{adr_blocks}
+## 2. Owner decisions (grouped; all pending)
+
+| Group | ADRs / topics | Consequential choices for owner |
+|---|---|---|
+{group_rows}
+
+## 3. Register status summary
+
+All proposed.
+"""
+
+    status_rows = "\n".join(
+        f"| {aid} | {group} | pending owner review | — |"
+        for group, ids in R4_GROUP_ADRS.items() for aid in ids
+    )
+    briefs = []
+    for g in R4_GROUP_ADRS:
+        briefs.append(f"## {g} — {R4_GROUP_TITLES[g]}\n")
+        for sid, title in R4_SUB_HEADINGS:
+            if sid.startswith(g + "."):
+                briefs.append(f"### {sid} — {title}\n\nBrief for {sid}.\n")
+    owner = f"""# R4 Architecture Owner Decision Review
+
+## 2. Decision status register
+
+| ADR | Group | Status | Owner decision |
+|---|---|---|---|
+{status_rows}
+
+""" + "\n".join(briefs)
+
+    r3_rows = "\n".join(f"| ROW-{n:02d} | PKG | Question {n} |" for n in range(1, 19))
+    r3_carry = f"""# R3 Carry-Forward
+
+| ID | Origin | Question |
+|---|---|---|
+{r3_rows}
+"""
+    cf_rows = "\n".join(
+        f"| ROW-{n:02d} | {disp} | Basis {n}. |"
+        for n, disp in enumerate(R4_DISPOSITIONS_FIXTURE, start=1)
+    )
+    counts = {}
+    for disp in R4_DISPOSITIONS_FIXTURE:
+        counts[disp] = counts.get(disp, 0) + 1
+    summary_rows = "\n".join(
+        f"| {disp} | {counts[disp]} | meaning |" for disp in
+        ["resolved", "partial", "dispositioned", "closed", "blocked"]
+    )
+    carry = f"""# R4 Carry-Forward Resolution
+
+### 2.1 Disposition register
+
+| Row | Disposition | Basis / blocked remainder |
+|---|---|---|
+{cf_rows}
+
+### 2.2 Disposition counts
+
+| Disposition | Rows | Meaning |
+|---|---:|---|
+{summary_rows}
+| **Total** | **{len(R4_DISPOSITIONS_FIXTURE)}** | total |
+
+## 3. CEVT-CF-01
+"""
+    closure = """# R4 Closure Audit
+
+Disposition: **CONDITIONAL PASS**
+
+## 2. Domain coverage audit
+
+| Domain | Required questions covered | Audit result |
+|---|---|---|
+""" + "\n".join(f"| {R4_DOMAIN_NAMES[d]} | covered | Covered |" for d in "ABCDEFGHIJK") + """
+
+## 3. Carry-forward audit details
+"""
+    return {
+        "R4-architecture-research.md": architecture,
+        "R4-ADR-register.md": adr,
+        "R4-owner-decisions.md": owner,
+        "R4-carry-forward-resolution.md": carry,
+        "R3-CARRY-FORWARD.md": r3_carry,
+        "R4-closure-audit.md": closure,
+    }
+
+
+class R4Fixture(Fixture):
+    def setUp(self) -> None:
+        super().setUp()
+        self.r4_docs = build_r4_docs()
+        self.write_r4()
+
+    def write_r4(self) -> None:
+        for name, body in self.r4_docs.items():
+            self._write(os.path.join(self.research, name), body)
+
+    def edit_r4(self, name: str, old: str, new: str, count: int = 1) -> None:
+        self.assertIn(old, self.r4_docs[name])
+        self.r4_docs[name] = self.r4_docs[name].replace(old, new, count)
+        self.write_r4()
+
+
+class TestR4ValidFixture(R4Fixture):
+    def test_valid_r4_fixture_passes(self) -> None:
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no R4 review documents present", out)
+
+    def test_consistent_accepted_decision_is_accepted(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "- **Status:** Proposed — pending owner authorization (Group D1).",
+                     "- **Status:** Accepted — owner authorized (Group D1).", count=1)
+        self.edit_r4("R4-owner-decisions.md",
+                     "| ADR-R4-001 | D1 | pending owner review | — |",
+                     "| ADR-R4-001 | D1 | accepted — option 1 | Owner accepted D1.1 option 1. |")
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+
+
+class TestR4RequirementDefects(R4Fixture):
+    def test_missing_requirement_rejected(self) -> None:
+        self.edit_r4("R4-architecture-research.md",
+                     "| REQ-R4-042 | BND | Requirement 42. | Evidence 42. |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("42 R4 requirements", out)
+
+    def test_duplicate_requirement_rejected(self) -> None:
+        self.edit_r4("R4-architecture-research.md",
+                     "| REQ-R4-042 | BND | Requirement 42. | Evidence 42. |",
+                     "| REQ-R4-042 | BND | Requirement 42. | Evidence 42. |\n"
+                     "| REQ-R4-042 | BND | Duplicate. | Evidence. |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("unique", out)
+
+    def test_unknown_requirement_reference_rejected(self) -> None:
+        self.r4_docs["R4-owner-decisions.md"] += "\nSee REQ-R4-099 for detail.\n"
+        self.write_r4()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("REQ-R4-099", out)
+
+    def test_invalid_requirement_class_rejected(self) -> None:
+        self.edit_r4("R4-architecture-research.md",
+                     "| REQ-R4-001 | ESS |", "| REQ-R4-001 | WIDGET |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("ESS/BND/ADV", out)
+
+    def test_duplicate_definition_across_documents_rejected(self) -> None:
+        self.r4_docs["R4-closure-audit.md"] += "\n| REQ-R4-001 | ESS | Duplicate. | x |\n"
+        self.write_r4()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("definitions are unique", out)
+
+
+class TestR4AdrDefects(R4Fixture):
+    def test_missing_adr_field_rejected(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "- **Modding consequences:** Modding 1.\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("required fields", out)
+
+    def test_duplicate_adr_identifier_rejected(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "### ADR-R4-014 — Decision 14", "### ADR-R4-013 — Decision 13")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("R4 ADR identifiers are unique", out)
+
+    def test_adr_without_requirement_reference_rejected(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "- **Relevant requirements:** REQ-R4-001, REQ-R4-002.\n"
+                     "- **Supporting evidence:** Evidence 1.",
+                     "- **Relevant requirements:** none.\n"
+                     "- **Supporting evidence:** Evidence 1.")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("at least one R4 requirement", out)
+
+    def test_unknown_adr_reference_rejected(self) -> None:
+        self.r4_docs["R4-owner-decisions.md"] += "\nSee ADR-R4-099 for detail.\n"
+        self.write_r4()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("ADR-R4-099", out)
+
+
+class TestR4GroupAndStatusDefects(R4Fixture):
+    def test_group_mismatch_rejected(self) -> None:
+        self.edit_r4("R4-owner-decisions.md",
+                     "| ADR-R4-001 | D1 | pending owner review | — |",
+                     "| ADR-R4-001 | D2 | pending owner review | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("group matches the decision-group table", out)
+
+    def test_group_membership_missing_adr_rejected(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "| **D5 — Verification and evidence scope** | ADR-R4-014 |",
+                     "| **D5 — Verification and evidence scope** | ADR-R4-013 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("decision-group table covers all 14 ADRs", out)
+
+    def test_missing_owner_group_heading_rejected(self) -> None:
+        self.edit_r4("R4-owner-decisions.md",
+                     "## D4 — Content, persistence and extensibility\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("group headings", out)
+
+    def test_missing_subdecision_heading_rejected(self) -> None:
+        self.edit_r4("R4-owner-decisions.md",
+                     "### D5.1 — Verification (ADR-R4-014)", "### Verification")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("sub-decision headings", out)
+
+    def test_pending_register_with_accepted_adr_rejected(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "- **Status:** Proposed — pending owner authorization (Group D1).",
+                     "- **Status:** Accepted — owner authorized (Group D1).", count=1)
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("marked proposed while pending", out)
+
+    def test_accepted_register_with_proposed_adr_rejected(self) -> None:
+        self.edit_r4("R4-owner-decisions.md",
+                     "| ADR-R4-001 | D1 | pending owner review | — |",
+                     "| ADR-R4-001 | D1 | accepted — option 1 | Owner accepted option 1. |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("marked accepted after owner decision", out)
+
+    def test_accepted_status_without_decision_rejected(self) -> None:
+        self.edit_r4("R4-ADR-register.md",
+                     "- **Status:** Proposed — pending owner authorization (Group D1).",
+                     "- **Status:** Accepted — owner authorized (Group D1).", count=1)
+        self.edit_r4("R4-owner-decisions.md",
+                     "| ADR-R4-001 | D1 | pending owner review | — |",
+                     "| ADR-R4-001 | D1 | accepted — option 1 | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("records the owner decision", out)
+
+    def test_unknown_owner_status_rejected(self) -> None:
+        self.edit_r4("R4-owner-decisions.md",
+                     "| ADR-R4-001 | D1 | pending owner review | — |",
+                     "| ADR-R4-001 | D1 | deferred maybe | — |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("recognized owner status", out)
+
+
+class TestR4CarryForwardDefects(R4Fixture):
+    def test_missing_carry_forward_row_rejected(self) -> None:
+        self.edit_r4("R4-carry-forward-resolution.md", "| ROW-18 | blocked | Basis 18. |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("18 rows", out)
+
+    def test_carry_forward_id_mismatch_rejected(self) -> None:
+        self.edit_r4("R4-carry-forward-resolution.md", "| ROW-01 |", "| ROW-99 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("match the R3 register", out)
+
+    def test_carry_forward_invalid_disposition_rejected(self) -> None:
+        self.edit_r4("R4-carry-forward-resolution.md",
+                     "| ROW-01 | resolved |", "| ROW-01 | scratch |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("allowed disposition", out)
+
+    def test_carry_forward_count_mismatch_rejected(self) -> None:
+        self.edit_r4("R4-carry-forward-resolution.md", "| resolved | 6 |", "| resolved | 5 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("count 'resolved'", out)
+
+
+class TestR4CoverageAndClosureDefects(R4Fixture):
+    def test_coverage_missing_domain_rejected(self) -> None:
+        self.edit_r4("R4-architecture-research.md",
+                     "| K Verification | REQ-R4-011 | ADR-R4-014 | covered |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("domains A–K", out)
+
+    def test_coverage_missing_adr_rejected(self) -> None:
+        self.edit_r4("R4-architecture-research.md",
+                     "| K Verification | REQ-R4-011 | ADR-R4-014 | covered |",
+                     "| K Verification | REQ-R4-011 | ADR-R4-001 | covered |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("includes every ADR", out)
+        self.assertIn("ADR-R4-014", out)
+
+    def test_coverage_unknown_adr_rejected(self) -> None:
+        self.edit_r4("R4-architecture-research.md",
+                     "| K Verification | REQ-R4-011 | ADR-R4-014 | covered |",
+                     "| K Verification | REQ-R4-011 | ADR-R4-099 | covered |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("only defined ADRs", out)
+
+    def test_closure_domain_table_missing_domain_rejected(self) -> None:
+        self.edit_r4("R4-closure-audit.md",
+                     "| K Verification | covered | Covered |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("closure audit domain table covers A–K", out)
+
+    def test_closure_without_conditional_pass_rejected(self) -> None:
+        self.edit_r4("R4-closure-audit.md", "**CONDITIONAL PASS**", "**PASS**")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("CONDITIONAL PASS", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

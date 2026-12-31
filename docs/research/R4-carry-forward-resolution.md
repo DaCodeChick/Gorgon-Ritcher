@@ -35,17 +35,45 @@ blocked remainder.
 
 ## 2. Register-level disposition summary
 
-The R3 register has **18 rows**, not 18 unresolved questions. Rows group
-several verification identifiers. After R4 reconciliation:
+The R3 register has **18 rows**, not 18 unresolved questions. Verification
+identifiers grouped in one register row remain grouped below; their individual
+constraints are preserved in [R3-CARRY-FORWARD.md](R3-CARRY-FORWARD.md) and in
+§13. Each row has one R4 disposition from the closed vocabulary: `resolved`,
+`partial`, `dispositioned`, `closed`, or `blocked`.
 
-| Status | Rows | Meaning |
+### 2.1 Disposition register
+
+| Row | Disposition | Basis / blocked remainder |
 |---|---|---|
-| Resolved for US static scope | 8 | CEVT-CF-01, CEVT-CF-03, CEVT-CF-04, CEVT-CF-05, CEVT-CF-08, CBTL-CF-01, CART-CF-01, VER-011 |
-| Resolved additionally in US static scope | 1 | VER-012 (the US ROM supplies the save-block list; JP/runtime equivalence remains unverified) |
-| Partially resolved; blocked remainder explicit | 2 | CIN-CF-01 (ending execution / JP), CFIELD-CF-01 (JP place `0x58`) |
-| Previously dispositioned, unchanged | 1 | CAUD-CF-01 (driver-level semantics out of authorized depth) |
-| Previously resolved, closed | 1 | VER-020 (US field/battle permutation identity) |
-| Blocked, unchanged | 5 | CEVT-CF-06, CEVT-CF-09 (JP ROM); CEVT-CF-07, VER-022…026/030–035/038/041 (runtime); VER-001…006 (corpus execution) |
+| CEVT-CF-01 | resolved | US static menu/world/help text semantics recovered; JP text path remains CEVT-CF-06. |
+| CEVT-CF-03 | resolved | 1,585/1,585 memory operands classified; state identities by semantic ownership (§4); runtime call behaviour remains CEVT-CF-07. |
+| CEVT-CF-04 | resolved | US static inter-object call/continuation semantics recovered; runtime nesting/execution remains CEVT-CF-07. |
+| CEVT-CF-05 | resolved | US static scene handover/ownership recovered; runtime ending selection/JP remains CIN-CF-01/CEVT-CF-06. |
+| CEVT-CF-06 | blocked | Japanese ROM unavailable; JP dialogue/dispatch/usage. |
+| CEVT-CF-07 | blocked | Original-game execution is not authorized. |
+| CEVT-CF-08 | resolved | US static field-side transformation/joining rules recovered; per-piece visual quality is not a gameplay semantic; JP comparison remains CFIELD-CF-01. |
+| CEVT-CF-09 | blocked | Japanese ROM unavailable for byte comparison. |
+| CBTL-CF-01 | resolved | US static encounter composition recovered; JP/runtime variation remains blocked. |
+| CIN-CF-01 | partial | Static scenes/handover relations recovered; runtime ending selection and JP ending content blocked. |
+| CFIELD-CF-01 | partial | Passability/side joining recovered; JP place `0x58` and JP comparison blocked. |
+| CART-CF-01 | resolved | US static field/battle animation timing/completion recovered; runtime observation remains CEVT-CF-07. |
+| CAUD-CF-01 | dispositioned | Driver-level semantics not pursued; outside authorized depth. |
+| VER-011 | resolved | Bounded US state-ownership disposition (§5); no per-address proof; JP parity unverified. |
+| VER-001…006 | blocked | Building/running the reference corpus is not authorized. |
+| VER-012 | resolved | US save-list inspected statically; JP/runtime save equivalence unverified. |
+| VER-020 | closed | US field/battle permutation identity established in R3; not outstanding. |
+| VER-022…026, 030–035, 038, 041 | blocked | Runtime or JP evidence not authorized. |
+
+### 2.2 Disposition counts
+
+| Disposition | Rows | Meaning |
+|---|---:|---|
+| resolved | 9 | US static scope: CEVT-CF-01, 03, 04, 05, 08; CBTL-CF-01; CART-CF-01; VER-011; VER-012 |
+| partial | 2 | CIN-CF-01 (ending runtime/JP), CFIELD-CF-01 (JP place `0x58`) |
+| dispositioned | 1 | CAUD-CF-01 (driver-level semantics out of authorized depth) |
+| closed | 1 | VER-020 (previous US permutation resolution) |
+| blocked | 5 | CEVT-CF-06, CEVT-CF-09, CEVT-CF-07, VER-001…006, VER-022…026/030–035/038/041 |
+| **Total** | **18** | One disposition per R3 register row |
 
 No R3 row that was blocked is upgraded to US equivalence by a passing synthetic
 check or by static source reading.
@@ -127,28 +155,47 @@ address mirror rule rewrites low-bank addresses with offset `< $2000` to
 | `$7F0000` (512) | 31 | `$48` 19, `$4A` 3, `$4B` 3, `$4C` 6 | Story progress, opened chests, second-bank area; persistent campaign flags | 512 | 92 |
 | `$7F0400` (384) | 65 | `$4A` 52, `$4B` 13 | Tile-slot speeds/pictures/lists; overlaps scene unpack buffer and world scripts; transient | 0 | 384 |
 
-**Ownership / lifetime classification.**
-- **Persistent campaign state** is the union of the eight ROM-declared save
-  blocks (§5): 2,100 bytes total, 205 aliased inside. Script operands touch 1,197
-  of those bytes (member records, techniques, party, money, names, story/chests,
-  world travel, small carry-over flags).
-- **Place/object transient state** is per-object and per-place: object tables,
-  palettes, scroll/layer values, world/field scratch. It is reset or rebuilt on
-  place entry; no save obligation attaches to its layout.
-- **Computed/presentation scratch** includes `$7E2000` palettes/window colours,
-  `$7F0400` tile-slot data, message/number scratch. It is regenerated or copied
-  through explicit handover paths.
-- **Intentional shared state** is identified by named cross-subsystem roles:
-  member records shared by field/menu/battle; party membership; story/chest
-  flags; battle handover records; palettes/ground; scene/field entry state.
-- **Incidental storage reuse** is the bulk of the aliases: the same bytes are
-  field/object state in one execution phase and battle graphics/menu/world
-  scratch in another. Native state uses typed domains and explicit copy/convert
-  interfaces, not an address map or a native field per original address.
+**Ownership / lifetime classification.** Persistence and semantic importance are
+independent properties. Unsaved state can be essential to arithmetic behavior,
+RNG consumption, interpreter continuations, scheduler ordering, cross-subsystem
+communication, battle/scene handovers, animation completion, temporary gameplay
+effects and other observable behavior. State is classified by semantic
+responsibility, ownership, lifetime, access behavior and observable
+consequences—not by whether a save block contains it. Labels such as "scratch"
+or "work" in the source state rows are names, not proof that a state is
+semantically discardable.
 
-`$48/$49` writes to the event variable area are interpreter scratch, not guest
-entity state; they are included in the instruction count and scoped to event
-execution state.
+- **Persistent semantic state:** campaign state covered by the eight save blocks
+  (§5): 2,100 bytes, 205 aliased inside. Script operands touch 1,197 of those
+  bytes (member records, techniques, party, money, names, story/chests, world
+  travel, small carry-over flags). These become semantic campaign fields.
+- **Transient semantic state:** unsaved state with an observable role, such as
+  RNG indices apart from the saved between-battle index, event object
+  continuations and call stacks, per-place object/pose/animation state, battle
+  clock/action state, scene tasks and frame state, and handover/transfer values.
+  It is owned and modelled by its domain even though normal campaign saves do
+  not persist it.
+- **Intentional shared state:** named cross-subsystem roles such as member
+  records shared by field/menu/battle, party membership, story/chest flags,
+  battle handover records, palettes/ground, and scene/field entry state. These
+  become typed owners plus explicit handover interfaces.
+- **Context-dependent storage reuse:** the same original bytes carry different
+  semantic states in different execution modes; for example the bulk of the
+  cross-area aliases are field/object state in one phase and battle-graphics,
+  menu or world state in another. The semantic states are kept; the address
+  overlap is not.
+- **Incidental implementation scratch:** reusable temporaries with no
+  observable role beyond the operation that uses them (e.g. a temporary fetch
+  decoded by `$48/$49` into an event variable). Only state in this category may
+  be dropped without a semantic model.
+- **Unresolved alias behavior:** bytes whose semantic role has not been
+  established. No native field is created from an address. They remain open,
+  and any later recovered observable role becomes semantic state under its
+  owning domain.
+
+`$48/$49` writes to the event variable area are interpreter execution state,
+not guest entity state; they are included in the instruction count and scoped to
+event execution state.
 
 ## 5. VER-011 — Aliased state classification and disposition
 
@@ -187,37 +234,48 @@ The list resolves to **8 ranges, 2,100 unique bytes**:
 | **Total** | **2,100** | | **205** |
 
 The saved ranges are the authoritative persistence ownership boundary for the
-original game, not a native save format. Note that some saved bytes are
-incidental overlaps (e.g. a field screen flag and `battle_setup_flags` fall
-inside saved blocks), which is why a native design must preserve semantics, not
-copy the block layout.
+original game, not a native save format. Some saved bytes are storage overlaps
+with another subsystem's row (e.g. a field screen flag and `battle_setup_flags`
+fall inside saved blocks). Being saved does not prove semantic ownership, and
+being unsaved does not prove low importance; a native design preserves
+semantics, not the block layout.
 
 ### 5.3 Disposition for remaining aliases
 
-- **Saved aliased bytes (205):** classified as persistent campaign state; where
-  two areas name one saved byte with different roles, the saved rows and source
-  evidence determine which role is persistent (e.g. member records vs battle HP
-  views; names vs visual name views). The others are duplicated labels for the
-  same logical state or saved incidental scratch; none requires separate native
-  fields unless a distinct observable role is proven.
-- **Cross-subsystem handover bytes (not necessarily aliased in CSV):** battle
-  handover (`battle_party_places` 15 bytes, `battle_enemy_records` 96 bytes,
-  `battle_square_walls` 512 bytes, `battle_setup_flags`, `battle_options`) and
-  field scene entry state are intentional transfer records. They become typed
-  request/result values or owned context, not shared RAM.
+VER-011 is resolved as a bounded state-ownership disposition. It does **not**
+claim that non-saved bytes are semantically unimportant. The six categories from
+§4 apply:
+
+- **Saved aliased bytes (205):** persistent semantic state; where two areas name
+  one saved byte with different roles, source evidence decides which role is
+  persistent (e.g. member records vs battle HP views; names vs visual name
+  views). Duplicated labels for one logical state need no separate native
+  fields. A source label such as "scratch" inside a save block does not prove
+  the byte is discardable if an observable role exists.
+- **Cross-subsystem handover bytes (not necessarily aliased in CSV):** transient
+  semantic state. Battle handover (`battle_party_places` 15 bytes,
+  `battle_enemy_records` 96 bytes, `battle_square_walls` 512 bytes,
+  `battle_setup_flags`, `battle_options`) and field scene entry state become
+  typed handover/context values, not shared RAM.
 - **Script-whitelisted state (3,117 bytes; 1,807 aliased):** mapped by logical
-  identities in §4.2; the alias is classified as persistent, handover, or
-  transient mode scratch.
+  identities in §4.2. Each recovered role is persistent, transient semantic
+  state, or handover state as appropriate. Presence in the converter whitelist
+  or in a save block does not by itself decide its category.
 - **Remaining non-saved aliases (57,977 − 205 = 57,772 byte-accurate US bytes):**
-  **justified disposition: incidental, mode-multiplexed scratch.** Evidence:
-  the top alias groups are cross-mode (`btlgfx+field` 11,158; `btlgfx+field+menu`
-  9,061; `btlgfx+field+world` 6,574; `field+menu` 5,568; `field+world` 5,273),
-  and field/menu/battle/scene/world phases are mutually exclusive except through
-  explicit handover. No native field is required for these bytes; a future
-  architecture requirement will be raised only if a concrete state role is
-  recovered that is both observable and not already named in the state
-  catalogue. This closes VER-011 as a bounded disposition, not a per-address
-  proof of every byte.
+  dispositioned for native-layout purposes as context-dependent storage reuse
+  or unresolved alias behavior, **not** as proven incidental scratch. Evidence
+  for context-dependent reuse is the cross-mode alias structure (`btlgfx+field`
+  11,158; `btlgfx+field+menu` 9,061; `btlgfx+field+world` 6,574; `field+menu`
+  5,568; `field+world` 5,273), and field/menu/battle/scene/world phases are
+  mutually exclusive except through explicit handover. No native field is
+  created from these addresses. Every transient semantic role recovered by
+  CEVT-CF-03, CBTL-CF-01, CART-CF-01, CEVT-CF-04/05 or related records is
+  represented under its owning domain whether or not it is saved. Bytes with no
+  recovered role remain unresolved; a later proven observable role is added to
+  the semantic state catalogue rather than dismissed because it is unsaved.
+
+This closes VER-011 as a bounded ownership disposition, not a per-address proof
+of every byte and not a claim that unsaved state is incidental.
 
 ## 6. CEVT-CF-04 — Inter-object invocation and continuation
 
@@ -637,8 +695,10 @@ may rely on the US static findings above, with these qualifications:
 1. Do not model original text as one interpreter; keep menu/world/help semantics
    distinct and localisation-capable.
 2. Do not model state as an address map; retain semantic state domains and
-   explicit handover/ownership rules. Treat unsaved aliases as incidental scratch
-   unless new evidence proves a distinct observable role.
+   explicit handover/ownership rules. Persistence and semantic importance are
+   independent: model transient semantic state under its owner even when it is
+   unsaved. Only proven incidental implementation scratch is discarded; unresolved
+   aliases remain open and create no per-address native fields.
 3. Model inter-object calls as explicit actor-scoped function/level
    continuations with invalidation; do not assume Luau coroutines reproduce them.
 4. Model scene entry as a terminal ownership handover, with scene-local tasks,

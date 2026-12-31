@@ -16,6 +16,13 @@ capabilities; it does not preserve the SNES machine, memory map, PPU/OAM/VRAM
 interfaces, DMA, SPC700/DSP, or upstream converter internals. Normal engine
 execution has no ROM dependency.
 
+**Owner-review qualification note.** The owner provisionally accepted the R4
+research (CONDITIONAL PASS, commit `39c0b1b`) and required targeted
+qualifications of the Luau/converted-content, transient-state, timing and audio
+recommendations. Those qualifications are applied in Domains B–D, G and H and in
+the affected ADRs; see [R4-owner-decisions.md](R4-owner-decisions.md). No ADR is
+accepted and no recommendation below is binding.
+
 This document distinguishes:
 
 - **Established requirements** (`REQ-R4-*`, essential or boundary) derived from
@@ -86,21 +93,21 @@ consideration. Requirement IDs here are research IDs, separate from package
 | REQ-R4-003 | BND | Keep platform/application lifecycle separate from simulation and presentation so simulation can run headless and deterministically. | Project goal; Domain K verification needs |
 | REQ-R4-004 | ADV | Design subsystem interfaces so independently authored content and alternative presentation/audio providers can replace or extend original-game services without recompiling the core. | Project goal; R4 scope J |
 | REQ-R4-005 | ESS | Provide a deterministic logical simulation clock independent of wall time, render frame rate, and display refresh. | PKG-TIMING; CEVT-CF-07 boundaries; deterministic verification |
-| REQ-R4-006 | ESS | Preserve recovered logical frame/cadence semantics: field turns and command budgets, waits and yields, battle clock progression, and frame-counted animation durations; treat hardware scanline cut-offs as presentation scheduling policy, not required emulated counters. | PKG-TIMING; PKG-EVENT; CART-CF-01; Domain B |
+| REQ-R4-006 | ESS | Preserve recovered logical frame/cadence semantics: field turns and command budgets, waits and yields, battle clock progression, and frame-counted animation durations; treat hardware scanline cut-offs as presentation scheduling policy, not required emulated counters. Original throughput limitations become explicit compatibility policies only where they affect observable behavior, and authored content does not automatically inherit them. | PKG-TIMING; PKG-EVENT; CART-CF-01; Domain B |
 | REQ-R4-007 | ESS | Preserve recovered fairness/order behavior for field object turns and battle action/actor ordering, including observable effects of script stalls and waits. | PKG-EVENT; PKG-TIMING; PKG-CBTL; CART-CF-01 |
 | REQ-R4-008 | ESS | Keep random streams independently owned and deterministically consumed; preserve recovered stream separation, conditional draw order, and persistence rules for original content. | PKG-RNG; VER-012; CBTL-CF-01; CART-CF-01 |
-| REQ-R4-009 | ESS | Make fixed-width arithmetic, rounding, truncation, and clamping semantics explicit where they are observable; never rely on host-language overflow or floating-point accidents. | PKG-CBTL/BSCRIPT/EVENT/WORLD/RNG |
+| REQ-R4-009 | ESS | Make fixed-width arithmetic, rounding, truncation, and clamping semantics explicit where recovered semantics depend on them; do not rely on host overflow or floating-point accidents for those behaviors. Floating-point arithmetic is permitted elsewhere and is not universally prohibited. | PKG-CBTL/BSCRIPT/EVENT/WORLD/RNG; Domain B |
 | REQ-R4-010 | ADV | Support pause/suspension boundaries, deterministic replay/tracing, and snapshot-based debugging as first-class simulation capabilities. | Domain K; project engineering goals |
 | REQ-R4-011 | ESS | Model state by semantic ownership domain (campaign, place, scene, battle, interpreter execution, transient presentation/audio), not as a flat SNES/WRAM address map. | CEVT-CF-03; VER-011; R1 OD-R0-05; Domain C |
-| REQ-R4-012 | ESS | Preserve intentional shared state and cross-subsystem handover semantics through explicit typed contracts; eliminate incidental storage-overlap constraints. | CEVT-CF-03; VER-011; CBTL-CF-01; CEVT-CF-04/05 |
+| REQ-R4-012 | ESS | Preserve intentional shared state and cross-subsystem handover semantics through explicit typed contracts; eliminate raw storage-overlap constraints while retaining transient semantic state by ownership, lifetime, access behavior and observable consequence, even when it is unsaved. | CEVT-CF-03; VER-011; CBTL-CF-01; CEVT-CF-04/05 |
 | REQ-R4-013 | ESS | Give script-visible actors/objects stable scoped identities with defined lifetime and invalidation; preserve call/continuation behavior when objects leave play, switch scripts, or restart. | CEVT-CF-04; PKG-CEVT |
 | REQ-R4-014 | ESS | Persist semantic campaign state and declared RNG/stream semantics, not original SRAM layout; migration and validation are explicit. | Save blocks; VER-012; PKG-STATE; VER-011 |
-| REQ-R4-015 | ADV | State representation must support deterministic snapshots, debugging, and mod extension without requiring a specific architecture (ECS is not mandatory). | Domains C/J/K |
-| REQ-R4-016 | ESS | Preserve each recovered interpreter family's instruction ordering, continuations, yielding, waiting, cancellation, and interpreter-specific state; a Luau coroutine is not automatically equivalent to the original scheduler. | PKG-CEVT/EVENT/TIMING; CEVT-CF-04; Domain D |
+| REQ-R4-015 | ADV | State representation must distinguish persistent, transient, shared, context-reused, incidental and unresolved state by semantic responsibility, and support deterministic snapshots, debugging and mod extension without requiring a specific architecture (ECS is not mandatory). | Domains C/J/K |
+| REQ-R4-016 | ESS | Preserve each recovered interpreter family's instruction ordering, continuations, yielding, waiting, cancellation, and interpreter-specific state; a Luau coroutine is not automatically equivalent to the original scheduler. A shared semantic representation must keep these family-specific semantics. | PKG-CEVT/EVENT/TIMING; CEVT-CF-04; Domain D |
 | REQ-R4-017 | ESS | Preserve inter-object invocation semantics for original content: actor-scoped function tables, 8-level continuation stacks, fire/preempt/defer/drop behavior, wait-for-start/wait-for-end calls, party-place lookup, and invalidation. | CEVT-CF-04; Domain D |
 | REQ-R4-018 | ESS | Preserve terminal scene handover semantics: scene programs own execution and use their own object/task scheduling; field event execution does not resume across the handover; return begins a fresh field entry. | CEVT-CF-05; CIN-CF-01; PKG-CINEMA |
 | REQ-R4-019 | ESS | Provide script/event error handling, diagnostics, and traceability to source commands or authored scripts; enforce bounded execution/resource limits for authored content without silently changing original semantics. | Domain D; R5 readiness |
-| REQ-R4-020 | ADV | Define an explicit role for Luau (authoring/mod layer, host-integrated capability layer, or other) with deterministic scheduling and a sandbox/capability boundary; do not assume its role is final. | Mandate; Domain D; ADR-R4-004 |
+| REQ-R4-020 | ESS | Define an explicit role for Luau and deterministic capability/scheduling boundaries, and represent converted original events as editable, inspectable semantic content supporting editing, replacement, extension, composition with authored content and semantic traceability. Preserve original execution semantics, not original machine-oriented instruction encoding. Exact IR, script language, serialization format, capability API and editor architecture remain undecided. | Mandate; owner review 2.1; Domain D; ADR-R4-004 |
 | REQ-R4-021 | ESS | Separate battle simulation/rules from battle presentation, while modelling any observable action–animation synchronization as an explicit contract. | PKG-CBTL/BSCRIPT/CART; Domain E |
 | REQ-R4-022 | ESS | Preserve recovered battle semantics for original content: handover inputs, setup, clocks/action ordering, targeting, action scripts, damage/healing arithmetic, statuses, rewards, and state restoration. | PKG-CBTL/BSCRIPT; CBTL-CF-01; R2 |
 | REQ-R4-023 | ESS | Represent encounter composition as field-script/object-driven enemy formation plus data-driven enemy/battle context; do not invent or require a central encounter table for original content. | CBTL-CF-01; Domain E |
@@ -108,9 +115,9 @@ consideration. Requirement IDs here are research IDs, separate from package
 | REQ-R4-025 | ESS | Preserve observable 2D visual semantics (composition, layers/priority, palettes/color math, blending, clipping/masking, scroll/camera, transitions, parallax, per-row effects, choreography, text layout) without PPU/VRAM/OAM/DMA structures. | PKG-RENDER/PALETTE/SCROLL/CFIELD/CBTL/CINEMA; CFIELD-CF-01; Domain F |
 | REQ-R4-026 | ESS | Preserve original logical pixel/tile semantics while making resolution independence, scaling, and aspect-ratio policy explicit; optional wide-view content is separate from original gameplay data. | CFIELD-CF-01; PKG-RENDER/PALETTE/SCROLL; Domain F |
 | REQ-R4-027 | ADV | Put rendering behind a backend abstraction and compare SDL3 rendering options against required effects; do not select a backend prematurely. | Mandate; Domain F; ADR-R4-009 |
-| REQ-R4-028 | ESS | Preserve recovered audio behavior responsibilities (music state/transitions, sound cues, priority/interruption, loops, tempo/pitch/envelope intent, sync points) without an SPC700/DSP emulator. | PKG-CAUD; CAUD-CF-01; Domain G |
-| REQ-R4-029 | BND | Do not claim complete audio equivalence from structural song/sample extraction; audio fidelity architecture is conditional on further evidence. | CAUD-CF-01; PKG-CAUD |
-| REQ-R4-030 | ADV | Decouple audio cue/policy logic from the playback backend and support independently authored audio resources. | Project goal; Domain G/J |
+| REQ-R4-028 | ESS | Preserve recovered audio behavior responsibilities (music state/transitions, sound cues, priority/interruption, loops, tempo/pitch/envelope intent, sync points) without an SPC700/DSP emulator; distinguish recovered musical content from unrecovered driver-level playback semantics and keep playback resource design open to faithful sequence execution and authored music. | PKG-CAUD; CAUD-CF-01; Domain G |
+| REQ-R4-029 | BND | Do not claim complete audio equivalence from structural song/sample extraction; audio fidelity architecture is conditional on further evidence. Do not prematurely select a playback architecture that prevents faithful sequence execution or independently authored musical content. | CAUD-CF-01; PKG-CAUD; Domain G |
+| REQ-R4-030 | ADV | Decouple audio cue/policy logic from the playback backend and support independently authored audio resources; the separation may proceed now, while playback representation and fidelity remain evidence-dependent. | Project goal; Domain G/J |
 | REQ-R4-031 | ESS | Normal engine execution must not require an original ROM; conversion is offline, revision-identified, validated, and produces only native content. | Mandate; R4 scope H |
 | REQ-R4-032 | ESS | Independently authored content must not require ROM-derived identifiers, cartridge limits, or original assets; content references use scoped logical identifiers/paths. | Mandate; R4 scope H/J |
 | REQ-R4-033 | ESS | Keep original input, converter intermediates, converted native content, and authored content distinct in provenance and lifecycle; converter internals are not runtime architecture. | CEVT-CF-08; CBTL-CF-01; Domain H |
@@ -215,6 +222,26 @@ turns, event command budgets, call priority/continuation, battle action ordering
 animation timing, pause and audio sync represented as semantic rules
 (REQ-R4-006/007/008). Do not instantiate a simulated SNES vertical counter.
 
+**Owner-review qualification (2.3).** Fixed-step logical simulation remains a
+candidate, not an accepted decision. Determinism must not impose unnecessary
+implementation restrictions:
+
+- Fixed-width arithmetic is required only where recovered semantics depend on
+  it (8/16-bit/24-bit script values, wrapping/turn accounting, clock/gauge
+  arithmetic, damage/healing truncation and clamps, RNG draw math). Floating-point
+  arithmetic is allowed elsewhere; it must not leak nondeterminism into gameplay
+  outcomes or replay-visible state.
+- Variable-rate presentation (frame interpolation, skipped render frames, display
+  refresh changes) must not alter deterministic gameplay outcomes: RNG draws,
+  waits, animation completion, clocks, handover order or script steps.
+- Original throughput limitations (e.g. per-frame pose build limits) become
+  explicit compatibility policies only where they affect observable behavior.
+  They are not a general simulation law.
+- Independently authored content does not automatically inherit original timing,
+  capacity or arithmetic restrictions; it selects its own content/profile rules.
+- No optional hardware-emulation mode is introduced as an “authenticity profile”.
+  Compatibility profiles are semantic policies, not emulated SNES timing.
+
 | Candidate | Advantages | Disadvantages / failure modes | Fit |
 |---|---|---|---|
 | B1. Fixed-step logical simulation tick with deterministic subsystem phases (input → field/world/menu or battle → scripts → animation → audio cues → handover) and separate render interpolation/metadata | Deterministic replay; straightforward golden traces; render rate independent; matches frame-derived semantics | Phase ordering must be chosen carefully; sub-frame ordering can create accidental differences; requires explicit handling of long/multi-step commands | Strong: REQ-R4-005…010 |
@@ -229,11 +256,12 @@ animation timing, pause and audio sync represented as semantic rules
   content profile needs a different cadence, express it as a profile clock, not
   a hidden hardware counter.
 - **Cadence/fairness:** model field turn order/budgets and battle clock fairness
-  as scheduler rules with stable tie-breaking. Rendering may skip/duplicate
-  presentation frames without changing simulation state. Where original
-  behavior depends on presentation throughput (e.g. per-frame pose build
-  limits), expose an explicit configurable policy documented as an
-  approximation; do not silently claim exact pacing.
+  as scheduler rules with stable tie-breaking. Rendering may run at a variable
+  rate, skip or duplicate presentation frames without changing gameplay
+  outcomes. Where original behavior depends on presentation throughput (e.g.
+  per-frame pose build limits), expose an explicit compatibility policy only
+  where the effect is observable, document it as a semantic approximation, and
+  do not apply it to authored content by default.
 - **Script budgets:** each interpreter gets a deterministic instruction/step
   budget per tick where recovered semantics require it. Authored scripts can
   have resource limits and timeouts (REQ-R4-019); original semantics must not
@@ -259,10 +287,12 @@ animation timing, pause and audio sync represented as semantic rules
   rules (between-battle index saved; field/scene/active indices reset/re-derived
   for original content; VER-012). Draw order is part of the contract; a draw must
   happen at the recovered semantic point regardless of render frame count.
-- **Arithmetic:** define integer width/overflow helpers for script arithmetic,
-  battle damage/healing, clocks, timers and RNG; represent division/truncation,
-  rounding and clamping explicitly. Floating-point must not leak into
-  deterministic simulation state unless a future content profile defines it.
+- **Arithmetic:** define integer width/overflow helpers where recovered
+  semantics depend on them: script values, battle damage/healing, clocks,
+  timers and RNG, with division/truncation, rounding and clamping explicit.
+  Floating-point arithmetic is permitted for non-gameplay or presentation math
+  and for future authored profiles; where it affects deterministic gameplay, the
+  profile must define deterministic evaluation and hashing/replay rules.
 - **Replay/verification:** input stream + initial snapshot + content/profile/
   engine version is a replay key; trace events include tick, domain, actor,
   command/step, RNG draw owner, and handover payload summary. This is an
@@ -270,20 +300,24 @@ animation timing, pause and audio sync represented as semantic rules
   now.
 
 **Open assumptions:** exact tick rate/cadence contract for original profile vs
-authored content; whether original content requires optional “authentic pacing”
-limits for pose/throughput gates; how audio device latency is compensated; how
-deterministic floating presentation effects and replay hashes are defined.
-Owner group D1/D3.
+authored content; which original throughput gates are observable enough to need
+an explicit compatibility policy; how audio device latency is compensated; where
+fixed-width arithmetic ends and floating-point or wider native types are allowed;
+how replay hashing treats floating-point values. Owner group D1/D3.
 
 ## 7. Domain C — State ownership and object identity
 
 **Recovered inputs.** CEVT-CF-03 identifies persistent, handover, transient and
 incidental-alias state. VER-011 finds pervasive cross-area byte reuse; only 205
-of 2,100 saved bytes are aliased, while most aliases are mutually exclusive
-mode scratch. VER-012 establishes RNG persistence. Original object identity is
-place-local (64 field slots, 8-level continuation stacks, 16 functions per
-object; CEVT-CF-04), place/object state is reset on entry, and battle/scene have
-their own object spaces (CEVT-CF-05, CBTL-CF-01).
+of 2,100 saved bytes are aliased. Most other aliases cross areas used in
+mutually exclusive modes, but that shows storage reuse, not semantic
+unimportance: unsaved state can be essential to arithmetic, RNG consumption,
+interpreter continuations, scheduler ordering, cross-subsystem communication,
+handovers, animation completion, temporary effects and observable behaviour.
+VER-012 establishes RNG persistence. Original object identity is place-local
+(64 field slots, 8-level continuation stacks, 16 functions per object;
+CEVT-CF-04), place/object state is reset on entry, and battle/scene have their
+own object spaces (CEVT-CF-05, CBTL-CF-01).
 
 | Candidate | Advantages | Disadvantages / failure modes | Fit |
 |---|---|---|---|
@@ -292,6 +326,20 @@ their own object spaces (CEVT-CF-05, CBTL-CF-01).
 | C3. ECS world for all campaign and transient state | Flexible composition/queries | Persistent campaign data, script continuations and global handover state fit awkwardly; serialization/migration harder; promotes architecture-by-trend | Optional internal pattern; not mandatory |
 | C4. Native mirror of original WRAM/address map | Direct converter mapping | Recreates machine/aliases; violates OD-R0-05 and mandate | Reject |
 
+**State categories (owner-review qualification 2.2; ADR-R4-003).** Persistence
+and semantic importance are independent properties. State is classified by
+semantic responsibility, ownership, lifetime, access behavior and observable
+consequences:
+
+| Category | Meaning | Native treatment (candidate) |
+|---|---|---|
+| Persistent semantic state | Campaign data whose meaning survives save/load (party/member records, inventory, flags, world progress, settings, NG+, between-battle RNG index, etc.). | Semantic campaign fields; versioned persistence; never an SRAM block copy. |
+| Transient semantic state | Unsaved state with an observable role: RNG indices, interpreter continuations/call stacks, scheduler ordering/waits, place objects/poses, battle clocks/actions, scene tasks, handover values, temporary gameplay effects, animation completion flags. | Owned by its domain; preserved in simulation snapshots/traces where needed; not discarded because it is unsaved. |
+| Intentional shared state | Named roles shared across subsystems (member records, party membership, story flags, handover records, palettes/ground, scene/field entry state). | Typed owner plus explicit handover/query contract. |
+| Context-dependent storage reuse | One original storage location carries different semantic roles in different execution modes; cross-mode aliases are the bulk of the remaining CSV aliases. | Model each semantic state under its owner; do not reproduce the byte overlap. |
+| Incidental implementation scratch | Temporaries with no observable role beyond the current operation (e.g. fetch scratch used by `$48/$49`). | No native field or compatibility requirement; may be dropped. |
+| Unresolved alias behavior | Bytes whose semantic role has not been recovered. | No native field inferred from address; remains open; later observable role becomes owned semantic state. |
+
 **State domains (recommended model, ADR-R4-003).**
 1. **Campaign persistent state:** party roster/membership, member records
    (stats/HP/MP/equipment/techniques), inventory/money, names, story/chest flags,
@@ -299,19 +347,23 @@ their own object spaces (CEVT-CF-05, CBTL-CF-01).
    orders, between-battle RNG index, declared cursor preferences. Only semantic
    fields with recovered roles; no SRAM block copy.
 2. **Place state:** current place/layout, collision/passability instance,
-   place-local objects, their scripts/poses/call stacks, place flags, view/camera,
-   arrival/left-exit data. Rebuilt on entry.
+   place-local objects, their semantic scripts/poses/call stacks, place flags,
+   view/camera, arrival/left-exit data. Initialized/rebuilt on entry while
+   preserving recovered entry/handover semantics.
 3. **Scene state:** scene number, scene-owned objects/tasks, script continuation
    and scene art/registry state; lives only during scene handover.
 4. **Battle state:** combatants, formation/slots, clocks/ATB, statuses, action
    queue/current action scripts, command/item state, RNG stream positions,
-   rewards/loot bookkeeping; transient except declared persisted items.
-5. **Interpreter execution state:** per-actor program counters, stacks/saved
-   levels, wait/retry flags, script variables, shared event scratch—owned by
-   its executing context and not persisted unless recovered semantics save it.
-6. **Presentation/audio transient state:** render caches, animation pose
-   queues, palette/mixing state, text layout, music/SFX player state; may be
-   reconstructed or transferred through explicit handover where observable.
+   rewards/loot bookkeeping; transient semantic state except declared persisted
+   items.
+5. **Interpreter execution state:** per-actor semantic program counters,
+   continuation stacks/saved levels, wait/retry flags, script variables, shared
+   interpreter state—owned by its executing context and preserved even when not
+   saved.
+6. **Presentation/audio transient state:** animation pose queues, palette/mixing
+   state, text layout, music/SFX player state and render caches; observable
+   presentation state is retained/updated by its owner, while pure caches may be
+   reconstructed. Transferred presentation state uses explicit handover.
 
 **Object identity.** Script operands index slot spaces (e.g. 64 field objects;
 party-place mapping). A native host can use generational `ActorId` handles
@@ -325,14 +377,18 @@ field→scene) uses temporary transfer records.
 typed owners plus handover APIs: member records are campaign-owned with battle
 views referencing/deriving combat copies; ground/palette/picture are battle
 handover context; scene entry parameters and battle return outcomes are explicit
-events. Incidental storage reuse (unsaved scratch aliases, mode-multiplexed
-buffers) gets no native field and no compatibility guarantee.
+events. Context-dependent storage reuse gets no raw alias slot; each observable
+semantic state using the storage is owned by its domain even if unsaved.
+Incidental implementation scratch with no observable role gets no native field.
+Unresolved bytes stay open and create no per-address native field.
 
 **Consequences.** Persistence serializes campaign state + declared RNG
-positions + referenced content/mod versions; field/scene/battle state is normally
-rebuilt. Debugging can snapshot whole domains; mod extension can attach declared
-state sections later (R5). ECS remains optional inside domains such as place
-actors or battle combatants if prototyping justifies it.
+positions + referenced content/mod versions; transient field/scene/battle state
+is rebuilt or initialized according to recovered semantics, not simply ignored.
+Debugging can snapshot whole domains including transient semantic state; mod
+extension can attach declared state sections later (R5). ECS remains optional
+inside domains such as place actors or battle combatants if prototyping
+justifies it.
 
 **Open assumptions:** precise campaign fields required for 100% original save
 compatibility (no native SRAM requirement, but import/migration may be desired);
@@ -370,65 +426,101 @@ CART-CF-01 shows animation scripts with wait/completion marks.
 - Traceability: each executed step must identify script/family and source
   offset or authored source location.
 
+**Converted-content editability and a single content class (owner review 2.1).**
+Preserving original execution semantics is mandatory; preserving the original
+machine-oriented instruction encoding is not. Converted original event programs
+must be first-class, editable, inspectable content, not an opaque immutable
+compatibility payload. Native semantic execution is distinct from keeping the
+original bytecode as the content model. The candidate architecture must support:
+
+| Required capability | Architectural provision (candidate; representation/formats not finalized) |
+|---|---|
+| Edit converted original events | Converter emits semantic event content: semantic operations, control flow, family-specific state and named content references where recovered, with origin/source mapping. Tools (later) edit this content; it is validated and compiled/loaded by the runtime. Original script bytes are converter input, not the native authoring format. |
+| Replace original event behavior | Events, scripts and actor functions have stable scoped semantic IDs. A replacement/composition mechanism can override or wrap a converted event, actor function or handler; Luau handlers/adapters can delegate to native capabilities. Exact override scope and API are deferred to R5. |
+| Add new events to converted campaigns | Authored events attach to content-owned triggers, objects and queues through the same content/runtime foundation. They can mix native semantic event operations with Luau extension handlers where authorized. |
+| Extend original maps, encounters, characters, items and techniques | Content layer exposes scoped IDs and extension/override records. Event content references logical content IDs, not cartridge addresses. Extensions declare capabilities/profile and are validated. |
+| Author entirely new campaigns | New content sets declare their own profile/caps/cadence, IDs, assets and rules; no ROM-derived identifiers, assets or CT limits are required. Native semantic runtime and Luau tier are available to authored content too. |
+| Replace or extend gameplay rules through authorized scripting interfaces | Battle/field/content rules are behind provider/profile boundaries; Luau can call capability-scoped host functions with deterministic scheduling and resource limits. Final scripting API is deferred to R5. |
+| Combine converted and independently authored content | One content resolver and runtime compose converted and authored records/scripts by scoped IDs. Original and authored events can interact through explicit host capabilities/handover bridges; there is no isolated compatibility island. |
+| Debug and inspect converted event programs | Semantic debug views expose operations, control flow, actor/call stacks, variables and handover events; stable IDs and source maps link steps to original command offsets and later edits. Original raw bytes are not required for debugging. |
+| Maintain semantic traceability after modification | Trace events identify script/actor/semantic step, authoring location and original-origin reference where one exists. Replaced/inserted/edited steps retain provenance/version metadata; validation and tests record the content version used. Semantic origin can be preserved without keeping the original bytecode executable. |
+
+The exact semantic representation (instruction/IR shape, script language,
+serialization, API, editor) is **not** selected here. Sharing a representation
+does not require one universal interpreter: family-specific semantic behaviour
+must still be preserved (REQ-R4-002/016).
+
 **Luau constraints.** Luau is authorized, but its coroutines are cooperative
 Luau execution primitives; they do not reproduce field object turn rounds,
 per-object priority stacks, retry-until-valid polling, `$04` two-phase waits,
 off-screen animation clamps, battle clock ordering, or scene frame/vblank task
 queues by themselves. Luau also does not make 8/16-bit wrapping arithmetic,
 RNG draw points, or deterministic ordering automatic. A capability-scoped sandbox,
-determinism contract, and explicit resource accounting are required if authored
-Luau can affect gameplay.
+determinism contract, explicit resource accounting and trace hooks are required
+where authored Luau can affect gameplay or replace converted behavior.
 
 | Candidate | Strengths | Weaknesses / risks | Fit |
 |---|---|---|---|
-| D1. Direct source/AST translation of each original script to Luau | Simple mental model for small scripts; Luau debugging tools | Must reproduce custom stacks, priority/preemption, polling waits, 8/16-bit arithmetic and RNG order in generated Luau; translation easily changes cancellation/trace semantics; error attribution to original commands becomes indirect; generated code size/complexity | Risky as the only strategy; possible per-family experiment only with equivalence tests |
-| D2. Translate original scripts to a structured semantic IR/bytecode executed by deterministic native VM(s) | Preserves command/continuation traceability; VMs can mirror family semantics; supports static validation; independent of source syntax | Native implementation burden for all families; IR design must not turn into a machine-level instruction clone; needs authoring story for new content | Strong for original-content execution |
-| D3. Hybrid: native per-family semantic executors (IR-based or data-driven) for converted original scripts + Luau host tier for authored/mod scripts and extensions | Clear semantic ownership; best fidelity path; Luau gives accessible authoring and mod capabilities; original scripts are data, not trusted native code; can expose host capabilities deterministically | Two execution models to document/test; boundary between Luau scripts and native event/actor system must be explicit; scheduling interoperability needs careful contract | Recommended model (provisional), with D2 for original content and Luau for authoring |
-| D4. Authored Luau calls native gameplay capabilities; all content (including original) represented as native data/IR, no Luau translation of original scripts | Uniform data path for original content; Luau lightweight extension layer; strong mod isolation | New authored content that wants low-level event scripting must use native capability API or native event IR; API breadth must grow without locking into CT concepts | Compatible with D3 for authored content and original execution |
-| D5. Move all five families into one interpreter (Luau or a new universal VM) | Fewer runtimes; one scripting language for everything | Erases recovered differences in scheduling, state and text; high risk of semantic loss; contradicts REQ-R4-002 | Reject for original semantics |
+| C1. Native semantic executors with an editable semantic content representation and Luau extension capabilities | Preserves native family semantics; editability/inspectability built into converted content; Luau extensions via capabilities; avoids two permanent content classes if representation is shared or convertible | Risk of separate original-versus-authored representations/executors if not unified; editing semantics/traceability need explicit design; implementation burden | Viable; recommended direction must explicitly include its editable representation and single-class composition |
+| C2. Shared semantic execution foundation supporting both converted and authored content | One semantic content class and runtime path; converted programs are naturally editable/extensible/mixable with authored ones; family-aware runtime can preserve different semantics; easier shared debugging/traceability | Foundation must model family differences without erasing them; representation design must not become a machine-bytecode clone; migration/tooling questions remain | **Recommended (provisional)**; exact IR/language/format deferred |
+| C3. Native compatibility executors with Luau-based replacement and composition mechanisms | Strong original-fidelity path; fast extension via Luau replacement/wrapping; keeps original execution isolated | Converted content can become an opaque immutable payload unless native representation is editable; two unequal content classes; replacement/composition semantics and traceability need explicit bridging | Acceptable only with editability and composition additions; otherwise insufficient |
+| C4. Direct or intermediate-representation-assisted translation to Luau where semantic equivalence can be demonstrated | Familiar Luau tooling/debugging; could unify authoring model if equivalence holds | Must reproduce custom stacks, priority/preemption, polling waits, 8/16-bit arithmetic, RNG draws, cancellation and trace semantics; equivalence proof and origin traceability are hard; generated code complexity | Candidate per family/feature only after demonstrated semantic equivalence and traceability |
+| C5. One universal interpreter that erases family semantics | Fewer runtimes/languages | Loses recovered scheduling/state/control differences; conflates shared representation with identical execution; high semantic-loss risk | Reject for original semantics (REQ-R4-002) |
 
-**Recommendation (provisional, ADR-R4-004).** Keep family-specific native
-semantic executors for converted original content, driven by validated
-content data (or a family-neutral host execution interface with per-family
-semantics), and expose a Luau authoring/mod tier through a capability-based host
-API with deterministic scheduling, explicit instruction/step budgets, and
-structured error reporting. Do not require all recovered families to become one
-interpreter, and do not assume Luau coroutines reproduce field/battle/scene
-scheduling. The exact role/priority of Luau (authoring layer vs also hosting
-some game logic) is an owner decision (group D2). Direct Luau translation (D1)
-may be evaluated later per family only if differential/behavioral verification
-can demonstrate equivalence.
+**Recommendation (provisional, ADR-R4-004).** Adopt C2: a **shared semantic
+execution foundation** for converted and authored event content, realized with
+family-aware native semantic executors/profiles so original execution semantics
+are preserved. Converted original programs are emitted as editable, inspectable
+semantic content with origin/source mapping and stable IDs; authored events use
+the same foundation and can replace, wrap, extend or compose with converted
+events through scoped content references and capability-scoped Luau interfaces.
+Luau remains the authorized authoring/mod scripting tier with deterministic
+scheduling, step/resource budgets, structured errors and trace hooks; Luau
+handlers can call host capabilities and interact with event/actor handovers.
+C1's editable representation and C3's Luau replacement/composition mechanisms
+are required parts of the recommendation; C4 (direct/IR-assisted Luau
+translation) remains a candidate per family or feature only where semantic
+equivalence and traceability can be demonstrated. Do not assume converted
+scripts stay permanently separate from authored scripts. Do not finalize the IR,
+script language, serialization format, capability API or editor architecture in
+this review.
 
 **Family-specific execution decisions.**
 - **Field/object calls (ADR-R4-006):** model actor-scoped callable functions and
-  continuation frames as explicit state. Caller lookup by slot/party place,
-  wait flags, validity checks and target completion are host services, not Luau
-  coroutine state. Saved positions are content-level continuations; native code
-  can store prepared program counters rather than raw bytes.
+  continuation frames as explicit semantic state. Caller lookup by slot/party
+  place, wait flags, validity checks and target completion are host services,
+  not Luau coroutine state. Saved positions are semantic continuations in the
+  shared content model, not raw byte offsets required at runtime.
 - **Scene handover (ADR-R4-005):** scene entry is a terminal context switch
   carrying limited parameters and scene number/flags. The field executor is
   destroyed (not suspended) for the duration; scene executor owns scene objects,
   frame/vblank tasks and scripts; completion requests a fresh field entry. A
   future general engine may offer resumable scene transitions for authored
-  content, but original profile preserves terminal behavior.
+  content, but the original profile preserves terminal behavior.
 - **Text/facilities (ADR-R4-007):** keep menu fixed text, world dialogue and
   help text as separate execution/flow behaviours over shared string/number/
   glyph services. Menu text can be a pure immediate formatted writer; world text
   has yields/waits/substitution lists; help text has its own variable-width
   line task. Localization plugs into a string/locale layer without merging
   control-flow semantics.
-- **Errors/limits:** every executor reports family, script ID, source offset,
-  step and reason on failure; validation happens at load time for structural
-  errors; runtime limits (instruction budget, recursion/call depth, memory/time
-  quotas for Luau) protect the host while original-profile limits are recorded
-  separately. Sandboxed authored scripts receive only explicit capabilities.
-  Debugging support: step/trace hooks, breakpoints at content IDs/source
-  locations, deterministic replay, and inspection of continuation stacks.
-  Interpreter-specific state stays opaque except through debug views.
+- **Errors/limits:** every executor reports family, script ID, semantic step/
+  source location and reason on failure; validation happens at load time for
+  structural errors; runtime limits (instruction budget, recursion/call depth,
+  memory/time quotas for Luau) protect the host while original-profile limits
+  are recorded separately. Sandboxed authored scripts receive only explicit
+  capabilities. Debugging supports semantic step/trace hooks, breakpoints at
+  content IDs/source locations, deterministic replay, origin-to-edit mapping and
+  inspection of continuation stacks.
+- **Authoring and replacement boundary:** converted event content remains
+  editable semantic data; replacements/extensions are content/script overlays
+  using stable IDs and declared capabilities. Exact replacement precedence,
+  dependency resolution and mod packaging are R5 research.
 
-**Open assumptions:** which family, if any, could later move to Luau while
-proving equivalence; exact capability API shape for authored Luau; whether mod
-scripts may replace original scripts at the same extension points (R5);
+**Open assumptions:** exact shared semantic representation/IR and whether it is
+one format or family-tagged forms; how editing/tooling preserves origin
+traceability across changes; scope and precedence of replacement/composition;
+when direct Luau translation can demonstrate equivalence; exact Luau capability
+API; whether mods can replace original scripts at all extension points (R5);
 semantics of malformed-script recovery. Owner group D2.
 
 ## 9. Domain E — Battle architecture
@@ -563,37 +655,55 @@ effects, and battle/setup flags include `NO_MUSIC`/`MUSIC_GOES_ON` behavior;
 scene starts preserve or silence music by flag. Sound-effect interruption and
 music transitions are observable responsibilities. However driver-level
 sequence execution (SPC700 program and DSP timing/envelopes) was explicitly not
-pursued and is not recovered. Therefore R4 cannot specify sample-accurate
+pursued and is not recovered. Structural song, track and sample recovery does
+not establish faithful playback. Therefore R4 cannot specify sample-accurate
 playback equivalence or claim that converted music will sound identical.
+
+**What can be recommended now vs what depends on further audio evidence
+(owner review 2.4):**
+
+| Area | Status | Basis |
+|---|---|---|
+| Separate audio cue/music policy from playback backend and content resources | Safe to recommend now | Game logic needs deterministic cue ordering, transitions/fades/stops, SFX priority/interruption roles, scene/battle flags and logical sync points independent of audio implementation. |
+| Keep a resource/policy model that can carry sequence-level information (events, instrument/sample references, loops, timing metadata) and can also carry authored music/SFX | Safe to recommend now | Prevents prematurely locking into rendered stems only; supports independently authored musical content and later faithful sequence execution if evidence supports it. |
+| Backend abstraction (SDL3 audio streams/mixing behind an interface), device-latency compensation outside simulation time | Safe to recommend now | Architecture boundary; does not select how original music resources are represented or prove fidelity. |
+| No SPC700 or SNES DSP emulator | Standing constraint | Hardware emulation violates the project mandate; not authorized. |
+| Representation of converted original music: preserved sequence/event data, adapted native sequences, rendered/streamed stems, or hybrid | Evidence-dependent | Driver-level sequence/DSP playback semantics are unrecovered. Stems alone may foreclose sequence-level execution/mod editing; native sequence playback requires additional semantics. |
+| Exact tempo/tuning/pitch, envelopes/effects, loop points, fade/interruption timing, SFX priority details, cinematic sync | Evidence-dependent | Structural extraction and call-site roles do not establish playback semantics. |
+| Choice of native sequence engine vs adapted-audio conversion; acoustic acceptance criteria | Evidence-dependent / owner decision | Requires further audio-semantic research, prototype evidence and an owner fidelity target. |
 
 | Candidate | Strengths | Weaknesses / risks | Fit |
 |---|---|---|---|
-| G1. Cue/policy layer + pluggable native playback backend (SDL3 audio streams) + content-defined sound resources; converted original music represented as adapted native sequences or pre-rendered/streamed audio | Decouples game logic from audio; supports authored audio; explicit music state machine, priority/fades/loops; no emulator; can start with stable/adapted assets | Choice of original-music representation affects fidelity, size, moddability, loop behavior; timing/sync fidelity unproven; conversion pipeline may need audio rendering | Recommended architecture direction (ADR-R4-010), with fidelity conditional |
-| G2. Native re-implementation of recovered sequence/SPC semantics + sample mixing | Potentially high fidelity and moddable event-level music | Driver semantics not recovered; high research cost; risks becoming an emulator-style reimplementation | Not recommended until additional audio evidence exists |
-| G3. SPC700/DSP emulator | Direct playback of original audio data | Violates “not an emulator” mandate; heavy legacy baggage; poor authoring/mod story | Reject |
-| G4. External middleware dependency | Features out of the box | Unapproved dependency; stack baseline is SDL3; integration/licensing risk | Not proposed in R4; owner approval required if ever considered |
+| G1. Cue/policy layer + pluggable SDL3 audio backend + content-defined resources; resource model retains sequence-level structure and supports authored music, with rendered/adapted assets as options pending evidence | Clean separation; authored audio; explicit transitions/priority/loops/sync; no emulator; does not preclude faithful sequence execution | Playback representation/fidelity still open; sequence metadata and loop/sync conventions need design; conversion path may require rendering or sequence preparation | Recommended **architecture separation now**; resource representation/fidelity conditional (ADR-R4-010) |
+| G2. Native sequence playback engine using additional recovered playback semantics | Could achieve faithful, editable, event-level music if semantics are recovered | Driver semantics currently unrecovered; cost/risk; must not become an SPC/DSP emulator | Conditional candidate — requires further audio evidence |
+| G3. Fixed rendered/streamed-stem-only playback for original music | Simpler playback and predictable audio | May foreclose sequence-level execution/editing, dynamic mixing/loop semantics and authored musical structure if adopted as the only model | Not recommended as a locked-in architecture; may be one resource option later |
+| G4. SPC700/DSP emulator | Direct original-data playback | Violates “not an emulator” mandate; heavy legacy baggage; poor authoring/mod story | Reject |
+| G5. External middleware dependency | Features out of the box | Unapproved dependency; stack baseline is SDL3; integration/licence risk | Not proposed in R4; owner approval required if ever considered |
 
-**Recommendation (provisional, ADR-R4-010).** Separate three concerns:
+**Recommendation (provisional, ADR-R4-010).** Separate three concerns now:
 (a) **audio cue/music policy** owned by simulation/content events (state machine:
 play track, transition/fade, stop, SFX trigger, priority/interruption rules,
-scene/battle flags, loop points, sync markers); (b) **decoded/playback resource
-backend** using SDL3 audio streaming/mixing behind an interface; (c)
-**content-defined audio resources** with authored metadata. For original
-content, represent the structural music/SFX relationships without claiming
-hardware-accurate DSP; select between native sequence-like playback and offline
-rendered/streamed stems only after additional audio research/prototyping and
-owner review. Preserve logical cue timing/ordering relative to simulation;
-compensate device latency in the backend, not by changing simulation time.
-Loops/fades/priority/synchronization must be declarative in resources/policy.
-No SPC700/DSP emulator.
+scene/battle flags, loop points, sync markers); (b) **playback backend
+boundary** using SDL3 audio streaming/mixing behind an interface; (c)
+**content-defined audio resources** with authored metadata. Preserve logical cue
+timing/ordering relative to simulation; compensate device latency in the
+backend, not by changing simulation time. Loops/fades/priority/synchronization
+must be declarative. Keep the resource model open enough to retain recovered
+sequence structure and support authored musical content; do **not** prematurely
+select native sequence playback vs adapted/rendered stems as the only format.
+For original content, represent recovered structural music/SFX relationships
+without claiming hardware-accurate DSP; select playback representation and
+fidelity strategy only after additional audio-semantic evidence, prototype
+evaluation and owner review. No SPC700/DSP emulator.
 
 **Evidence required before playback architecture recommendation is final:**
 recovered intent for tempo/loop/fade/pitch/envelope/effect playback semantics
-or an owner-approved fidelity target; assessment of adapted-audio conversion
-and loop points; sound-effect priority/interruption semantics beyond call-site
-roles; legal/provenance review of any converted vs re-authored audio; playback
-synchronization needs for animation/cinematics. Owner decision group D3 +
-owner decision on fidelity/evidence authorization.
+or an owner-approved fidelity target; assessment of sequence-preserving
+conversion vs adapted audio/rendered stems and loop points; sound-effect
+priority/interruption semantics beyond call-site roles; legal/provenance review
+of converted vs re-authored audio; playback synchronization needs for
+animation/cinematics; acoustic/visual acceptance criteria. Owner decision group
+D3 plus owner decision on fidelity/evidence authorization.
 
 ## 12. Domain H — Native content and conversion boundaries
 
@@ -611,7 +721,7 @@ one (CBTL-CF-01).
 
 | Candidate | Strengths | Weaknesses / risks | Fit |
 |---|---|---|---|
-| H1. Separate offline converter → versioned native content set(s); runtime resolves scoped logical resources through a content layer, with overlay/mod roots | Strong ROM-free runtime; clean provenance; supports authored content/total conversions/mod overlays; validation at conversion/load | Needs content model/versioning discipline; overlay precedence and conflict policy (R5); conversion tooling separate from engine | Recommended (ADR-R4-011) |
+| H1. Separate offline converter → versioned native content set(s); runtime resolves scoped logical resources through a content layer, with overlay/mod roots and editable semantic converted event content | Strong ROM-free runtime; clean provenance; converted content is editable/composable with authored content (owner review 2.1); supports total conversions/mod overlays; validation at conversion/load | Needs content model/versioning discipline; overlay precedence and conflict policy (R5); conversion tooling separate from engine | Recommended (ADR-R4-011) |
 | H2. Runtime reads original ROM/archive directly | Fewer conversion steps | Violates ROM-free runtime; carries cartridge/hardware constraints; poor modding | Reject |
 | H3. Adopt upstream `game.dat` or converter directory layout as engine format | Existing converter pipeline reuse | Upstream format is comparative, not designed for native extensibility/modding; locks architecture to converter internals | Not recommended; only comparative input for requirements |
 | H4. One monolithic archive with fixed schema | Simple distribution | Rigid for mods/overrides and authored content; schema churn; poor incremental validation | Possible packaging detail later; not mandated |
@@ -622,19 +732,25 @@ layer with explicit identities and responsibilities:
    revision (e.g. US SHA-1) and records provenance metadata (revision, converter
    version); original ROM bytes/assets never enter repository research records.
 2. **Offline conversion pipeline:** transforms original content into validated
-   native data, including semantic entities (places/maps/passability, scripts/
-   event programs, enemy kinds/placement context, battle tables, text/locale,
-   scene programs/art, audio references) and optional variants (e.g. wide-view
-   sides). It must preserve required conversion obligations rather than
-   reproduce converter internals.
+   native data, including semantic entities (places/maps/passability, event
+   programs, enemy kinds/placement context, battle tables, text/locale, scene
+   programs/art, audio references) and optional variants (e.g. wide-view
+   sides). Converted event programs are emitted as editable, inspectable
+   semantic content with stable IDs and origin mapping—not opaque bytecode—so
+   they can be edited, replaced, extended and combined with authored content
+   (owner review 2.1). The pipeline preserves required conversion obligations
+   rather than reproducing converter internals.
 3. **Runtime content layer:** loads content sets by manifest/identity, resolves
    logical references (scoped IDs/paths), validates types/references/capabilities
-   at load or conversion, and exposes read-only content records/services to
-   domains. No original cartridge limits or SNES identifiers required for
-   authored sets. Authored content can define its own content set and total
-   conversion without ROM-derived IDs or original assets. Mod overlays layered
-   in R5 via the resolver; R4 only requires that references be scoped/resolvable
-   so overlays are possible.
+   at load or conversion, and exposes content records/services to domains
+   (read-only to simulation except through owned APIs/services). No original
+   cartridge limits or SNES identifiers are required for authored sets.
+   Authored content can define its own content set and total conversion without
+   ROM-derived IDs or original assets. Converted and authored content share the
+   resolver/composition model; replacement/extension and mod overlays layered
+   in R5 via the resolver. R4 requires scoped/resolvable references so
+   replacement and composition are possible; it does not finalize the schema,
+   format, replacement precedence or packaging.
 4. **Schema/serialization:** deliberately unfinalized. Candidate patterns
    (structured files, packed archives, database) are left to later research;
    R4 only requires a versioned manifest/capability declaration and content
@@ -798,16 +914,19 @@ trace from requirements to decisions is:
 | A Decomposition | REQ-R4-001…004 | ADR-R4-001 | R1, PKG-*; CEVT-CF-03/04/05; CBTL-CF-01 | Covered; candidate recommended provisionally |
 | B Timing/determinism | REQ-R4-005…010, 042 | ADR-R4-002 | PKG-TIMING/EVENT/RNG; CART-CF-01; VER-012 | Covered; scanline deadlines separated |
 | C State/identity | REQ-R4-011…015 | ADR-R4-003 | CEVT-CF-03; VER-011/012; PKG-STATE | Covered; state model provisional |
-| D Events/Luau | REQ-R4-016…020 | ADR-R4-004, 005, 006, 007 | CEVT-CF-01/04/05; CIN-CF-01; PKG-CEVT/EVENT | Covered; Luau role owner-dependent |
+| D Events/Luau | REQ-R4-016…020 | ADR-R4-004, 005, 006, 007 | CEVT-CF-01/04/05; CIN-CF-01; PKG-CEVT/EVENT | Covered; shared semantic foundation qualified; Luau authority and representation owner-dependent |
 | E Battle | REQ-R4-021…024 | ADR-R4-008 | CBTL-CF-01; PKG-CBTL/BSCRIPT/RNG/CART | Covered; encounter mechanism recovered |
 | F Rendering | REQ-R4-025…027 | ADR-R4-009 | PKG-RENDER/PALETTE/SCROLL/CFIELD/CBTL/CINEMA; CFIELD-CF-01 | Covered; backend choice deferred to prototype |
-| G Audio | REQ-R4-028…030 | ADR-R4-010 | PKG-CAUD; CAUD-CF-01 | Covered; playback recommendation conditional |
+| G Audio | REQ-R4-028…030 | ADR-R4-010 | PKG-CAUD; CAUD-CF-01 | Covered; cue/policy/backend separation recommended now; resource representation and fidelity conditional |
 | H Content | REQ-R4-031…034 | ADR-R4-011 | CEVT-CF-08; CBTL-CF-01; PKG-*; R3-inventory | Covered; schemas/formats not finalized |
 | I Persistence | REQ-R4-035…037 | ADR-R4-012 | Save blocks; VER-011/012; PKG-STATE/RNG | Covered; SRAM layout rejected as native format |
 | J Extensibility | REQ-R4-038, 039 | ADR-R4-013 | Project goal; Domains C/D/E/H/I | Covered; R5 constraints recorded |
 | K Verification | REQ-R4-040…042 | ADR-R4-014 | Verification register; harnesses; R3 baseline | Covered; blocked strategies named |
 
-**Owner review point.** Owner decisions are grouped after the ADR register
-(ADR-R4-003 §2 / [R4-ADR-register.md](R4-ADR-register.md)). R4 stops here for
-owner review; no decision above is binding until the owner accepts it, and R5
+**Owner review point.** Owner decisions are grouped in
+[R4-ADR-register.md](R4-ADR-register.md) §2 and detailed in
+[R4-owner-decisions.md](R4-owner-decisions.md). After conditional acceptance of
+R4, the owner review procedure presents groups one at a time starting with D1;
+no decision above is binding until the owner accepts it, and acceptance of a
+concept does not authorize implementation, final APIs, schemas or formats. R5
 or implementation must not begin without explicit authorization.

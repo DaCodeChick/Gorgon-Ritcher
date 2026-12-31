@@ -610,6 +610,329 @@ def check_stale_status(rep: Report) -> None:
             rep.check(False, f"{fname}: no stale R2 closure claim", "asserts R2 is open")
 
 
+# --------------------------------------------------------------------- R4 records
+
+R4_DOCS = {
+    "owner": "R4-owner-decisions.md",
+    "adr": "R4-ADR-register.md",
+    "architecture": "R4-architecture-research.md",
+    "carry": "R4-carry-forward-resolution.md",
+    "closure": "R4-closure-audit.md",
+}
+R4_REQ_IDS = {f"REQ-R4-{n:03d}" for n in range(1, 43)}
+R4_ADR_IDS = {f"ADR-R4-{n:03d}" for n in range(1, 15)}
+R4_GROUPS = {
+    "D1": {"ADR-R4-001", "ADR-R4-002", "ADR-R4-003"},
+    "D2": {"ADR-R4-004", "ADR-R4-005", "ADR-R4-006", "ADR-R4-007"},
+    "D3": {"ADR-R4-008", "ADR-R4-009", "ADR-R4-010"},
+    "D4": {"ADR-R4-011", "ADR-R4-012", "ADR-R4-013"},
+    "D5": {"ADR-R4-014"},
+}
+R4_SUBDECISIONS = {
+    "D1.1", "D1.2", "D1.3",
+    "D2.1", "D2.2", "D2.3", "D2.4",
+    "D3.1", "D3.2", "D3.3",
+    "D4.1", "D4.2", "D4.3",
+    "D5.1",
+}
+R4_DISPOSITIONS = {"resolved", "partial", "dispositioned", "closed", "blocked"}
+R4_REQUIRED_ADR_FIELDS = (
+    "Status", "Decision subject", "Relevant requirements", "Supporting evidence",
+    "Constraints", "Candidate approaches and comparison", "Compatibility consequences",
+    "Modding consequences", "Verification consequences", "Outstanding assumptions",
+    "Owner authorization status",
+)
+
+
+def _between(text: str, start: str, end: str | None = None) -> str:
+    i = text.find(start)
+    if i < 0:
+        return ""
+    j = text.find(end, i + len(start)) if end else -1
+    return text[i:j if j > i else len(text)]
+
+
+def _table_rows(block: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for line in block.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        if re.match(r"^\|[\s:\-|]+\|$", s):
+            continue
+        rows.append([c.strip() for c in s.strip("|").split("|")])
+    return rows
+
+
+def _table_after_header(text: str, header_matches) -> list[list[str]]:
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if not header_matches(cells):
+            continue
+        out: list[list[str]] = []
+        k = idx + 1
+        while k < len(lines) and lines[k].strip().startswith("|"):
+            row = lines[k].strip()
+            if not re.match(r"^\|[\s:\-|]+\|$", row):
+                out.append([c.strip() for c in row.strip("|").split("|")])
+            k += 1
+        return out
+    return []
+
+
+def check_r4_records(rep: Report) -> None:
+    """Narrow internal-consistency checks for the R4 owner-review records.
+
+    Skips cleanly for research trees that predate R4, so the R3 fixtures keep working. These
+    checks validate structure and cross-record consistency, not the truth or quality of prose.
+    """
+    paths = {key: os.path.join(RESEARCH, fname) for key, fname in R4_DOCS.items()}
+    missing = [fname for key, fname in R4_DOCS.items() if not os.path.isfile(paths[key])]
+    if len(missing) == len(R4_DOCS):
+        rep.skip("R4 review records", "no R4 review documents present in this research tree")
+        return
+    if not rep.check(not missing, "all R4 review documents exist", ", ".join(missing)):
+        return
+    texts = {key: read(path) for key, path in paths.items()}
+
+    # --- 42 requirements: definitions, uniqueness, classes, reference resolution
+    arch_req = _between(texts["architecture"], "## 3.", "## 4.")
+    req_rows: list[tuple[str, str]] = []
+    for cells in _table_rows(arch_req):
+        if len(cells) >= 2 and re.fullmatch(r"REQ-R4-\d+", cells[0].strip("* ")):
+            req_rows.append((cells[0].strip("* "), cells[1].strip("* ")))
+    req_ids = [rid for rid, _ in req_rows]
+    rep.check(len(req_rows) == 42, "architecture defines 42 R4 requirements", f"found {len(req_rows)}")
+    dupes = sorted({rid for rid in req_ids if req_ids.count(rid) > 1})
+    rep.check(not dupes, "R4 requirement IDs are unique in the architecture table", ", ".join(dupes))
+    missing_ids = sorted(R4_REQ_IDS - set(req_ids))
+    extra_ids = sorted(set(req_ids) - R4_REQ_IDS)
+    rep.check(not missing_ids and not extra_ids, "architecture requirement IDs are REQ-R4-001…042",
+              f"missing {missing_ids}, extra {extra_ids}")
+    for rid, cls in req_rows:
+        rep.check(cls in {"ESS", "BND", "ADV"}, f"{rid} carries one of ESS/BND/ADV", repr(cls))
+
+    definitions: dict[str, list[str]] = {}
+    for fname in sorted(os.listdir(RESEARCH)):
+        if not fname.endswith(".md"):
+            continue
+        txt = read(os.path.join(RESEARCH, fname))
+        for pat in (r"(?m)^\|\s*\*{0,2}(REQ-R4-\d+)\*{0,2}\s*\|",
+                    r"(?m)^#{2,4}\s+(REQ-R4-\d+)\b"):
+            for m in re.finditer(pat, txt):
+                definitions.setdefault(m.group(1), []).append(fname)
+    duplicate_defs = sorted(rid for rid, files in definitions.items() if len(files) > 1)
+    rep.check(not duplicate_defs, "R4 requirement definitions are unique across research documents",
+              ", ".join(duplicate_defs))
+    rep.check(set(definitions) == R4_REQ_IDS,
+              "research documents define exactly the 42 R4 requirements",
+              f"defined {len(definitions)}, missing {sorted(R4_REQ_IDS - set(definitions))}, "
+              f"extra {sorted(set(definitions) - R4_REQ_IDS)}")
+    bad_req_refs: set[str] = set()
+    for key in R4_DOCS:
+        for m in re.finditer(r"REQ-R4-\d+", texts[key]):
+            if m.group(0) not in R4_REQ_IDS:
+                bad_req_refs.add(m.group(0))
+    rep.check(not bad_req_refs, "every REQ-R4 reference resolves to a defined requirement",
+              ", ".join(sorted(bad_req_refs)))
+
+    # --- 14 ADRs: identifiers, required fields, status and requirement references
+    adr_sec = _between(texts["adr"], "## 1.", "## 2.")
+    parts = re.split(r"(?m)^### (ADR-R4-\d+)[^\n]*\n", adr_sec)
+    adr_ids = parts[1::2]
+    adr_pairs = [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
+    rep.check(len(adr_ids) == 14, "ADR register defines 14 ADRs", f"found {len(adr_ids)}")
+    dupes = sorted({aid for aid in adr_ids if adr_ids.count(aid) > 1})
+    rep.check(not dupes, "R4 ADR identifiers are unique", ", ".join(dupes))
+    rep.check(set(adr_ids) == R4_ADR_IDS, "ADR identifiers are ADR-R4-001…014",
+              f"missing {sorted(R4_ADR_IDS - set(adr_ids))}, extra {sorted(set(adr_ids) - R4_ADR_IDS)}")
+    heading_adrs: list[str] = []
+    for key in R4_DOCS:
+        heading_adrs += re.findall(r"(?m)^#{2,4}\s+(ADR-R4-\d+)\b", texts[key])
+    rep.check(len(heading_adrs) == 14 and set(heading_adrs) == R4_ADR_IDS,
+              "ADR headings are unique across R4 documents",
+              f"found {len(heading_adrs)} headings")
+    adr_status_text: dict[str, str] = {}
+    for aid, body in adr_pairs:
+        labels = [m.group(1).strip()
+                  for m in re.finditer(r"(?m)^-\s*\*\*([^*]+?):\*\*", body)]
+        missing_fields = [f for f in R4_REQUIRED_ADR_FIELDS if f not in labels]
+        rep.check(not missing_fields, f"{aid} has all required fields", ", ".join(missing_fields))
+        rep.check(any(label.startswith("Recommendation") for label in labels),
+                  f"{aid} has a recommendation field", "no Recommendation field")
+        reqs = re.findall(r"REQ-R4-\d+", body)
+        rep.check(any(rid in R4_REQ_IDS for rid in reqs),
+                  f"{aid} references at least one R4 requirement", "no valid REQ-R4 reference")
+        sm = re.search(r"(?m)^-\s*\*\*Status:\*\*\s*(.+)$", body)
+        adr_status_text[aid] = sm.group(1).strip() if sm else ""
+
+    bad_adr_refs: set[str] = set()
+    for key in R4_DOCS:
+        for m in re.finditer(r"ADR-R4-\d+", texts[key]):
+            if m.group(0) not in R4_ADR_IDS:
+                bad_adr_refs.add(m.group(0))
+    rep.check(not bad_adr_refs, "every ADR-R4 reference resolves to a defined ADR",
+              ", ".join(sorted(bad_adr_refs)))
+
+    # --- decision-group membership agrees across register, owner status table and ADR status
+    grp_sec = _between(texts["adr"], "## 2.", "## 3.")
+    group_rows: list[tuple[str, list[str]]] = []
+    for cells in _table_rows(grp_sec):
+        if len(cells) >= 2:
+            m = re.match(r"^\*{0,2}(D[1-5])\b", cells[0])
+            if m:
+                group_rows.append((m.group(1), re.findall(r"ADR-R4-\d{3}", cells[1])))
+    flat = [aid for _, ids in group_rows for aid in ids]
+    rep.check(len(group_rows) == 5 and {g for g, _ in group_rows} == set(R4_GROUPS),
+              "ADR register lists all five decision groups",
+              f"found {sorted(g for g, _ in group_rows)}")
+    rep.check(len(flat) == len(set(flat)), "each ADR appears once in the decision-group table",
+              ", ".join(sorted({aid for aid in flat if flat.count(aid) > 1})))
+    rep.check(set(flat) == R4_ADR_IDS, "decision-group table covers all 14 ADRs",
+              f"missing {sorted(R4_ADR_IDS - set(flat))}, extra {sorted(set(flat) - R4_ADR_IDS)}")
+    reg_groups = {g: set(ids) for g, ids in group_rows}
+    for g, want in R4_GROUPS.items():
+        rep.check(reg_groups.get(g) == want, f"register group {g} membership preserved",
+                  f"found {sorted(reg_groups.get(g, set()))}")
+
+    status_rows: list[tuple[str, str, str, str]] = []
+    for cells in _table_rows(texts["owner"]):
+        if len(cells) >= 4 and re.fullmatch(r"ADR-R4-\d{3}", cells[0].strip("* ")):
+            status_rows.append((cells[0].strip("* "), cells[1].strip(),
+                                cells[2].strip("* ").strip(), cells[3].strip()))
+    s_ids = [r[0] for r in status_rows]
+    rep.check(len(status_rows) == 14, "owner status register has 14 rows", f"found {len(status_rows)}")
+    rep.check(len(s_ids) == len(set(s_ids)), "owner status register ADR IDs are unique",
+              ", ".join(sorted({x for x in s_ids if s_ids.count(x) > 1})))
+    rep.check(set(s_ids) == R4_ADR_IDS, "owner status register covers ADR-R4-001…014",
+              f"missing {sorted(R4_ADR_IDS - set(s_ids))}, extra {sorted(set(s_ids) - R4_ADR_IDS)}")
+    for aid, group, status, decision in status_rows:
+        reg_grp = next((g for g, ids in reg_groups.items() if aid in ids), None)
+        rep.check(group == reg_grp, f"{aid} group matches the decision-group table",
+                  f"status {group}, register {reg_grp}")
+        low = status.lower()
+        st = adr_status_text.get(aid, "")
+        if low == "pending owner review":
+            rep.check("Proposed — pending owner authorization" in st,
+                      f"{aid} is marked proposed while pending", st[:100])
+        elif low.startswith("accepted"):
+            rep.check("Accepted — owner authorized" in st,
+                      f"{aid} is marked accepted after owner decision", st[:100])
+            rep.check(decision not in ("", "—", "-"),
+                      f"{aid} accepted status records the owner decision", "empty decision")
+        else:
+            rep.check(False, f"{aid} has a recognized owner status", repr(status))
+        gm = re.search(r"\(Group (D[1-5])\)", st)
+        rep.check(bool(gm) and gm.group(1) == group,
+                  f"{aid} ADR status names its decision group", st[:100])
+
+    group_heads = re.findall(r"(?m)^##\s+(D[1-5])\s+—", texts["owner"])
+    rep.check(len(group_heads) == 5 and set(group_heads) == set(R4_GROUPS),
+              "owner decision brief has D1–D5 group headings", f"found {group_heads}")
+    sub_heads = re.findall(r"(?m)^###\s+(D[1-5]\.\d+)\s+—", texts["owner"])
+    rep.check(len(sub_heads) == len(set(sub_heads)), "owner sub-decision headings are unique",
+              ", ".join(sorted({x for x in sub_heads if sub_heads.count(x) > 1})))
+    rep.check(set(sub_heads) == R4_SUBDECISIONS,
+              "owner decision brief has all expected sub-decision headings",
+              f"missing {sorted(R4_SUBDECISIONS - set(sub_heads))}, "
+              f"extra {sorted(set(sub_heads) - R4_SUBDECISIONS)}")
+
+    # --- carry-forward dispositions: IDs match R3 register, counts match summary
+    r3_path = os.path.join(RESEARCH, "R3-CARRY-FORWARD.md")
+    if not rep.check(os.path.isfile(r3_path), "R3 carry-forward register exists", r3_path):
+        return
+    r3_rows = _table_after_header(read(r3_path),
+                                  lambda c: len(c) >= 2 and c[0] == "ID" and c[1] == "Origin")
+    r3_ids = [c[0] for c in r3_rows]
+    rep.check(len(r3_ids) == 18, "R3 carry-forward register has 18 rows", f"found {len(r3_ids)}")
+    rep.check(len(r3_ids) == len(set(r3_ids)), "R3 carry-forward row identifiers are unique",
+              ", ".join(sorted({x for x in r3_ids if r3_ids.count(x) > 1})))
+
+    cf21 = _between(texts["carry"], "### 2.1", "### 2.2")
+    cf_rows = [(cells[0], cells[1]) for cells in _table_rows(cf21)
+               if len(cells) >= 2 and cells[0] != "Row"]
+    cf_ids = [rid for rid, _ in cf_rows]
+    rep.check(len(cf_rows) == 18, "carry-forward disposition register has 18 rows",
+              f"found {len(cf_rows)}")
+    rep.check(len(cf_ids) == len(set(cf_ids)), "carry-forward disposition row IDs are unique",
+              ", ".join(sorted({x for x in cf_ids if cf_ids.count(x) > 1})))
+    rep.check(set(cf_ids) == set(r3_ids), "carry-forward row IDs match the R3 register",
+              f"missing {sorted(set(r3_ids) - set(cf_ids))}, extra {sorted(set(cf_ids) - set(r3_ids))}")
+    derived: dict[str, int] = {}
+    for rid, disp in cf_rows:
+        rep.check(disp in R4_DISPOSITIONS, f"carry-forward {rid} has an allowed disposition", repr(disp))
+        derived[disp] = derived.get(disp, 0) + 1
+
+    cf22 = _between(texts["carry"], "### 2.2", "## 3.")
+    summary: dict[str, int] = {}
+    total_row: int | None = None
+    for cells in _table_rows(cf22):
+        if len(cells) < 2 or cells[0] == "Disposition":
+            continue
+        label = cells[0].strip("* ").strip()
+        raw = cells[1].strip("* ").strip()
+        if not re.fullmatch(r"-?\d+", raw):
+            rep.check(False, f"carry-forward summary '{label}' has an integer count", repr(raw))
+            continue
+        if label.lower() == "total":
+            total_row = int(raw)
+        else:
+            summary[label] = int(raw)
+    for disp in sorted(R4_DISPOSITIONS):
+        rep.check(disp in summary, f"carry-forward summary lists disposition '{disp}'", "absent")
+        rep.check(summary.get(disp) == derived.get(disp, 0),
+                  f"carry-forward count '{disp}' matches disposition rows",
+                  f"summary {summary.get(disp)}, rows {derived.get(disp, 0)}")
+    unknown_disp = sorted(set(summary) - R4_DISPOSITIONS)
+    rep.check(not unknown_disp, "carry-forward summary has no unknown dispositions",
+              ", ".join(unknown_disp))
+    rep.check(total_row == len(cf_rows), "carry-forward summary total matches row count",
+              f"summary {total_row}, rows {len(cf_rows)}")
+
+    # --- architecture coverage table and closure audit domain summary
+    cov = _between(texts["architecture"], "## 16.")
+    cov_rows: list[tuple[str, str]] = []
+    for cells in _table_rows(cov):
+        if len(cells) >= 3:
+            m = re.match(r"^([A-K])\b", cells[0])
+            if m:
+                cov_rows.append((m.group(1), cells[2]))
+    cov_doms = [d for d, _ in cov_rows]
+    rep.check(set(cov_doms) == set("ABCDEFGHIJK"), "R4 coverage table covers domains A–K",
+              f"found {sorted(set(cov_doms))}")
+    rep.check(len(cov_doms) == len(set(cov_doms)),
+              "R4 coverage table has one row per domain",
+              ", ".join(sorted({x for x in cov_doms if cov_doms.count(x) > 1})))
+    covered_adrs: set[str] = set()
+    bad_cov: set[str] = set()
+    for _, cell in cov_rows:
+        for m in re.finditer(r"ADR-R4-(\d{3})|(?<![\d-])(\d{3})(?!\d)", cell):
+            aid = f"ADR-R4-{m.group(1) or m.group(2)}"
+            (covered_adrs if aid in R4_ADR_IDS else bad_cov).add(aid)
+    rep.check(not bad_cov, "coverage table references only defined ADRs", ", ".join(sorted(bad_cov)))
+    missing_cov = sorted(R4_ADR_IDS - covered_adrs)
+    rep.check(not missing_cov, "coverage table includes every ADR", ", ".join(missing_cov))
+
+    cl_sec = _between(texts["closure"], "## 2.", "## 3.")
+    cl_doms: list[str] = []
+    for cells in _table_rows(cl_sec):
+        if cells:
+            m = re.match(r"^([A-K])\b", cells[0])
+            if m:
+                cl_doms.append(m.group(1))
+    rep.check(set(cl_doms) == set("ABCDEFGHIJK"), "closure audit domain table covers A–K",
+              f"found {sorted(set(cl_doms))}")
+    rep.check(len(cl_doms) == len(set(cl_doms)),
+              "closure audit domain table has one row per domain",
+              ", ".join(sorted({x for x in cl_doms if cl_doms.count(x) > 1})))
+    rep.check("CONDITIONAL PASS" in texts["closure"],
+              "closure audit states CONDITIONAL PASS", "disposition text absent")
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -624,6 +947,7 @@ def main() -> int:
     check_requirements(rep)
     check_questions(rep)
     check_stale_status(rep)
+    check_r4_records(rep)
 
     print(f"passed         {len(rep.passed)}")
     for x in rep.failed:

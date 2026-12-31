@@ -20,8 +20,8 @@ This utility exists so that class of error fails loudly instead of being publish
 | File | Role |
 |---|---|
 | `inventory_rebuild.py` | Derives the authoritative inventory record from the reference corpus by **AST analysis**. Writes `R3-inventory.json`. |
-| `validate_research.py` | Checks the research documents against that record, re-deriving every aggregate independently. |
-| `test_validate_research.py` | **26 regression tests.** Proves the validator rejects the defects it exists to catch. |
+| `validate_research.py` | Checks the R3 research documents against that record, re-deriving every aggregate independently; also runs narrow consistency checks for the R4 owner-review records. |
+| `test_validate_research.py` | **68 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4 checks. |
 | `R3-inventory.json` | **The single source of truth for inventory figures.** Generated, never hand-edited. |
 
 ## The rule this enforces
@@ -41,6 +41,14 @@ confirms it.
 | **Package counts** | the R3 plan's package table reconciled against packages on disk |
 | **Evidence classifications** | class and state vocabulary; heading- and table-style packages both parsed |
 | **Stale status** | no document still asserts R2 is open after the owner's disposition |
+| **R4 requirements** | 42 definitions with unique `REQ-R4-001…042` IDs and `ESS`/`BND`/`ADV` classes; every `REQ-R4-*` reference resolves; definitions unique across research documents |
+| **R4 ADRs** | 14 unique `ADR-R4-001…014` identifiers, headings, required fields and at least one valid requirement reference per ADR; every `ADR-R4-*` reference resolves |
+| **R4 owner decisions** | D1–D5 membership agrees between ADR register, owner status register and ADR status lines; group/sub-decision headings exist; proposed-versus-accepted status matches the recorded owner decision |
+| **R4 carry-forward and coverage** | 18 disposition rows match the R3 register, dispositions are from the closed vocabulary, summary counts match rows; architecture coverage covers domains A–K and all 14 ADRs; closure audit covers A–K and states a disposition |
+
+R4 checks are skipped with a note when a research tree has no R4 documents,
+so the older R3 fixtures still pass unchanged. They check structure and internal
+consistency only, not the truth or quality of the prose.
 
 ## Failure is blocking
 
