@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | R5 research record — derived requirements and **proposed** architecture directions only; no R5 ADR is accepted. Owner R5 conditional acceptance and qualifications A/B are recorded; Decision Group D1 is presented and awaits the owner response; D2–D5 remain prepared only. |
+| Status | R5 research record — derived requirements and architecture directions. Owner R5 conditional acceptance and qualifications A/B are recorded. Decision Group D1 was decided on 2026-12-31 (D1.1–D1.4 option 1); ADR-R5-001–004 are accepted as conceptual directions. Decision Group D2 is presented and awaits the owner response; D3–D5 remain prepared only; the other 12 ADRs remain proposed. |
 | Authority | R4 final acceptance and R5 authorization (owner, 2026-12-31); R4 owner decisions complete at commit `033717a`; R5 provisional CONDITIONAL PASS acceptance, targeted qualifications A/B and R5 owner decision review authorization (owner, 2026-12-31) |
 | Evidence baseline | R0–R4 research records; accepted R4 ADRs ADR-R4-001–014; active corpus pins `CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7` (v1.5) and `NSHVC@4bd88999197840fb145c3bacb028a2e7639bbf5d` (6.43.1); prior static US ROM findings only |
 | Scope limit | Research and architectural planning only. No production implementation, engine scaffolding, converter construction, editor development, backend/runtime prototypes, final public APIs, schemas, serialization formats or mod package formats, original-game execution, upstream converter execution, JP ROM use, visual/audio capture, R6 work or push. |
@@ -138,9 +138,9 @@ does not start the owner decision process.
 | WP-R5-K | Security, trust and failure isolation | R4-004, R4-013, R4-014 | Domain K; REQ-R5-041–044; ADR-R5-007, ADR-R5-009 | Engine protections separated from platform policy; signing not treated as safety |
 | WP-R5-L | Modding verification and compatibility testing | R4-014; Domain L | Domain L; REQ-R5-045–048; ADR-R5-016 | Evidence layers and testable properties separated; no original-equivalence claim |
 | WP-R5-SCN | Cross-domain capability scenarios | All R5 domains | §17; closure §3 | Scenarios 1–14 evaluated for capabilities, ADRs, mechanisms, ownership, validation, compatibility/security, gaps and owner decisions |
-| WP-R5-ADR | Proposed ADR register and owner review preparation | All domains | [R5-ADR-register.md](R5-ADR-register.md), [R5-owner-decisions.md](R5-owner-decisions.md) | 16 proposed ADRs with required fields, grouped D1–D5; none accepted |
+| WP-R5-ADR | ADR register and owner decision review | All domains | [R5-ADR-register.md](R5-ADR-register.md), [R5-owner-decisions.md](R5-owner-decisions.md) | 16 ADRs with required fields, grouped D1–D5; D1 decided (ADR-R5-001–004 accepted as conceptual directions); D2 presented; 12 proposed |
 | WP-R5-VER | Narrow R5 research-integrity validation | Existing validator/tests | `verification/research-integrity/`; closure §5 | R5 structural checks and regression tests pass; older checks preserved |
-| WP-R5-CLOSE | Closure audit | All R5 records and checks | [R5-closure-audit.md](R5-closure-audit.md) | Bounded disposition; owner review opened; D1 presented; stop |
+| WP-R5-CLOSE | Closure audit | All R5 records and checks | [R5-closure-audit.md](R5-closure-audit.md) | Bounded disposition; D1 decided; D2 presented; stop |
 
 **Coverage rule.** A domain is covered when its required questions are
 addressed, at least two viable approaches are compared, dependencies on
@@ -1139,13 +1139,15 @@ tracked in this section and are not silently promoted to requirements.
 | L Modding verification and compatibility testing | REQ-R5-045, REQ-R5-046, REQ-R5-047, REQ-R5-048 | ADR-R5-016 | Covered; layered structural/semantic/synthetic/security/future-runtime strategy proposed; harness deferred |
 
 **Handoff.** R5 derives 48 requirements, compares candidate approaches in all 12
-domains (A–L), evaluates 14 cross-domain scenarios and prepares 16 proposed
-ADRs (ADR-R5-001–016) in five owner decision groups (D1–D5). The owner
-provisionally accepted R5 as CONDITIONAL PASS and authorized the R5 owner
-decision process on 2026-12-31; qualifications A and B are reconciled here. All
-16 ADRs remain **proposed — pending owner authorization**. Decision Group D1
-was presented on 2026-12-31 and awaits the owner response; D2–D5 remain
-prepared and not presented. No R5 ADR is accepted by this record, the closure
-audit or the owner-review preparation. See [R5-ADR-register.md](R5-ADR-register.md),
-[R5-owner-decisions.md](R5-owner-decisions.md) and
-[R5-closure-audit.md](R5-closure-audit.md).
+domains (A–L), evaluates 14 cross-domain scenarios and prepares 16 ADRs
+(ADR-R5-001–016) in five owner decision groups (D1–D5). The owner provisionally
+accepted R5 as CONDITIONAL PASS and authorized the R5 owner decision process on
+2026-12-31; qualifications A and B are reconciled here. Decision Group D1 was
+decided on 2026-12-31 (D1.1–D1.4 option 1); ADR-R5-001–004 are accepted as
+conceptual directions only. Decision Group D2 was presented on 2026-12-31 and
+awaits the owner response; D3–D5 remain prepared and not presented. The other
+12 ADRs (ADR-R5-005–016) remain **proposed — pending owner authorization**.
+Acceptance does not authorize implementation, final formats/APIs, converter or
+editor construction, prototypes, captures or R6. See
+[R5-ADR-register.md](R5-ADR-register.md), [R5-owner-decisions.md](R5-owner-decisions.md)
+and [R5-closure-audit.md](R5-closure-audit.md).

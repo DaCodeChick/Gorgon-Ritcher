@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | **R5 proposals:** all 16 ADRs (ADR-R5-001–016) are **PROPOSED — PENDING OWNER AUTHORIZATION**. The owner provisionally accepted R5 research as CONDITIONAL PASS (2026-12-31) and authorized the owner decision process; Decision Group D1 was presented and awaits owner response; D2–D5 are prepared and not presented. No R5 ADR is accepted. |
-| Basis | [R5-research.md](R5-research.md), accepted R4 architecture (ADR-R4-001–014), R0–R4 records, owner R5 authorization, owner R5 conditional acceptance and targeted qualifications A/B (2026-12-31) |
+| Status | **R5 decisions:** ADR-R5-001–004 (Group D1) are **ACCEPTED — OWNER AUTHORIZED** as conceptual directions (D1.1–D1.4 option 1, 2026-12-31), with all deferred decisions and evidence boundaries retained. ADR-R5-005–016 remain **PROPOSED — PENDING OWNER AUTHORIZATION**. Decision Group D2 (ADR-R5-005–007) was presented on 2026-12-31 and awaits the owner response; D3–D5 are prepared and not presented. No accepted ADR authorizes implementation or final formats. |
+| Basis | [R5-research.md](R5-research.md), accepted R4 architecture (ADR-R4-001–014), R0–R4 records, owner R5 authorization, R5 conditional acceptance and qualifications A/B, and D1 owner decision (2026-12-31) |
 | Requirement source | `REQ-R5-*` in the R5 research record (48 requirements) |
 | Scope limit | Research and architectural planning only. No implementation, engine scaffolding, converter construction, editor development, backend/runtime prototypes, final public APIs, schemas, serialization formats, mod package formats, R6 work or push is authorized. |
-| Owner review | Owner decision review is open in [R5-owner-decisions.md](R5-owner-decisions.md): D1 (ADR-R5-001–004) was presented on 2026-12-31 and awaits the owner response; D2–D5 are prepared and not presented; no R5 ADR is accepted. |
+| Owner review | Owner decision review is open in [R5-owner-decisions.md](R5-owner-decisions.md): D1 decided (option 1; ADR-R5-001–004 accepted as conceptual directions); D2 presented on 2026-12-31 and awaiting owner response; D3–D5 prepared and not presented. |
 
 Each ADR lists its decision subject, status, requirements, evidence/basis,
 dependencies on accepted R4 ADRs, viable alternatives, provisional
@@ -28,7 +28,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 
 ### ADR-R5-001 — Scoped semantic content identities and resolution
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Stable, typed, namespaced semantic content identifiers, ownership boundaries and deterministic reference resolution.
 - **Relevant requirements:** REQ-R5-001, REQ-R5-002, REQ-R5-004.
 - **Evidence and basis:** Accepted ADR-R4-011 (scoped IDs, versioned native content sets resolved by a content layer), ADR-R4-003 (semantic identity), ADR-R4-013 (provider seams); project goal of editable, composable, ROM-independent content; Domain A. This is a derived R5 design, not recovered CT behavior.
@@ -50,11 +50,11 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Structural validation of ID syntax/namespace/ownership, reference resolution and collision/ambiguity tests, alias/migration tests, synthetic cross-set reference scenarios. No runtime claim.
 - **Outstanding assumptions:** A-R5-01, A-R5-04; namespace registration/visibility can be declared without a central service; declared dependencies capture cross-set references.
 - **Deferred implementation decisions:** ID syntax, namespace registration/discovery, visibility model, alias precedence, generated IDs, provenance/storage binding, resolver implementation.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D1 decision (D1.1); Group D1 presented 2026-12-31 and awaiting owner response.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.1 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, format, API, prototype or R6 authorization. See [R5-owner-decisions.md](R5-owner-decisions.md) D1.1.
 
 ### ADR-R5-002 — Conversion provenance and original content traceability
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Retaining conversion provenance and original-source mapping as metadata for converted content without constraining authored identities.
 - **Relevant requirements:** REQ-R5-003, REQ-R5-004.
 - **Evidence and basis:** Accepted ADR-R4-004 (editable semantic converted content, family-aware executors), ADR-R4-011 (offline conversion, versioned native content sets, scoped IDs), ADR-R4-014 (provenance-tagged fixtures); Domain A. Derived R5 design, not new CT recovery.
@@ -76,11 +76,11 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Structural provenance presence/format checks on converted fixtures, semantic checks that mappings reference defined evidence/semantic IDs when claimed, edit-retention tests, inspection checks. Provenance never counts as runtime equivalence evidence.
 - **Outstanding assumptions:** A-R5-02; original-profile mapping granularity can be defined without requiring ROM addresses as public IDs.
 - **Deferred implementation decisions:** Provenance record schema, edit-history representation, converter metadata format, evidence-reference syntax, storage placement and UI presentation.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D1 decision (D1.2); Group D1 presented 2026-12-31 and awaiting owner response.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.2 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, format, API, prototype or R6 authorization. See [R5-owner-decisions.md](R5-owner-decisions.md) D1.2.
 
 ### ADR-R5-003 — Content composition, replacement and conflict resolution
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Explicit typed content operations, dependency-aware composition and conflict handling without universal last-loaded-wins precedence.
 - **Relevant requirements:** REQ-R5-009, REQ-R5-010, REQ-R5-011.
 - **Evidence and basis:** Accepted ADR-R4-004 (editable semantic converted content/Luau composition), ADR-R4-011 (content set composition/replacement readiness), ADR-R4-013 (provider seams), ADR-R4-014 (verification/trace hooks); Domain C. Derived R5 design.
@@ -103,11 +103,11 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Structural operation/manifest validation; semantic target/extension-point/precondition/conflict tests; synthetic resolved-graph determinism and trace checks; compatibility-patch conflict tests.
 - **Outstanding assumptions:** A-R5-01, A-R5-04; target kinds can declare public extension points and operation schemas.
 - **Deferred implementation decisions:** Operation/extension-point vocabulary, patch language, precedence declaration syntax, conflict diagnostics format, hook declarations and resolved-graph serialization.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D1 decision (D1.3); Group D1 presented 2026-12-31 and awaiting owner response.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.3 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, format, API, prototype or R6 authorization. See [R5-owner-decisions.md](R5-owner-decisions.md) D1.3.
 
 ### ADR-R5-004 — Resolved-content traceability and reproducibility
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Immutable, inspectable resolved-content graph tied to a profile, with contribution trace and deterministic reproduction.
 - **Relevant requirements:** REQ-R5-008, REQ-R5-010, REQ-R5-012.
 - **Evidence and basis:** Accepted ADR-R4-011 (versioned content sets resolved by a content layer), ADR-R4-014 (deterministic seeds/trace/snapshot hooks, provenance), ADR-R4-002 (determinism); Domain C, Domain B; owner R5 authorization scenario/inspection goals. Derived R5 design.
@@ -129,7 +129,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Determinism checks across repeated resolutions/orderings, resolved-graph conflict-rejection tests, trace-completeness tests ensuring every effective node names contributors, synthetic profile reproduction tests.
 - **Outstanding assumptions:** A-R5-01; resolution is a pure function of declared profile/content inputs.
 - **Deferred implementation decisions:** Graph representation, trace/serialization format, hashing, caching/invalidation, inspection tooling and save-reference format.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D1 decision (D1.4); Group D1 presented 2026-12-31 and awaiting owner response.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.4 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, format, API, prototype or R6 authorization. See [R5-owner-decisions.md](R5-owner-decisions.md) D1.4.
 
 ### ADR-R5-005 — Package model, manifests and local-versus-distributed delivery
 
@@ -155,7 +155,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Structural manifest/package validation, path/size safety tests, dev-versus-bundle resolution parity tests, provenance/integrity diagnostics, synthetic standalone campaign/mod package tests.
 - **Outstanding assumptions:** A-R5-04; logical manifests can be expressed in both local and distributed carriers.
 - **Deferred implementation decisions:** Manifest/archive/store formats, version syntax, integrity/signature algorithms, package install/update workflows, distribution tooling and UI.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D2 decision (D2.1); owner review has not begun.
+- **Owner authorization status:** Proposed; not authorized/accepted. Group D2 decision (D2.1); Group D2 presented 2026-12-31 and awaiting owner response.
 
 ### ADR-R5-006 — Dependency resolution, mod profiles and lifecycle
 
@@ -181,7 +181,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Structural manifest/constraint validation, resolver determinism/cycle/missing/incompatible/transitive/optional tests, profile reproduction tests, upgrade/downgrade/removal impact diagnostics, synthetic multi-mod resolution.
 - **Outstanding assumptions:** A-R5-01; versions/constraints can express required compatibility ranges without solvable ambiguity; one selected version per identity per profile.
 - **Deferred implementation decisions:** Version/constraint syntax and solver policy, profile serialization, update discovery, multi-version coexistence, optional-dependency UX and integrity algorithm.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D2 decision (D2.2); owner review has not begun.
+- **Owner authorization status:** Proposed; not authorized/accepted. Group D2 decision (D2.2); Group D2 presented 2026-12-31 and awaiting owner response.
 
 ### ADR-R5-007 — Untrusted content, trust boundaries and safe package ingestion
 
@@ -207,7 +207,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Negative structural tests (traversal, links, oversized/malformed, bombs), identity/impersonation conflict tests, capability-escalation and ambient-access tests, budget/isolation and deterministic failure/recovery tests. No production harness in R5; evidence is synthetic only.
 - **Outstanding assumptions:** Boundaries can be enforced by host mediation and validation; capability/budget model is feasible without unacceptable authoring burden; platform layers may assist but are not required.
 - **Deferred implementation decisions:** Threat model, capability catalog/grant policy, budget calibration/accounting algorithms, archive extraction implementation, signing/reputation formats, platform-policy interface and recovery tooling.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D2 decision (D2.3); owner review has not begun.
+- **Owner authorization status:** Proposed; not authorized/accepted. Group D2 decision (D2.3); Group D2 presented 2026-12-31 and awaiting owner response.
 
 ### ADR-R5-008 — Luau host contexts, actor-scoped execution and semantic access
 
@@ -337,7 +337,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Rules-contract structural/semantic validation, deterministic scheduling/formula/profile tests under synthetic content, capability/budget tests for rule hooks, capacity-policy distinction checks (original-profile policy versus engine capacity/resource budget), provider-form and profile-difference tests against modeled expectations. No original-game equivalence claim.
 - **Outstanding assumptions:** A-R5-03; engine service boundaries can be defined independently of rule policies; most authored gameplay fits profile/provider layers without new engine primitives; the native-versus-Luau boundary can be resolved later without losing meaningful author-level extensibility.
 - **Deferred implementation decisions:** Rule-provider interfaces, scheduling-policy boundary, participant/targeting/status/encounter/movement contracts, the explicit native-versus-Luau rules boundary/decision, capacity/resource-budget policy and justified numbers, validation schemas, hook catalog and future engine-extension process. No final API, combat schema or Luau interface is authorized.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D4 decision (D4.1); Group D4 not presented; Group D1 presented 2026-12-31 and awaiting owner response.
+- **Owner authorization status:** Proposed; not authorized/accepted. Group D4 decision (D4.1); Group D4 not presented; Group D1 decided 2026-12-31 (ADR-R5-001–004 accepted).
 
 ### ADR-R5-013 — Original campaigns and total conversions
 
@@ -416,7 +416,7 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Verification strategy:** Structural resource/capability/localization validation, semantic layout/animation/cue/policy checks, capability-negotiation tests for core/standardized/optional/content-required requirements with explicit fallback or diagnostics/refusal, synthetic presentation/audio-event contract tests, localization coverage/format checks. Backend/audio fidelity verification blocked/deferred; no prototype authorized.
 - **Outstanding assumptions:** A-R5-08; capabilities can be expressed and negotiated logically across future backends without exposing backend handles; providers can report capabilities and permitted fallback deterministically.
 - **Deferred implementation decisions:** Capability vocabulary and declaration syntax, effect/layout contract, font/glyph pipeline, audio cue/sync schema, localization format, final fallback policy, SDL_Renderer versus SDL_GPU, final rendering backend, shader language/interface, final effects architecture, audio engine, original-music playback representation, final visual/audio resource formats, prototypes and original-music fidelity. No backend, shader, audio engine, format or prototype is selected or authorized.
-- **Owner authorization status:** Proposed; not authorized/accepted. Group D4 decision (D4.4); Group D4 not presented; Group D1 presented 2026-12-31 and awaiting owner response.
+- **Owner authorization status:** Proposed; not authorized/accepted. Group D4 decision (D4.4); Group D4 not presented; Group D1 decided 2026-12-31 (ADR-R5-001–004 accepted).
 
 ### ADR-R5-016 — Modding verification and compatibility testing
 
@@ -444,29 +444,31 @@ ADR-R4-008/011/013 and ADR-R4-009/010.
 - **Deferred implementation decisions:** Validation rule catalogs, fixture provenance format, test harness design, capability negative-test suite, cross-version matrix policy, migration fixture rules, runtime/differential capture authorization and implementation.
 - **Owner authorization status:** Proposed; not authorized/accepted. Group D5 decision (D5.1); owner review has not begun.
 
-## 2. Owner decision groups (D1 presented; D2–D5 prepared; none accepted)
+## 2. Owner decision groups (D1 decided; D2 presented; D3–D5 prepared)
 
-The 16 proposed ADRs are grouped into five coherent owner decision groups.
-Groups keep independently consequential choices as separate sub-decisions
-(D1.1–D1.4, D2.1–D2.3, D3.1–D3.4, D4.1–D4.4, D5.1). Decision Group D1
-(ADR-R5-001–004) was presented on 2026-12-31 and awaits the owner response;
-D2–D5 are prepared and not presented. No R5 ADR is accepted. Detailed briefs
-and alternatives are in [R5-owner-decisions.md](R5-owner-decisions.md). Each
-ADR has its own status and is decided separately; accepting one group or
-sub-decision must not automatically accept another.
+The 16 ADRs are grouped into five coherent owner decision groups. Groups keep
+independently consequential choices as separate sub-decisions (D1.1–D1.4,
+D2.1–D2.3, D3.1–D3.4, D4.1–D4.4, D5.1). Decision Group D1 (ADR-R5-001–004)
+was decided on 2026-12-31: D1.1–D1.4 option 1 accepted as conceptual
+directions. Decision Group D2 was presented on 2026-12-31 and awaits the owner
+response; D3–D5 are prepared and not presented. ADR-R5-005–016 remain
+proposed/pending. Detailed briefs and alternatives are in
+[R5-owner-decisions.md](R5-owner-decisions.md). Each ADR has its own status and
+is decided separately; accepting one group or sub-decision must not
+automatically accept another.
 
 | Group | ADRs / topics | Consequential choices for owner |
 |---|---|---|
-| **D1 — Content identity, provenance and composition** (presented 2026-12-31; awaiting owner response) | ADR-R5-001, ADR-R5-002, ADR-R5-003, ADR-R5-004 | D1.1 scoped semantic IDs and resolution; D1.2 conversion provenance/original traceability; D1.3 explicit dependency-aware composition/conflict rules; D1.4 immutable resolved-content trace/reproducibility. |
-| **D2 — Packaging, dependencies and trust** (prepared; not presented) | ADR-R5-005, ADR-R5-006, ADR-R5-007 | D2.1 logical package/manifest model across local development and distributed artifacts; D2.2 deterministic dependency resolution, profiles and lifecycle; D2.3 untrusted-content trust boundary, safe ingestion and mandatory engine protections. |
+| **D1 — Content identity, provenance and composition** (decided 2026-12-31 — D1.1–D1.4 option 1 accepted) | ADR-R5-001, ADR-R5-002, ADR-R5-003, ADR-R5-004 | D1.1 scoped semantic IDs and resolution; D1.2 conversion provenance/original traceability; D1.3 explicit dependency-aware composition/conflict rules; D1.4 immutable resolved-content trace/reproducibility. |
+| **D2 — Packaging, dependencies and trust** (presented 2026-12-31; awaiting owner response) | ADR-R5-005, ADR-R5-006, ADR-R5-007 | D2.1 logical package/manifest model across local development and distributed artifacts; D2.2 deterministic dependency resolution, profiles and lifecycle; D2.3 untrusted-content trust boundary, safe ingestion and mandatory engine protections. |
 | **D3 — Scripting, editable content and authoring** (prepared; not presented) | ADR-R5-008, ADR-R5-009, ADR-R5-010, ADR-R5-011 | D3.1 host-owned capability-scoped Luau contexts and actor-scoped execution; D3.2 sandbox isolation, budgets and mediated cross-mod interfaces; D3.3 editable family-aware converted semantic content and shared authoring semantics; D3.4 hybrid shared authoring core/headless tools/editor architecture (no UI/format choice). |
 | **D4 — Rules, campaigns, persistence and presentation** (prepared; not presented) | ADR-R5-012, ADR-R5-013, ADR-R5-014, ADR-R5-015 | D4.1 engine services vs replaceable rules/providers with dynamically scalable capacities and meaningful author-level rules extensibility without C++ forks (native-versus-Luau boundary deferred) and no universal combat schema; D4.2 first-class original campaigns/total conversions and explicitly flagged R4 gaps; D4.3 namespaced mod-aware persistence, explicit migrations and no silent loss; D4.4 logical presentation/audio/localization extension with modern capabilities, explicit capability negotiation/fallback/refusal and no lowest-common-denominator restriction, preserving R4-009/010. |
 | **D5 — Modding verification and validation** (prepared; not presented) | ADR-R5-016 | D5.1 layered structural/semantic/synthetic/compatibility-security verification building on ADR-R4-014, with future runtime evidence blocked. |
 
 ## 3. Register status summary
 
-- **16 ADRs**: **0 accepted; all 16 proposed / pending owner authorization** (ADR-R5-001–016). Decision Group D1 was presented on 2026-12-31 and awaits owner response; D2–D5 are prepared and not presented; no R5 ADR is accepted.
+- **16 ADRs**: **4 accepted as conceptual directions; 12 proposed / pending owner authorization**. ADR-R5-001–004 (Group D1, D1.1–D1.4 option 1, 2026-12-31) are accepted; ADR-R5-005–016 remain proposed. Decision Group D2 was presented on 2026-12-31 and awaits the owner response; D3–D5 are prepared and not presented. No accepted ADR authorizes implementation or final formats.
 - Each ADR traces to `REQ-R5-*` requirements, accepted R4 ADRs, evidence/basis, alternatives, provisional recommendation, advantages/disadvantages, original-content fidelity, authored/total-conversion, security/determinism, verification, assumptions, deferred implementation decisions and owner status.
-- All 16 ADRs retain deferred implementation decisions: no production implementation, scaffolding, converter, editor, prototypes, final APIs, schemas, formats, mod package formats, security subsystem, harness, captures or R6 work is authorized. Qualification A leaves the native-versus-Luau rules boundary and capacity/resource-budget policy deferred; Qualification B leaves capability declaration syntax, fallback policy and all backend/shader/effects/audio/format choices deferred.
-- Owner review status: D1 presented and awaiting owner response; D2–D5 prepared only in [R5-owner-decisions.md](R5-owner-decisions.md); 16 ADRs remain pending. No R5 ADR is accepted by this register, the research record or the closure audit.
+- All 16 ADRs retain deferred implementation decisions: no production implementation, scaffolding, converter, editor, prototypes, final APIs, schemas, formats, mod package formats, security subsystem, harness, captures or R6 work is authorized. Qualification A leaves the native-versus-Luau rules boundary and capacity/resource-budget policy deferred; Qualification B leaves capability declaration syntax, fallback policy and all backend/shader/effects/audio/format choices deferred. Accepted D1 decisions leave syntax, namespace/visibility/alias rules, provenance schema, composition/patch vocabulary and resolved-graph format deferred.
+- Owner review status: D1 decided; D2 presented and awaiting owner response; D3–D5 prepared only in [R5-owner-decisions.md](R5-owner-decisions.md); 12 ADRs remain pending. Accepted D1 decisions are conceptual only and do not authorize implementation, formats/APIs, converter/editor construction, prototypes, captures or R6.
 
