@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | **D1–D3 decided 2026-12-31:** ADR-R4-001–010 are **ACCEPTED — OWNER AUTHORIZED** as conceptual directions (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1), with all qualifications and deferred decisions retained. The other 4 ADRs remain **PROPOSED — PENDING OWNER AUTHORIZATION**. No implementation, format, API, prototype or R5 authorization. |
+| Status | **D1–D4 decided 2026-12-31:** ADR-R4-001–013 are **ACCEPTED — OWNER AUTHORIZED** as conceptual directions (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1), with all qualifications and deferred decisions retained. ADR-R4-014 remains **PROPOSED — PENDING OWNER AUTHORIZATION**. No implementation, format, API, converter, prototype or R5 authorization. |
 | Basis | [R4-architecture-research.md](R4-architecture-research.md), [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md), R0–R3 records |
 | Requirement source | `REQ-R4-*` in the architecture research record |
 | Scope limit | Owner-approved conceptual directions and provisional recommendations only. No final architecture, schemas, formats, APIs, implementation, or R5 work is authorized by this register. |
-| Owner review | R4 is conditionally accepted; targeted qualifications applied; detailed decision briefs are in [R4-owner-decisions.md](R4-owner-decisions.md). D1–D3 are decided (ADR-R4-001–010 accepted as conceptual directions); D4 is presented; D5 is not yet presented. 4 ADRs remain pending. |
+| Owner review | R4 is conditionally accepted; targeted qualifications applied; detailed decision briefs are in [R4-owner-decisions.md](R4-owner-decisions.md). D1–D4 are decided (ADR-R4-001–013 accepted as conceptual directions); D5 is presented. 1 ADR remains pending. |
 
 Each ADR lists the subject, requirements, evidence, constraints, candidate
 approaches with advantages/disadvantages, compatibility/modding/verification
@@ -544,7 +544,7 @@ them; owner-accepted directions are recorded in §2 and in
 
 ### ADR-R4-011 — Offline conversion and runtime content boundaries
 
-- **Status:** Proposed — pending owner authorization (Group D4).
+- **Status:** Accepted — owner authorized (Group D4), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation, schema, converter or R5 authorization.
 - **Decision subject:** ROM-free runtime with a separate offline converter,
   versioned native content sets, scoped logical references, validation, and
   distinct authored/mod layers; no finalized native schema or format.
@@ -567,7 +567,7 @@ them; owner-accepted directions are recorded in §2 and in
 | H3 Use upstream `game.dat`/converter layout as native format | Reuses existing converter output | Comparative evidence only; not designed for native extensibility/modding; locks to internals |
 | H4 Fixed monolithic archive/schema | Simple packaging | Rigid for overlays/authored sets and schema evolution; not mandated |
 
-- **Recommendation (provisional):** H1. Offline conversion identifies/validates
+- **Recommendation (owner-accepted 2026-12-31, option 1):** H1. Offline conversion identifies/validates
   source revision, records provenance, and emits validated native content sets
   (including optional variants like wide-view sides). Converted event programs
   are emitted as editable semantic content with stable IDs and origin mapping,
@@ -593,12 +593,11 @@ them; owner-accepted directions are recorded in §2 and in
 - **Outstanding assumptions:** native content granularity/packing, schema/
   versioning policy, localization/font/audio representation, conversion of
   original audio, editor/hot-reload needs, mod overlay conflicts.
-- **Owner authorization status:** Not authorized/accepted. Group D4 decision;
-  see [R4-owner-decisions.md](R4-owner-decisions.md) D4.1.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D4.1 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, schema, converter or R5 authorization. See [R4-owner-decisions.md](R4-owner-decisions.md) D4.1.
 
 ### ADR-R4-012 — Persistence, versioning and compatibility
 
-- **Status:** Proposed — pending owner authorization (Group D4).
+- **Status:** Accepted — owner authorized (Group D4), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation, schema, converter or R5 authorization.
 - **Decision subject:** Versioned semantic save snapshots with content/mod
   references, validation, migration and explicit missing-content handling; no
   original SRAM layout; original save import optional/separate.
@@ -619,7 +618,7 @@ them; owner-accepted directions are recorded in §2 and in
 | I3 Original SRAM block layout | Binary familiarity | Recreates machine/aliases; incompatible with new content; violates owner direction |
 | I4 Event-sourced journal | Replay/debug advantages | Large/complex, migration/branching overhead; unnecessary for save slots |
 
-- **Recommendation (provisional):** I1. Save semantic campaign state (party/
+- **Recommendation (owner-accepted 2026-12-31, option 1):** I1. Save semantic campaign state (party/
   members, inventory/money, names, techniques, story/chests, world travel,
   settings/play time, save metadata, NG+ state, fixed battle orders, declared
   cursor prefs) and declared RNG positions (between-battle index for original
@@ -640,11 +639,11 @@ them; owner-accepted directions are recorded in §2 and in
 - **Outstanding assumptions:** full original campaign field set (JP included);
   content/mod reference compatibility policy; whether original save import is
   desired; mod state extension schema; slot UX/metadata details.
-- **Owner authorization status:** Not authorized/accepted. Group D4 decision.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D4.2 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, schema, converter or R5 authorization. See [R4-owner-decisions.md](R4-owner-decisions.md) D4.2.
 
 ### ADR-R4-013 — Extensibility foundations and R5 boundary
 
-- **Status:** Proposed — pending owner authorization (Group D4).
+- **Status:** Accepted — owner authorized (Group D4), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation, schema, format, API, editor or R5 authorization.
 - **Decision subject:** Identify extension seams and constraints so R4 choices
   do not block new content, rules, scripts, presentation, audio, localization,
   mods or total conversions, without finalizing mod APIs/packages/editor.
@@ -665,7 +664,7 @@ them; owner-accepted directions are recorded in §2 and in
 | J3 Hardcode CT-specific registries and patch points only | Fastest original-content mapping | Blocks new characters/maps/rules/total conversions and external content sets |
 | J4 Allow native-code mods/plugins everywhere | Maximum raw extensibility | Safety/determinism ABI/version/platform burden; not required |
 
-- **Recommendation (provisional):** J1. Build R4 architecture around content
+- **Recommendation (owner-accepted 2026-12-31, option 1):** J1. Build R4 architecture around content
   providers, rules/profile providers, editable semantic event content with
   family-aware executors, Luau capability host and replacement/composition
   mechanisms, backend-neutral presentation/audio providers, localization
@@ -686,8 +685,7 @@ them; owner-accepted directions are recorded in §2 and in
 - **Outstanding assumptions:** all R5 policy decisions; rules-plugin mechanism;
   content schema stability; whether mods can ship compiled code under any
   constrained hosting model.
-- **Owner authorization status:** Not authorized/accepted. Group D4 decision;
-  see [R4-owner-decisions.md](R4-owner-decisions.md) D4.3.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D4.3 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation, schema, format, API, editor or R5 authorization. See [R4-owner-decisions.md](R4-owner-decisions.md) D4.3.
 
 ### ADR-R4-014 — Verification architecture and evidence boundaries
 
@@ -735,16 +733,16 @@ them; owner-accepted directions are recorded in §2 and in
   material, rendering/audio comparison tolerances.
 - **Owner authorization status:** Not authorized/accepted. Group D5 decision.
 
-## 2. Owner decisions (D1–D3 decided; D4–D5 pending)
+## 2. Owner decisions (D1–D4 decided; D5 pending)
 
-D1, D2 and D3 were accepted as conceptual architecture directions on
+D1, D2, D3 and D4 were accepted as conceptual architecture directions on
 2026-12-31 (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1;
-D3.1–D3.3 option 1; ADR-R4-001–010). D4–D5 remain pending; none is approved by
-this register alone and recommendations are provisional until the owner
-accepts them. Detailed decision briefs, alternatives and consequences are in
-[R4-owner-decisions.md](R4-owner-decisions.md). Groups are presented one at a
-time; accepting one group does not automatically accept the others. D4 is now
-presented; D5 is not yet presented. Each group contains separately identifiable
+D3.1–D3.3 option 1; D4.1–D4.3 option 1; ADR-R4-001–013). D5 remains pending;
+nothing is approved by this register alone and recommendations are provisional
+until the owner accepts them. Detailed decision briefs, alternatives and
+consequences are in [R4-owner-decisions.md](R4-owner-decisions.md). Groups are
+presented one at a time; accepting one group does not automatically accept the
+others. D5 is now presented. Each group contains separately identifiable
 choices.
 
 | Group | ADRs / topics | Consequential choices for owner |
@@ -752,7 +750,7 @@ choices.
 | **D1 — Engine shape, timing and state** (decided 2026-12-31: D1.1–D1.3 option 1, conceptual only) | ADR-R4-001, ADR-R4-002, ADR-R4-003 | D1.1 Responsibility-based modular decomposition (vs service/ECS emphasis); D1.2 deterministic fixed-step logical simulation with qualified arithmetic/presentation/throughput policies; D1.3 semantic state categories (persistent, transient, shared, context reuse, incidental, unresolved), transient state retained even unsaved, generational actor identity, no WRAM/SRAM-layout model. **Owner accepted options 1 for D1.1–D1.3 with all qualifications and deferred decisions retained; no implementation or R5 authorization.** |
 | **D2 — Scripts, scenes and text** (decided 2026-12-31: D2.1 option 2; D2.2–D2.4 option 1, conceptual only) | ADR-R4-004, ADR-R4-005, ADR-R4-006, ADR-R4-007 | D2.1 Shared semantic execution foundation with editable converted content, family-aware native executors and Luau authoring/extension/replacement (vs native compatibility island or direct translation); D2.2 terminal scene handover for original profile (optional resumable authored mode); D2.3 explicit actor continuation model; D2.4 separate menu/world/help text semantics over shared localization services. **Owner accepted option 2 for D2.1 and option 1 for D2.2–D2.4 with all qualifications and deferred decisions retained; no implementation or R5 authorization.** |
 | **D3 — Battle, presentation and audio** (decided 2026-12-31: D3.1–D3.3 option 1, conceptual only) | ADR-R4-008, ADR-R4-009, ADR-R4-010 | D3.1 Simulation/rules/profile/presentation split and encounter-as-script/content; D3.2 backend-neutral rendering contract and deferred backend choice via future prototypes, scaling/aspect policy; D3.3 audio cue/policy/backend separation now with playback representation/fidelity conditional on further audio evidence. **Owner accepted option 1 for D3.1–D3.3 with all qualifications and deferred decisions retained; no implementation, backend/prototype or R5 authorization.** |
-| **D4 — Content, persistence and extensibility** | ADR-R4-011, ADR-R4-012, ADR-R4-013 | D4.1 Offline converter/ROM-free runtime boundary, editable semantic converted content/composition, deferred schema/format; D4.2 semantic versioned saves vs original-save import desire; D4.3 extension seams now while leaving mod API/package/editor/compatibility policy to R5. |
+| **D4 — Content, persistence and extensibility** (decided 2026-12-31: D4.1–D4.3 option 1, conceptual only) | ADR-R4-011, ADR-R4-012, ADR-R4-013 | D4.1 Offline converter/ROM-free runtime boundary, editable semantic converted content/composition, deferred schema/format; D4.2 semantic versioned saves vs original-save import desire; D4.3 extension seams now while leaving mod API/package/editor/compatibility policy to R5. **Owner accepted option 1 for D4.1–D4.3 with all qualifications and deferred decisions retained; no implementation, schema, format, converter, prototype or R5 authorization.** |
 | **D5 — Verification and evidence scope** | ADR-R4-014 | D5.1 Deterministic trace/snapshot/validation architecture under current authorization; explicit preservation of blocked original execution, visual/audio comparison and JP evidence boundaries. |
 
 **Owner decisions already in force (constraints, not reopened here):** active
@@ -763,19 +761,20 @@ implementation before explicit authorization.
 
 ## 3. Register status summary
 
-- **14 ADRs**: **10 accepted as conceptual directions** (ADR-R4-001–010; D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; 2026-12-31) and **4 proposed / pending owner authorization**.
+- **14 ADRs**: **13 accepted as conceptual directions** (ADR-R4-001–013; D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1; 2026-12-31) and **1 proposed / pending owner authorization** (ADR-R4-014).
 - Each ADR traces to `REQ-R4-*`, evidence/records, constraints, candidates,
   advantages/disadvantages, compatibility/modding/verification consequences,
   assumptions, a provisional recommendation (or conditional recommendation) and
   owner status.
-- Accepted D3 ADRs retain conditional or deferred items: ADR-R4-009 (backend/
-  visual policy after future prototypes) and ADR-R4-010 (audio representation/
-  fidelity evidence), explicitly bounded in
+- Accepted ADRs retain conditional or deferred items: ADR-R4-009 (backend/
+  visual policy after future prototypes), ADR-R4-010 (audio representation/
+  fidelity evidence), ADR-R4-011 (content schema/format/overlay), ADR-R4-012
+  (save schema/migration/import), ADR-R4-013 (mod API/package/editor/R5), and
+  ADR-R4-004 (representation, capability-API and editor), explicitly bounded in
   [R4-closure-audit.md](R4-closure-audit.md) and
-  [R4-owner-decisions.md](R4-owner-decisions.md). Accepted ADR-R4-004 retains
-  its deferred representation, capability-API and editor questions; pending
-  items depending on blocked JP/runtime evidence remain pending.
-- Owner review status: D1–D3 are decided (conceptual directions accepted; all
-  qualifications and deferred decisions retained); D4 is presented; D5 is not
-  yet presented. 4 ADRs remain proposed/pending; no implementation, final API,
-  schema, format, prototype or R5 work is authorized.
+  [R4-owner-decisions.md](R4-owner-decisions.md). ADR-R4-014 remains proposed
+  pending owner decision.
+- Owner review status: D1–D4 are decided (conceptual directions accepted; all
+  qualifications and deferred decisions retained); D5 is presented. 1 ADR
+  remains proposed/pending; no implementation, final API, schema, format,
+  converter, prototype or R5 work is authorized.

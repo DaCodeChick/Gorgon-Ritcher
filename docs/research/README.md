@@ -139,9 +139,9 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | — | nativeshvc delta audit `9f26b1e`→`4bd88999` | [CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md](CORPUS-UPDATE-NSHVC-9f26b1e-4bd88999.md) | **adopted** `4bd88999` (6.43.1); engine/render only |
 | R4 | Carry-forward resolution | [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) | resolved/dispositioned US static scope; blocked remainders recorded |
 | R4 | Modern engine architecture | [R4-architecture-research.md](R4-architecture-research.md) | **CONDITIONAL PASS** — candidate designs, requirements, provisional recommendations; owner qualifications applied |
-| R4 | Architecture decision register | [R4-ADR-register.md](R4-ADR-register.md) | ADR-R4-001–010 **accepted as conceptual directions** (D1–D3, 2026-12-31); 4 ADRs **proposed — pending owner authorization** |
-| R4 | Owner decision review | [R4-owner-decisions.md](R4-owner-decisions.md) | D1–D3 decided; **D4 presented — awaiting owner response**; D5 not yet presented; no implementation or R5 authorization |
-| R4 | R4 closure audit | [R4-closure-audit.md](R4-closure-audit.md) | **CONDITIONAL PASS — owner review in progress (D1–D3 decided, D4 presented)** |
+| R4 | Architecture decision register | [R4-ADR-register.md](R4-ADR-register.md) | ADR-R4-001–013 **accepted as conceptual directions** (D1–D4, 2026-12-31); ADR-R4-014 **proposed — pending owner authorization** |
+| R4 | Owner decision review | [R4-owner-decisions.md](R4-owner-decisions.md) | D1–D4 decided; **D5 presented — awaiting owner response**; no implementation or R5 authorization |
+| R4 | R4 closure audit | [R4-closure-audit.md](R4-closure-audit.md) | **CONDITIONAL PASS — owner review in progress (D1–D4 decided, D5 presented)** |
 | R5 | Modding and extensibility | not started | — |
 | R6 | Requirements reconciliation | not started | — |
 
