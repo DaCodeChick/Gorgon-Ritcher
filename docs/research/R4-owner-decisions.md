@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Status | Owner decision process in progress. R4 remains **CONDITIONAL PASS** until the owner decision process is complete. |
-| ADR status | **ADR-R4-001–013 accepted as conceptual directions** (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1; 2026-12-31) with all qualifications and deferred decisions retained. ADR-R4-014 remains **proposed — pending owner authorization**. No implementation, schema, format, converter or R5 authorization. |
-| Presentation state | **D1–D4 decided. D5 presented for owner review; awaiting response.** |
+| Status | **Owner decision process complete for D1–D5 (2026-12-31).** R4 remains **CONDITIONAL PASS** because the documented evidence limits and deferred decisions remain; no implementation or R5 authorization. |
+| ADR status | **All 14 ADRs (ADR-R4-001–014) accepted as conceptual directions** (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1; D5.1 option 1; 2026-12-31) with all qualifications and deferred decisions retained. No ADR remains pending. No implementation, schema, format, converter, capture or R5 authorization. |
+| Presentation state | **D1–D5 decided; no group awaits a response.** |
 | Basis | R4 research at commit `39c0b1b`, owner conditional acceptance and targeted qualifications, [R4-ADR-register.md](R4-ADR-register.md), [R4-architecture-research.md](R4-architecture-research.md), [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) |
 
 This record prepares the five owner decision groups D1–D5. Groups keep their
 existing identifiers and membership. Groups are presented one at a time,
 starting with D1. The owner may accept a recommendation, select another
 candidate, accept with qualifications, request further investigation, supply a
-custom decision, or defer. D1–D4 have been decided (D1.1–D1.3 option 1;
+custom decision, or defer. D1–D5 have been decided (D1.1–D1.3 option 1;
 D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1;
-2026-12-31) and D5 is now presented. Acceptance of one group does not accept
-any other group. Acceptance of a conceptual direction does not authorize implementation,
+D5.1 option 1; 2026-12-31). Acceptance of one group did not automatically
+accept any other group. Acceptance of a conceptual direction does not authorize implementation,
 final APIs, schemas, formats, backend prototypes, converter work, R5 or any
 expanded scope.
 
@@ -63,7 +63,7 @@ original commits.
 
 The existing 68 validator checks and 40 regression tests were accepted as prior
 results. They did not inspect the newly added R4 records. A targeted extension
-now adds narrow R4 checks (276 total in the current tree) and 28 R4 regression
+now adds narrow R4 checks (277 total in the current tree) and 28 R4 regression
 tests (68 total); it checks the following R4 properties mechanically. The
 remaining properties are manual review.
 
@@ -79,7 +79,7 @@ pending versus accepted status rows):**
 - Every ADR belongs to exactly one decision group D1–D5, group membership
   agrees between the ADR register and this record, and group headings exist.
 - ADR proposed-versus-accepted status matches the decision status register;
-  D1–D4 statuses are accepted with recorded owner decisions and D5 is pending.
+  all D1–D5 statuses are accepted with recorded owner decisions.
 - Carry-forward register has 18 rows whose IDs match the R3 register; each row
   has one allowed disposition; counts match the summary table.
 - Architecture coverage table covers domains A–K, references only defined ADRs,
@@ -108,8 +108,9 @@ custom decision; or defer. After the owner responds, the exact authorized
 decision and qualifications are recorded here, ADR statuses are updated, affected
 recommendations and requirements are reconciled, a local commit records the
 change, and only then is the next group presented. Each decided group was
-recorded and committed before the next group was presented. This record
-preserves the R4 CONDITIONAL PASS until the owner decision process completes.
+recorded and committed before the next group was presented. All five groups
+were decided by 2026-12-31. R4 remains CONDITIONAL PASS because its blocked
+evidence and deferred decisions are unchanged.
 
 ## 2. Decision status register
 
@@ -133,7 +134,7 @@ last column and match the ADR status.
 | ADR-R4-011 | D4 | accepted — option 1 | 2026-12-31 owner accepted D4.1 option 1: offline converter to versioned native content sets resolved by a content layer, with scoped IDs, editable semantic scripts and composition/replacement readiness. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation, schema, converter or R5 authorization. |
 | ADR-R4-012 | D4 | accepted — option 1 | 2026-12-31 owner accepted D4.2 option 1: versioned semantic snapshot with validation, migrations, content and mod references and atomic slots. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation, schema, converter or R5 authorization. |
 | ADR-R4-013 | D4 | accepted — option 1 | 2026-12-31 owner accepted D4.3 option 1: capability and content-provider seams with profiles, editable semantic scripts and a sandboxed Luau tier; R5 designs the mod surface. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation, schema, format, API, editor or R5 authorization. |
-| ADR-R4-014 | D5 | pending owner review | — |
+| ADR-R4-014 | D5 | accepted — option 1 | 2026-12-31 owner accepted D5.1 option 1: deterministic, headless simulation with trace/snapshot/replay hooks, content validation, provenance-tagged golden fixtures and synthetic authored-content tests. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation, original-execution or R5 authorization. |
 
 ### D1 owner decision (2026-12-31)
 
@@ -806,7 +807,7 @@ prototypes deferred; original visual/audio equivalence remains blocked.
 event/scene/text; D4.1 content; D4.3 extension seams; D5.1 verification.
 Acceptance of D3 did not automatically accept other groups or authorize
 prototypes; D1 and D2 were decided separately and D4–D5 remained pending at
-that time (D4 was decided separately later; D5 remains pending).
+that time (D4 and D5 were decided separately later).
 
 **Decisions deferred after acceptance:** backend choice/prototypes, action/
 effect schema, rules API, audio representation/fidelity, authoring formats,
@@ -842,8 +843,8 @@ deferred.
 **Dependent recommendations requiring reconsideration:** no D5 recommendation
 is invalidated by D4. Recommendations in D5 that depend on the D4.1 content
 boundary, D4.2 persistence/versioning or D4.3 extension seams must be checked
-against these accepted directions when presented. D5 is now presented as the
-last decision group.
+against these accepted directions. D5 was presented next after D4 as the last
+decision group and was decided separately on 2026-12-31.
 
 **Requirements and constraints reconciliation:** no R4 requirement or standing
 constraint changed. REQ-R4-031–REQ-R4-039, REQ-R4-004 and REQ-R4-014 remain as
@@ -989,8 +990,8 @@ compatibility deferred; save field completeness; R5 scope remains large.
 **Dependencies on other groups:** D1.3 state; D2.1 semantic content/editability;
 D3 presentation/audio resource boundaries; D5.1 validation. Acceptance of D4
 did not automatically accept other groups or authorize
-schemas/formats/implementation/R5; D1–D3 were decided separately and D5 remains
-pending.
+schemas/formats/implementation/R5; D1–D3 were decided separately, and D5 was
+decided separately later.
 
 **Decisions deferred after acceptance:** native content/save schemas and formats,
 converter implementation, overlay/replacement precedence, mod API/package/
@@ -998,7 +999,37 @@ editor/compatibility policy, original-save import, implementation, R5.
 
 ## D5 — Verification and evidence scope
 
-**Presentation status:** Presented for owner review on 2026-12-31. Awaiting owner response.
+**Presentation status:** Decided 2026-12-31 — D5.1 option 1 accepted as a conceptual architecture decision. All documented qualifications and deferred decisions retained; no implementation, original-execution or R5 authorization.
+
+### D5 owner decision (2026-12-31)
+
+**Exact owner response:** "D5.1: Option 1."
+
+**Authorized decision:** D5.1 option 1 (deterministic, headless simulation with
+trace, snapshot and replay hooks, content validation, provenance-tagged golden
+fixtures and synthetic authored-content tests, ADR-R4-014). This is an
+owner-approved **conceptual architecture decision only**.
+
+**Qualifications preserved:** all documented qualifications remain in force.
+In particular: original-game execution, upstream converter/corpus execution,
+JP ROM use and original visual/audio capture remain unauthorized; synthetic or
+static methods are available now; fixtures derived from recovered semantics are
+not runtime evidence; fixture provenance is labelled; blocked comparisons are
+not claimed; research harnesses stay bounded and non-production; and no
+implementation, final formats, captures or R5 work is authorized.
+
+**Dependent recommendations requiring reconsideration:** all five decision
+groups are now decided; there are no further groups to present. The D5.1
+verification direction depends on the D1–D4 accepted directions and must be
+checked against them during any later authorized planning. All deferred items
+in the D1–D5 briefs remain deferred.
+
+**Requirements and constraints reconciliation:** no R4 requirement or standing
+constraint changed. REQ-R4-003, REQ-R4-010, REQ-R4-034 and REQ-R4-040–REQ-R4-042
+remain as qualified. ADR-R4-014 moves from proposed to accepted; all deferred
+decisions in the D5 brief remain deferred, including trace/replay/snapshot
+format, test harness implementation, reference-execution/JP authorization,
+visual/audio capture plan, R5 mod verification and implementation.
 
 **Decision being requested:** Decide D5.1 verification architecture and evidence
 scope under current authorization.
@@ -1065,7 +1096,8 @@ need future work.
 
 **Dependencies on other groups:** all implementation of verification depends on
 the boundaries/timing/state/content decisions in D1–D4; D5 does not authorize any
-of them. Acceptance of D5 does not accept any other group.
+of them. Acceptance of D5 did not automatically accept any other group; D1–D4
+were decided separately.
 
 **Decisions deferred after acceptance:** formats/schemas, harness/engine
 implementation, reference-execution/JP authorization, visual/audio comparisons,

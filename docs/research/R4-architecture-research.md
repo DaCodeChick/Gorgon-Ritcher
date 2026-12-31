@@ -4,7 +4,7 @@
 |---|---|
 | Status | R4 research record — candidate designs and provisional recommendations only; no architecture is accepted by this document |
 | Evidence baseline | R0–R3 records, active corpus pins `CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7` / `NSHVC@4bd88999197840fb145c3bacb028a2e7639bbf5d`, US ROM static aggregate evidence (`de5822f4…9312`), [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) |
-| Decisions | See [R4-ADR-register.md](R4-ADR-register.md); ADR-R4-001–013 were **accepted as conceptual directions** on 2026-12-31 (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1), with all qualifications and deferred decisions retained. ADR-R4-014 remains **proposed / pending owner authorization**. No implementation, schema, format, converter, prototype or R5 authorization. |
+| Decisions | See [R4-ADR-register.md](R4-ADR-register.md); all 14 ADRs (ADR-R4-001–014) were **accepted as conceptual directions** on 2026-12-31 (D1.1–D1.3 option 1; D2.1 option 2; D2.2–D2.4 option 1; D3.1–D3.3 option 1; D4.1–D4.3 option 1; D5.1 option 1), with all qualifications and deferred decisions retained. No ADR remains pending; no implementation, schema, format, converter, prototype or R5 authorization. |
 | Closure | See [R4-closure-audit.md](R4-closure-audit.md) |
 
 ## 1. Purpose, constraints and evidence rules
@@ -23,10 +23,11 @@ recommendations. Those qualifications are applied in Domains B–D, G and H and 
 the affected ADRs; see [R4-owner-decisions.md](R4-owner-decisions.md). On
 2026-12-31 the owner accepted ADR-R4-001–003 (D1.1–D1.3 option 1),
 ADR-R4-004–007 (D2.1 option 2; D2.2–D2.4 option 1), ADR-R4-008–010
-(D3.1–D3.3 option 1) and ADR-R4-011–013 (D4.1–D4.3 option 1) as conceptual
-directions, retaining all qualifications and deferred decisions. The remaining
-ADR-R4-014 and recommendation in D5 are not binding until the owner accepts
-them.
+(D3.1–D3.3 option 1), ADR-R4-011–013 (D4.1–D4.3 option 1) and ADR-R4-014
+(D5.1 option 1) as conceptual directions, retaining all qualifications and
+deferred decisions. These are owner-approved conceptual directions only; no
+implementation, final schema/format/API, converter, prototype or R5 work is
+authorized.
 
 This document distinguishes:
 
@@ -926,14 +927,13 @@ trace from requirements to decisions is:
 | H Content | REQ-R4-031…034 | ADR-R4-011 | CEVT-CF-08; CBTL-CF-01; PKG-*; R3-inventory | Covered; option 1 accepted as conceptual direction (D4.1), schemas/formats and converter implementation deferred |
 | I Persistence | REQ-R4-035…037 | ADR-R4-012 | Save blocks; VER-011/012; PKG-STATE/RNG | Covered; option 1 accepted as conceptual direction (D4.2), SRAM layout rejected as native format, save schema/migration deferred |
 | J Extensibility | REQ-R4-038, 039 | ADR-R4-013 | Project goal; Domains C/D/E/H/I | Covered; option 1 accepted as conceptual direction (D4.3), R5 constraints recorded and mod surface deferred |
-| K Verification | REQ-R4-040…042 | ADR-R4-014 | Verification register; harnesses; R3 baseline | Covered; blocked strategies named |
+| K Verification | REQ-R4-040…042 | ADR-R4-014 | Verification register; harnesses; R3 baseline | Covered; option 1 accepted as conceptual direction (D5.1), implementation/deferred items open and blocked strategies named |
 
 **Owner review point.** Owner decisions are grouped in
 [R4-ADR-register.md](R4-ADR-register.md) §2 and detailed in
-[R4-owner-decisions.md](R4-owner-decisions.md). D1–D4 are decided:
-ADR-R4-001–013 are accepted as conceptual directions, with all qualifications
-and deferred decisions retained. D5 is presented for owner review, and its
-recommendation is not binding until accepted. Acceptance of a concept does not
-authorize implementation, backend/prototypes, final APIs, schemas, formats or
-converter construction. R5 or implementation must not begin without explicit
-authorization.
+[R4-owner-decisions.md](R4-owner-decisions.md). D1–D5 are decided: all 14 ADRs
+(ADR-R4-001–014) are accepted as conceptual directions, with all qualifications
+and deferred decisions retained. No group remains open. Acceptance of a concept
+does not authorize implementation, backend/prototypes, final APIs, schemas,
+formats, converter construction or original-execution captures. R5 or
+implementation must not begin without explicit authorization.
