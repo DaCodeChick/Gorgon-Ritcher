@@ -16,8 +16,11 @@ CONDITIONAL PASS and required targeted qualifications of the Luau/converted-
 content editability, transient state and aliases, determinism/timing, audio
 fidelity limits and R4 research-integrity coverage. Those qualifications are
 recorded in the carry-forward, architecture, ADR and owner-decision records.
-Decision briefs for D1–D5 are prepared; **D1 is presented for owner review and
-D2–D5 are not yet presented**. No ADR is accepted. The R4 disposition remains
+On 2026-12-31 the owner accepted D1.1–D1.3 option 1 as conceptual architecture
+directions (ADR-R4-001–003), retaining all documented qualifications and
+deferred decisions. **D2 is presented for owner review; D3–D5 are not yet
+presented.** The other 11 ADRs remain pending. No implementation, schema,
+format, API or R5 authorization is granted. The R4 disposition remains
 CONDITIONAL PASS until the owner decision process is complete.
 
 ## 1. Formal audit matrix
@@ -30,11 +33,11 @@ CONDITIONAL PASS until the owner decision process is complete.
 | 4 | Candidate approaches compared against recovered requirements | Domain candidate tables; ADR candidate comparisons | **PASS** | Each domain compares at least two viable approaches (most compare 3–5) with advantages, disadvantages and requirement fit. Rejected options state why (e.g. mirroring hardware/RAM, monolithic battle, SPC emulator). |
 | 5 | Material architectural assumptions explicit | Architecture record §4.1 assumptions A-R4-01…06; per-domain open assumptions; ADR assumption fields | **PASS** | Assumptions cover US-only scope, profile-based quirks, frame timing vs hardware, Luau role, audio fidelity and verification limits. |
 | 6 | Cross-subsystem dependencies represented | Architecture §4 dependency table; handover descriptions in Domains C–I | **PASS** | Field/battle/scene handovers, presentation/audio events, content resolution, persistence, scripting host and verification hooks are mapped to producers/consumers, evidence and ADR. |
-| 7 | Proposed decisions traceable to evidence | 14 ADRs with requirement IDs, evidence, constraints, candidates, consequences, assumptions and recommendation/status; owner status register | **PASS** | Every ADR is `Proposed — pending owner authorization (Group Dn)`; all 14 reference `REQ-R4-*` and recovered records/carry-forwards. The owner status register records all 14 as `pending owner review`. |
-| 8 | Owner-dependent decisions clearly identified | ADR register §2 groups D1–D5; owner decision briefs D1–D5 | **PASS** | Five coherent owner groups with separated sub-decisions; recommendations (including backend, audio, Luau authority and save options) remain provisional; no accepted statuses. D1 is presented; D2–D5 are prepared and not yet presented. |
+| 7 | Proposed decisions traceable to evidence | 14 ADRs with requirement IDs, evidence, constraints, candidates, consequences, assumptions and recommendation/status; owner status register | **PASS** | All 14 reference `REQ-R4-*` and recovered records/carry-forwards. ADR-R4-001–003 are accepted as conceptual directions (D1.1–D1.3 option 1, 2026-12-31) with qualifications/deferred decisions retained; ADR-R4-004–014 remain `Proposed — pending owner authorization (Group Dn)`. The owner status register matches: 3 accepted, 11 pending. |
+| 8 | Owner-dependent decisions clearly identified | ADR register §2 groups D1–D5; owner decision briefs D1–D5 | **PASS** | Five coherent owner groups with separated sub-decisions. D1 is decided (options 1 accepted as conceptual directions only); D2 is presented; D3–D5 are prepared and not yet presented. Recommendations in D2–D5 remain provisional. |
 | 9 | Unresolved questions have justified dispositions | Carry-forward §13; closure §4; per-domain open assumptions | **PASS (bounded)** | Blocked items name exact missing evidence (JP ROM, original execution, corpus execution, audio fidelity evidence, prototypes). Non-saved aliases have a bounded disposition, not an unsupported per-address proof. |
-| 10 | Research integrity and provenance checks pass | Commands run below; analyzer determinism check; repository diff/status | **PASS** | 34/34 ROM synthetic tests, 68/68 research-integrity regression tests, 263/263 validator checks (68 prior R3 checks + 195 new narrow R4 checks); analyzer output byte-identical across two runs. R4 evidence is S1/S2/E4, never claimed as S4 runtime. |
-| 11 | No unauthorized implementation or final architectural commitment | Changed-file review: docs, README/register updates, one aggregate research harness, narrow research-validator checks/tests; no engine/converter source; no production scaffolding; no accepted ADR | **PASS** | Only research records and bounded measurement/validation tooling added. Analyzer prints aggregate counts/ranges/names only and is not production implementation. Local commit only; not pushed. |
+| 10 | Research integrity and provenance checks pass | Commands run below; analyzer determinism check; repository diff/status | **PASS** | 34/34 ROM synthetic tests, 68/68 research-integrity regression tests, 266/266 validator checks (68 prior R3 checks + 198 narrow R4 checks); analyzer output byte-identical across two runs. R4 evidence is S1/S2/E4, never claimed as S4 runtime. |
+| 11 | No unauthorized implementation or final architectural commitment | Changed-file review: docs, README/register updates, one aggregate research harness, narrow research-validator checks/tests; no engine/converter source; no production scaffolding; no final schemas/formats/APIs | **PASS** | Only research records and bounded measurement/validation tooling added. Three ADRs are accepted as conceptual directions with deferred decisions retained (D1); no implementation, final schema/format, API, prototype or R5 work is authorized. Analyzer prints aggregate counts/ranges/names only and is not production implementation. Local commit only; not pushed. |
 
 ## 2. Domain coverage audit
 
@@ -140,24 +143,28 @@ R4 meets every authorized completion criterion: corpora are reconciled,
 architecture-sensitive carry-forwards are resolved/dispositioned or explicitly
 blocked, all domains A–K are covered against recovered requirements, candidate
 approaches are compared with trade-offs, assumptions and cross-subsystem
-dependencies are explicit, all 14 proposed ADRs trace to evidence and remain
-pending owner authorization, owner decision groups D1–D5 are prepared with D1
-presented for review, and research-integrity checks pass. No unauthorized implementation, final
-architecture, final schema/format, R5 work, or push occurred.
+dependencies are explicit, all 14 ADRs trace to evidence (ADR-R4-001–003
+accepted as conceptual directions for D1; 11 remain pending owner authorization),
+owner decision groups D1–D5 are prepared (D1 decided, D2 presented, D3–D5 not
+yet presented), and research-integrity checks pass. No unauthorized
+implementation, final architecture, final schema/format, R5 work, or push
+occurred.
 
 It is **conditional**, not unconditional, because:
 
-1. All ADRs and recommendations await owner review/decision (groups D1–D5);
-   none is accepted. D1 has been presented; D2–D5 are prepared and not yet
-   presented.
+1. Owner review is in progress. D1 is decided: ADR-R4-001–003 are accepted as
+   conceptual directions (D1.1–D1.3 option 1), with all documented
+   qualifications and deferred decisions retained. D2 is presented; D3–D5 are
+   not yet presented and their ADRs/recommendations remain pending.
 2. JP parity and runtime-observed behavior remain blocked by missing
    authorization/supply; they are explicitly not claimed.
 3. Audio fidelity architecture and rendering backend require further evidence/
    prototypes and owner decisions.
 4. R4 evidence is S1/S2/E4 only; no new runtime equivalence verification exists.
 
-**Stop point.** R5, implementation, converter construction, and engine
-scaffolding must not begin without explicit owner authorization. The owner
-review starts with Decision Group D1 in
-[R4-owner-decisions.md](R4-owner-decisions.md); D2–D5 stay unpresented and
-unaccepted until the owner responds to D1. No ADR is accepted by this audit.
+**Stop point.** R5, implementation, converter construction, final schemas/
+formats/APIs, prototypes and engine scaffolding must not begin without explicit
+owner authorization. The owner review is at Decision Group D2 in
+[R4-owner-decisions.md](R4-owner-decisions.md); D3–D5 stay unpresented and
+unaccepted until the owner responds to D2. No ADR beyond the D1 conceptual
+directions is accepted by this audit.

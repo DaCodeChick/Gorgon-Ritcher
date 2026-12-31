@@ -3,16 +3,17 @@
 | Field | Value |
 |---|---|
 | Status | Owner decision process in progress. R4 remains **CONDITIONAL PASS** until the owner decision process is complete. |
-| ADR status | All 14 ADRs remain **proposed — pending owner authorization**. No decision is accepted by this record. |
-| Presentation state | **D1 presented for owner review; awaiting response.** D2–D5 are prepared and not yet presented. |
+| ADR status | **ADR-R4-001–003 accepted as conceptual directions** (D1.1/D1.2/D1.3 option 1, 2026-12-31) with all qualifications and deferred decisions retained. The other 11 ADRs remain **proposed — pending owner authorization**. No implementation or R5 authorization. |
+| Presentation state | **D1 decided (options 1). D2 presented for owner review; awaiting response.** D3–D5 are prepared and not yet presented. |
 | Basis | R4 research at commit `39c0b1b`, owner conditional acceptance and targeted qualifications, [R4-ADR-register.md](R4-ADR-register.md), [R4-architecture-research.md](R4-architecture-research.md), [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) |
 
 This record prepares the five owner decision groups D1–D5. Groups keep their
 existing identifiers and membership. Groups are presented one at a time,
 starting with D1. The owner may accept a recommendation, select another
 candidate, accept with qualifications, request further investigation, supply a
-custom decision, or defer. Acceptance of one group does not accept any other
-group. Acceptance of a conceptual direction does not authorize implementation,
+custom decision, or defer. D1 has been decided (options 1 for D1.1–D1.3,
+2026-12-31) and D2 is now presented. Acceptance of one group does not accept
+any other group. Acceptance of a conceptual direction does not authorize implementation,
 final APIs, schemas, formats, backend prototypes, converter work, R5 or any
 expanded scope.
 
@@ -61,11 +62,12 @@ original commits.
 
 The existing 68 validator checks and 40 regression tests were accepted as prior
 results. They did not inspect the newly added R4 records. A targeted extension
-now adds 195 checks (263 total) and 28 R4 regression tests (68 total); it checks
-the following R4 properties mechanically. The remaining properties are manual
-review.
+now adds narrow R4 checks (266 total in the current tree) and 28 R4 regression
+tests (68 total); it checks the following R4 properties mechanically. The
+remaining properties are manual review.
 
-**Mechanically validated (195 new narrow R4 checks):**
+**Mechanically validated (narrow R4 checks; exact check count varies with
+pending versus accepted status rows):**
 
 - Exactly 42 R4 requirements defined in the architecture record, with IDs
   `REQ-R4-001`…`REQ-R4-042`, allowed classes `ESS`/`BND`/`ADV`, and unique R4
@@ -76,7 +78,8 @@ review.
 - Every ADR belongs to exactly one decision group D1–D5, group membership
   agrees between the ADR register and this record, and group headings exist.
 - ADR proposed-versus-accepted status matches the decision status register;
-  currently all statuses are pending and no accepted decision is recorded.
+  D1 statuses are accepted with recorded owner decisions and the remaining
+  ADRs are pending.
 - Carry-forward register has 18 rows whose IDs match the R3 register; each row
   has one allowed disposition; counts match the summary table.
 - Architecture coverage table covers domains A–K, references only defined ADRs,
@@ -104,8 +107,9 @@ candidate; accept with qualifications; request further investigation; supply a
 custom decision; or defer. After the owner responds, the exact authorized
 decision and qualifications are recorded here, ADR statuses are updated, affected
 recommendations and requirements are reconciled, a local commit records the
-change, and only then is the next group presented. This record preserves the
-R4 CONDITIONAL PASS until the owner decision process completes.
+change, and only then is the next group presented. D1 was recorded and
+committed before D2 was presented. This record preserves the R4 CONDITIONAL
+PASS until the owner decision process completes.
 
 ## 2. Decision status register
 
@@ -116,9 +120,9 @@ last column and match the ADR status.
 
 | ADR | Group | Status | Owner decision |
 |---|---|---|---|
-| ADR-R4-001 | D1 | pending owner review | — |
-| ADR-R4-002 | D1 | pending owner review | — |
-| ADR-R4-003 | D1 | pending owner review | — |
+| ADR-R4-001 | D1 | accepted — option 1 | 2026-12-31 owner accepted D1.1 option 1: responsibility-based modular core. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation or R5 authorization. |
+| ADR-R4-002 | D1 | accepted — option 1 | 2026-12-31 owner accepted D1.2 option 1: fixed-step logical simulation with deterministic ordered phases, variable-rate-dependent presentation, and qualified compatibility policies. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation or R5 authorization. |
+| ADR-R4-003 | D1 | accepted — option 1 | 2026-12-31 owner accepted D1.3 option 1: domain-owned semantic state with six-way classification, explicit handovers and generational actor handles. Conceptual decision only; all documented qualifications and deferred decisions retained; no implementation or R5 authorization. |
 | ADR-R4-004 | D2 | pending owner review | — |
 | ADR-R4-005 | D2 | pending owner review | — |
 | ADR-R4-006 | D2 | pending owner review | — |
@@ -131,9 +135,43 @@ last column and match the ADR status.
 | ADR-R4-013 | D4 | pending owner review | — |
 | ADR-R4-014 | D5 | pending owner review | — |
 
+### D1 owner decision (2026-12-31)
+
+**Exact owner response:** "D1.1: Accept option 1. D1.2: Accept option 1. D1.3: Accept option 1."
+
+**Authorized decision:** D1.1 option 1 (responsibility-based modular core,
+ADR-R4-001); D1.2 option 1 (fixed-step logical simulation with deterministic
+ordered phases, variable-rate-dependent presentation, and qualified
+compatibility policies, ADR-R4-002); D1.3 option 1 (domain-owned semantic state
+with six-way classification, explicit handovers and generational actor handles,
+ADR-R4-003). These are owner-approved **conceptual architecture decisions
+only**.
+
+**Qualifications preserved:** all documented qualifications remain in force.
+In particular: fixed-width arithmetic only where recovered semantics depend on
+it; floating-point is not prohibited; variable-rate presentation cannot change
+gameplay outcomes; original throughput limits are compatibility policies only
+where observable; authored content does not inherit original restrictions; no
+hardware-emulation mode; persistence and semantic importance are independent;
+transient semantic state is retained even when unsaved; only proven incidental
+scratch is discarded; unresolved aliases stay open; no RAM/WRAM/SRAM layout is
+reproduced; and no silent correction of original observable behavior is
+allowed.
+
+**Dependent recommendations requiring reconsideration:** no D2–D5
+recommendation is invalidated by D1. Recommendations in D2–D5 that depend on
+the D1.1 boundaries, D1.2 timing and D1.3 state ownership must be checked
+against these accepted directions when each group is presented. D2 is now
+presented; D3–D5 remain prepared and not yet presented.
+
+**Requirements and constraints reconciliation:** no R4 requirement or standing
+constraint changed. REQ-R4-001–REQ-R4-015, REQ-R4-035, REQ-R4-037 and
+REQ-R4-042 remain as qualified. ADR-R4-001–003 move from proposed to accepted;
+all deferred decisions in the D1 briefs remain deferred.
+
 ## D1 — Engine shape, timing and state
 
-**Presentation status:** Presented for owner review. Awaiting owner response.
+**Presentation status:** Decided 2026-12-31 — D1.1 option 1, D1.2 option 1 and D1.3 option 1 accepted as conceptual architecture decisions. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 
 **Decision being requested:** Decide three independently consequential
 directions for the engine foundation: D1.1 engine decomposition, D1.2 simulation
@@ -321,7 +359,7 @@ until separately authorized.
 
 ## D2 — Scripts, scenes and text
 
-**Presentation status:** Prepared; not yet presented. Will be presented only after the owner responds to D1.
+**Presentation status:** Presented for owner review on 2026-12-31. Awaiting owner response.
 
 **Decision being requested:** Decide four independently consequential directions: D2.1 event execution and converted-content editability, D2.2 scene/cinematic handover, D2.3 inter-object invocation and continuation, and D2.4 text execution/localization.
 

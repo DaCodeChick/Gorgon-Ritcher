@@ -2,23 +2,24 @@
 
 | Field | Value |
 |---|---|
-| Status | All records are **PROPOSED — PENDING OWNER AUTHORIZATION**. No ADR is accepted. |
+| Status | **D1 decided 2026-12-31:** ADR-R4-001–003 are **ACCEPTED — OWNER AUTHORIZED** as conceptual directions (options 1 for D1.1–D1.3), with all qualifications and deferred decisions retained. The other 11 ADRs remain **PROPOSED — PENDING OWNER AUTHORIZATION**. No implementation, format, API or R5 authorization. |
 | Basis | [R4-architecture-research.md](R4-architecture-research.md), [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md), R0–R3 records |
 | Requirement source | `REQ-R4-*` in the architecture research record |
 | Scope limit | Recommendations only. No final architecture, schemas, formats, APIs, implementation, or R5 work is authorized by this register. |
-| Owner review | R4 is conditionally accepted; targeted qualifications applied; detailed decision briefs are in [R4-owner-decisions.md](R4-owner-decisions.md). All ADR statuses remain pending. |
+| Owner review | R4 is conditionally accepted; targeted qualifications applied; detailed decision briefs are in [R4-owner-decisions.md](R4-owner-decisions.md). D1 is decided (ADR-R4-001–003 accepted as conceptual directions); D2 is presented; D3–D5 are not yet presented. 11 ADRs remain pending. |
 
 Each ADR lists the subject, requirements, evidence, constraints, candidate
 approaches with advantages/disadvantages, compatibility/modding/verification
 consequences, outstanding assumptions, recommendation and owner status.
 Recommendations are provisional and are not binding until the owner accepts
-them. Owner decisions are grouped in §2.
+them; owner-accepted directions are recorded in §2 and in
+[R4-owner-decisions.md](R4-owner-decisions.md). Owner decisions are grouped in §2.
 
 ## 1. Provisional ADRs
 
 ### ADR-R4-001 — Engine decomposition and subsystem boundaries
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Responsibility-based decomposition of the C++23 engine
   into platform/application, content, deterministic simulation domains and
   presentation, with explicit interfaces and no SNES/memory-map structure.
@@ -39,7 +40,7 @@ them. Owner decisions are grouped in §2.
 | A3 Mirror original source/memory regions | Direct mapping from upstream | Preserves the machine, not the game; leaks limits/aliases; blocks extension |
 | A4 ECS-first core | Flexible entity composition | Not required; script continuations/global domain state and handovers fit awkwardly; extra complexity |
 
-- **Recommendation (provisional):** A1. Core simulation depends on content and
+- **Recommendation (owner-accepted 2026-12-31, option 1):** A1. Core simulation depends on content and
   platform abstractions, not presentation. Presentation consumes simulation
   views/events. ECS may be used locally later if justified, not mandated.
 - **Compatibility consequences:** Preserves distinct subsystem behaviors through
@@ -52,11 +53,11 @@ them. Owner decisions are grouped in §2.
   and handover boundaries; needs per-boundary contract tests and trace hooks.
 - **Outstanding assumptions:** UI/dialogue placement across presentation and
   text-execution responsibilities; interface breadth; ECS benefit unknown.
-- **Owner authorization status:** Not authorized/accepted. Group D1 decision.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.1 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation or R5 authorization. See [R4-owner-decisions.md](R4-owner-decisions.md) D1.1.
 
 ### ADR-R4-002 — Logical simulation clock, scheduling and determinism
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Candidate fixed-step logical simulation time with
   per-context clocks, explicit scheduler order, frame-based animation, pause
   rules and stream-owned RNG. Determinism is required; unnecessary
@@ -90,7 +91,7 @@ them. Owner decisions are grouped in §2.
 | B4 Simulated scanline/PPU timing or hardware-emulation profile | Closely mirrors original scheduling | Recreates the machine and hardware limits; fragile and contrary to mandate |
 | B5 One universal arithmetic/timing policy for all content | Uniform implementation | Imposes original restrictions on authored content; fixed-width everywhere or floating everywhere is unjustified |
 
-- **Recommendation (provisional):** B1 as a candidate architecture: named domain
+- **Recommendation (owner-accepted 2026-12-31, option 1):** B1 as a candidate architecture: named domain
   clocks/sub-phases; integer logical ticks for waits, animation, clocks, gauges
   and stream-owned RNG draw points (between-battle index persisted for original
   content). Use fixed-width wrap/truncate/clamp helpers only where recovered
@@ -115,12 +116,11 @@ them. Owner decisions are grouped in §2.
   gates are observable; where fixed-width arithmetic ends and floating-point or
   wider native types begin; replay hashing of floating-point values; audio
   latency compensation; scripting time budget rules.
-- **Owner authorization status:** Not authorized/accepted. Group D1 decision;
-  see [R4-owner-decisions.md](R4-owner-decisions.md) D1.2.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.2 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation or R5 authorization. See [R4-owner-decisions.md](R4-owner-decisions.md) D1.2.
 
 ### ADR-R4-003 — State ownership, object identity and persistence boundary
 
-- **Status:** Proposed — pending owner authorization (Group D1).
+- **Status:** Accepted — owner authorized (Group D1), 2026-12-31; option 1 accepted as a conceptual architecture direction. All documented qualifications and deferred decisions retained; no implementation or R5 authorization.
 - **Decision subject:** Semantic state categories based on responsibility,
   ownership, lifetime, access behaviour and observable consequences; transient
   semantic state is retained even when unsaved. Explicit handovers and
@@ -151,7 +151,7 @@ them. Owner decisions are grouped in §2.
 | C3 ECS-first world | Flexible composition/queries | Persistent campaign, script continuation and handover state fit poorly; migration/handover complexity |
 | C4 Native WRAM/address mirror | Direct converter mapping | Recreates machine and aliases; would conflate storage with semantics; violates owner decisions/mandate |
 
-- **Recommendation (provisional):** C1. Classify state explicitly:
+- **Recommendation (owner-accepted 2026-12-31, option 1):** C1. Classify state explicitly:
   **persistent semantic**, **transient semantic**, **intentional shared**,
   **context-dependent storage reuse**, **incidental implementation scratch**
   and **unresolved alias behavior**. Model persistent campaign state (party/
@@ -179,8 +179,7 @@ them. Owner decisions are grouped in §2.
   unresolved alias roles; script-variable scoping edge cases; debugging snapshot
   scope for transient state; mod state-section policy; original save import
   desire.
-- **Owner authorization status:** Not authorized/accepted. Group D1 decision;
-  see [R4-owner-decisions.md](R4-owner-decisions.md) D1.3.
+- **Owner authorization status:** Accepted — owner authorized 2026-12-31 (D1.3 option 1, conceptual architecture direction only). All documented qualifications and deferred decisions retained; no implementation or R5 authorization. See [R4-owner-decisions.md](R4-owner-decisions.md) D1.3.
 
 ### ADR-R4-004 — Event execution, converted-content editability and Luau role
 
@@ -738,18 +737,20 @@ them. Owner decisions are grouped in §2.
   material, rendering/audio comparison tolerances.
 - **Owner authorization status:** Not authorized/accepted. Group D5 decision.
 
-## 2. Owner decisions (grouped; all pending)
+## 2. Owner decisions (D1 decided; D2–D5 pending)
 
-The owner should review these coherent groups after the supporting research.
-None is approved by this register; recommendations are provisional. Detailed
-decision briefs, alternatives and consequences are in
+D1 was accepted as conceptual architecture directions on 2026-12-31 (D1.1–D1.3
+option 1; ADR-R4-001–003). D2–D5 remain pending; none is approved by this
+register alone and recommendations are provisional until the owner accepts
+them. Detailed decision briefs, alternatives and consequences are in
 [R4-owner-decisions.md](R4-owner-decisions.md). Groups are presented one at a
-time starting with D1; accepting one group does not automatically accept the
-others. Each group contains separately identifiable choices.
+time; accepting one group does not automatically accept the others. D2 is now
+presented; D3–D5 are not yet presented. Each group contains separately
+identifiable choices.
 
 | Group | ADRs / topics | Consequential choices for owner |
 |---|---|---|
-| **D1 — Engine shape, timing and state** | ADR-R4-001, ADR-R4-002, ADR-R4-003 | D1.1 Responsibility-based modular decomposition (vs service/ECS emphasis); D1.2 deterministic fixed-step logical simulation candidate with qualified arithmetic/presentation/throughput policies; D1.3 semantic state categories (persistent, transient, shared, context reuse, incidental, unresolved), transient state retained even unsaved, generational actor identity, no WRAM/SRAM-layout model. |
+| **D1 — Engine shape, timing and state** (decided 2026-12-31: D1.1–D1.3 option 1, conceptual only) | ADR-R4-001, ADR-R4-002, ADR-R4-003 | D1.1 Responsibility-based modular decomposition (vs service/ECS emphasis); D1.2 deterministic fixed-step logical simulation with qualified arithmetic/presentation/throughput policies; D1.3 semantic state categories (persistent, transient, shared, context reuse, incidental, unresolved), transient state retained even unsaved, generational actor identity, no WRAM/SRAM-layout model. **Owner accepted options 1 for D1.1–D1.3 with all qualifications and deferred decisions retained; no implementation or R5 authorization.** |
 | **D2 — Scripts, scenes and text** | ADR-R4-004, ADR-R4-005, ADR-R4-006, ADR-R4-007 | D2.1 Shared semantic execution foundation with editable converted content, family-aware native executors and Luau authoring/extension/replacement (vs native compatibility island or direct translation); D2.2 terminal scene handover for original profile (optional resumable authored mode); D2.3 explicit actor continuation model; D2.4 separate menu/world/help text semantics over shared localization services. |
 | **D3 — Battle, presentation and audio** | ADR-R4-008, ADR-R4-009, ADR-R4-010 | D3.1 Simulation/rules/profile/presentation split and encounter-as-script/content; D3.2 backend-neutral rendering contract and deferred backend choice via future prototypes, scaling/aspect policy; D3.3 audio cue/policy/backend separation now with playback representation/fidelity conditional on further audio evidence. |
 | **D4 — Content, persistence and extensibility** | ADR-R4-011, ADR-R4-012, ADR-R4-013 | D4.1 Offline converter/ROM-free runtime boundary, editable semantic converted content/composition, deferred schema/format; D4.2 semantic versioned saves vs original-save import desire; D4.3 extension seams now while leaving mod API/package/editor/compatibility policy to R5. |
@@ -763,7 +764,7 @@ implementation before explicit authorization.
 
 ## 3. Register status summary
 
-- **14 ADRs**, all **proposed / pending owner authorization**; zero accepted.
+- **14 ADRs**: **3 accepted as conceptual directions** (ADR-R4-001–003; D1.1–D1.3 option 1, 2026-12-31) and **11 proposed / pending owner authorization**.
 - Each ADR traces to `REQ-R4-*`, evidence/records, constraints, candidates,
   advantages/disadvantages, compatibility/modding/verification consequences,
   assumptions, a provisional recommendation (or conditional recommendation) and
@@ -774,5 +775,7 @@ implementation before explicit authorization.
   items depending on blocked JP/runtime evidence are explicitly bounded in
   [R4-closure-audit.md](R4-closure-audit.md) and
   [R4-owner-decisions.md](R4-owner-decisions.md).
-- Owner review status: all ADRs remain **proposed/pending**; the detailed
-  decision briefs prepare D1–D5 and no decision has been accepted.
+- Owner review status: D1 is decided (conceptual directions accepted; all
+  qualifications and deferred decisions retained); D2 is presented; D3–D5 are
+  prepared and not yet presented. 11 ADRs remain proposed/pending; no
+  implementation, final API, schema, format or R5 work is authorized.

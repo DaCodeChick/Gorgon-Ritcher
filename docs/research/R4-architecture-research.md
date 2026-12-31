@@ -4,7 +4,7 @@
 |---|---|
 | Status | R4 research record — candidate designs and provisional recommendations only; no architecture is accepted by this document |
 | Evidence baseline | R0–R3 records, active corpus pins `CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7` / `NSHVC@4bd88999197840fb145c3bacb028a2e7639bbf5d`, US ROM static aggregate evidence (`de5822f4…9312`), [R4-carry-forward-resolution.md](R4-carry-forward-resolution.md) |
-| Decisions | See [R4-ADR-register.md](R4-ADR-register.md); every ADR is **proposed / pending owner authorization** |
+| Decisions | See [R4-ADR-register.md](R4-ADR-register.md); ADR-R4-001–003 were **accepted as conceptual directions** on 2026-12-31 (D1.1–D1.3 option 1), with all qualifications and deferred decisions retained. ADR-R4-004–014 remain **proposed / pending owner authorization**. No implementation or R5 authorization. |
 | Closure | See [R4-closure-audit.md](R4-closure-audit.md) |
 
 ## 1. Purpose, constraints and evidence rules
@@ -20,8 +20,11 @@ execution has no ROM dependency.
 research (CONDITIONAL PASS, commit `39c0b1b`) and required targeted
 qualifications of the Luau/converted-content, transient-state, timing and audio
 recommendations. Those qualifications are applied in Domains B–D, G and H and in
-the affected ADRs; see [R4-owner-decisions.md](R4-owner-decisions.md). No ADR is
-accepted and no recommendation below is binding.
+the affected ADRs; see [R4-owner-decisions.md](R4-owner-decisions.md). On
+2026-12-31 the owner accepted ADR-R4-001–003 as conceptual directions
+(D1.1–D1.3 option 1), retaining all qualifications and deferred decisions. The
+remaining ADRs and recommendations in D2–D5 are not binding until the owner
+accepts them.
 
 This document distinguishes:
 
@@ -911,9 +914,9 @@ trace from requirements to decisions is:
 
 | Domain | Requirements | ADR(s) | Carry-forwards / evidence used | Disposition at R4 |
 |---|---|---|---|---|
-| A Decomposition | REQ-R4-001…004 | ADR-R4-001 | R1, PKG-*; CEVT-CF-03/04/05; CBTL-CF-01 | Covered; candidate recommended provisionally |
-| B Timing/determinism | REQ-R4-005…010, 042 | ADR-R4-002 | PKG-TIMING/EVENT/RNG; CART-CF-01; VER-012 | Covered; scanline deadlines separated |
-| C State/identity | REQ-R4-011…015 | ADR-R4-003 | CEVT-CF-03; VER-011/012; PKG-STATE | Covered; state model provisional |
+| A Decomposition | REQ-R4-001…004 | ADR-R4-001 | R1, PKG-*; CEVT-CF-03/04/05; CBTL-CF-01 | Covered; option 1 accepted as conceptual direction (D1.1), implementation/deferred items open |
+| B Timing/determinism | REQ-R4-005…010, 042 | ADR-R4-002 | PKG-TIMING/EVENT/RNG; CART-CF-01; VER-012 | Covered; option 1 accepted as conceptual direction (D1.2), scanline deadlines separated, implementation/deferred items open |
+| C State/identity | REQ-R4-011…015 | ADR-R4-003 | CEVT-CF-03; VER-011/012; PKG-STATE | Covered; option 1 accepted as conceptual direction (D1.3), implementation/deferred items open |
 | D Events/Luau | REQ-R4-016…020 | ADR-R4-004, 005, 006, 007 | CEVT-CF-01/04/05; CIN-CF-01; PKG-CEVT/EVENT | Covered; shared semantic foundation qualified; Luau authority and representation owner-dependent |
 | E Battle | REQ-R4-021…024 | ADR-R4-008 | CBTL-CF-01; PKG-CBTL/BSCRIPT/RNG/CART | Covered; encounter mechanism recovered |
 | F Rendering | REQ-R4-025…027 | ADR-R4-009 | PKG-RENDER/PALETTE/SCROLL/CFIELD/CBTL/CINEMA; CFIELD-CF-01 | Covered; backend choice deferred to prototype |
@@ -925,8 +928,9 @@ trace from requirements to decisions is:
 
 **Owner review point.** Owner decisions are grouped in
 [R4-ADR-register.md](R4-ADR-register.md) §2 and detailed in
-[R4-owner-decisions.md](R4-owner-decisions.md). After conditional acceptance of
-R4, the owner review procedure presents groups one at a time starting with D1;
-no decision above is binding until the owner accepts it, and acceptance of a
-concept does not authorize implementation, final APIs, schemas or formats. R5
-or implementation must not begin without explicit authorization.
+[R4-owner-decisions.md](R4-owner-decisions.md). D1 is decided: ADR-R4-001–003
+are accepted as conceptual directions (options 1), with all qualifications and
+deferred decisions retained. D2 is presented for owner review; D3–D5 are not
+yet presented, and their recommendations are not binding until accepted.
+Acceptance of a concept does not authorize implementation, final APIs, schemas
+or formats. R5 or implementation must not begin without explicit authorization.
