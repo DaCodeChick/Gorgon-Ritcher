@@ -1,10 +1,10 @@
 # R6 — Historical Research and Accepted ADR Reconciliation
 
-**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
 This document reconciles the accumulated R0–R5 research and all 30 accepted architectural
-decisions into one traceable view for the candidate baseline. Historical records are retained
+decisions into one traceable view for the accepted baseline. Historical records are retained
 as authoritative history; this reconciliation does not rewrite them merely to match the final
 architecture. Where earlier findings were corrected or superseded, the historical record and
 its supersession reference remain visible.
@@ -20,14 +20,15 @@ its supersession reference remain visible.
 | R4 architecture research and 14 ADRs | Modern engine decomposition, deterministic simulation, state, event/Luau roles, presentation/audio boundaries, conversion, persistence, extensibility and verification. | All 14 ADRs accepted as conceptual directions; qualifications and deferred decisions remain binding. |
 | R5 modding, extensibility and authoring research, 16 ADRs, Qualifications A/B | Content identity/provenance, composition, packages, sandbox, editable content, rules providers, campaigns, editor, mod persistence, presentation, security and verification strategy. | All 16 ADRs accepted as conceptual directions; preserved and reconciled here. |
 | Verification register and R4 carry-forward resolution | Evidence states S1–S6, E1–E4 activity classes, VER-001–049 entries, US static resolutions and blocked remainders. | Preserved; R6 adds obligation reconciliation only and does not reclassify evidence. |
-| R6 reconciliation and candidate baseline | Consolidated requirements, logical architecture, deferred decisions, evidence obligations, roadmap, verification strategy, conventions and owner-review material. | Prospective candidate only; `GR-REQ-BASELINE-01` is not accepted or frozen in R6. |
+| R6 reconciliation and baseline | Consolidated requirements, logical architecture, deferred decisions, evidence obligations, roadmap, verification strategy, conventions and owner-review material. | Accepted and frozen 2027-01-01 as `GR-REQ-BASELINE-01` from candidate revision `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`; see `R6-baseline-freeze.md`. |
 
 **Corrections and supersessions retained.** Earlier R2 count corrections, the R3 coverage-matrix
 corrections, the `README.md` native-port drift correction, the `VER-014` line/occurrence
 correction, the R4 carry-forward methodology correction and the R5 qualifications reconciliation
-are historical corrections, not open contradictions. The R2 retired `REQ-BARRIER-006A` remains
-traceable to `REQ-BARRIER-014`; `REQ-EVENT-022` remains a historical verification-register
-reference without a package definition. The R4/R5 documents' statements that later phases or
+are historical corrections, not open contradictions. The R2 retired `REQ-BARRIER-006A` is
+superseded by `REQ-BARRIER-014`; `REQ-EVENT-022` remains a historical verification-register
+reference-only anomaly without a package definition, with no manufactured requirement and a
+supported relationship to `REQ-GR-015` subordinate scheduling detail only. The R4/R5 documents' statements that later phases or
 implementation were unauthorized were accurate for their phase and are superseded only by the
 owner's subsequent explicit authorizations; they are not rewritten.
 

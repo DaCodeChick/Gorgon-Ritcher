@@ -473,6 +473,9 @@ establish original-game equivalence; JP evidence, original execution, original
 captures, upstream converter/corpus execution and original-save import remain
 blocked or optional/deferred as previously recorded. Fidelity obligations
 constrain specific profile/release claims, not foundational engine work.
-`GR-REQ-BASELINE-01` is proposed only and is not accepted or frozen; R6 tooling
-validates record structure and traceability, not runtime fidelity or semantic
-truth.
+`GR-REQ-BASELINE-01` was accepted and frozen on 2027-01-01 from candidate
+revision `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2` under owner authorization
+(see [R6-baseline-freeze.md](R6-baseline-freeze.md)); the bounded final review
+did not change any evidence classification, S1–S6/E1–E4 state, VER entry or
+E-R6 obligation. R6 tooling validates record structure and traceability, not
+runtime fidelity or semantic truth.

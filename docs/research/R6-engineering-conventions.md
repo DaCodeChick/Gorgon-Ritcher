@@ -1,6 +1,6 @@
 # R6 — Engineering Conventions and Project Boundaries
 
-**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
 These conventions govern how implementation should be organized once explicitly authorized.
@@ -114,11 +114,14 @@ module mechanisms are not fixed in R6; R6-DEC-003 resolves them at M1.
 
 R6 identifies genuinely necessary entry decisions without manufacturing new ADRs:
 
-1. **R6-DEC-001 (F2):** build-system baseline, conventional C++ target layout, compiler and
-   diagnostic policy baseline, dependency ownership rules and supported reference platform
-   priorities.
-2. **R6-DEC-002 (F2):** explicit owner authorization of the first implementation milestone,
-   its vertical-slice boundary and acceptance evidence.
+1. **R6-DEC-001 (F2):** foundational engineering conventions, with six sub-decisions
+   D1.1–D1.6 covering build system, conventional project organization, compiler and
+   diagnostic baseline, dependency ownership/acquisition, reference platforms and
+   foundational verification/build acceptance. The numbered option brief is
+   `R6-implementation-entry-decisions.md`; selections remain unaccepted.
+2. **R6-DEC-002 (F2):** explicit owner authorization of M1 Project Foundations, its
+   bounded scope and acceptance evidence. The prospective brief is
+   `R6-M1-authorization.md`; it remains unaccepted and M1 is unauthorized.
 
 R6-DEC-003 (internal module/resource/error conventions) is an M1-local design decision within
 the accepted architecture. No additional baseline-blocking architectural decision remains.

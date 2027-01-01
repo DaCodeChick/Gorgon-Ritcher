@@ -1801,13 +1801,13 @@ class TestR6BaselineDefects(R6Fixture):
         self.assertNotEqual(code, 0)
         self.assertIn("traces all 10 integrated scenarios", out)
 
-    def test_accepted_baseline_status_rejected(self) -> None:
+    def test_unrecognized_baseline_status_rejected(self) -> None:
         self.edit_r6("R6-requirements-baseline.md",
                      "**Status:** proposed candidate — not accepted or frozen",
                      "**Status:** accepted and frozen")
         code, out = self.run_validator()
         self.assertNotEqual(code, 0)
-        self.assertIn("not accepted or frozen", out)
+        self.assertIn("proposed or ACCEPTED — FROZEN", out)
 
 
 class TestR6TraceabilityAndDecisionDefects(R6Fixture):
@@ -1846,6 +1846,80 @@ class TestR6TraceabilityAndDecisionDefects(R6Fixture):
         code, out = self.run_validator()
         self.assertNotEqual(code, 0)
         self.assertIn("deferred decisions reference valid consolidated requirements", out)
+
+
+class TestR6FrozenBaseline(R6Fixture):
+    def setUp(self) -> None:
+        super().setUp()
+        self.edit_r6(
+            "R6-requirements-baseline.md",
+            "**Status:** proposed candidate — not accepted or frozen",
+            "**Status:** ACCEPTED — FROZEN\n"
+            "**Owner authorization:** R6 Final Baseline Review, Freeze and Implementation-Entry Preparation\n"
+            "**Acceptance date:** 2027-01-01\n"
+            "**Source candidate revision:** 65a0d1dea9bd5d20eaf228df77d4151c41dd12c2",
+        )
+        self.edit_r6(
+            "R6-owner-decisions.md",
+            "GR-REQ-BASELINE-01 is proposed only; not accepted and not frozen.\n"
+            "No baseline-blocking architectural decision remains.",
+            "**Baseline identifier:** GR-REQ-BASELINE-01\n"
+            "**Status:** ACCEPTED — FROZEN\n"
+            "**Owner authorization:** R6 Final Baseline Review, Freeze and Implementation-Entry Preparation\n"
+            "**Acceptance date:** 2027-01-01\n"
+            "**Source candidate revision:** 65a0d1dea9bd5d20eaf228df77d4151c41dd12c2\n"
+            "R6-DEC-001 and R6-DEC-002 remain unaccepted.\n"
+            "No baseline-blocking architectural decision remains.",
+        )
+        self.edit_r6(
+            "R6-closure-audit.md",
+            "**Candidate baseline:** GR-REQ-BASELINE-01 — proposed only; not accepted or frozen",
+            "**Baseline:** GR-REQ-BASELINE-01 — ACCEPTED — FROZEN\n"
+            "Final baseline review passed 2027-01-01.",
+        )
+        self.edit_r6(
+            "R6-closure-audit.md",
+            "F1 = 0; 30 accepted ADRs; ready for owner review.",
+            "F1 = 0; 30 accepted ADRs; final baseline review complete; accepted frozen.",
+        )
+        self.trace["status"] = "accepted-frozen"
+        self.trace["accepted"] = {
+            "date": "2027-01-01",
+            "source_candidate_revision": "65a0d1dea9bd5d20eaf228df77d4151c41dd12c2",
+            "owner_authorization": "R6 Final Baseline Review, Freeze and Implementation-Entry Preparation",
+        }
+        self.write_trace()
+        freeze = (
+            "# R6 Freeze Record\n"
+            "Baseline identifier: GR-REQ-BASELINE-01\n"
+            "Status: ACCEPTED — FROZEN\n"
+            "Owner authorization: R6 Final Baseline Review, Freeze and Implementation-Entry Preparation\n"
+            "Acceptance date: 2027-01-01\n"
+            "Source candidate revision: 65a0d1dea9bd5d20eaf228df77d4151c41dd12c2\n"
+            "62 requirements; 30 ADRs; Qualification A; Qualification B;\n"
+            "R6-logical-architecture.md; R6-deferred-decisions.md; R6-evidence-obligations.md;\n"
+            "R6-implementation-roadmap.md; R6-verification-strategy.md; R6-DEC-001; R6-DEC-002;\n"
+            "change-control\n"
+        )
+        self._write(os.path.join(self.research, "R6-baseline-freeze.md"), freeze)
+
+    def test_valid_frozen_fixture_passes(self) -> None:
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("FAIL", out)
+
+    def test_frozen_without_freeze_record_rejected(self) -> None:
+        os.remove(os.path.join(self.research, "R6-baseline-freeze.md"))
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("R6 baseline freeze record exists", out)
+
+    def test_frozen_conflicting_trace_status_rejected(self) -> None:
+        self.trace["status"] = "proposed-candidate-not-accepted"
+        self.write_trace()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("traceability identifies the accepted-frozen baseline", out)
 
 
 class TestR6RoadmapAndClosureDefects(R6Fixture):

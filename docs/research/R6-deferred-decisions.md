@@ -1,7 +1,11 @@
 # R6 — Deferred Decision Register
 
-**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
+
+The register is carried forward unchanged under the frozen baseline. F2 decisions R6-DEC-001
+and R6-DEC-002 are prepared in `R6-implementation-entry-decisions.md` and
+`R6-M1-authorization.md`; both remain unaccepted pending owner authorization.
 
 This register consolidates outstanding decisions from R0–R5 into stable `R6-DEC-NNN`
 identifiers and classifies each as F1–F6. Existing accepted ADR identifiers are preserved;
@@ -19,15 +23,15 @@ Classification vocabulary:
 
 **F1 — Baseline-blocking architectural decision: none.** No deferred decision is classified F1.
 The accepted R4 and R5 directions, Qualifications A and B and the reconciliations in R6 are
-sufficient to approve the candidate baseline without resolving every implementation design
-choice.
+sufficient to accept and freeze `GR-REQ-BASELINE-01` without resolving every implementation
+design choice.
 
 ## 2. Deferred decision register
 
 | ID | Class | Decision | Source references | Affected requirements | Affected ADRs | Why it remains open | Consequence of deferral | Earliest milestone | Required evidence or investigation | Owner approval required |
 |---|---|---|---|---|---|---|---|---|---|---|
 | R6-DEC-001 | F2 | Select the build-system baseline, conventional C++ target layout, compiler and diagnostic policy baseline, dependency ownership rules and supported reference platform priorities for the first implementation milestone. | R4 deferred decisions; Domain J conventions | REQ-GR-001, REQ-GR-002, REQ-GR-012 | ADR-R4-001, ADR-R4-014 | Implementation conventions are prepared conceptually in R6, but the project has no build system or chosen support matrix. | Blocks the first implementation milestone only; no baseline requirement or architecture direction changes. | M1 | Bounded implementation-entry design note and owner authorization of M1 scope. | yes |
-| R6-DEC-002 | F2 | Authorize the first implementation milestone, its vertical-slice boundary and the acceptance evidence expected for the ROM-free authored campaign demonstration. | R6 authorization; Domain H | REQ-GR-002, REQ-GR-012, REQ-GR-031 | ADR-R4-001, ADR-R4-014, ADR-R5-013 | R6 plans milestones but explicitly does not authorize implementation; the owner must authorize entry. | Implementation cannot begin until explicit owner authorization; planning remains valid. | M1 | Formal baseline approval and explicit M1 authorization with deliverable exclusions. | yes |
+| R6-DEC-002 | F2 | Authorize the first implementation milestone (M1 Project Foundations), its bounded foundation scope, prerequisite engineering conventions and acceptance evidence. | R6 authorization; R6-DEC-001; Domain H | REQ-GR-001, REQ-GR-002, REQ-GR-012, REQ-GR-058 | ADR-R4-001, ADR-R4-014, ADR-R5-013 | Engineering conventions and the M1 authorization brief are prepared, but the owner has not selected R6-DEC-001 options or authorized M1. | Implementation cannot begin until D1.1–D1.6 and the M1 authorization are explicitly accepted; baseline planning remains valid. | M1 | Owner selection of D1.1–D1.6 and explicit M1 authorization with deliverable exclusions (see R6-M1-authorization.md). | yes |
 | R6-DEC-003 | F3 | Choose internal C++ module/dependency-inversion conventions, resource-ownership policy, error-propagation conventions and deterministic diagnostic categories for the core foundation. | Domain J; R4-001 deferred design | REQ-GR-001, REQ-GR-007, REQ-GR-011 | ADR-R4-001, ADR-R4-014 | Conventional project organization is required conceptually but final directory layout, classes and APIs are unauthorized in R6. | No baseline impact; unresolved conventions would slow M1 and confuse ownership boundaries. | M1 | Conventional C++ project design and dependency-direction checks within M1. | no |
 | R6-DEC-004 | F3 | Define the deterministic logical tick and sub-phase contract, pause/suspension boundaries, snapshot representation and trace/replay journal schema. | R4-002, R4-003, R4-014; Q-R4 deferred items | REQ-GR-003, REQ-GR-004, REQ-GR-005, REQ-GR-010 | ADR-R4-002, ADR-R4-003, ADR-R4-014 | Accepted concepts require a concrete scheduling contract; R6 may not fix final interfaces or serialization. | M2 cannot demonstrate deterministic replay until resolved; architecture is unchanged. | M2 | Deterministic tick-model experiments and synthetic trace fixtures within M2. | no |
 | R6-DEC-005 | F3 | Choose namespace and identifier syntax, alias/visibility precedence and reference-diagnostic forms for scoped semantic content identities. | Q-R5-01; ADR-R5-001/002 | REQ-GR-008, REQ-GR-011 | ADR-R5-001, ADR-R5-002 | Accepted concept requires scopes and aliases, but exact syntax is deferred and no format is selected. | M3 resolution and validation cannot finalize until resolved; identity semantics remain accepted. | M3 | Identity collision, alias and reference diagnostic fixtures within M3. | no |
@@ -84,6 +88,7 @@ choice.
 
 No F4 obligation blocks approval of `GR-REQ-BASELINE-01` or entry to M1–M10; F4 decisions
 constrain specific Chrono Trigger profile fidelity claims and are scheduled around M11 and
-subsequent release-quality evidence. No F3 decision blocks baseline approval; each is tied to
+subsequent release-quality evidence. No F3 decision blocked baseline acceptance or blocks
+initial milestones; each is tied to
 the earliest milestone that consumes it.
 

@@ -1,6 +1,6 @@
 # R6 — Logical Architecture and Responsibility Model
 
-**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
 This document consolidates the accepted R4 and R5 directions into a logical responsibility

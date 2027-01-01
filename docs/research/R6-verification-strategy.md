@@ -1,6 +1,6 @@
 # R6 — Verification and Acceptance Strategy
 
-**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
 This document consolidates the accepted R4 and R5 verification directions into a unified

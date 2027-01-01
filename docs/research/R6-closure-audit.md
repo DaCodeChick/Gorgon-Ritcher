@@ -1,18 +1,20 @@
 # R6 — Closure Audit
 
 **Phase:** R6 — Final Architectural Reconciliation, Requirements Baseline and Implementation Readiness
-**Candidate baseline:** `GR-REQ-BASELINE-01` — proposed only; **not accepted or frozen**
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
 ## 1. Disposition
 
 **PASS**
 
-R6 has produced a coherent, traceable, actionable candidate engineering baseline from the
-R0–R5 research and all 30 accepted ADRs. No baseline-blocking F1 decision remains, all 10
-required R6 documents and the machine-readable traceability record are present, and the
-candidate baseline is ready for owner review. This disposition is not baseline approval and
-does not authorize implementation.
+R6 produced a coherent, traceable, actionable engineering baseline from the R0–R5 research
+and all 30 accepted ADRs. The bounded final baseline review found no material
+baseline-blocking defect; minor semantic-reference, traceability and roadmap corrections
+were applied before freeze. No F1 decision remains, all 10 required R6 documents and the
+machine-readable traceability record are present, and `GR-REQ-BASELINE-01` was accepted and
+frozen on 2027-01-01 under owner authorization. The freeze does not authorize
+implementation; M1 remains subject to R6-DEC-001 selections and R6-DEC-002 authorization.
 
 ## 2. Closure audit against the R6 authorization
 
@@ -32,7 +34,7 @@ does not authorize implementation.
 | Are milestone acceptance criteria actionable? | Yes | Each M1–M13 block defines purpose, prerequisites, requirements, ADR exercise, decisions, deliverables, exclusions, acceptance criteria, verification, evidence limits, risks and exit conditions; gates G1–G13 in `R6-verification-strategy.md`. |
 | Is the native engine mandate preserved? | Yes | REQ-GR-001–013, 032–062; no SNES emulator/HAL, ROM runtime, upstream wrapper, nativeshvc or CT-only runtime; C++23/SDL3/Luau/AGPL-3.0 preserved. |
 | Have original hardware constraints leaked into universal requirements? | No | Historical mechanisms are classified as observable profile policy, incidental/rejected or evidence-dependent: REQ-GR-022, 058–062; CT profile requirements 014–023 remain scope-scoped. |
-| Is the candidate baseline ready for owner review? | Yes | All 10 deliverables complete; `R6-owner-decisions.md` prepares a single formal approval item; baseline explicitly remains proposed and not frozen. |
+| Was the candidate baseline accepted after bounded final review? | Yes | All 10 deliverables complete; final review in `R6-baseline-freeze.md` found no material blocker; `GR-REQ-BASELINE-01` is ACCEPTED — FROZEN 2027-01-01 from revision `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`. |
 
 ## 3. Domain coverage
 
@@ -52,9 +54,9 @@ does not authorize implementation.
 
 ## 4. Conditions and limits of this disposition
 
-This PASS has **no conditions that block baseline approval**. It does not block implementation
-entry either; implementation entry remains subject to explicit owner authorization of the
-baseline and first milestone (R6-DEC-002). The following are standing limits, not defects:
+This PASS has **no conditions that block the accepted baseline**. It does not block
+implementation entry either; implementation entry remains subject to owner selection of
+R6-DEC-001 and explicit authorization of the first milestone (R6-DEC-002). The following are standing limits, not defects:
 
 - F4 evidence obligations (E-R6-01–E-R6-13, E-R6-15) constrain specific Chrono Trigger profile
   fidelity claims and release-quality equivalence statements; they do not block foundational
@@ -63,8 +65,9 @@ baseline and first milestone (R6-DEC-002). The following are standing limits, no
   engine or Chrono Trigger profile implementation.
 - JP-specific compatibility is explicitly blocked (REQ-GR-023) pending separately authorized
   JP evidence.
-- `GR-REQ-BASELINE-01` is proposed only; it is **not accepted or frozen** and the owner decision
-  process has not begun.
+- `GR-REQ-BASELINE-01` is accepted and frozen; implementation remains unauthorized until
+  R6-DEC-001 selections are recorded and R6-DEC-002 is accepted. R6-DEC-001 and R6-DEC-002
+  remain unaccepted in this phase.
 - R6 performed no implementation, scaffolding, converter/editor construction, production
   harness, original-game/upstream execution, JP ROM use, captures, pushes or history rewriting.
 
@@ -88,7 +91,8 @@ baseline and first milestone (R6-DEC-002). The following are standing limits, no
 ## 6. Validation and closure stop point
 
 R6 extends the existing research-integrity validator with bounded structural checks for the R6
-records and preserves existing regression coverage. Observed results after the R6 changes:
+records, including candidate-or-frozen baseline status and freeze-record consistency, and
+preserves existing regression coverage. Final pre-freeze closure observed results:
 
 - Research-integrity validator: **601 passed, 0 failed, 0 skipped, 0 blocked** (98 new R6
   checks added to the 503-check baseline; informational notes excluded from passes).
@@ -96,10 +100,20 @@ records and preserves existing regression coverage. Observed results after the R
 - ROM synthetic tests: **34/34 passed**.
 - `git diff --check`: clean.
 
+After the bounded final review and freeze updates, the final observed results recorded by the
+freeze commit are:
+
+- Research-integrity validator: **605 passed, 0 failed, 0 skipped, 0 blocked** (four additional
+  freeze-state checks: traceability acceptance metadata, freeze-record existence and required
+  metadata, and unaccepted implementation-entry decisions).
+- Research-integrity regression tests: **121/121 passed** (the 3 added tests cover valid frozen
+  state, missing freeze record and conflicting trace status).
+- ROM synthetic tests: **34/34 passed**.
+- `git diff --check`: clean.
+
 These checks validate record structure, traceability and consistency only; they do not
 establish architectural soundness, semantic correctness, security or original-game fidelity.
 
-R6 stops here. `GR-REQ-BASELINE-01` is not frozen, the owner decision process is not started,
-implementation is not authorized, and no further research phase is initiated. The next
-authorization should be either a genuinely necessary bounded owner decision or formal baseline
-approval followed by explicit authorization of the first implementation milestone.
+R6 stops here. `GR-REQ-BASELINE-01` is accepted and frozen 2027-01-01; the F2 implementation
+entry decisions are presented for owner selection, R6-DEC-002 remains prepared and
+unaccepted, implementation is not authorized, and no further research phase is initiated.

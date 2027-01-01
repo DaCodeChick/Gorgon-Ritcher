@@ -1,15 +1,18 @@
-# R6 — Consolidated Requirements Baseline (Candidate)
+# R6 — Consolidated Requirements Baseline (Accepted and Frozen)
 
-**Baseline identifier:** `GR-REQ-BASELINE-01` (proposed only)
-**Status:** proposed candidate — **not accepted or frozen**
+**Baseline identifier:** `GR-REQ-BASELINE-01`
+**Status:** **ACCEPTED — FROZEN**
+**Owner authorization:** R6 Final Baseline Review, Freeze and Implementation-Entry Preparation
+**Acceptance date:** 2027-01-01
+**Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
+**Freeze record and change control:** [R6-baseline-freeze.md](R6-baseline-freeze.md)
 **Phase:** R6 — Final Architectural Reconciliation, Requirements Baseline and Implementation Readiness
-**Date:** 2027-01-01
 
-This document is the candidate consolidated requirements baseline. It becomes the primary
-prospective implementation reference only after explicit owner approval. Historical R0–R5
-records remain supporting evidence and are not rewritten or replaced by this document.
-`GR-REQ-BASELINE-01` is a candidate identifier only; neither the identifier nor this baseline
-is frozen or accepted by R6.
+This document is the authoritative prospective requirements baseline for implementation.
+Its candidate form was reviewed and frozen on 2027-01-01. Historical R0–R5 records remain
+supporting evidence and are not rewritten or replaced by this document. Freezing the baseline
+does not mean that every requirement has been implemented, every assumption verified or every
+original fidelity claim established.
 
 Normative terms: **must** and **must not** are binding requirements; **should** identifies a
 strong default that may be varied only by an explicit accepted decision; **may** is permitted
@@ -64,6 +67,33 @@ complete per-identifier mapping is in `R6-traceability.json` and Section 6. Pack
 name a requirement family defined in the historical package document. Disposition values are
 `ready`, `conditional`, `deferred` and `blocked`.
 
+**Detailed semantics are incorporated by reference.** Each `REQ-GR-NNN` is a top-level
+normative obligation. The historical requirements named in its source column and mapped in
+`R6-traceability.json` are binding subordinate semantic detail; they do not need to be
+reproduced verbatim here. An implementation agent must consult those mapped historical
+requirements for the detailed semantic obligations of a consolidated requirement. The
+following rules govern that incorporation:
+
+1. The top-level statement controls scope, disposition, ADR linkage and evidence
+   classification; subordinate detail must be read within that accepted scope.
+2. Subordinate historical requirements retain their original normative polarity,
+   classification and evidence status. Hard behavioral requirements remain binding. Negative
+   requirements and `HW-MECH` items remain prohibitions or incidental historical notes and are
+   not implementation deliverables. Unresolved, defect-candidate or conditional findings do not
+   become unconditional implementation requirements; they remain subject to the associated
+   conditional/blocked disposition, F4 decision or `E-R6` obligation.
+3. Package-family mapping in `R6-traceability.json` is a navigation and disposition mapping:
+   every requirement in a package family maps to the listed consolidated requirements. It does
+   not assert that all historical requirements in a family are identical. Where subordinate
+   detail is more specific or stricter within the accepted scope, the detail is binding.
+4. If subordinate detail adds an obligation not reasonably covered by its mapped top-level
+   requirement, it remains binding detail and must be raised under baseline change control. If
+   it conflicts with a top-level requirement or accepted ADR, implementation must stop and
+   escalate the conflict rather than choose silently.
+5. `excluded-nonrequirement` rows are not implementation deliverables and override incidental
+   historical mechanisms. A package mapping never converts an excluded historical mechanism
+   into a deliverable.
+
 | ID | Scope | Disposition | Normative statement | Source / derivation | Accepted ADRs | Evidence | Dependencies | Verification / acceptance criteria |
 |---|---|---|---|---|---|---|---|---|
 | REQ-GR-001 | universal | ready | Organize the engine by explicit responsibilities, ownership and typed logical interfaces, not by upstream source directories, original memory regions or SNES hardware blocks. | REQ-R4-001, REQ-R4-011; owner mandate | ADR-R4-001, ADR-R5-001 | mixed | — | Responsibility map and dependency-direction checks show no hardware-block or upstream-tree decomposition; interfaces are backend-neutral. |
@@ -80,7 +110,7 @@ name a requirement family defined in the historical package document. Dispositio
 | REQ-GR-012 | universal | ready | Preserve identical simulation outcomes for identical inputs, content and profile on supported platforms; presentation backend differences must not alter simulation state or ordering. | REQ-R4-002, REQ-R4-005, REQ-R4-009, REQ-R4-014; owner mandate | ADR-R4-001, ADR-R4-002, ADR-R4-009, ADR-R4-014 | derived-design | REQ-GR-002, REQ-GR-003 | Cross-platform deterministic trace comparison passes for the supported reference matrix; disabling or changing presentation providers changes no simulation trace. |
 | REQ-GR-013 | universal | ready | Keep authoring, tools and runtime on the same native semantic content model; the core must not depend on a particular editor front end, archive format or central service, and headless tools must operate without an editor UI. | REQ-R5-005, REQ-R5-011, REQ-R5-030; owner mandate | ADR-R5-005, ADR-R5-011 | derived-design | REQ-GR-001, REQ-GR-002 | Headless validation and preview operate on the same content as runtime; swapping or omitting an editor front end does not change engine dependencies. |
 | REQ-GR-014 | ct-profile | conditional | Preserve the distinct recovered execution semantics of field event, world script, battle, battle graphics/screen, scene, animation script and text facilities in the Chrono Trigger profile; do not assume one generic interpreter fits all families. | REQ-R4-002, REQ-R4-004, REQ-R4-005, REQ-R4-006, REQ-R4-007; REQ-CEVT-*, REQ-EVENT-*, REQ-WORLD-*, REQ-BSCRIPT-*, REQ-CINEMA-* | ADR-R4-002, ADR-R4-004, ADR-R4-005, ADR-R4-006, ADR-R4-007 | S1/S2+E4 | REQ-GR-003, REQ-GR-005 | Family-specific fixtures execute each recovered execution family with its own scheduling, state, continuation and error semantics; cross-family conflation is rejected. |
-| REQ-GR-015 | ct-profile | conditional | Preserve recovered field event scheduling, turn/command budgets, waits, yields, actor-scoped function tables, call/continuation behavior, preemption, invalidation and terminal scene handover for original content. | REQ-R4-002, REQ-R4-005, REQ-R4-006, REQ-R4-013, REQ-R4-017, REQ-R4-018; REQ-EVENT-*, REQ-CEVT-*, REQ-CINEMA-* | ADR-R4-002, ADR-R4-003, ADR-R4-005, ADR-R4-006 | S1/S2+E4 | REQ-GR-014, REQ-GR-005 | Synthetic event fixtures reproduce call depth, equal-level discard, wait resumption, preemption and scene handover traces against modeled expectations; runtime-only reachability remains labeled F4. |
+| REQ-GR-015 | ct-profile | conditional | Preserve recovered field event scheduling, turn/command budgets, waits, yields, actor-scoped function tables, call/continuation behavior, preemption, scheduler countdown behavior (engine preemption resets the countdown; content preemption does not), invalidation and terminal scene handover for original content. | REQ-R4-002, REQ-R4-005, REQ-R4-006, REQ-R4-013, REQ-R4-017, REQ-R4-018; REQ-EVENT-*, REQ-TIMING-*, REQ-CEVT-*, REQ-CINEMA-* | ADR-R4-002, ADR-R4-003, ADR-R4-005, ADR-R4-006 | S1/S2+E4 | REQ-GR-014, REQ-GR-005 | Synthetic event fixtures reproduce call depth, equal-level discard, wait resumption, preemption and scene handover traces against modeled expectations; runtime-only reachability remains labeled F4. |
 | REQ-GR-016 | ct-profile | conditional | Preserve recovered battle handover, battle clock progression, action/actor ordering, targeting, damage/healing arithmetic, statuses, rewards, encounter composition and restoration semantics for original content. | REQ-R4-008, REQ-R4-021, REQ-R4-022, REQ-R4-023; REQ-HEAL-*, REQ-HIT-*, REQ-SPOILS-*, REQ-LEVEL-*, REQ-TECH-*, REQ-ITEMS-*, REQ-EAI-* | ADR-R4-002, ADR-R4-008 | S1/S2+E4 | REQ-GR-004, REQ-GR-014, REQ-GR-017 | Battle fixtures reproduce arithmetic, ordering, status and reward expectations from recovered models; unobserved edge cases remain explicit F4 obligations. |
 | REQ-GR-017 | ct-profile | conditional | Preserve recovered RNG stream separation, ownership, conditional draw order and US-profile persistence semantics; each stream must be explicitly owned and consumed deterministically. | REQ-R4-008, REQ-R4-012; REQ-RNG-*, REQ-STATE-* | ADR-R4-002, ADR-R4-003 | S1/S2+E4 | REQ-GR-005 | RNG fixture traces label stream, draw order and persistence points; repeated runs with the same seed are identical and stream cross-contamination is rejected. |
 | REQ-GR-018 | ct-profile | conditional | Preserve semantic campaign state and declared RNG persistence for original content without adopting original SRAM layout; migration and validation are explicit, and original-save import is a separate optional capability. | REQ-R4-003, REQ-R4-012, REQ-R4-014, REQ-R4-035, REQ-R4-036; REQ-SAVE-*, REQ-STATE-*, REQ-PROG-* | ADR-R4-003, ADR-R4-012, ADR-R5-014 | S1/S2+E4 | REQ-GR-005, REQ-GR-017 | Save/restore fixtures round-trip semantic campaign, roster, flags, RNG and progression state; there is no per-address SRAM requirement and invalid saves fail validation. |
@@ -178,13 +208,27 @@ acceptance scenarios, not authorization to implement.
 identifiers: 359 defined requirements in the 26 R2/R3 package documents (24 R2 packages plus PKG-CEVT and PKG-CFMT), 42 R4 requirements and 48 R5
 requirements (449 defined identifiers), plus the retired identifier `REQ-BARRIER-006A`
 (superseded by `REQ-BARRIER-014`) and the historical reference `REQ-EVENT-022` cited in the
-verification register without a package definition. Every mapped target is a `REQ-GR-*`
-identifier in this baseline.
+verification register without a package definition. `REQ-EVENT-022` remains a documentation
+anomaly, not a manufactured requirement; its documented underlying scheduling effect
+(engine-preemption countdown reset, not content-preemption reset) is supported by PKG-EVENT
+§1 and PKG-TIMING and represented as subordinate detail of `REQ-GR-015`. Every mapped target
+is a `REQ-GR-*` identifier in this baseline.
 
 Mapping is many-to-one and one-to-many where justified. Historical package requirement IDs
 map by package family to the consolidated requirements that carry their semantics; R4 and R5
 requirements map individually. No historical requirement was discarded because it is
 unresolved, difficult or profile-specific: unresolved profile obligations map to conditional,
 blocked or verification requirements, and excluded historical mechanisms map to
-`excluded-nonrequirement` rows. Historical documents are not rewritten; this baseline is
-prospective and remains proposed until owner approval.
+`excluded-nonrequirement` rows. Historical documents are not rewritten. This baseline is
+accepted and frozen under the change-control policy in `R6-baseline-freeze.md`.
+
+## 7. Change control
+
+The baseline is authoritative but not immutable against new evidence. Editorial and
+traceability corrections may be committed ordinarily with a rationale. Implementation-local
+design decisions within an authorized milestone need no baseline change if they stay
+consistent with accepted requirements and ADRs. Clarifications that do not change meaning
+may be recorded as editorial corrections; any change to normative meaning, accepted ADRs or
+scope requires explicit owner authorization and a supersession record. Newly discovered
+original behavior is recorded as evidence and does not silently alter the baseline. Full
+classes and rules are in [R6-baseline-freeze.md](R6-baseline-freeze.md).

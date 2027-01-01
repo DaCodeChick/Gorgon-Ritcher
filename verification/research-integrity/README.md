@@ -2,8 +2,9 @@
 
 Research-support tooling. **Not converter or engine code.**
 
-Current observed baseline: validator **601 passed, 0 failed, 0 skipped, 0 blocked** (503 prior
-checks + 98 R6 checks); regression suite **118 tests**, all passing (including 18 R6 tests).
+Current observed baseline: validator **605 passed, 0 failed, 0 skipped, 0 blocked** (503 prior
+checks + 102 R6 checks, including 4 freeze-state checks); regression suite **121 tests**, all
+passing (including 21 R6 tests).
 
 ## Why this exists
 
@@ -24,9 +25,9 @@ This utility exists so that class of error fails loudly instead of being publish
 |---|---|
 | `inventory_rebuild.py` | Derives the authoritative inventory record from the reference corpus by **AST analysis**. Writes `R3-inventory.json`. |
 | `validate_research.py` | Checks the R3 research documents against that record, re-deriving every aggregate independently; also runs narrow consistency checks for the R4 owner-review records, the R5 research/ADR/owner-review records and the R6 reconciliation/baseline/traceability records. |
-| `test_validate_research.py` | **118 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4, R5 and R6 checks (32 R5 and 18 R6 regression tests). |
+| `test_validate_research.py` | **121 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4, R5 and R6 checks (32 R5 and 21 R6 regression tests). |
 | `R3-inventory.json` | **The single source of truth for inventory figures.** Generated, never hand-edited. |
-| `R6-traceability.json` | Machine-readable mapping of 451 historical requirement identifiers to the 62 consolidated `GR-REQ-BASELINE-01` requirements; candidate-only status. |
+| `R6-traceability.json` | Machine-readable mapping of 451 historical requirement identifiers to the 62 consolidated `GR-REQ-BASELINE-01` requirements; status `accepted-frozen` with accepted-baseline metadata. |
 
 ## The rule this enforces
 
@@ -57,7 +58,7 @@ confirms it.
 | **R6 traceability** | `R6-traceability.json` maps every package requirement prefix, every R4/R5 requirement individually and the two historical reference-only identifiers; target IDs resolve; counts consistent with defined source requirements |
 | **R6 deferred decisions** | 43 unique `R6-DEC-001…043` rows with required fields, F1–F6 classes, valid requirements/ADRs/earliest milestones, owner-approval flags, F1 = 0 and summary counts matching rows |
 | **R6 roadmap and verification** | 13 unique milestones M1–M13 with all required fields; valid prerequisite graph and no cycles; every consolidated requirement covered; valid ADR/decision references; verification gates G1–G13 present |
-| **R6 reconciliation/evidence/owner/closure** | 30 accepted ADRs represented once with full fields; 15 evidence obligations E-R6-01…15; Qualifications A/B binding; candidate baseline proposed and unfrozen; closure disposition valid, domain table A–K and candidate-not-frozen status consistent |
+| **R6 reconciliation/evidence/owner/closure/freeze** | 30 accepted ADRs represented once with full fields; 15 evidence obligations E-R6-01…15; Qualifications A/B binding; baseline and traceability accept the proposed candidate or the accepted-frozen state; when frozen, the freeze record, owner record, closure and traceability metadata agree; closure disposition valid and domain table A–K |
 
 R4 checks are skipped with a note when a research tree has no R4 documents,
 R5 checks are skipped when it has no R5 documents, and R6 checks are skipped

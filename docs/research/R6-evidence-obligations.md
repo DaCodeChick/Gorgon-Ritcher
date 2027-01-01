@@ -1,10 +1,10 @@
 # R6 — Outstanding Evidence and Fidelity Obligations
 
-**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
 This document reconciles outstanding R3/R4 carry-forwards and VERIFICATION-REGISTER entries
-into stable `E-R6-NN` obligations for the candidate baseline. It does not perform experiments,
+into stable `E-R6-NN` obligations for the accepted baseline. It does not perform experiments,
 reclassify evidence, capture visuals/audio, execute the original game, execute an upstream
 converter or use a Japanese ROM. Existing S1–S6 evidence states, E1–E4 activity classes and
 VER identifiers remain authoritative in [VERIFICATION-REGISTER.md](VERIFICATION-REGISTER.md).

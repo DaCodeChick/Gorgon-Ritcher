@@ -1,8 +1,21 @@
 {
   "baseline": "GR-REQ-BASELINE-01",
-  "status": "proposed-candidate-not-accepted",
+  "status": "accepted-frozen",
+  "accepted": {
+    "date": "2027-01-01",
+    "source_candidate_revision": "65a0d1dea9bd5d20eaf228df77d4151c41dd12c2",
+    "owner_authorization": "R6 Final Baseline Review, Freeze and Implementation-Entry Preparation"
+  },
   "historical_identifier_count": 451,
   "defined_requirement_count": 449,
+  "mapping_policy": {
+    "top_level": "REQ-GR-NNN statements control scope, disposition, ADR and evidence linkage.",
+    "subordinate_detail": "Historical requirements named in a consolidated requirement's source column and mapped here are incorporated by reference as binding subordinate semantic obligations.",
+    "classification_preserved": "Subordinate historical requirements retain their original polarity, evidence state and status: hard behavioral detail remains binding; negative or hardware-mechanism detail remains a prohibition/incidental note and is not a deliverable; unresolved or conditional detail does not become unconditional.",
+    "package_family_rule": "Every defined requirement in a package prefix maps through package_targets to the listed consolidated requirements; this is a disposition/navigation mapping, not a claim that all requirements in the family are identical.",
+    "conflict_rule": "If subordinate detail adds an obligation not reasonably covered by its mapped top-level requirement, it remains binding detail and must be raised under baseline change control; if it conflicts with a top-level requirement or accepted ADR, stop and escalate rather than resolving it silently.",
+    "excluded_rule": "excluded-nonrequirement rows are not implementation deliverables and override incidental historical mechanisms."
+  },
   "source_breakdown": {
     "package_documents": 26,
     "package_requirements_defined": 359,
@@ -12,12 +25,17 @@
   },
   "historical_reference_only": {
     "REQ-BARRIER-006A": {
-      "targets": ["REQ-GR-005", "REQ-GR-016", "REQ-GR-026"],
-      "note": "Retired identifier in PKG-BARRIER; content superseded by REQ-BARRIER-014 and traced through the BARRIER package mapping."
+      "status": "retired-superseded",
+      "superseded_by": "REQ-BARRIER-014",
+      "targets": ["REQ-GR-004", "REQ-GR-016", "REQ-GR-026"],
+      "note": "Retired identifier in PKG-BARRIER §9; its content is REQ-BARRIER-014, which maps through the BARRIER package targets listed here."
     },
     "REQ-EVENT-022": {
-      "targets": ["REQ-GR-015", "REQ-GR-018"],
-      "note": "Historical identifier cited in VERIFICATION-REGISTER.md without a package definition; traced through the EVENT package mapping."
+      "status": "historical-reference-only-unresolved-anomaly",
+      "definition_manufactured": false,
+      "supported_relationship": "No package definition exists. The behavioral effect described in VER-031 (engine preemption resets the scheduler countdown; content preemption does not) is documented in PKG-EVENT §1 and PKG-TIMING, and is represented as subordinate detail of REQ-GR-015. It is not an independently established requirement.",
+      "targets": ["REQ-GR-015"],
+      "note": "Historical identifier cited in VERIFICATION-REGISTER.md without a package definition; retained as a documentation anomaly, not manufactured as a recovered requirement."
     }
   },
   "package_targets": {

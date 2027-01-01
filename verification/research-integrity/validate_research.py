@@ -1255,6 +1255,7 @@ R6_MILESTONE_FIELDS = (
     "Evidence limitations", "Risks", "Exit conditions",
 )
 R6_TRACE = os.path.join(HERE, "R6-traceability.json")
+R6_FREEZE_DOC = "R6-baseline-freeze.md"
 ALL_ACCEPTED_ADRS = R4_ADR_IDS | R5_ADR_IDS
 
 
@@ -1274,10 +1275,12 @@ def _r6_package_ids() -> dict[str, set[str]]:
 def _check_r6_baseline(rep: Report) -> dict:
     text = read(os.path.join(RESEARCH, R6_DOCS["baseline"]))
     info: dict = {"text": text, "requirements": {}, "scenario_rows": []}
-    rep.check("GR-REQ-BASELINE-01" in text and "not accepted or frozen" in text.lower()
-              and "proposed" in text.lower(),
-              "R6 candidate baseline is explicitly proposed and not accepted or frozen",
-              "baseline status language missing")
+    frozen = "ACCEPTED — FROZEN" in text
+    candidate = "not accepted or frozen" in text.lower() and "proposed" in text.lower()
+    rep.check("GR-REQ-BASELINE-01" in text and ((frozen and not candidate) or (candidate and not frozen)),
+              "R6 baseline status is either proposed or ACCEPTED — FROZEN",
+              "baseline status language missing or contradictory")
+    info["frozen"] = frozen
     rep.check("Qualification A" in text and "Qualification B" in text,
               "R6 baseline preserves Qualifications A and B", "qualification reference missing")
 
@@ -1460,7 +1463,7 @@ def _check_r6_baseline(rep: Report) -> dict:
     return info
 
 
-def _check_r6_traceability(rep: Report) -> None:
+def _check_r6_traceability(rep: Report, frozen: bool) -> None:
     baseline_ids = R6_REQ_IDS
     pkg_defs = _r6_package_ids()
     defined_pkg: set[str] = set().union(*pkg_defs.values()) if pkg_defs else set()
@@ -1487,9 +1490,24 @@ def _check_r6_traceability(rep: Report) -> None:
     rep.check(isinstance(tr, dict), "R6 traceability JSON is an object", type(tr).__name__)
     if not isinstance(tr, dict):
         return
-    rep.check(tr.get("baseline") == "GR-REQ-BASELINE-01" and "proposed" in str(tr.get("status", "")),
-              "R6 traceability identifies the proposed candidate baseline",
-              f"baseline={tr.get('baseline')}, status={tr.get('status')}")
+    status_text = str(tr.get("status", "")).lower()
+    if frozen:
+        rep.check(tr.get("baseline") == "GR-REQ-BASELINE-01"
+                  and "accepted" in status_text and "frozen" in status_text,
+                  "R6 traceability identifies the accepted-frozen baseline",
+                  f"baseline={tr.get('baseline')}, status={tr.get('status')}")
+        accepted = tr.get("accepted")
+        rep.check(isinstance(accepted, dict)
+                  and accepted.get("date") == "2027-01-01"
+                  and accepted.get("source_candidate_revision")
+                  == "65a0d1dea9bd5d20eaf228df77d4151c41dd12c2"
+                  and bool(accepted.get("owner_authorization")),
+                  "R6 traceability records baseline acceptance metadata",
+                  "accepted date, source candidate revision or owner authorization missing")
+    else:
+        rep.check(tr.get("baseline") == "GR-REQ-BASELINE-01" and "proposed" in status_text,
+                  "R6 traceability identifies the proposed candidate baseline",
+                  f"baseline={tr.get('baseline')}, status={tr.get('status')}")
     breakdown = tr.get("source_breakdown", {})
     rep.check(isinstance(breakdown, dict), "R6 traceability has a source breakdown object", "")
     if isinstance(breakdown, dict):
@@ -1778,25 +1796,69 @@ def _check_r6_reconciliation_evidence(rep: Report) -> None:
               "R6 evidence obligations state the evidence boundary", "boundary statement missing")
 
 
-def _check_r6_owner_closure(rep: Report) -> None:
+def _check_r6_freeze_record(rep: Report, frozen: bool) -> None:
+    if not frozen:
+        return
+    path = os.path.join(RESEARCH, R6_FREEZE_DOC)
+    if not rep.check(os.path.isfile(path), "R6 baseline freeze record exists", R6_FREEZE_DOC):
+        return
+    text = read(path)
+    required = [
+        "GR-REQ-BASELINE-01", "ACCEPTED — FROZEN", "Owner authorization",
+        "2027-01-01", "65a0d1dea9bd5d20eaf228df77d4151c41dd12c2",
+        "62", "30", "Qualification A", "Qualification B",
+        "R6-logical-architecture.md", "R6-deferred-decisions.md",
+        "R6-evidence-obligations.md", "R6-implementation-roadmap.md",
+        "R6-verification-strategy.md", "R6-DEC-001", "R6-DEC-002",
+        "change-control",
+    ]
+    missing = [item for item in required if item not in text]
+    rep.check(not missing, "R6 freeze record includes required acceptance metadata and policy",
+              ", ".join(missing))
+
+
+def _check_r6_owner_closure(rep: Report, frozen: bool) -> None:
     owner = read(os.path.join(RESEARCH, R6_DOCS["owner"]))
     baseline = read(os.path.join(RESEARCH, R6_DOCS["baseline"]))
     closure = read(os.path.join(RESEARCH, R6_DOCS["closure"]))
-    rep.check("GR-REQ-BASELINE-01" in owner and "not accepted" in owner
-              and "not frozen" in owner and "proposed" in owner.lower(),
-              "R6 owner decisions keep the candidate baseline proposed and unfrozen",
-              "owner status language missing")
-    rep.check("No baseline-blocking architectural decision remains" in owner,
-              "R6 owner decisions state that no baseline-blocking decision remains", "")
-    rep.check("GR-REQ-BASELINE-01" in baseline and "not accepted or frozen" in baseline.lower(),
-              "R6 baseline and owner decision status agree on proposed candidate status", "")
+    if frozen:
+        rep.check("GR-REQ-BASELINE-01" in owner and "ACCEPTED — FROZEN" in owner
+                  and "2027-01-01" in owner
+                  and "65a0d1dea9bd5d20eaf228df77d4151c41dd12c2" in owner
+                  and "owner authorization" in owner.lower(),
+                  "R6 owner decisions record accepted-frozen baseline and acceptance metadata",
+                  "owner status metadata missing")
+        rep.check("No baseline-blocking architectural decision remains" in owner,
+                  "R6 owner decisions state that no baseline-blocking decision remains", "")
+        rep.check("GR-REQ-BASELINE-01" in baseline and "ACCEPTED — FROZEN" in baseline,
+                  "R6 baseline and owner decision status agree on accepted-frozen status", "")
+        rep.check("R6-DEC-001" in owner and "R6-DEC-002" in owner
+                  and "unaccepted" in owner.lower(),
+                  "R6 owner decisions keep R6-DEC-001 and R6-DEC-002 unaccepted", "")
+    else:
+        rep.check("GR-REQ-BASELINE-01" in owner and "not accepted" in owner
+                  and "not frozen" in owner and "proposed" in owner.lower(),
+                  "R6 owner decisions keep the candidate baseline proposed and unfrozen",
+                  "owner status language missing")
+        rep.check("No baseline-blocking architectural decision remains" in owner,
+                  "R6 owner decisions state that no baseline-blocking decision remains", "")
+        rep.check("GR-REQ-BASELINE-01" in baseline and "not accepted or frozen" in baseline.lower(),
+                  "R6 baseline and owner decision status agree on proposed candidate status", "")
     m = re.search(r"Disposition\s*\n+\s*\*\*(PASS|CONDITIONAL PASS|FAIL)\*\*", closure)
     rep.check(bool(m), "R6 closure audit states PASS, CONDITIONAL PASS or FAIL", "disposition missing")
     if m and m.group(1) != "FAIL":
-        rep.check("ready for owner review" in closure.lower(),
-                  "R6 closure audit records owner-review readiness", "")
-    rep.check("not accepted" in closure.lower() and "proposed" in closure.lower(),
-              "R6 closure audit preserves candidate-not-frozen status", "")
+        if frozen:
+            rep.check("final baseline review" in closure.lower(),
+                      "R6 closure audit records final baseline review acceptance", "")
+        else:
+            rep.check("ready for owner review" in closure.lower(),
+                      "R6 closure audit records owner-review readiness", "")
+    if frozen:
+        rep.check("ACCEPTED — FROZEN" in closure,
+                  "R6 closure audit records accepted-frozen baseline status", "")
+    else:
+        rep.check("not accepted" in closure.lower() and "proposed" in closure.lower(),
+                  "R6 closure audit preserves candidate-not-frozen status", "")
     rep.check("F1 = 0" in closure and "30 accepted ADRs" in closure,
               "R6 closure audit records zero F1 blockers and 30 accepted ADRs", "")
     doms: set[str] = set()
@@ -1821,7 +1883,7 @@ def _check_r6_owner_closure(rep: Report) -> None:
 
 
 def check_r6_records(rep: Report) -> None:
-    """Bounded structural checks for R6 reconciliation and the candidate baseline."""
+    """Bounded structural checks for R6 reconciliation and the accepted baseline."""
     paths = {key: os.path.join(RESEARCH, fname) for key, fname in R6_DOCS.items()}
     missing = [fname for fname in R6_DOCS.values() if not os.path.isfile(os.path.join(RESEARCH, fname))]
     if len(missing) == len(R6_DOCS):
@@ -1829,12 +1891,14 @@ def check_r6_records(rep: Report) -> None:
         return
     if not rep.check(not missing, "all 10 R6 documents exist", ", ".join(missing)):
         return
-    _check_r6_baseline(rep)
-    _check_r6_traceability(rep)
+    info = _check_r6_baseline(rep)
+    frozen = bool(info.get("frozen"))
+    _check_r6_traceability(rep, frozen)
     decisions = _check_r6_deferred(rep)
     _check_r6_roadmap(rep, decisions)
     _check_r6_reconciliation_evidence(rep)
-    _check_r6_owner_closure(rep)
+    _check_r6_owner_closure(rep, frozen)
+    _check_r6_freeze_record(rep, frozen)
 
 
 # --------------------------------------------------------------------- main
