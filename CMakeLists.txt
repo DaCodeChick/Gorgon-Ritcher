@@ -76,6 +76,7 @@ add_test(NAME ct_m1_boundary_checks
 add_library(ct_content_model STATIC
   src/content/identity.cpp
   src/content/definition.cpp
+  src/content/battle_definition.cpp
   src/content/campaign_definition.cpp
   src/content/field_definition.cpp
   src/content/presentation_definition.cpp
@@ -176,6 +177,7 @@ endforeach()
 
 add_library(ct_scripting STATIC
   src/scripting/event_runtime.cpp
+  src/scripting/rule_runtime.cpp
 )
 add_library(ct::scripting ALIAS ct_scripting)
 target_include_directories(ct_scripting PUBLIC
@@ -208,6 +210,25 @@ foreach(dependency IN LISTS CT_FIELD_LINK_LIBRARIES)
   endif()
 endforeach()
 
+add_library(ct_battle STATIC
+  src/battle/battle_session.cpp
+)
+add_library(ct::battle ALIAS ct_battle)
+target_include_directories(ct_battle PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+)
+target_link_libraries(ct_battle PUBLIC ct::sim ct::scripting PRIVATE ct_dependency_entt)
+ct_configure_first_party_target(ct_battle)
+
+get_target_property(CT_BATTLE_LINK_LIBRARIES ct_battle LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_BATTLE_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::scripting"
+     AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
+     AND NOT dependency STREQUAL "ct_dependency_entt")
+    message(FATAL_ERROR "ct_battle has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
 add_library(ct_campaign STATIC
   src/campaign/campaign_session.cpp
 )
@@ -215,13 +236,14 @@ add_library(ct::campaign ALIAS ct_campaign)
 target_include_directories(ct_campaign PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_campaign PUBLIC ct::sim ct::scripting ct::field ct::presentation)
+target_link_libraries(ct_campaign PUBLIC ct::sim ct::scripting ct::field ct::presentation ct::battle)
 ct_configure_first_party_target(ct_campaign)
 
 get_target_property(CT_CAMPAIGN_LINK_LIBRARIES ct_campaign LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CAMPAIGN_LINK_LIBRARIES)
   if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::scripting"
-     AND NOT dependency STREQUAL "ct::field" AND NOT dependency STREQUAL "ct::presentation")
+     AND NOT dependency STREQUAL "ct::field" AND NOT dependency STREQUAL "ct::presentation"
+     AND NOT dependency STREQUAL "ct::battle")
     message(FATAL_ERROR "ct_campaign has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -229,7 +251,7 @@ endforeach()
 add_executable(ct_headless tools/headless/main.cpp)
 set_target_properties(ct_headless PROPERTIES OUTPUT_NAME gorgon-ritcher-headless)
 add_executable(ct::headless ALIAS ct_headless)
-target_link_libraries(ct_headless PRIVATE ct::sim ct::content ct::campaign ct::content_io ct::scripting ct::field)
+target_link_libraries(ct_headless PRIVATE ct::sim ct::content ct::campaign ct::content_io ct::scripting ct::field ct::battle ct::presentation)
 ct_configure_first_party_target(ct_headless)
 
 get_target_property(CT_HEADLESS_LINK_LIBRARIES ct_headless LINK_LIBRARIES)
@@ -237,7 +259,8 @@ foreach(dependency IN LISTS CT_HEADLESS_LINK_LIBRARIES)
   if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::content"
      AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
      AND NOT dependency STREQUAL "ct::campaign" AND NOT dependency STREQUAL "ct::content_io"
-     AND NOT dependency STREQUAL "ct::scripting" AND NOT dependency STREQUAL "ct::field")
+     AND NOT dependency STREQUAL "ct::scripting" AND NOT dependency STREQUAL "ct::field"
+     AND NOT dependency STREQUAL "ct::battle" AND NOT dependency STREQUAL "ct::presentation")
     message(FATAL_ERROR "ct_headless has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -406,6 +429,31 @@ target_compile_definitions(ct_m7_test_presentation PRIVATE
 ct_configure_first_party_target(ct_m7_test_presentation)
 add_test(NAME ct_m7_presentation COMMAND ct_m7_test_presentation)
 set_tests_properties(ct_m7_presentation PROPERTIES PASS_REGULAR_EXPRESSION "m7-presentation: all checks passed")
+add_executable(ct_m8_test_battle tests/test_m8_battle.cpp)
+target_link_libraries(ct_m8_test_battle PRIVATE ct::battle ct::campaign ct::field ct::presentation
+  ct::content_io ct::content ct::scripting ct::core)
+target_compile_definitions(ct_m8_test_battle PRIVATE
+  CT_M8_CT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_ct_slice"
+  CT_M8_CIVIC_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_civic_slice"
+  CT_M8_FIELD_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/field_slice"
+  CT_M7_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice")
+ct_configure_first_party_target(ct_m8_test_battle)
+add_test(NAME ct_m8_battle COMMAND ct_m8_test_battle)
+set_tests_properties(ct_m8_battle PROPERTIES PASS_REGULAR_EXPRESSION "m8-battle: all checks passed")
+add_test(NAME ct_m8_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
+          "-DCT_CT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_ct_slice"
+          "-DCT_CIVIC_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_civic_slice"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m8_demo_check.cmake"
+)
+add_executable(ct_m8_budget tools/m8_budget/main.cpp)
+target_link_libraries(ct_m8_budget PRIVATE ct::battle ct::content_io ct::content ct::scripting ct::core)
+target_compile_definitions(ct_m8_budget PRIVATE
+  CT_M8_CT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_ct_slice"
+  CT_M8_CIVIC_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_civic_slice")
+ct_configure_first_party_target(ct_m8_budget)
+add_test(NAME ct_m8_budget COMMAND ct_m8_budget)
+set_tests_properties(ct_m8_budget PROPERTIES PASS_REGULAR_EXPRESSION "m8-budget: all measurements completed")
 add_test(NAME ct_m7_headless_reproducibility
   COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
           "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice"
