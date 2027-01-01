@@ -13,7 +13,8 @@
 #include <string_view>
 #include <utility>
 
-/// @brief Shared test fixture builders for M3 content and M2 integration tests.
+/// @brief Shared test fixture builders for content resolution and simulation integration
+/// tests.
 namespace test_m3_support
 {
 
@@ -149,9 +150,9 @@ inline ct::content::ContentPackage make_package(std::string_view package_id, std
 
 /// @brief Creates a minimal immutable resolved content set for a fixture marker.
 ///
-/// Used by M2 tests that need distinct content revisions while consuming the real M3
-/// resolved content type. The marker is normalized into a valid local name; labels differ
-/// for distinct markers so semantic revisions differ.
+/// Used by tests that need distinct content revisions while consuming the resolved
+/// content type. The marker is normalized into a valid local name; labels differ for
+/// distinct markers so semantic revisions differ.
 inline std::shared_ptr<const ct::content::ResolvedContent> make_fixture_content(std::string_view marker)
 {
   std::string local_name = "fixture_";

@@ -10,7 +10,7 @@ namespace ct::sim
 {
 
 /// @brief Synthetic handover staged in `prepare` and consumed in `simulate`.
-/// @note This is an M2 verification fixture, not a gameplay or persistence schema.
+/// @note This is a synthetic test fixture, not a gameplay or persistence schema.
 struct SyntheticHandover final
 {
   /// Tick that staged the handover; must equal the executing tick when staged.
@@ -34,7 +34,7 @@ struct SyntheticStateSnapshot final
   friend bool operator==(const SyntheticStateSnapshot&, const SyntheticStateSnapshot&) = default;
 };
 
-/// @brief Small checked signed state used only by M2 synthetic verification scenarios.
+/// @brief Small checked signed state used only by synthetic simulation scenarios.
 ///
 /// The counter is `std::int64_t`; `apply_delta()` rejects overflow without mutation.
 /// This class is a synthetic test fixture, not a production gameplay state schema.

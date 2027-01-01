@@ -5,7 +5,7 @@
 #include <iostream>
 #include <string_view>
 
-/// @brief Minimal M2 test harness helpers without a third-party test framework.
+/// @brief Minimal test harness helpers without a third-party test framework.
 namespace test_m2
 {
 

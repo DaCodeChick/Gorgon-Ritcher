@@ -87,8 +87,8 @@ private:
   friend class detail::EntityStoreAccess;
 };
 
-/// @brief Synthetic component used only for M2 entity/state verification.
-/// @note This is not a gameplay schema or final component design.
+/// @brief Synthetic component used to exercise entity storage and state capture.
+/// @note This is a synthetic test component, not a gameplay or persistence schema.
 struct EntityPayload final
 {
   /// Synthetic payload tag.

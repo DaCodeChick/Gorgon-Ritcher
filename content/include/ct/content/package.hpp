@@ -28,14 +28,16 @@ struct PackageDependency final
   friend bool operator==(const PackageDependency&, const PackageDependency&) = default;
 };
 
-/// @brief Transport-neutral logical package manifest used as the M3 resolution input.
+/// @brief Describes a content package, its dependencies, definitions, composition
+/// operations and contributor attribution independently of its storage or distribution
+/// format.
 ///
 /// A package declares one identity/version/contributor, owned namespaces, dependencies,
-/// typed synthetic definitions and explicit composition operations. The manifest is
-/// an in-memory validated logical model; M3 does not parse archive, filesystem or
-/// network formats. Vector declaration order is not semantic: resolution canonicalizes
-/// namespaces, dependencies, definitions and operations before producing traces or
-/// diagnostics.
+/// typed synthetic definitions and explicit composition operations. The manifest is an
+/// in-memory validated logical model; this interface operates on in-memory package
+/// definitions and does not parse archive, filesystem or network formats. Vector
+/// declaration order is not semantic: resolution canonicalizes namespaces, dependencies,
+/// definitions and operations before producing traces or diagnostics.
 struct ContentPackage final
 {
   /// Package identity; unique in a `PackageCatalog`.

@@ -9,15 +9,16 @@
 #include <string_view>
 #include <variant>
 
-/// @brief Typed synthetic content definitions used to verify M3 content resolution.
+/// @brief Typed synthetic content definitions used to exercise reference resolution and
+/// composition.
 namespace ct::content
 {
 
 /// @brief Canonical family name for the synthetic trait definition family.
 ///
-/// Synthetic families are bounded M3 verification schemas, not production gameplay
-/// content families. Later milestones introduce editable family-specific native schemas
-/// without inheriting these shapes as universal game schemas.
+/// Synthetic families are bounded schemas for exercising reference resolution and
+/// composition, not production gameplay content families. Family-specific native schemas
+/// are outside this interface and do not inherit these shapes.
 inline constexpr std::string_view kSyntheticTraitFamily = "synthetic.trait";
 
 /// @brief Canonical family name for the synthetic option definition family.
@@ -33,7 +34,7 @@ struct SyntheticTraitDefinition final
   ContentId id{};
   /// Non-empty bounded display label.
   std::string label{};
-  /// Signed synthetic magnitude; no historical width or capacity limit applies.
+  /// Signed synthetic magnitude; no platform-derived width or capacity limit applies.
   std::int64_t magnitude{0};
 
   friend bool operator==(const SyntheticTraitDefinition&, const SyntheticTraitDefinition&) = default;
@@ -50,7 +51,7 @@ struct SyntheticOptionDefinition final
   ContentId id{};
   /// Non-empty bounded display label.
   std::string label{};
-  /// Signed synthetic option value; no historical width or capacity limit applies.
+  /// Signed synthetic option value; no platform-derived width or capacity limit applies.
   std::int64_t value{0};
   /// Optional typed reference to a synthetic trait definition.
   std::optional<ContentReference> trait{};
@@ -58,7 +59,7 @@ struct SyntheticOptionDefinition final
   friend bool operator==(const SyntheticOptionDefinition&, const SyntheticOptionDefinition&) = default;
 };
 
-/// @brief Closed typed variant of the M3 synthetic definitions.
+/// @brief Closed typed variant of the synthetic content definitions.
 ///
 /// This finite variant exists only to exercise the reusable identity, reference,
 /// resolution and composition machinery. It is not a universal property dictionary or a

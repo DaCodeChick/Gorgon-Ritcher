@@ -17,8 +17,8 @@ namespace ct::content
 /// @brief Configurable structural and resource limits for untrusted content inputs.
 ///
 /// The defaults are deliberately generous for authored content while bounding work and
-/// allocation triggered by malformed input. They are modern anti-abuse limits, not
-/// limits derived from historical hardware. Callers may tighten or raise them explicitly;
+/// allocation triggered by malformed input. They are anti-abuse limits, not limits derived
+/// from any particular hardware platform. Callers may tighten or raise them explicitly;
 /// token parsers reject values whose length exceeds the matching limit, and package and
 /// resolution validation reject collections that exceed their matching count limits.
 struct ContentLimits final
@@ -91,10 +91,9 @@ private:
 
 /// @brief Dot-separated lowercase ASCII content family or type name.
 ///
-/// Canonical family names use the same token rules as namespaces. Synthetic families in
-/// M3 are `synthetic.trait` and `synthetic.option`; the type is generic so later
-/// milestones can introduce family-specific native schemas without changing identity
-/// machinery.
+/// Canonical family names use the same token rules as namespaces. The synthetic
+/// fixtures use `synthetic.trait` and `synthetic.option`; the type is generic so
+/// family-specific native schemas can use it without changing identity machinery.
 class ContentFamily final
 {
 public:
@@ -318,7 +317,7 @@ private:
   std::string canonical_{};
 };
 
-/// @brief Version comparison operators supported by M3 dependency constraints.
+/// @brief Version comparison operators supported by dependency constraints.
 enum class VersionOperator : std::uint8_t
 {
   /// Matches every valid candidate version.
@@ -397,7 +396,7 @@ struct ContentReference final
 /// Authored content does not require an origin. Converted content can carry a bounded
 /// kind and a safe relative forward-slash locator without requiring original assets,
 /// cartridge metadata or binary structures at runtime. The locator is validated
-/// structurally only; M3 performs no filesystem access for it.
+/// structurally only; no filesystem access is performed for it.
 struct SourceOrigin final
 {
   /// Origin kind token such as `authored`, `converted` or `imported`.

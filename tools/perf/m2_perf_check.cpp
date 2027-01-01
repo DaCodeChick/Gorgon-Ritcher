@@ -1,9 +1,9 @@
-// Bounded M2 Release performance/scalability observation tool.
+// Bounded performance/scalability observation tool.
 //
-// This is a diagnostic check, not a benchmark framework or acceptance gate.
+// This is a diagnostic check, not a benchmark framework or performance gate.
 // It measures representative synthetic scenarios using <chrono> steady_clock
-// and optional global allocation counting. It makes no production-game
-// performance claims and applies no pass/fail timing thresholds.
+// and optional global allocation counting. It makes no production performance
+// claims and applies no pass/fail timing thresholds.
 
 #include <ct/content/package.hpp>
 #include <ct/content/resolved_content.hpp>

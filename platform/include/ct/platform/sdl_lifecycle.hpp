@@ -2,7 +2,7 @@
 
 #include <ct/core/status.hpp>
 
-/// @brief SDL3 platform boundary for lifecycle and future presentation services.
+/// @brief SDL3 platform boundary for library lifecycle management.
 namespace ct::platform
 {
 
