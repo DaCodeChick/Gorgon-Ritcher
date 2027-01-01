@@ -5,8 +5,9 @@ Chrono Trigger is its initial reference game, fidelity target and supported cont
 profile, not its architectural foundation. Preserve the game, not the machine.
 
 **Status:** M1 — Project Foundations accepted. M2 — Deterministic Core provisionally
-accepted at `51346ccd` and under bounded refinement for naming standardization,
-dependency policy and deterministic-core cleanup. M3–M13 are not authorized; no production
+accepted at `51346ccd`; the owner-authorized bounded refinement (naming standardization,
+dependency policy amendment and deterministic-core refinement) is implemented locally and
+aims at M2 closure pending owner acceptance. M3–M13 are not authorized; no production
 content, campaign, gameplay, rendering, audio, persistence, converter, editor or Chrono
 Trigger profile systems exist yet. M2 provides only the reusable deterministic simulation
 foundation and synthetic verification fixtures.
@@ -76,10 +77,17 @@ Run the deterministic headless simulation runner (links only `ct::sim` and
 ./build/dev-debug/bin/gorgon-ritcher-headless --help
 ```
 
-The runner executes a bounded synthetic scenario and prints tick count, trace-event
-count, alive entity count, synthetic counter, canonical state fingerprint and canonical
-trace fingerprint. `--dump-trace` also prints the canonical per-event trace text. Invalid
-arguments print usage to stderr and exit with status 2.
+The runner executes a bounded synthetic scenario and prints tick count, retained trace-event
+count, dropped trace count, alive entity count, synthetic counter, canonical semantic state
+fingerprint and canonical diagnostic trace fingerprint. It enables bounded tracing
+(`max_events=1024`) explicitly for this verification scenario; ordinary simulation
+tracing defaults to disabled. `--dump-trace` also prints the canonical per-event trace
+text. Invalid arguments print usage to stderr and exit with status 2.
+
+Bounded performance/scalability observations (Release build, synthetic scenarios, no
+acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
+smoke check as `ct_m2_perf_smoke`. Ordinary simulation ticks perform no full-state
+snapshot/rollback copy and no tracing work unless explicitly enabled.
 
 ### Offline rebuild after acquisition
 
@@ -122,7 +130,12 @@ and [docs/research/R6-M1-authorization.md](docs/research/R6-M1-authorization.md)
   dependency integration results, sanitizer and offline rebuild evidence, platform
   matrix and limitations are recorded in
   [docs/engineering/M1-project-foundations.md](docs/engineering/M1-project-foundations.md).
-- **M2 — Deterministic Core:** implementation decisions, logical time/ordering/RNG/state/
-  entity models, headless execution, synthetic reproducibility results, verification
-  results and limitations are recorded in
-  [docs/engineering/M2-deterministic-core.md](docs/engineering/M2-deterministic-core.md).
+- **M2 — Deterministic Core:** original implementation decisions, logical
+time/ordering/RNG/state/entity models, headless execution, synthetic reproducibility
+  results, verification results and limitations are recorded in
+  [docs/engineering/M2-deterministic-core.md](docs/engineering/M2-deterministic-core.md)
+  as historical evidence. The owner-authorized naming standardization, dependency policy
+  amendment, deterministic-core refinement (ordinary tick path, EnTT entity lifecycle,
+  ownership/restoration epochs, optional bounded tracing, failure contract), performance
+  observations and final verification are recorded in
+  [docs/engineering/M2-refinement.md](docs/engineering/M2-refinement.md).

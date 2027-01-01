@@ -34,6 +34,9 @@ struct RngStreamSnapshot
   friend bool operator==(const RngStreamSnapshot&, const RngStreamSnapshot&) = default;
 };
 
+// Named streams are independently owned deterministic SplitMix64 sequences.
+// Separately owned streams initialized with identical seeds produce identical
+// sequences; separate ownership is not evidence of statistical independence.
 class RngService final
 {
 public:

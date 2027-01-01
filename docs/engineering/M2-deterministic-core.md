@@ -1,5 +1,11 @@
 # M2 — Deterministic Core Implementation Report
 
+> **Historical record:** This report records the original M2 implementation at
+> `51346ccd`. The owner-authorized M2 targeted refinement (naming, dependency policy and
+> deterministic-core refinement) supersedes changed implementation behavior; see
+> [M2-refinement.md](M2-refinement.md). The original evidence below is retained unchanged
+> as historical engineering evidence.
+
 **Status:** M2 IMPLEMENTED — LOCAL VERIFICATION EVIDENCE RECORDED — AWAITING OWNER REVIEW
 **Authorization:** Owner M2 authorization (2027-01-01), following formal M1 acceptance and
 the owner-authorized `ct` C++ namespace rename

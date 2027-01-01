@@ -30,5 +30,8 @@ endif()
 if(NOT run1_output MATCHES "trace_fingerprint=[0-9A-F]+")
   message(FATAL_ERROR "gorgon-ritcher-headless output is missing trace_fingerprint")
 endif()
+if(NOT run1_output MATCHES "trace_dropped=0")
+  message(FATAL_ERROR "gorgon-ritcher-headless bounded trace unexpectedly dropped events")
+endif()
 
 message(STATUS "M2 headless runner reproducibility passed")

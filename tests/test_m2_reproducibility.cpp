@@ -25,6 +25,7 @@ using ct::sim::SimulationSnapshot;
 using ct::sim::SyntheticHandover;
 using ct::sim::TraceEvent;
 using ct::sim::TraceEventKind;
+using ct::sim::TraceOptions;
 
 Status configure_scenario(Simulation& simulation, std::uint64_t seed)
 {
@@ -117,8 +118,12 @@ Status configure_scenario(Simulation& simulation, std::uint64_t seed)
       });
 }
 
-Status prepare_simulation(Simulation& simulation, std::uint64_t seed)
+Status prepare_simulation(Simulation& simulation, std::uint64_t seed,
+                          TraceOptions trace_options = TraceOptions{true, 0})
 {
+  const Status configured = simulation.configure_trace(trace_options);
+  if (!configured)
+    return configured;
   const Status status = configure_scenario(simulation, seed);
   if (!status)
     return status;
@@ -153,7 +158,12 @@ bool test_repeatability_and_fingerprints()
   TEST_CHECK(first.state_fingerprint() == second.state_fingerprint());
   TEST_CHECK(first.state().counter() == second.state().counter());
   TEST_CHECK(first.state().updates() == second.state().updates());
-  TEST_CHECK(first.entities().alive_entities() == second.entities().alive_entities());
+  TEST_CHECK(first.entities().capture() == second.entities().capture());
+
+  // Runtime owner tokens differ between stores even when canonical state matches.
+  const EntityId first_handle = first.entities().alive_entities().front();
+  TEST_CHECK(first.entities().is_alive(first_handle));
+  TEST_CHECK(!second.entities().is_alive(first_handle));
 
   SimulationSnapshot first_snapshot;
   SimulationSnapshot second_snapshot;
@@ -225,6 +235,9 @@ bool test_snapshot_replay_and_restore_boundaries()
   TEST_OK(simulation.snapshot(snapshot_at_three));
   const std::uint64_t fingerprint_at_three = simulation.state_fingerprint();
   const std::uint64_t next_sequence = snapshot_at_three.next_trace_sequence;
+  TEST_CHECK(simulation.entities().alive_count() > 0u);
+  const EntityId handle_at_three = simulation.entities().alive_entities().front();
+  TEST_CHECK(simulation.entities().is_alive(handle_at_three));
 
   TEST_OK(run_ticks(simulation, 2));
   SimulationSnapshot snapshot_at_five;
@@ -237,7 +250,11 @@ bool test_snapshot_replay_and_restore_boundaries()
   }
   TEST_CHECK(!continuation.empty());
   TEST_CHECK(simulation.state_fingerprint() != fingerprint_at_three);
+  const EntityId future_handle = simulation.entities().alive_entities().back();
+  TEST_CHECK(simulation.entities().is_alive(future_handle));
 
+  // Restoring an earlier snapshot invalidates every handle issued before the
+  // restore, including handles issued after the snapshot was captured.
   TEST_OK(simulation.restore(snapshot_at_three));
   TEST_CHECK(simulation.current_tick() == 3);
   TEST_CHECK(simulation.trace().empty());
@@ -245,36 +262,50 @@ bool test_snapshot_replay_and_restore_boundaries()
   TEST_OK(simulation.snapshot(restored_snapshot));
   TEST_CHECK(restored_snapshot == snapshot_at_three);
   TEST_CHECK(simulation.state_fingerprint() == fingerprint_at_three);
+  TEST_CHECK(simulation.entities().capture() == snapshot_at_three.entities);
+  TEST_CHECK(!simulation.entities().is_alive(handle_at_three));
+  TEST_CHECK(!simulation.entities().is_alive(future_handle));
+  TEST_CHECK(simulation.entities().alive_count() > 0u);
+  const EntityId restored_handle = simulation.entities().alive_entities().front();
+  TEST_CHECK(simulation.entities().is_alive(restored_handle));
+  TEST_CHECK(restored_handle != handle_at_three);
 
   TEST_OK(run_ticks(simulation, 2));
   TEST_CHECK(simulation.trace() == continuation);
   SimulationSnapshot replay_snapshot;
   TEST_OK(simulation.snapshot(replay_snapshot));
   TEST_CHECK(replay_snapshot == snapshot_at_five);
+  TEST_CHECK(!simulation.entities().is_alive(handle_at_three));
+  TEST_CHECK(!simulation.entities().is_alive(future_handle));
 
   const std::uint64_t fingerprint_before = simulation.state_fingerprint();
   const std::vector<TraceEvent> trace_before = simulation.trace();
+  const EntityId current_handle = simulation.entities().alive_entities().front();
   SimulationSnapshot bad = snapshot_at_five;
   bad.content_revision = "different-content";
   TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "snapshot.content_mismatch");
   TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
   TEST_CHECK(simulation.trace() == trace_before);
+  TEST_CHECK(simulation.entities().is_alive(current_handle));
 
   bad = snapshot_at_five;
   bad.rng_streams[0].seed ^= 1u;
   TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "rng.snapshot_mismatch");
   TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
   TEST_CHECK(simulation.trace() == trace_before);
+  TEST_CHECK(simulation.entities().is_alive(current_handle));
 
   bad = snapshot_at_five;
-  bad.entities.options.max_generation = 1234u;
-  TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "entity.options_mismatch");
+  bad.entities.version = ct::sim::kEntitySnapshotVersion + 1u;
+  TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "entity.invalid_snapshot");
   TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
   TEST_CHECK(simulation.trace() == trace_before);
+  TEST_CHECK(simulation.entities().is_alive(current_handle));
 
   TEST_OK(simulation.restore(snapshot_at_five));
   TEST_CHECK(simulation.trace().empty());
   TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
+  TEST_CHECK(!simulation.entities().is_alive(current_handle));
 
   Simulation base_two;
   TEST_OK(prepare_simulation(base_two, 5));
@@ -301,6 +332,64 @@ bool test_snapshot_replay_and_restore_boundaries()
   return true;
 }
 
+bool test_trace_enabled_disabled_semantic_equivalence()
+{
+  Simulation enabled;
+  Simulation disabled;
+  Simulation bounded;
+  TEST_OK(prepare_simulation(enabled, 31, TraceOptions{true, 0}));
+  TEST_OK(prepare_simulation(disabled, 31, TraceOptions{false, 1024}));
+  TEST_OK(prepare_simulation(bounded, 31, TraceOptions{true, 2}));
+  TEST_OK(run_ticks(enabled, 6));
+  TEST_OK(run_ticks(disabled, 6));
+  TEST_OK(run_ticks(bounded, 6));
+
+  TEST_CHECK(!disabled.trace_options().enabled);
+  TEST_CHECK(disabled.trace().empty());
+  TEST_CHECK(disabled.trace_dropped() == 0u);
+  TEST_CHECK(disabled.trace_fingerprint() == 0xCBF29CE484222325ULL);
+  TEST_CHECK(!enabled.trace().empty());
+  TEST_CHECK(enabled.trace_dropped() == 0u);
+  TEST_CHECK(bounded.trace().size() == 2u);
+  TEST_CHECK(bounded.trace_dropped() > 0u);
+  TEST_CHECK(bounded.trace()[0].sequence == 0u);
+  TEST_CHECK(bounded.trace()[1].sequence == 1u);
+
+  // Trace configuration and bounded retention must not alter semantic state,
+  // entity records, RNG progression or semantic state fingerprints.
+  TEST_CHECK(enabled.state_fingerprint() == disabled.state_fingerprint());
+  TEST_CHECK(enabled.state_fingerprint() == bounded.state_fingerprint());
+  TEST_CHECK(enabled.entities().capture() == disabled.entities().capture());
+  TEST_CHECK(enabled.entities().capture() == bounded.entities().capture());
+  TEST_CHECK(enabled.rng().capture() == disabled.rng().capture());
+  TEST_CHECK(enabled.rng().capture() == bounded.rng().capture());
+  TEST_CHECK(enabled.state().capture() == disabled.state().capture());
+  TEST_CHECK(enabled.trace_fingerprint() != disabled.trace_fingerprint());
+
+  SimulationSnapshot enabled_snapshot;
+  SimulationSnapshot disabled_snapshot;
+  SimulationSnapshot bounded_snapshot;
+  TEST_OK(enabled.snapshot(enabled_snapshot));
+  TEST_OK(disabled.snapshot(disabled_snapshot));
+  TEST_OK(bounded.snapshot(bounded_snapshot));
+  TEST_CHECK(enabled_snapshot.content_revision == disabled_snapshot.content_revision);
+  TEST_CHECK(enabled_snapshot.completed_ticks == disabled_snapshot.completed_ticks);
+  TEST_CHECK(enabled_snapshot.paused == disabled_snapshot.paused);
+  TEST_CHECK(enabled_snapshot.entities == disabled_snapshot.entities);
+  TEST_CHECK(enabled_snapshot.rng_streams == disabled_snapshot.rng_streams);
+  TEST_CHECK(enabled_snapshot.state == disabled_snapshot.state);
+  TEST_CHECK(enabled_snapshot.content_revision == bounded_snapshot.content_revision);
+  TEST_CHECK(enabled_snapshot.completed_ticks == bounded_snapshot.completed_ticks);
+  TEST_CHECK(enabled_snapshot.entities == bounded_snapshot.entities);
+  TEST_CHECK(enabled_snapshot.rng_streams == bounded_snapshot.rng_streams);
+  TEST_CHECK(enabled_snapshot.state == bounded_snapshot.state);
+  TEST_CHECK(disabled_snapshot.next_trace_sequence == 0u);
+  TEST_CHECK(enabled_snapshot.next_trace_sequence ==
+             static_cast<std::uint64_t>(enabled.trace().size()));
+  TEST_CHECK(bounded_snapshot.next_trace_sequence == 2u);
+  return true;
+}
+
 }  // namespace
 
 int main()
@@ -311,5 +400,7 @@ int main()
     return 2;
   if (!test_snapshot_replay_and_restore_boundaries())
     return 3;
+  if (!test_trace_enabled_disabled_semantic_equivalence())
+    return 4;
   return 0;
 }

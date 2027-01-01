@@ -224,6 +224,25 @@ bool test_rng_service()
   TEST_OK(service.restore(snapshot));
   TEST_OK(service.next_u64("battle", out));
   TEST_CHECK(out == 0xA765439124F7D3D9ULL);
+
+  // Separately owned streams initialized with identical seeds produce
+  // identical sequences; separate ownership is not statistical independence.
+  RngService identical_seeds;
+  TEST_OK(identical_seeds.add_stream("stream-a", 424242));
+  TEST_OK(identical_seeds.add_stream("stream-b", 424242));
+  for (int draw = 0; draw < 4; ++draw)
+  {
+    std::uint64_t value_a = 0;
+    std::uint64_t value_b = 0;
+    TEST_OK(identical_seeds.next_u64("stream-a", value_a));
+    TEST_OK(identical_seeds.next_u64("stream-b", value_b));
+    TEST_CHECK(value_a == value_b);
+  }
+  std::uint64_t bounded_a = 0;
+  std::uint64_t bounded_b = 0;
+  TEST_OK(identical_seeds.next_bounded("stream-a", 10, bounded_a));
+  TEST_OK(identical_seeds.next_bounded("stream-b", 10, bounded_b));
+  TEST_CHECK(bounded_a == bounded_b);
   return true;
 }
 

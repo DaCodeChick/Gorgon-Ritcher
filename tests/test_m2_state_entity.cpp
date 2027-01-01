@@ -10,6 +10,12 @@
 #include <utility>
 #include <vector>
 
+static_assert(ct::sim::kEntityIndexMask == 0xFFFFFu, "EnTT usable index mask must be 20 bits");
+static_assert(ct::sim::kEntityVersionMask == 0xFFFu, "EnTT version mask must be 12 bits");
+static_assert(ct::sim::kEntityVersionShift == 20u, "EnTT version shift must be 20 bits");
+static_assert(ct::sim::kEntityCapacity == 1048575u,
+              "usable EnTT entity index capacity must be 0xFFFFF");
+
 namespace
 {
 
@@ -17,9 +23,7 @@ using ct::core::ErrorCategory;
 using ct::core::Status;
 using ct::sim::EntityId;
 using ct::sim::EntityPayload;
-using ct::sim::EntitySlotSnapshot;
 using ct::sim::EntityStore;
-using ct::sim::EntityStoreOptions;
 using ct::sim::EntityStoreSnapshot;
 using ct::sim::ResolvedContent;
 using ct::sim::Simulation;
@@ -67,6 +71,7 @@ bool test_synthetic_state_and_resolved_content()
   TEST_CHECK(sim_a.state().counter() == 10);
   TEST_CHECK(sim_a.resolved_content() != nullptr);
   TEST_CHECK(sim_a.resolved_content()->revision() == "rev-a");
+  TEST_CHECK(!sim_a.trace_options().enabled);
   SimulationSnapshot snapshot_a;
   TEST_OK(sim_a.snapshot(snapshot_a));
 
@@ -90,20 +95,24 @@ bool test_synthetic_state_and_resolved_content()
                                       [](SimulationContext&) { return Status::ok(); }));
   TEST_OK(failed_init.initialize(ResolvedContent("retry-rev", 2)));
   TEST_CHECK(failed_init.state().counter() == 2);
+  TEST_OK(failed_init.advance_tick());
+  TEST_CHECK(failed_init.current_tick() == 1);
+  TEST_CHECK(failed_init.trace().empty());
   return true;
 }
 
-bool test_entity_lifecycle()
+bool test_entity_lifecycle_and_limits()
 {
   EntityStore store;
   EntityId id0;
   TEST_OK(store.create(id0));
   TEST_CHECK(id0.valid());
-  TEST_CHECK(id0.index == 0);
-  TEST_CHECK(id0.generation == 1);
+  TEST_CHECK(id0.index() == 0);
+  TEST_CHECK(id0.generation() == 0);
   TEST_CHECK(store.is_alive(id0));
   TEST_CHECK(store.alive_count() == 1);
-  TEST_CHECK(store.alive_entities() == std::vector<EntityId>{id0});
+  TEST_CHECK(store.alive_entities().size() == 1);
+  TEST_CHECK(store.alive_entities()[0] == id0);
 
   EntityPayload payload;
   TEST_ERROR(store.get_payload(id0, payload), ErrorCategory::validation, "entity.missing_payload");
@@ -120,15 +129,15 @@ bool test_entity_lifecycle()
   TEST_ERROR(store.remove_payload(id0), ErrorCategory::validation, "entity.missing_payload");
   TEST_OK(store.set_payload(id0, EntityPayload{9, 44}));
 
-  TEST_ERROR(store.destroy(EntityId{0, 0}), ErrorCategory::validation, "entity.invalid_handle");
-  TEST_ERROR(store.destroy(EntityId{99, 1}), ErrorCategory::validation, "entity.invalid_handle");
-  TEST_ERROR(store.get_payload(EntityId{0, 0}, payload), ErrorCategory::validation,
+  const EntityId invalid;
+  TEST_CHECK(!invalid.valid());
+  TEST_ERROR(store.destroy(invalid), ErrorCategory::validation, "entity.invalid_handle");
+  TEST_ERROR(store.get_payload(invalid, payload), ErrorCategory::validation,
              "entity.invalid_handle");
-  TEST_ERROR(store.get_payload(EntityId{99, 1}, payload), ErrorCategory::validation,
+  TEST_ERROR(store.set_payload(invalid, EntityPayload{1, 1}), ErrorCategory::validation,
              "entity.invalid_handle");
-  TEST_CHECK(!store.is_alive(EntityId{0, 0}));
-  TEST_CHECK(!store.is_alive(EntityId{99, 1}));
-  TEST_CHECK(!store.has_payload(EntityId{0, 0}));
+  TEST_CHECK(!store.is_alive(invalid));
+  TEST_CHECK(!store.has_payload(invalid));
 
   TEST_OK(store.destroy(id0));
   TEST_CHECK(!store.is_alive(id0));
@@ -141,180 +150,156 @@ bool test_entity_lifecycle()
 
   EntityId id1;
   TEST_OK(store.create(id1));
-  TEST_CHECK(id1 == (EntityId{0, 2}));
+  TEST_CHECK(id1.index() == 0);
+  TEST_CHECK(id1.generation() == 1);
   TEST_CHECK(id1 != id0);
   TEST_CHECK(store.is_alive(id1));
   TEST_CHECK(!store.is_alive(id0));
   TEST_CHECK(!store.has_payload(id1));
   TEST_ERROR(store.get_payload(id1, payload), ErrorCategory::validation, "entity.missing_payload");
 
-  EntityStore limited(EntityStoreOptions{2});
-  EntityId lim0;
-  EntityId lim1;
-  EntityId lim2;
-  TEST_OK(limited.create(lim0));
-  TEST_CHECK(lim0 == (EntityId{0, 1}));
-  TEST_OK(limited.destroy(lim0));
-  TEST_OK(limited.create(lim1));
-  TEST_CHECK(lim1 == (EntityId{0, 2}));
-  TEST_OK(limited.destroy(lim1));
-  TEST_OK(limited.create(lim2));
-  TEST_CHECK(lim2 == (EntityId{1, 1}));
-  TEST_CHECK(!limited.is_alive(lim0));
-  TEST_CHECK(!limited.is_alive(lim1));
-  TEST_ERROR(limited.destroy(lim1), ErrorCategory::validation, "entity.stale_handle");
-
-  EntityId lim3;
-  TEST_OK(limited.create(lim3));
-  TEST_CHECK(lim3 == (EntityId{2, 1}));
-  EntityId lim4;
-  TEST_OK(limited.create(lim4));
-  TEST_CHECK(lim4 == (EntityId{3, 1}));
-  TEST_OK(limited.destroy(lim2));
-  EntityId lim5;
-  TEST_OK(limited.create(lim5));
-  TEST_CHECK(lim5 == (EntityId{1, 2}));
-  TEST_OK(limited.destroy(lim5));
-  TEST_ERROR(limited.destroy(lim5), ErrorCategory::validation, "entity.stale_handle");
-  EntityId lim6;
-  TEST_OK(limited.create(lim6));
-  TEST_CHECK(lim6 == (EntityId{4, 1}));
-  TEST_CHECK(limited.is_alive(lim3));
-  TEST_CHECK(limited.is_alive(lim4));
+  // EnTT's 12-bit version field skips 0xFFF and wraps to 0 after 4,095
+  // generations. Snapshot restoration epochs and cross-store owner tokens are
+  // separate, non-semantic validity layers.
+  EntityStore rotation;
+  EntityId previous;
+  for (std::uint32_t cycle = 0; cycle <= 4096u; ++cycle)
+  {
+    EntityId current;
+    TEST_OK(rotation.create(current));
+    TEST_CHECK(current.valid());
+    TEST_CHECK(current.index() == 0);
+    TEST_CHECK(current.generation() == (cycle % ct::sim::kEntityGenerationPeriod));
+    TEST_CHECK(rotation.is_alive(current));
+    if (cycle != 0u)
+    {
+      TEST_CHECK(!rotation.is_alive(previous));
+      TEST_ERROR(rotation.destroy(previous), ErrorCategory::validation, "entity.stale_handle");
+    }
+    TEST_OK(rotation.destroy(current));
+    TEST_CHECK(!rotation.is_alive(current));
+    previous = current;
+  }
+  TEST_CHECK(rotation.alive_count() == 0);
   return true;
 }
 
-bool test_entity_ordering_and_snapshot()
+bool test_entity_ordering_snapshot_and_ownership()
 {
+  EntityPayload payload;
   EntityStore first;
   EntityId a0;
   EntityId a1;
   EntityId a2;
-  EntityId a4;
+  EntityId a3;
   TEST_OK(first.create(a0));
   TEST_OK(first.create(a1));
   TEST_OK(first.create(a2));
+  TEST_OK(first.create(a3));
   TEST_OK(first.set_payload(a0, EntityPayload{10, 100}));
   TEST_OK(first.set_payload(a1, EntityPayload{11, 101}));
   TEST_OK(first.set_payload(a2, EntityPayload{12, 102}));
-  TEST_OK(first.create(a4));
-  TEST_OK(first.destroy(a4));
+  TEST_OK(first.set_payload(a3, EntityPayload{13, 103}));
 
-  EntityStore second;
-  EntityId b0;
-  EntityId b1;
-  EntityId b2;
-  TEST_OK(second.create(b0));
-  TEST_OK(second.create(b1));
-  TEST_OK(second.create(b2));
-  TEST_OK(second.set_payload(b2, EntityPayload{12, 102}));
-  TEST_OK(second.set_payload(b1, EntityPayload{11, 101}));
-  TEST_OK(second.set_payload(b0, EntityPayload{10, 100}));
-
-  TEST_CHECK(first.alive_entities() == second.alive_entities());
-  TEST_CHECK(first.alive_entities() ==
-             (std::vector<EntityId>{EntityId{0, 1}, EntityId{1, 1}, EntityId{2, 1}}));
-  for (const EntityId id : first.alive_entities())
-  {
-    EntityPayload first_payload;
-    EntityPayload second_payload;
-    TEST_OK(first.get_payload(id, first_payload));
-    TEST_OK(second.get_payload(id, second_payload));
-    TEST_CHECK(first_payload == second_payload);
-  }
-
+  // Destruction uses O(1) swap-remove of the explicit live-order vector.
   TEST_OK(first.destroy(a1));
+  TEST_CHECK(first.alive_count() == 3);
+  TEST_CHECK(first.alive_entities()[0] == a0);
+  TEST_CHECK(first.alive_entities()[1] == a3);
+  TEST_CHECK(first.alive_entities()[2] == a2);
+
   EntityId recycled;
   TEST_OK(first.create(recycled));
-  TEST_CHECK(recycled == (EntityId{1, 2}));
-  TEST_OK(first.set_payload(recycled, EntityPayload{13, 103}));
-  TEST_CHECK(first.alive_entities() ==
-             (std::vector<EntityId>{EntityId{0, 1}, EntityId{1, 2}, EntityId{2, 1}}));
+  TEST_CHECK(recycled.index() == a1.index());
+  TEST_CHECK(recycled.generation() == a1.generation() + 1u);
+  TEST_CHECK(first.alive_entities()[3] == recycled);
+  TEST_OK(first.set_payload(recycled, EntityPayload{14, 104}));
   TEST_CHECK(!first.is_alive(a1));
+  TEST_ERROR(first.destroy(a1), ErrorCategory::validation, "entity.stale_handle");
 
   const EntityStoreSnapshot snapshot = first.capture();
-  EntityStore restored(first.options());
-  TEST_OK(restored.validate_snapshot(snapshot));
+  TEST_CHECK(snapshot.version == ct::sim::kEntitySnapshotVersion);
+  TEST_CHECK(snapshot.records.size() == 4);
+  TEST_CHECK(snapshot.records[0].payload == (EntityPayload{10, 100}));
+  TEST_CHECK(snapshot.records[1].payload == (EntityPayload{13, 103}));
+  TEST_CHECK(snapshot.records[2].payload == (EntityPayload{12, 102}));
+  TEST_CHECK(snapshot.records[3].payload == (EntityPayload{14, 104}));
+
+  EntityStore second;
+  EntityId b1;
+  EntityId b2;
+  EntityId b3;
+  EntityId b4;
+  TEST_OK(second.create(b1));
+  TEST_OK(second.create(b2));
+  TEST_OK(second.create(b3));
+  TEST_OK(second.create(b4));
+  TEST_OK(second.set_payload(b1, EntityPayload{10, 100}));
+  TEST_OK(second.set_payload(b2, EntityPayload{11, 101}));
+  TEST_OK(second.set_payload(b3, EntityPayload{12, 102}));
+  TEST_OK(second.set_payload(b4, EntityPayload{13, 103}));
+  TEST_OK(second.destroy(b2));
+  EntityId b5;
+  TEST_OK(second.create(b5));
+  TEST_OK(second.set_payload(b5, EntityPayload{14, 104}));
+  TEST_CHECK(second.capture() == snapshot);
+  TEST_CHECK(second.alive_entities()[0] != a0);
+
+  // Cross-store handles are rejected by runtime ownership validation.
+  TEST_CHECK(first.is_alive(a0));
+  TEST_CHECK(!second.is_alive(a0));
+  TEST_ERROR(second.destroy(a0), ErrorCategory::validation, "entity.foreign_handle");
+  TEST_ERROR(second.get_payload(a0, payload), ErrorCategory::validation,
+             "entity.foreign_handle");
+  TEST_ERROR(second.set_payload(a0, EntityPayload{99, 99}), ErrorCategory::validation,
+             "entity.foreign_handle");
+  TEST_ERROR(second.remove_payload(a0), ErrorCategory::validation, "entity.foreign_handle");
+  TEST_CHECK(second.alive_count() == 4);
+  TEST_CHECK(second.capture() == snapshot);
+
+  // Snapshot restore into another store validates before mutation and issues
+  // new valid runtime handles without transferring first-store handles.
+  EntityStore restored;
   TEST_OK(restored.restore(snapshot));
   TEST_CHECK(restored.capture() == snapshot);
-  TEST_CHECK(restored.alive_entities() == first.alive_entities());
+  TEST_CHECK(restored.alive_count() == 4);
+  TEST_CHECK(!restored.is_alive(a0));
+  TEST_CHECK(!restored.is_alive(recycled));
+  TEST_ERROR(restored.destroy(a0), ErrorCategory::validation, "entity.foreign_handle");
   for (const EntityId id : restored.alive_entities())
   {
-    EntityPayload first_payload;
-    EntityPayload restored_payload;
-    TEST_OK(first.get_payload(id, first_payload));
-    TEST_OK(restored.get_payload(id, restored_payload));
-    TEST_CHECK(first_payload == restored_payload);
+    TEST_CHECK(restored.is_alive(id));
+    TEST_CHECK(restored.has_payload(id));
   }
 
-  const EntityStoreSnapshot before_bad = restored.capture();
-  EntityStoreSnapshot bad_options = snapshot;
-  bad_options.options.max_generation = 7;
-  TEST_ERROR(restored.restore(bad_options), ErrorCategory::validation, "entity.options_mismatch");
-  TEST_CHECK(restored.capture() == before_bad);
+  // Restoring an earlier snapshot in the same store bumps its restoration epoch,
+  // invalidating every prior handle, including handles issued after the snapshot.
+  EntityId future_handle;
+  TEST_OK(first.create(future_handle));
+  const EntityId live_before_restore = first.alive_entities().front();
+  TEST_OK(first.restore(snapshot));
+  TEST_CHECK(first.capture() == snapshot);
+  TEST_CHECK(!first.is_alive(live_before_restore));
+  TEST_CHECK(!first.is_alive(future_handle));
+  TEST_ERROR(first.destroy(live_before_restore), ErrorCategory::validation,
+             "entity.stale_handle");
+  TEST_ERROR(first.destroy(future_handle), ErrorCategory::validation, "entity.stale_handle");
+  TEST_ERROR(first.destroy(a0), ErrorCategory::validation, "entity.stale_handle");
+  TEST_CHECK(first.alive_count() == 4);
+  const EntityId restored_live = first.alive_entities().front();
+  TEST_CHECK(first.is_alive(restored_live));
+  TEST_OK(first.get_payload(restored_live, payload));
+  TEST_CHECK(payload == (EntityPayload{10, 100}));
 
-  EntityStoreSnapshot bad_payload = snapshot;
-  bool tampered_payload = false;
-  for (EntitySlotSnapshot& slot : bad_payload.slots)
-  {
-    if (!slot.alive)
-    {
-      slot.payload = EntityPayload{1, 2};
-      tampered_payload = true;
-      break;
-    }
-  }
-  TEST_CHECK(tampered_payload);
-  TEST_ERROR(restored.restore(bad_payload), ErrorCategory::validation, "entity.invalid_snapshot");
-  TEST_CHECK(restored.capture() == before_bad);
+  EntityStoreSnapshot invalid = snapshot;
+  invalid.version = ct::sim::kEntitySnapshotVersion + 1u;
+  TEST_ERROR(first.restore(invalid), ErrorCategory::validation, "entity.invalid_snapshot");
+  TEST_CHECK(first.is_alive(restored_live));
+  TEST_CHECK(first.capture() == snapshot);
 
-  EntityStore snapshot_store(EntityStoreOptions{2});
-  EntityId x0;
-  EntityId x1;
-  EntityId x2;
-  TEST_OK(snapshot_store.create(x0));
-  TEST_OK(snapshot_store.create(x1));
-  TEST_OK(snapshot_store.set_payload(x0, EntityPayload{1, 10}));
-  TEST_OK(snapshot_store.set_payload(x1, EntityPayload{2, 20}));
-  TEST_OK(snapshot_store.destroy(x0));
-  TEST_OK(snapshot_store.destroy(x1));
-  TEST_OK(snapshot_store.create(x2));
-  TEST_CHECK(x2 == (EntityId{0, 2}));
-  TEST_OK(snapshot_store.set_payload(x2, EntityPayload{3, 30}));
-  const EntityStoreSnapshot limited_snapshot = snapshot_store.capture();
-  EntityStore snapshot_restored(EntityStoreOptions{2});
-  TEST_OK(snapshot_restored.restore(limited_snapshot));
-  TEST_CHECK(snapshot_restored.capture() == limited_snapshot);
-  TEST_OK(snapshot_store.destroy(x2));
-  TEST_OK(snapshot_restored.destroy(x2));
-  TEST_ERROR(snapshot_restored.destroy(x2), ErrorCategory::validation, "entity.stale_handle");
-  EntityId next_original;
-  EntityId next_restored;
-  TEST_OK(snapshot_store.create(next_original));
-  TEST_OK(snapshot_restored.create(next_restored));
-  TEST_CHECK(next_original == (EntityId{1, 2}));
-  TEST_CHECK(next_restored == next_original);
-  TEST_CHECK(snapshot_store.capture() == snapshot_restored.capture());
-
-  EntityStore exhausted_store(EntityStoreOptions{1});
-  EntityId exhausted_id;
-  TEST_OK(exhausted_store.create(exhausted_id));
-  TEST_OK(exhausted_store.destroy(exhausted_id));
-  EntityStoreSnapshot exhausted_snapshot = exhausted_store.capture();
-  TEST_CHECK(exhausted_snapshot.slots.size() == 1);
-  TEST_CHECK(exhausted_snapshot.slots[0].exhausted);
-  exhausted_snapshot.slots[0].exhausted = false;
-  EntityStore exhausted_restore(EntityStoreOptions{1});
-  TEST_ERROR(exhausted_restore.restore(exhausted_snapshot), ErrorCategory::validation,
-             "entity.invalid_snapshot");
-  TEST_CHECK(exhausted_restore.alive_count() == 0);
-
-  EntityStore isolated_a;
-  EntityStore isolated_b;
-  EntityId isolated_id;
-  TEST_OK(isolated_a.create(isolated_id));
-  TEST_CHECK(isolated_b.alive_count() == 0);
-  TEST_CHECK(!isolated_b.is_alive(isolated_id));
+  TEST_OK(first.restore(snapshot));
+  TEST_CHECK(!first.is_alive(restored_live));
+  TEST_CHECK(first.capture() == snapshot);
   return true;
 }
 
@@ -370,6 +355,11 @@ bool test_simulation_isolation()
   TEST_CHECK(second.entities().alive_count() == 2);
   TEST_CHECK(first.state().counter() == 1);
   TEST_CHECK(second.state().counter() == 2);
+
+  const EntityId first_handle = first.entities().alive_entities().front();
+  TEST_CHECK(first.entities().is_alive(first_handle));
+  TEST_CHECK(!second.entities().is_alive(first_handle));
+
   SimulationSnapshot first_snapshot;
   TEST_OK(first.snapshot(first_snapshot));
   TEST_OK(first.advance_tick());
@@ -390,9 +380,9 @@ int main()
 {
   if (!test_synthetic_state_and_resolved_content())
     return 1;
-  if (!test_entity_lifecycle())
+  if (!test_entity_lifecycle_and_limits())
     return 2;
-  if (!test_entity_ordering_and_snapshot())
+  if (!test_entity_ordering_snapshot_and_ownership())
     return 3;
   if (!test_simulation_isolation())
     return 4;

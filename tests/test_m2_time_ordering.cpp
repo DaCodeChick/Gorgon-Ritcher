@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,7 +28,9 @@ using ct::sim::SimulationPhase;
 using ct::sim::SimulationSnapshot;
 using ct::sim::SyntheticHandover;
 using ct::sim::Tick;
+using ct::sim::TraceEvent;
 using ct::sim::TraceEventKind;
+using ct::sim::TraceOptions;
 
 bool expect_tick_failure(SimulationPhase phase, Simulation::SystemFn system,
                          ErrorCategory category, std::string_view code)
@@ -63,6 +66,8 @@ bool test_logical_clock_and_lifecycle()
   TEST_CHECK(!simulation.is_running());
   TEST_CHECK(!simulation.is_paused());
   TEST_CHECK(!simulation.is_stopped());
+  TEST_CHECK(!simulation.trace_options().enabled);
+  TEST_CHECK(simulation.trace_options().max_events == 1024u);
   TEST_ERROR(simulation.advance_tick(), ErrorCategory::refused, "simulation.not_initialized");
   TEST_ERROR(simulation.pause(), ErrorCategory::refused, "simulation.not_initialized");
   TEST_ERROR(simulation.resume(), ErrorCategory::refused, "simulation.not_initialized");
@@ -90,6 +95,9 @@ bool test_logical_clock_and_lifecycle()
 
   TEST_OK(simulation.advance_tick());
   TEST_CHECK(simulation.current_tick() == 1);
+  TEST_CHECK(simulation.trace().empty());
+  TEST_CHECK(simulation.trace_dropped() == 0u);
+  TEST_CHECK(simulation.trace_fingerprint() == 0xCBF29CE484222325ULL);
   TEST_OK(simulation.pause());
   TEST_CHECK(simulation.is_paused());
   TEST_CHECK(simulation.is_initialized());
@@ -145,6 +153,7 @@ bool test_registration_and_phase_order()
              "simulation.duplicate_system");
   TEST_CHECK(simulation.registered_system_count() == 4);
 
+  TEST_OK(simulation.configure_trace(TraceOptions{true, 0}));
   TEST_OK(simulation.initialize(ResolvedContent("order-rev", 0)));
   TEST_OK(simulation.advance_tick());
   TEST_CHECK(simulation.current_tick() == 1);
@@ -196,6 +205,7 @@ bool test_registration_and_phase_order()
 bool test_handover_contract()
 {
   Simulation simulation;
+  TEST_OK(simulation.configure_trace(TraceOptions{true, 0}));
   TEST_OK(simulation.add_rng_stream("unused", 1));
   TEST_OK(simulation.register_system(
       SimulationPhase::prepare, "stage",
@@ -316,12 +326,229 @@ bool test_handover_contract()
         return context.stage_handover(SyntheticHandover{context.tick_index(), 1, 5});
       },
       ErrorCategory::validation, "state.handover_unconsumed"));
+
+  // The RAII guard clears a pending handover on failure so a retry can stage
+  // and consume a new handover normally.
+  bool skip_consume = true;
+  Simulation handover_retry;
+  TEST_OK(handover_retry.register_system(
+      SimulationPhase::prepare, "stage",
+      [](SimulationContext& context) -> Status
+      {
+        return context.stage_handover(
+            SyntheticHandover{context.tick_index(), context.tick_index() + 1u, 3});
+      }));
+  TEST_OK(handover_retry.register_system(
+      SimulationPhase::simulate, "consume",
+      [&skip_consume](SimulationContext& context) -> Status
+      {
+        if (skip_consume)
+          return Status::ok();
+        SyntheticHandover handover;
+        const Status consumed = context.consume_handover(handover);
+        if (!consumed)
+          return consumed;
+        return context.state().apply_delta(handover.value);
+      }));
+  TEST_OK(handover_retry.initialize(ResolvedContent("handover-retry-rev", 0)));
+  TEST_ERROR(handover_retry.advance_tick(), ErrorCategory::validation,
+             "state.handover_unconsumed");
+  TEST_CHECK(handover_retry.current_tick() == 0u);
+  skip_consume = false;
+  TEST_OK(handover_retry.advance_tick());
+  TEST_CHECK(handover_retry.current_tick() == 1u);
+  TEST_CHECK(handover_retry.state().counter() == 3);
   return true;
 }
 
-Status configure_rollback_scenario(Simulation& simulation, bool* fail_flag)
+Status configure_trace_scenario(Simulation& simulation, std::uint64_t seed)
 {
-  Status status = simulation.add_rng_stream("rollback-stream", 99);
+  Status status = simulation.add_rng_stream("trace-stream", seed);
+  if (!status)
+    return status;
+  status = simulation.register_system(
+      SimulationPhase::prepare, "observe-prepare",
+      [](SimulationContext& context)
+      {
+        context.observe("prepare", static_cast<std::int64_t>(context.tick_index()));
+        return Status::ok();
+      });
+  if (!status)
+    return status;
+  status = simulation.register_system(
+      SimulationPhase::simulate, "draw",
+      [](SimulationContext& context) -> Status
+      {
+        std::uint64_t draw = 0;
+        Status step = context.draw_bounded("trace-stream", 6, draw);
+        if (!step)
+          return step;
+        context.observe("draw", static_cast<std::int64_t>(draw));
+        return context.state().apply_delta(static_cast<std::int64_t>(draw));
+      });
+  if (!status)
+    return status;
+  return simulation.register_system(
+      SimulationPhase::finalize, "observe-finalize",
+      [](SimulationContext& context)
+      {
+        context.observe("counter", context.state().counter());
+        return Status::ok();
+      });
+}
+
+bool test_trace_configuration_and_retention()
+{
+  Simulation simulation;
+  TEST_OK(configure_trace_scenario(simulation, 42));
+  TEST_OK(simulation.configure_trace(TraceOptions{true, 5}));
+  TEST_OK(simulation.initialize(ResolvedContent("trace-rev", 0)));
+
+  // 12 events are attempted per tick; only 5 are retained (drop-new).
+  TEST_OK(simulation.advance_tick());
+  TEST_CHECK(simulation.trace().size() == 5u);
+  TEST_CHECK(simulation.trace_dropped() == 7u);
+  for (std::size_t index = 0; index < 5u; ++index)
+    TEST_CHECK(simulation.trace()[index].sequence == index);
+  TEST_CHECK(simulation.trace()[4].tick == 0u);
+
+  TEST_OK(simulation.advance_tick());
+  TEST_CHECK(simulation.trace().size() == 5u);
+  TEST_CHECK(simulation.trace_dropped() == 19u);
+  TEST_CHECK(simulation.trace()[4].sequence == 4u);
+  TEST_CHECK(simulation.trace()[4].tick == 0u);
+
+  // clear_trace clears events and dropped count but preserves sequence and config.
+  TEST_OK(simulation.clear_trace());
+  TEST_CHECK(simulation.trace().empty());
+  TEST_CHECK(simulation.trace_dropped() == 0u);
+  TEST_CHECK(simulation.trace_options() == (TraceOptions{true, 5}));
+  TEST_OK(simulation.advance_tick());
+  TEST_CHECK(simulation.trace().size() == 5u);
+  TEST_CHECK(simulation.trace_dropped() == 7u);
+  TEST_CHECK(simulation.trace()[0].sequence == 5u);
+  TEST_CHECK(simulation.trace()[4].sequence == 9u);
+  TEST_CHECK(simulation.trace()[0].tick == 2u);
+
+  // Reconfiguring clears retained events/dropped count without resetting sequence.
+  TEST_OK(simulation.configure_trace(TraceOptions{true, 1024}));
+  TEST_CHECK(simulation.trace().empty());
+  TEST_CHECK(simulation.trace_dropped() == 0u);
+  TEST_OK(simulation.advance_tick());
+  TEST_CHECK(simulation.trace().size() == 12u);
+  TEST_CHECK(simulation.trace_dropped() == 0u);
+  TEST_CHECK(simulation.trace()[0].sequence == 10u);
+  TEST_CHECK(simulation.trace()[11].sequence == 21u);
+
+  // Disabled tracing retains and emits nothing and never needs trace strings.
+  TEST_OK(simulation.configure_trace(TraceOptions{false, 1024}));
+  TEST_CHECK(simulation.trace().empty());
+  const std::uint64_t fingerprint_before = simulation.state_fingerprint();
+  SimulationSnapshot before_disabled_tick;
+  TEST_OK(simulation.snapshot(before_disabled_tick));
+  TEST_OK(simulation.advance_tick());
+  TEST_CHECK(simulation.trace().empty());
+  TEST_CHECK(simulation.trace_dropped() == 0u);
+  TEST_CHECK(simulation.trace_fingerprint() == 0xCBF29CE484222325ULL);
+  TEST_CHECK(simulation.state_fingerprint() != fingerprint_before);
+  SimulationSnapshot after_disabled_tick;
+  TEST_OK(simulation.snapshot(after_disabled_tick));
+  TEST_CHECK(after_disabled_tick.next_trace_sequence == 22u);
+  TEST_CHECK(after_disabled_tick.rng_streams != before_disabled_tick.rng_streams);
+
+  // Trace config cannot change from inside a tick.
+  Simulation reentrant;
+  bool configure_refused = false;
+  bool clear_refused = false;
+  TEST_OK(reentrant.register_system(
+      SimulationPhase::simulate, "trace-reentry",
+      [&reentrant, &configure_refused, &clear_refused](SimulationContext&) -> Status
+      {
+        const Status configure = reentrant.configure_trace(TraceOptions{false, 0});
+        configure_refused = !configure &&
+                            configure.diagnostics().front().code == "simulation.reentrant";
+        const Status clear = reentrant.clear_trace();
+        clear_refused = !clear && clear.diagnostics().front().code == "simulation.reentrant";
+        return Status::ok();
+      }));
+  TEST_OK(reentrant.initialize(ResolvedContent("trace-reentry-rev", 0)));
+  TEST_OK(reentrant.advance_tick());
+  TEST_CHECK(configure_refused);
+  TEST_CHECK(clear_refused);
+  TEST_CHECK(!reentrant.trace_options().enabled);
+  TEST_CHECK(reentrant.trace().empty());
+  return true;
+}
+
+bool test_trace_semantic_equivalence()
+{
+  auto run = [](Simulation& simulation, TraceOptions options)
+  {
+    const Status status = configure_trace_scenario(simulation, 99);
+    if (!status)
+      return status;
+    const Status configured = simulation.configure_trace(options);
+    if (!configured)
+      return configured;
+    const Status initialized = simulation.initialize(ResolvedContent("trace-equivalence", 3));
+    if (!initialized)
+      return initialized;
+    for (int tick = 0; tick < 4; ++tick)
+    {
+      const Status advanced = simulation.advance_tick();
+      if (!advanced)
+        return advanced;
+    }
+    return Status::ok();
+  };
+
+  Simulation disabled;
+  Simulation enabled;
+  Simulation bounded;
+  Simulation cleared;
+  TEST_OK(run(disabled, TraceOptions{false, 64}));
+  TEST_OK(run(enabled, TraceOptions{true, 0}));
+  TEST_OK(run(bounded, TraceOptions{true, 1}));
+  TEST_OK(run(cleared, TraceOptions{true, 1024}));
+  TEST_OK(cleared.clear_trace());
+
+  TEST_CHECK(disabled.trace().empty());
+  TEST_CHECK(disabled.trace_dropped() == 0u);
+  TEST_CHECK(enabled.trace().size() == 48u);
+  TEST_CHECK(bounded.trace().size() == 1u);
+  TEST_CHECK(bounded.trace_dropped() == 47u);
+  TEST_CHECK(cleared.trace().empty());
+
+  TEST_CHECK(disabled.state_fingerprint() == enabled.state_fingerprint());
+  TEST_CHECK(disabled.state_fingerprint() == bounded.state_fingerprint());
+  TEST_CHECK(disabled.state_fingerprint() == cleared.state_fingerprint());
+  TEST_CHECK(disabled.entities().capture() == enabled.entities().capture());
+  TEST_CHECK(disabled.entities().capture() == bounded.entities().capture());
+
+  SimulationSnapshot disabled_snapshot;
+  SimulationSnapshot enabled_snapshot;
+  SimulationSnapshot bounded_snapshot;
+  TEST_OK(disabled.snapshot(disabled_snapshot));
+  TEST_OK(enabled.snapshot(enabled_snapshot));
+  TEST_OK(bounded.snapshot(bounded_snapshot));
+  TEST_CHECK(disabled_snapshot.next_trace_sequence == 0u);
+  TEST_CHECK(enabled_snapshot.next_trace_sequence == 48u);
+  TEST_CHECK(bounded_snapshot.next_trace_sequence == 1u);
+  TEST_CHECK(disabled_snapshot.content_revision == enabled_snapshot.content_revision);
+  TEST_CHECK(disabled_snapshot.completed_ticks == enabled_snapshot.completed_ticks);
+  TEST_CHECK(disabled_snapshot.paused == enabled_snapshot.paused);
+  TEST_CHECK(disabled_snapshot.entities == enabled_snapshot.entities);
+  TEST_CHECK(disabled_snapshot.rng_streams == enabled_snapshot.rng_streams);
+  TEST_CHECK(disabled_snapshot.state == enabled_snapshot.state);
+  TEST_CHECK(disabled_snapshot.entities == bounded_snapshot.entities);
+  TEST_CHECK(disabled_snapshot.rng_streams == bounded_snapshot.rng_streams);
+  TEST_CHECK(disabled_snapshot.state == bounded_snapshot.state);
+  return true;
+}
+
+Status configure_failure_scenario(Simulation& simulation, bool& fail_returned, bool& fail_throw)
+{
+  Status status = simulation.add_rng_stream("failure-stream", 99);
   if (!status)
     return status;
 
@@ -329,8 +556,12 @@ Status configure_rollback_scenario(Simulation& simulation, bool* fail_flag)
       SimulationPhase::prepare, "prepare",
       [](SimulationContext& context) -> Status
       {
+        const Tick tick = context.tick_index();
+        Status step = context.stage_handover(SyntheticHandover{tick, tick + 1, 7});
+        if (!step)
+          return step;
         EntityId entity;
-        Status step = context.entities().create(entity);
+        step = context.entities().create(entity);
         if (!step)
           return step;
         step = context.entities().set_payload(entity, EntityPayload{11, 22});
@@ -341,27 +572,174 @@ Status configure_rollback_scenario(Simulation& simulation, bool* fail_flag)
   if (!status)
     return status;
 
-  return simulation.register_system(
+  status = simulation.register_system(
       SimulationPhase::simulate, "simulate",
-      [fail_flag](SimulationContext& context) -> Status
+      [&fail_returned, &fail_throw](SimulationContext& context) -> Status
       {
-        Status step = context.state().apply_delta(7);
+        SyntheticHandover handover;
+        Status step = context.consume_handover(handover);
+        if (!step)
+          return step;
+        step = context.state().apply_delta(handover.value);
         if (!step)
           return step;
         std::uint64_t draw = 0;
-        step = context.draw_u64("rollback-stream", draw);
+        step = context.draw_u64("failure-stream", draw);
         if (!step)
           return step;
-        if (fail_flag != nullptr && *fail_flag)
+        context.observe("counter", context.state().counter());
+        if (fail_throw)
+          throw std::runtime_error("injected exception after mutation");
+        if (fail_returned)
           return Status::error(ErrorCategory::validation, "test.injected_failure",
                                "Injected failure after mutation");
-        context.observe("counter", context.state().counter());
-        context.observe("alive", static_cast<std::int64_t>(context.entities().alive_count()));
+        return Status::ok();
+      });
+  if (!status)
+    return status;
+
+  return simulation.register_system(
+      SimulationPhase::finalize, "observe-final",
+      [](SimulationContext& context)
+      {
+        context.observe("final_counter", context.state().counter());
         return Status::ok();
       });
 }
 
-bool test_overflow_reentrancy_and_rollback()
+bool test_failure_contract_and_retry()
+{
+  // Control successful run with tracing explicitly enabled.
+  auto prepare = [](Simulation& simulation, bool& fail_returned, bool& fail_throw)
+  {
+    const Status configured = simulation.configure_trace(TraceOptions{true, 0});
+    if (!configured)
+      return configured;
+    const Status scenario = configure_failure_scenario(simulation, fail_returned, fail_throw);
+    if (!scenario)
+      return scenario;
+    return simulation.initialize(ResolvedContent("failure-rev", 0));
+  };
+
+  bool control_return = false;
+  bool control_throw = false;
+  Simulation control;
+  TEST_OK(prepare(control, control_return, control_throw));
+  const std::uint64_t initial_fingerprint = control.state_fingerprint();
+  const std::size_t full_tick_trace_events = 13u;
+  TEST_OK(control.advance_tick());
+  SimulationSnapshot control_snapshot;
+  TEST_OK(control.snapshot(control_snapshot));
+  const std::vector<TraceEvent> control_trace = control.trace();
+  const std::uint64_t control_fingerprint = control.state_fingerprint();
+  TEST_CHECK(control.state().counter() == 12);
+  TEST_CHECK(control.state().updates() == 2);
+  TEST_CHECK(control.entities().alive_count() == 1);
+  TEST_CHECK(control.trace().size() == full_tick_trace_events);
+
+  // Returned system failures retain partial semantic/trace mutations, do not
+  // advance the clock and clear active execution/pending handover via RAII.
+  bool fail_returned = true;
+  bool fail_throw = false;
+  Simulation returned_failure;
+  TEST_OK(prepare(returned_failure, fail_returned, fail_throw));
+  SimulationSnapshot before_failure;
+  TEST_OK(returned_failure.snapshot(before_failure));
+  TEST_ERROR(returned_failure.advance_tick(), ErrorCategory::validation,
+             "test.injected_failure");
+  TEST_CHECK(returned_failure.current_tick() == 0u);
+  TEST_CHECK(returned_failure.is_running());
+  TEST_CHECK(returned_failure.state().counter() == 12);
+  TEST_CHECK(returned_failure.state().updates() == 2);
+  TEST_CHECK(returned_failure.entities().alive_count() == 1);
+  const EntityId partial_entity = returned_failure.entities().alive_entities().front();
+  EntityPayload payload;
+  TEST_OK(returned_failure.entities().get_payload(partial_entity, payload));
+  TEST_CHECK(payload == (EntityPayload{11, 22}));
+  TEST_CHECK(!returned_failure.trace().empty());
+  TEST_CHECK(returned_failure.trace().size() < full_tick_trace_events);
+  TEST_CHECK(returned_failure.trace().back().kind == TraceEventKind::observation);
+  SimulationSnapshot after_failure;
+  TEST_OK(returned_failure.snapshot(after_failure));
+  TEST_CHECK(after_failure.rng_streams != before_failure.rng_streams);
+
+  // The simulation remains usable after a returned failure: continuation from
+  // the retained partial state succeeds without a hidden rollback.
+  fail_returned = false;
+  TEST_OK(returned_failure.advance_tick());
+  TEST_CHECK(returned_failure.current_tick() == 1u);
+  TEST_CHECK(returned_failure.state().counter() == 24);
+  TEST_CHECK(returned_failure.state().updates() == 4);
+  TEST_CHECK(returned_failure.entities().alive_count() == 2);
+  TEST_CHECK(returned_failure.entities().is_alive(partial_entity));
+
+  // Explicit snapshot restoration recovers the pre-failure semantic state.
+  bool restore_return = true;
+  bool restore_throw = false;
+  Simulation recovered;
+  TEST_OK(prepare(recovered, restore_return, restore_throw));
+  SimulationSnapshot pre_failure;
+  TEST_OK(recovered.snapshot(pre_failure));
+  TEST_ERROR(recovered.advance_tick(), ErrorCategory::validation, "test.injected_failure");
+  TEST_CHECK(recovered.state().counter() == 12);
+  TEST_OK(recovered.restore(pre_failure));
+  TEST_CHECK(recovered.current_tick() == 0u);
+  TEST_CHECK(recovered.state().counter() == 0);
+  TEST_CHECK(recovered.state().updates() == 0);
+  TEST_CHECK(recovered.entities().alive_count() == 0);
+  TEST_CHECK(recovered.trace().empty());
+  TEST_CHECK(recovered.state_fingerprint() == initial_fingerprint);
+  restore_return = false;
+  TEST_OK(recovered.advance_tick());
+  SimulationSnapshot recovered_snapshot;
+  TEST_OK(recovered.snapshot(recovered_snapshot));
+  TEST_CHECK(recovered_snapshot == control_snapshot);
+  TEST_CHECK(recovered.trace() == control_trace);
+  TEST_CHECK(recovered.state_fingerprint() == control_fingerprint);
+
+  // Thrown exceptions propagate, retain partial mutations, and RAII clears
+  // active execution so the simulation can continue.
+  bool throw_return = false;
+  bool throw_throw = true;
+  Simulation thrown;
+  TEST_OK(prepare(thrown, throw_return, throw_throw));
+  bool caught = false;
+  try
+  {
+    static_cast<void>(thrown.advance_tick());
+  }
+  catch (const std::runtime_error&)
+  {
+    caught = true;
+  }
+  TEST_CHECK(caught);
+  TEST_CHECK(thrown.current_tick() == 0u);
+  TEST_CHECK(thrown.is_running());
+  TEST_CHECK(thrown.state().counter() == 12);
+  TEST_CHECK(thrown.entities().alive_count() == 1);
+  TEST_CHECK(!thrown.trace().empty());
+  throw_throw = false;
+  TEST_OK(thrown.advance_tick());
+  TEST_CHECK(thrown.current_tick() == 1u);
+  TEST_CHECK(thrown.state().counter() == 24);
+  TEST_CHECK(thrown.entities().alive_count() == 2);
+
+  // Invalid restore validation occurs before mutation: existing state and
+  // handles remain intact.
+  SimulationSnapshot invalid_control = control_snapshot;
+  invalid_control.entities.version = ct::sim::kEntitySnapshotVersion + 1u;
+  const EntityId live_handle = control.entities().alive_entities().front();
+  const std::uint64_t before_invalid_fingerprint = control.state_fingerprint();
+  const std::vector<TraceEvent> before_invalid_trace = control.trace();
+  TEST_ERROR(control.restore(invalid_control), ErrorCategory::validation,
+             "entity.invalid_snapshot");
+  TEST_CHECK(control.state_fingerprint() == before_invalid_fingerprint);
+  TEST_CHECK(control.trace() == before_invalid_trace);
+  TEST_CHECK(control.entities().is_alive(live_handle));
+  return true;
+}
+
+bool test_overflow_and_reentrancy()
 {
   Simulation overflow;
   TEST_OK(overflow.initialize(ResolvedContent("overflow-rev", 0)));
@@ -379,62 +757,45 @@ bool test_overflow_reentrancy_and_rollback()
   TEST_CHECK(overflow.state_fingerprint() == fingerprint_before);
   TEST_CHECK(overflow.trace().empty());
 
+  bool attempt = true;
   Simulation reentrant;
-  const Status nested_advance =
-      reentrant.register_system(SimulationPhase::prepare, "nested",
-                                [&reentrant](SimulationContext&) { return reentrant.advance_tick(); });
-  TEST_OK(nested_advance);
+  TEST_OK(reentrant.register_system(
+      SimulationPhase::prepare, "nested",
+      [&reentrant, &attempt](SimulationContext&) -> Status
+      {
+        if (!attempt)
+          return Status::ok();
+        attempt = false;
+        return reentrant.advance_tick();
+      }));
   TEST_OK(reentrant.initialize(ResolvedContent("reentrant-rev", 0)));
   TEST_ERROR(reentrant.advance_tick(), ErrorCategory::refused, "simulation.reentrant");
-  TEST_CHECK(reentrant.current_tick() == 0);
+  TEST_CHECK(reentrant.current_tick() == 0u);
   TEST_CHECK(reentrant.trace().empty());
+  // RAII cleared execution state; a later tick is accepted.
+  TEST_OK(reentrant.advance_tick());
+  TEST_CHECK(reentrant.current_tick() == 1u);
 
+  bool pause_attempt = true;
   Simulation reentrant_pause;
   TEST_OK(reentrant_pause.register_system(
       SimulationPhase::simulate, "nested-pause",
-      [&reentrant_pause](SimulationContext&) { return reentrant_pause.pause(); }));
+      [&reentrant_pause, &pause_attempt](SimulationContext&) -> Status
+      {
+        if (!pause_attempt)
+          return Status::ok();
+        pause_attempt = false;
+        return reentrant_pause.pause();
+      }));
   TEST_OK(reentrant_pause.initialize(ResolvedContent("reentrant-pause-rev", 0)));
   TEST_ERROR(reentrant_pause.advance_tick(), ErrorCategory::refused, "simulation.reentrant");
-  TEST_CHECK(reentrant_pause.current_tick() == 0);
+  TEST_CHECK(reentrant_pause.current_tick() == 0u);
   TEST_CHECK(!reentrant_pause.is_paused());
   TEST_CHECK(reentrant_pause.trace().empty());
-
-  bool control_fail = false;
-  Simulation control;
-  TEST_OK(configure_rollback_scenario(control, &control_fail));
-  TEST_OK(control.initialize(ResolvedContent("rollback-rev", 0)));
-  TEST_OK(control.advance_tick());
-  SimulationSnapshot control_snapshot;
-  TEST_OK(control.snapshot(control_snapshot));
-  const std::vector<ct::sim::TraceEvent> control_trace = control.trace();
-  const std::uint64_t control_fingerprint = control.state_fingerprint();
-  TEST_CHECK(control.state().counter() == 12);
-  TEST_CHECK(control.state().updates() == 2);
-  TEST_CHECK(control.entities().alive_count() == 1);
-
-  bool tested_fail = true;
-  Simulation tested;
-  TEST_OK(configure_rollback_scenario(tested, &tested_fail));
-  TEST_OK(tested.initialize(ResolvedContent("rollback-rev", 0)));
-  SimulationSnapshot before_failure;
-  TEST_OK(tested.snapshot(before_failure));
-  TEST_ERROR(tested.advance_tick(), ErrorCategory::validation, "test.injected_failure");
-  SimulationSnapshot after_failure;
-  TEST_OK(tested.snapshot(after_failure));
-  TEST_CHECK(after_failure == before_failure);
-  TEST_CHECK(tested.current_tick() == 0);
-  TEST_CHECK(tested.trace().empty());
-  TEST_CHECK(tested.state().counter() == 0);
-  TEST_CHECK(tested.state().updates() == 0);
-  TEST_CHECK(tested.entities().alive_count() == 0);
-
-  tested_fail = false;
-  TEST_OK(tested.advance_tick());
-  SimulationSnapshot tested_snapshot;
-  TEST_OK(tested.snapshot(tested_snapshot));
-  TEST_CHECK(tested_snapshot == control_snapshot);
-  TEST_CHECK(tested.trace() == control_trace);
-  TEST_CHECK(tested.state_fingerprint() == control_fingerprint);
+  TEST_OK(reentrant_pause.advance_tick());
+  TEST_CHECK(reentrant_pause.current_tick() == 1u);
+  TEST_OK(reentrant_pause.pause());
+  TEST_CHECK(reentrant_pause.is_paused());
   return true;
 }
 
@@ -448,7 +809,13 @@ int main()
     return 2;
   if (!test_handover_contract())
     return 3;
-  if (!test_overflow_reentrancy_and_rollback())
+  if (!test_trace_configuration_and_retention())
     return 4;
+  if (!test_trace_semantic_equivalence())
+    return 5;
+  if (!test_failure_contract_and_retry())
+    return 6;
+  if (!test_overflow_and_reentrancy())
+    return 7;
   return 0;
 }

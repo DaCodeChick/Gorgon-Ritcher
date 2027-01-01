@@ -112,7 +112,7 @@ core::Status SimulationContext::draw_u64(std::string_view stream, std::uint64_t&
   const core::Status status = simulation_.rng_.next_u64(stream, out);
   if (!status)
     return status;
-  simulation_.append_trace(TraceEventKind::rng_draw, phase_, std::string(stream), 0);
+  simulation_.append_trace_rng_draw(phase_, stream, std::nullopt);
   return core::Status::ok();
 }
 
@@ -122,8 +122,7 @@ core::Status SimulationContext::draw_bounded(std::string_view stream, std::uint6
   const core::Status status = simulation_.rng_.next_bounded(stream, bound, out);
   if (!status)
     return status;
-  simulation_.append_trace(TraceEventKind::rng_draw, phase_,
-                           std::string(stream) + ":bounded:" + std::to_string(bound), 0);
+  simulation_.append_trace_rng_draw(phase_, stream, bound);
   return core::Status::ok();
 }
 
@@ -143,10 +142,7 @@ core::Status SimulationContext::stage_handover(SyntheticHandover handover)
                                "A handover is already pending for this tick");
 
   simulation_.pending_handover_ = handover;
-  simulation_.append_trace(
-      TraceEventKind::handover_staged, phase_,
-      std::to_string(handover.from_tick) + ":" + std::to_string(handover.sequence),
-      handover.value);
+  simulation_.append_trace_handover(TraceEventKind::handover_staged, phase_, handover);
   return core::Status::ok();
 }
 
@@ -162,16 +158,13 @@ core::Status SimulationContext::consume_handover(SyntheticHandover& out)
   const SyntheticHandover handover = *simulation_.pending_handover_;
   simulation_.pending_handover_.reset();
   out = handover;
-  simulation_.append_trace(
-      TraceEventKind::handover_consumed, phase_,
-      std::to_string(handover.from_tick) + ":" + std::to_string(handover.sequence),
-      handover.value);
+  simulation_.append_trace_handover(TraceEventKind::handover_consumed, phase_, handover);
   return core::Status::ok();
 }
 
-void SimulationContext::observe(std::string label, std::int64_t value)
+void SimulationContext::observe(std::string_view label, std::int64_t value)
 {
-  simulation_.append_trace(TraceEventKind::observation, phase_, std::move(label), value);
+  simulation_.append_trace_event(TraceEventKind::observation, phase_, label, value);
 }
 
 Simulation::Simulation() = default;
@@ -181,8 +174,20 @@ Simulation::~Simulation()
   static_cast<void>(shutdown());
 }
 
-void Simulation::append_trace(TraceEventKind kind, std::optional<SimulationPhase> phase,
-                              std::string label, std::int64_t value)
+bool Simulation::trace_append_allowed() noexcept
+{
+  if (!trace_options_.enabled)
+    return false;
+  if (trace_options_.max_events != 0 && trace_.size() >= trace_options_.max_events)
+  {
+    ++trace_dropped_;
+    return false;
+  }
+  return true;
+}
+
+void Simulation::push_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase,
+                                  std::string label, std::int64_t value)
 {
   TraceEvent event;
   event.sequence = next_trace_sequence_;
@@ -193,6 +198,45 @@ void Simulation::append_trace(TraceEventKind kind, std::optional<SimulationPhase
   event.label = std::move(label);
   event.value = value;
   trace_.push_back(std::move(event));
+}
+
+void Simulation::append_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase,
+                                    std::string_view label, std::int64_t value)
+{
+  if (!trace_append_allowed())
+    return;
+  push_trace_event(kind, phase, std::string(label), value);
+}
+
+void Simulation::append_trace_rng_draw(SimulationPhase phase, std::string_view stream,
+                                       std::optional<std::uint64_t> bound)
+{
+  if (!trace_append_allowed())
+    return;
+  std::string label;
+  if (bound.has_value())
+  {
+    label += stream;
+    label += ":bounded:";
+    label += std::to_string(*bound);
+  }
+  else
+  {
+    label = std::string(stream);
+  }
+  push_trace_event(TraceEventKind::rng_draw, phase, std::move(label), 0);
+}
+
+void Simulation::append_trace_handover(TraceEventKind kind, SimulationPhase phase,
+                                       const SyntheticHandover& handover)
+{
+  if (!trace_append_allowed())
+    return;
+  std::string label;
+  label += std::to_string(handover.from_tick);
+  label += ':';
+  label += std::to_string(handover.sequence);
+  push_trace_event(kind, phase, std::move(label), handover.value);
 }
 
 core::Status Simulation::register_system(SimulationPhase phase, std::string name, SystemFn system)
@@ -256,6 +300,7 @@ core::Status Simulation::initialize(const ResolvedContent& content)
   state_ = SyntheticState(content.initial_counter());
   clock_.restore(0);
   trace_.clear();
+  trace_dropped_ = 0;
   next_trace_sequence_ = 0;
   pending_handover_.reset();
   lifecycle_ = Lifecycle::running;
@@ -280,59 +325,36 @@ core::Status Simulation::advance_tick()
     return core::Status::error(core::ErrorCategory::resource_exhausted, "time.tick_overflow",
                                "Logical tick counter is exhausted");
 
-  const Tick tick_index = clock_.current_tick();
-  const EntityStoreSnapshot saved_entities = entities_.capture();
-  const std::vector<RngStreamSnapshot> saved_rng = rng_.capture();
-  const SyntheticStateSnapshot saved_state = state_.capture();
-  const std::size_t saved_trace_size = trace_.size();
-  const std::uint64_t saved_next_trace_sequence = next_trace_sequence_;
-  const std::optional<SyntheticHandover> saved_handover = pending_handover_;
-
-  auto rollback = [&]()
-  {
-    static_cast<void>(entities_.restore(saved_entities));
-    static_cast<void>(rng_.restore(saved_rng));
-    state_.restore(saved_state);
-    clock_.restore(tick_index);
-    trace_.resize(saved_trace_size);
-    next_trace_sequence_ = saved_next_trace_sequence;
-    pending_handover_ = saved_handover;
-    executing_tick_ = false;
-  };
-  auto fail = [&](core::Status status) -> core::Status
-  {
-    rollback();
-    return status;
-  };
-
+  // Ordinary successful ticks perform no full-state snapshot or rollback copy.
+  // Returned errors and thrown exceptions leave partial semantic mutations and
+  // retained trace events in place; the clock advances only on success. The
+  // guard always clears active execution state and any pending handover.
   executing_tick_ = true;
-  append_trace(TraceEventKind::tick_started, std::nullopt, "tick", 0);
+  const TickExecutionGuard guard(*this);
+  const Tick tick_index = clock_.current_tick();
+  append_trace_event(TraceEventKind::tick_started, std::nullopt, "tick", 0);
 
   constexpr SimulationPhase phases[] = {SimulationPhase::prepare, SimulationPhase::simulate,
                                         SimulationPhase::finalize};
   for (const SimulationPhase phase : phases)
   {
-    append_trace(TraceEventKind::phase_started, phase, to_string(phase), 0);
+    append_trace_event(TraceEventKind::phase_started, phase, to_string(phase), 0);
     for (SystemEntry& entry : systems_[phase_index(phase)])
     {
       SimulationContext context(*this, tick_index, phase);
-      core::Status status = entry.system(context);
+      const core::Status status = entry.system(context);
       if (!status)
-        return fail(std::move(status));
-      append_trace(TraceEventKind::system_executed, phase, entry.name, 0);
+        return status;
+      append_trace_event(TraceEventKind::system_executed, phase, entry.name, 0);
     }
   }
 
   if (pending_handover_.has_value())
-    return fail(core::Status::error(core::ErrorCategory::validation, "state.handover_unconsumed",
-                                    "A staged handover was not consumed during the tick"));
+    return core::Status::error(core::ErrorCategory::validation, "state.handover_unconsumed",
+                               "A staged handover was not consumed during the tick");
 
-  append_trace(TraceEventKind::tick_completed, std::nullopt, "tick", 0);
-  core::Status advanced = clock_.advance();
-  if (!advanced)
-    return fail(std::move(advanced));
-  executing_tick_ = false;
-  return core::Status::ok();
+  append_trace_event(TraceEventKind::tick_completed, std::nullopt, "tick", 0);
+  return clock_.advance();
 }
 
 core::Status Simulation::pause()
@@ -385,6 +407,37 @@ core::Status Simulation::shutdown()
   pending_handover_.reset();
   lifecycle_ = Lifecycle::stopped;
   return core::Status::ok();
+}
+
+core::Status Simulation::configure_trace(TraceOptions options)
+{
+  if (executing_tick_)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+                               "Trace configuration cannot change during a tick");
+  trace_options_ = options;
+  trace_.clear();
+  trace_dropped_ = 0;
+  return core::Status::ok();
+}
+
+core::Status Simulation::clear_trace()
+{
+  if (executing_tick_)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+                               "Trace cannot be cleared during a tick");
+  trace_.clear();
+  trace_dropped_ = 0;
+  return core::Status::ok();
+}
+
+const TraceOptions& Simulation::trace_options() const noexcept
+{
+  return trace_options_;
+}
+
+std::size_t Simulation::trace_dropped() const noexcept
+{
+  return trace_dropped_;
 }
 
 bool Simulation::is_initialized() const noexcept
@@ -450,7 +503,7 @@ std::uint64_t Simulation::trace_fingerprint() const
 std::uint64_t Simulation::state_fingerprint() const
 {
   std::string canonical;
-  canonical += "ct-state-v1\n";
+  canonical += "ct-state-v2\n";
   canonical += "content=";
   if (content_.has_value())
     append_canonical_text(canonical, content_->revision());
@@ -479,27 +532,21 @@ std::uint64_t Simulation::state_fingerprint() const
   }
 
   const EntityStoreSnapshot entity_snapshot = entities_.capture();
-  canonical += "entity_slots=";
-  canonical += std::to_string(entity_snapshot.slots.size());
+  canonical += "entity_record_version=";
+  canonical += std::to_string(entity_snapshot.version);
   canonical += '\n';
-  for (std::size_t index = 0; index < entity_snapshot.slots.size(); ++index)
+  canonical += "entity_count=";
+  canonical += std::to_string(entity_snapshot.records.size());
+  canonical += '\n';
+  for (const EntitySnapshotRecord& record : entity_snapshot.records)
   {
-    const EntitySlotSnapshot& slot = entity_snapshot.slots[index];
-    canonical += "slot ";
-    canonical += std::to_string(index);
-    canonical += " generation=";
-    canonical += std::to_string(slot.generation);
-    canonical += " alive=";
-    canonical += slot.alive ? "1" : "0";
-    canonical += " exhausted=";
-    canonical += slot.exhausted ? "1" : "0";
-    canonical += " payload=";
-    if (slot.payload.has_value())
+    canonical += "entity payload=";
+    if (record.payload.has_value())
     {
       canonical += "tag:";
-      canonical += hex_u64(slot.payload->tag);
+      canonical += hex_u64(record.payload->tag);
       canonical += ":value:";
-      canonical += std::to_string(slot.payload->value);
+      canonical += std::to_string(record.payload->value);
     }
     else
     {
@@ -563,6 +610,10 @@ core::Status Simulation::restore(const SimulationSnapshot& snapshot)
   if (!entity_validation)
     return entity_validation;
 
+  // Validation completed before mutation. A successful entity restore advances
+  // the entity-store restoration epoch, invalidating all earlier handles. An
+  // allocation failure while mutating propagates and leaves fail-stop partial
+  // state for the caller to discard; no rollback failure is swallowed.
   const core::Status entity_restore = entities_.restore(snapshot.entities);
   if (!entity_restore)
     return entity_restore;
@@ -575,6 +626,7 @@ core::Status Simulation::restore(const SimulationSnapshot& snapshot)
   lifecycle_ = snapshot.paused ? Lifecycle::paused : Lifecycle::running;
   pending_handover_.reset();
   trace_.clear();
+  trace_dropped_ = 0;
   next_trace_sequence_ = snapshot.next_trace_sequence;
   return core::Status::ok();
 }

@@ -1,75 +1,26 @@
 #include <ct/sim/entity_store.hpp>
 
-#include <limits>
-#include <utility>
+#include "entity_store_internal.hpp"
 
 #include <entt/entt.hpp>
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <utility>
 
 namespace ct::sim
 {
 
-struct EntityStore::Impl final
-{
-  struct Slot final
-  {
-    std::uint32_t generation{0};
-    bool alive{false};
-    bool exhausted{false};
-    entt::entity entity{entt::null};
-  };
+static_assert(sizeof(entt::entity) == 4u, "EnTT entity representation must remain 32-bit");
+static_assert(std::popcount(kEntityIndexMask) == kEntityVersionShift);
+static_assert(entt::entt_traits<entt::entity>::entity_mask == kEntityIndexMask);
+static_assert(entt::entt_traits<entt::entity>::version_mask == kEntityVersionMask);
+static_assert(static_cast<std::uint32_t>(entt::entt_traits<entt::entity>::to_integral(
+                  static_cast<entt::entity>(entt::null))) == 0xFFFFFFFFu);
 
-  explicit Impl(EntityStoreOptions input_options) : options(input_options)
-  {
-    if (options.max_generation == 0)
-      options.max_generation = 1;
-  }
-
-  [[nodiscard]] core::Status validate_alive(EntityId id) const
-  {
-    if (id.generation == 0 || static_cast<std::size_t>(id.index) >= slots.size())
-      return core::Status::error(core::ErrorCategory::validation, "entity.invalid_handle",
-                                 "Entity handle is invalid");
-    const Slot& slot = slots[static_cast<std::size_t>(id.index)];
-    if (!slot.alive || slot.generation != id.generation)
-      return core::Status::error(core::ErrorCategory::validation, "entity.stale_handle",
-                                 "Entity handle is stale or no longer alive");
-    return core::Status::ok();
-  }
-
-  [[nodiscard]] core::Status validate_snapshot_shape(const EntityStoreSnapshot& snapshot) const
-  {
-    if (!(snapshot.options == options))
-      return core::Status::error(core::ErrorCategory::validation, "entity.options_mismatch",
-                                 "Entity snapshot generation options do not match this store");
-
-    for (const EntitySlotSnapshot& slot : snapshot.slots)
-    {
-      if (slot.generation > options.max_generation)
-        return core::Status::error(core::ErrorCategory::validation, "entity.invalid_snapshot",
-                                   "Entity snapshot generation exceeds its limit");
-      if (slot.alive)
-      {
-        if (slot.generation == 0 || slot.exhausted)
-          return core::Status::error(core::ErrorCategory::validation, "entity.invalid_snapshot",
-                                     "Live entity snapshot slot has an invalid state");
-      }
-      else
-      {
-        if (slot.payload.has_value() || (slot.exhausted && slot.generation != options.max_generation) ||
-            (!slot.exhausted && slot.generation == options.max_generation))
-          return core::Status::error(core::ErrorCategory::validation, "entity.invalid_snapshot",
-                                     "Dead entity snapshot slot has an invalid state");
-      }
-    }
-    return core::Status::ok();
-  }
-
-  EntityStoreOptions options{};
-  entt::registry registry{};
-  std::vector<Slot> slots{};
-};
-
-EntityStore::EntityStore(EntityStoreOptions options) : impl_(std::make_unique<Impl>(options))
+EntityStore::EntityStore() : impl_(std::make_unique<detail::EntityStoreState>())
 {
 }
 
@@ -77,118 +28,130 @@ EntityStore::~EntityStore() = default;
 EntityStore::EntityStore(EntityStore&&) noexcept = default;
 EntityStore& EntityStore::operator=(EntityStore&&) noexcept = default;
 
+core::Status EntityStore::validate_handle(EntityId id) const noexcept
+{
+  if (!impl_)
+    return core::Status::error(core::ErrorCategory::internal_defect, "entity.store_unavailable",
+                               "Entity store is not available");
+  if (!id.valid())
+    return core::Status::error(core::ErrorCategory::validation, "entity.invalid_handle",
+                               "Entity handle is invalid");
+  if (id.owner_token_ != impl_->owner_token)
+    return core::Status::error(core::ErrorCategory::validation, "entity.foreign_handle",
+                               "Entity handle belongs to a different entity store");
+  if (id.restore_epoch_ != impl_->restore_epoch)
+    return core::Status::error(core::ErrorCategory::validation, "entity.stale_handle",
+                               "Entity handle was invalidated by snapshot restoration");
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  if (!impl_->registry.valid(entity))
+    return core::Status::error(core::ErrorCategory::validation, "entity.stale_handle",
+                               "Entity handle is stale or no longer alive");
+  return core::Status::ok();
+}
+
 core::Status EntityStore::create(EntityId& out)
 {
-  std::size_t index = 0;
-  for (; index < impl_->slots.size(); ++index)
-  {
-    const Impl::Slot& slot = impl_->slots[index];
-    if (!slot.alive && !slot.exhausted && slot.generation < impl_->options.max_generation)
-      break;
-  }
+  if (!impl_)
+    return core::Status::error(core::ErrorCategory::internal_defect, "entity.store_unavailable",
+                               "Entity store is not available");
+  if (impl_->ordered_live.size() >= kEntityCapacity)
+    return core::Status::error(core::ErrorCategory::resource_exhausted,
+                               "entity.capacity_exhausted",
+                               "EnTT entity index capacity is exhausted");
 
-  if (index == impl_->slots.size())
-  {
-    if (impl_->slots.size() >=
-        static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()))
-      return core::Status::error(core::ErrorCategory::resource_exhausted, "entity.capacity_exhausted",
-                                 "Entity slot index space is exhausted");
-    impl_->slots.emplace_back();
-  }
-
-  Impl::Slot& slot = impl_->slots[index];
   const entt::entity entity = impl_->registry.create();
-  slot.entity = entity;
-  slot.generation += 1;
-  slot.alive = true;
-  slot.exhausted = false;
-  out = EntityId{static_cast<std::uint32_t>(index), slot.generation};
+  const EntityId id{impl_->owner_token, impl_->restore_epoch,
+                    static_cast<std::uint32_t>(entt::to_integral(entity))};
+  const std::size_t position = impl_->ordered_live.size();
+  impl_->registry.emplace<detail::LivePosition>(entity, detail::LivePosition{position});
+  impl_->ordered_live.push_back(id);
+  out = id;
   return core::Status::ok();
 }
 
 core::Status EntityStore::destroy(EntityId id)
 {
-  const core::Status validation = impl_->validate_alive(id);
+  const core::Status validation = validate_handle(id);
   if (!validation)
     return validation;
 
-  Impl::Slot& slot = impl_->slots[static_cast<std::size_t>(id.index)];
-  impl_->registry.destroy(slot.entity);
-  slot.entity = entt::null;
-  slot.alive = false;
-  if (slot.generation >= impl_->options.max_generation)
-    slot.exhausted = true;
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  const std::size_t position = impl_->registry.get<detail::LivePosition>(entity).index;
+  if (position >= impl_->ordered_live.size() || !(impl_->ordered_live[position] == id))
+    return core::Status::error(core::ErrorCategory::internal_defect,
+                               "entity.internal_inconsistency",
+                               "Entity live-order invariant is inconsistent");
+
+  const std::size_t last = impl_->ordered_live.size() - 1u;
+  if (position != last)
+  {
+    const EntityId moved = impl_->ordered_live[last];
+    impl_->ordered_live[position] = moved;
+    const entt::entity moved_entity = static_cast<entt::entity>(moved.entity_bits_);
+    impl_->registry.get<detail::LivePosition>(moved_entity).index = position;
+  }
+  impl_->ordered_live.pop_back();
+  impl_->registry.destroy(entity);
   return core::Status::ok();
 }
 
 bool EntityStore::is_alive(EntityId id) const noexcept
 {
-  if (id.generation == 0 || static_cast<std::size_t>(id.index) >= impl_->slots.size())
+  if (!impl_ || !id.valid() || id.owner_token_ != impl_->owner_token ||
+      id.restore_epoch_ != impl_->restore_epoch)
     return false;
-  const Impl::Slot& slot = impl_->slots[static_cast<std::size_t>(id.index)];
-  return slot.alive && slot.generation == id.generation;
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  return impl_->registry.valid(entity);
 }
 
 std::size_t EntityStore::alive_count() const noexcept
 {
-  std::size_t count = 0;
-  for (const Impl::Slot& slot : impl_->slots)
-  {
-    if (slot.alive)
-      ++count;
-  }
-  return count;
+  return impl_ ? impl_->ordered_live.size() : 0u;
 }
 
-std::vector<EntityId> EntityStore::alive_entities() const
+std::span<const EntityId> EntityStore::alive_entities() const noexcept
 {
-  std::vector<EntityId> result;
-  result.reserve(alive_count());
-  for (std::size_t index = 0; index < impl_->slots.size(); ++index)
-  {
-    const Impl::Slot& slot = impl_->slots[index];
-    if (slot.alive)
-      result.push_back(EntityId{static_cast<std::uint32_t>(index), slot.generation});
-  }
-  return result;
+  if (!impl_)
+    return {};
+  return std::span<const EntityId>{impl_->ordered_live.data(), impl_->ordered_live.size()};
 }
 
 core::Status EntityStore::set_payload(EntityId id, EntityPayload payload)
 {
-  const core::Status validation = impl_->validate_alive(id);
+  const core::Status validation = validate_handle(id);
   if (!validation)
     return validation;
 
-  Impl::Slot& slot = impl_->slots[static_cast<std::size_t>(id.index)];
-  impl_->registry.emplace_or_replace<EntityPayload>(slot.entity, payload);
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  impl_->registry.emplace_or_replace<EntityPayload>(entity, payload);
   return core::Status::ok();
 }
 
 core::Status EntityStore::get_payload(EntityId id, EntityPayload& out) const
 {
-  const core::Status validation = impl_->validate_alive(id);
+  const core::Status validation = validate_handle(id);
   if (!validation)
     return validation;
 
-  const Impl::Slot& slot = impl_->slots[static_cast<std::size_t>(id.index)];
-  if (!impl_->registry.all_of<EntityPayload>(slot.entity))
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  if (!impl_->registry.all_of<EntityPayload>(entity))
     return core::Status::error(core::ErrorCategory::validation, "entity.missing_payload",
                                "Entity has no synthetic payload component");
-  out = impl_->registry.get<EntityPayload>(slot.entity);
+  out = impl_->registry.get<EntityPayload>(entity);
   return core::Status::ok();
 }
 
 core::Status EntityStore::remove_payload(EntityId id)
 {
-  const core::Status validation = impl_->validate_alive(id);
+  const core::Status validation = validate_handle(id);
   if (!validation)
     return validation;
 
-  const Impl::Slot& slot = impl_->slots[static_cast<std::size_t>(id.index)];
-  if (!impl_->registry.all_of<EntityPayload>(slot.entity))
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  if (!impl_->registry.all_of<EntityPayload>(entity))
     return core::Status::error(core::ErrorCategory::validation, "entity.missing_payload",
                                "Entity has no synthetic payload component");
-  static_cast<void>(impl_->registry.remove<EntityPayload>(slot.entity));
+  static_cast<void>(impl_->registry.remove<EntityPayload>(entity));
   return core::Status::ok();
 }
 
@@ -196,63 +159,63 @@ bool EntityStore::has_payload(EntityId id) const noexcept
 {
   if (!is_alive(id))
     return false;
-  const Impl::Slot& slot = impl_->slots[static_cast<std::size_t>(id.index)];
-  return impl_->registry.all_of<EntityPayload>(slot.entity);
+  const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+  return impl_->registry.all_of<EntityPayload>(entity);
 }
 
 EntityStoreSnapshot EntityStore::capture() const
 {
   EntityStoreSnapshot snapshot;
-  snapshot.options = impl_->options;
-  snapshot.slots.reserve(impl_->slots.size());
-  for (const Impl::Slot& slot : impl_->slots)
+  if (!impl_)
+    return snapshot;
+  snapshot.records.reserve(impl_->ordered_live.size());
+  for (const EntityId id : impl_->ordered_live)
   {
-    EntitySlotSnapshot entry;
-    entry.generation = slot.generation;
-    entry.alive = slot.alive;
-    entry.exhausted = slot.exhausted;
-    if (slot.alive && impl_->registry.all_of<EntityPayload>(slot.entity))
-      entry.payload = impl_->registry.get<EntityPayload>(slot.entity);
-    snapshot.slots.push_back(std::move(entry));
+    EntitySnapshotRecord record;
+    const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
+    if (impl_->registry.all_of<EntityPayload>(entity))
+      record.payload = impl_->registry.get<EntityPayload>(entity);
+    snapshot.records.push_back(std::move(record));
   }
   return snapshot;
 }
 
 core::Status EntityStore::validate_snapshot(const EntityStoreSnapshot& snapshot) const
 {
-  return impl_->validate_snapshot_shape(snapshot);
+  if (snapshot.version != kEntitySnapshotVersion)
+    return core::Status::error(core::ErrorCategory::validation, "entity.invalid_snapshot",
+                               "Entity snapshot version is not supported");
+  if (snapshot.records.size() > kEntityCapacity)
+    return core::Status::error(core::ErrorCategory::validation, "entity.invalid_snapshot",
+                               "Entity snapshot exceeds the EnTT entity capacity");
+  return core::Status::ok();
 }
 
 core::Status EntityStore::restore(const EntityStoreSnapshot& snapshot)
 {
-  const core::Status validation = impl_->validate_snapshot_shape(snapshot);
+  if (!impl_)
+    return core::Status::error(core::ErrorCategory::internal_defect, "entity.store_unavailable",
+                               "Entity store is not available");
+  const core::Status validation = validate_snapshot(snapshot);
   if (!validation)
     return validation;
 
+  ++impl_->restore_epoch;
   impl_->registry.clear();
-  impl_->slots.clear();
-  impl_->slots.reserve(snapshot.slots.size());
-  for (const EntitySlotSnapshot& entry : snapshot.slots)
+  impl_->ordered_live.clear();
+  impl_->ordered_live.reserve(snapshot.records.size());
+  for (const EntitySnapshotRecord& record : snapshot.records)
   {
-    Impl::Slot slot;
-    slot.generation = entry.generation;
-    slot.alive = entry.alive;
-    slot.exhausted = entry.exhausted;
-    if (entry.alive)
-    {
-      const entt::entity entity = impl_->registry.create();
-      slot.entity = entity;
-      if (entry.payload.has_value())
-        impl_->registry.emplace<EntityPayload>(entity, *entry.payload);
-    }
-    impl_->slots.push_back(slot);
+    const entt::entity entity = impl_->registry.create();
+    const EntityId id{impl_->owner_token, impl_->restore_epoch,
+                      static_cast<std::uint32_t>(entt::to_integral(entity))};
+    const std::size_t position = impl_->ordered_live.size();
+    impl_->registry.emplace<detail::LivePosition>(entity, detail::LivePosition{position});
+    if (record.payload.has_value())
+      impl_->registry.emplace<EntityPayload>(entity, *record.payload);
+    impl_->ordered_live.push_back(id);
   }
   return core::Status::ok();
-}
-
-EntityStoreOptions EntityStore::options() const noexcept
-{
-  return impl_->options;
 }
 
 }  // namespace ct::sim

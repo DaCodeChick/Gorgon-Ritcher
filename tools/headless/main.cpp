@@ -25,6 +25,7 @@ struct ScenarioResult final
 {
   std::uint64_t ticks{0};
   std::size_t trace_events{0};
+  std::size_t trace_dropped{0};
   std::size_t entities{0};
   std::int64_t counter{0};
   std::uint64_t state_fingerprint{0};
@@ -124,9 +125,9 @@ ct::core::Status register_scenario(ct::sim::Simulation& simulation, std::uint64_
             if (!step)
               return step;
             context.observe("entity_destroyed_index",
-                            static_cast<std::int64_t>(destroyed.index));
+                            static_cast<std::int64_t>(destroyed.index()));
             context.observe("entity_destroyed_generation",
-                            static_cast<std::int64_t>(destroyed.generation));
+                            static_cast<std::int64_t>(destroyed.generation()));
           }
         }
         else
@@ -141,9 +142,9 @@ ct::core::Status register_scenario(ct::sim::Simulation& simulation, std::uint64_
           step = context.entities().set_payload(created, payload);
           if (!step)
             return step;
-          context.observe("entity_created_index", static_cast<std::int64_t>(created.index));
+          context.observe("entity_created_index", static_cast<std::int64_t>(created.index()));
           context.observe("entity_created_generation",
-                          static_cast<std::int64_t>(created.generation));
+                          static_cast<std::int64_t>(created.generation()));
         }
 
         context.observe("alive_entities", static_cast<std::int64_t>(context.entities().alive_count()));
@@ -172,6 +173,8 @@ std::optional<ScenarioResult> run_scenario(std::uint64_t ticks, std::uint64_t se
   ct::sim::Simulation simulation;
   if (!report_status(register_scenario(simulation, seed)))
     return std::nullopt;
+  if (!report_status(simulation.configure_trace(ct::sim::TraceOptions{true, 1024})))
+    return std::nullopt;
   if (!report_status(simulation.initialize(content)))
     return std::nullopt;
 
@@ -184,6 +187,7 @@ std::optional<ScenarioResult> run_scenario(std::uint64_t ticks, std::uint64_t se
   ScenarioResult result;
   result.ticks = simulation.current_tick();
   result.trace_events = simulation.trace().size();
+  result.trace_dropped = simulation.trace_dropped();
   result.entities = simulation.entities().alive_count();
   result.counter = simulation.state().counter();
   result.state_fingerprint = simulation.state_fingerprint();
@@ -246,6 +250,7 @@ int main(int argc, char** argv)
   std::cout << "gorgon-ritcher-headless: deterministic core"
             << " ticks=" << result->ticks
             << " trace_events=" << result->trace_events
+            << " trace_dropped=" << result->trace_dropped
             << " entities=" << result->entities
             << " counter=" << result->counter
             << " state_fingerprint=" << ct::sim::hex_u64(result->state_fingerprint)

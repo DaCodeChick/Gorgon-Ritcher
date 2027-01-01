@@ -73,6 +73,7 @@ add_test(NAME ct_m1_boundary_checks
 
 add_library(ct_sim STATIC
   simulation/src/entity_store.cpp
+  simulation/src/entity_store_access.cpp
   simulation/src/logical_time.cpp
   simulation/src/rng.cpp
   simulation/src/simulation.cpp
@@ -133,3 +134,12 @@ add_test(NAME ct_m2_headless_reproducibility
   COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/headless_runner_check.cmake"
 )
+
+add_executable(ct_m2_perf_check tools/perf/m2_perf_check.cpp)
+target_link_libraries(ct_m2_perf_check PRIVATE ct::sim ct::core)
+if(NOT CT_ENABLE_SANITIZERS)
+  target_compile_definitions(ct_m2_perf_check PRIVATE CT_PERF_COUNT_ALLOCATIONS=1)
+endif()
+ct_configure_first_party_target(ct_m2_perf_check)
+add_test(NAME ct_m2_perf_smoke COMMAND ct_m2_perf_check --quick)
+set_tests_properties(ct_m2_perf_smoke PROPERTIES PASS_REGULAR_EXPRESSION "summary=ok")

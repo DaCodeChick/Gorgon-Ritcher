@@ -24,6 +24,18 @@ enum class TraceEventKind : std::uint8_t
 
 [[nodiscard]] const char* to_string(TraceEventKind kind) noexcept;
 
+// Diagnostic trace configuration. Tracing is disabled by default for ordinary
+// gameplay. A nonzero max_events bounds retained events with drop-new
+// behavior; zero means unlimited. Trace configuration/retention never affects
+// semantic state, RNG progression or semantic state fingerprints.
+struct TraceOptions final
+{
+  bool enabled{false};
+  std::size_t max_events{1024};
+
+  friend bool operator==(const TraceOptions&, const TraceOptions&) = default;
+};
+
 struct TraceEvent final
 {
   std::uint64_t sequence{0};

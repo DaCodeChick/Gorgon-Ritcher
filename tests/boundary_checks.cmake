@@ -45,7 +45,11 @@ foreach(file IN LISTS first_party_cpp_files)
   string(TOLOWER "${content}" lowered)
   string(TOLOWER "${relative}" relative_lowered)
 
-  if(lowered MATCHES "${forbidden_tokens}")
+  # The approved C++ standard-library <chrono>/std::chrono facilities are
+  # permitted (for example in bounded performance checks); other uses of the
+  # historical "chrono" token remain forbidden.
+  string(REGEX REPLACE "std::chrono|<chrono>|#include[ ]*<chrono>" "" lowered_forbidden_scan "${lowered}")
+  if(lowered_forbidden_scan MATCHES "${forbidden_tokens}")
     string(APPEND failures "${relative}: contains a forbidden non-goal token\n")
   endif()
 
