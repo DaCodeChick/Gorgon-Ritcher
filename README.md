@@ -10,13 +10,16 @@ Identity, Resolution and Composition accepted by the owner on 2027-01-01 at
 `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`. M4 — Campaign Lifecycle and ROM-Free Authored
 Campaign accepted by the owner on 2027-01-01 at
 `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`. M5 — Host-Managed Event Execution and Luau
-Integration is authorized and under implementation. M6–M13 and R7 remain unauthorized;
-no production gameplay, rendering, audio, persistence, converter, editor or Chrono
-Trigger profile systems exist yet. M2 provides the reusable deterministic simulation
-foundation; M3 adds the reusable content identity, resolution, composition and immutable
-resolved-content foundation with synthetic verification fixtures; M4 adds typed campaign
-content, editable ROM-free authored content ingestion, campaign
-bootstrap/lifecycle/progression and an independently authored demonstration campaign.
+Integration is implemented and locally verified on Apple Silicon macOS; **M5 owner
+acceptance is pending**. M6–M13 and R7 remain unauthorized; no production gameplay,
+rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
+yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
+content identity, resolution, composition and immutable resolved-content foundation with
+synthetic verification fixtures; M4 adds typed campaign content, editable ROM-free
+authored content ingestion, campaign bootstrap/lifecycle/progression and an independently
+authored demonstration campaign; M5 adds host-managed Luau event execution with
+deterministic scheduling, continuations, capability grants, sandboxing, resource budgets,
+diagnostics and a scripted demonstration campaign.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -80,7 +83,9 @@ exits with status 2.
 
 Run the deterministic headless simulation runner (the default scenario links only
 `ct::sim`, `ct::content` and `ct::core`; the executable also hosts the authored-campaign
-mode below; no SDL3, Luau, display, audio device, network, ROM or converted content):
+and scripted-event modes below, using `ct::scripting` only for scripted campaigns; no
+SDL3, display, audio device, network, ROM or converted content; non-scripted campaigns
+create no Luau VM):
 
 ```sh
 ./build/dev-debug/bin/gorgon-ritcher-headless --ticks 8 --seed 42 --dump-trace
@@ -111,8 +116,9 @@ overlapping composition and unresolved-reference inputs. CTest runs
 
 Run the ROM-free independently authored campaign demonstration (`campaigns/aurora_expedition/`,
 plain editable `*.ctpkg` text packages; links `ct::campaign`, `ct::content_io`,
-`ct::sim`, `ct::content`, `ct::content_model` and `ct::core`; no SDL3, Luau, display,
-audio device, network, ROM or original-game assets):
+`ct::sim`, `ct::content`, `ct::content_model` and `ct::core`; non-scripted campaigns
+create no Luau VM and need no SDL3, display, audio device, network, ROM or original-game
+assets):
 
 ```sh
 ./build/dev-debug/bin/gorgon-ritcher-headless \
@@ -141,6 +147,37 @@ condition/effect and outcome observations. The campaign directory is editable te
 changing a progression effect, condition, initial value or outcome in `*.ctpkg` changes
 behavior without recompiling `gorgon-ritcher-headless` (verified by CTest
 `ct_m4_authored_content`, `ct_m4_campaign` and `ct_m4_headless_reproducibility`).
+
+Run the ROM-free independently authored scripted campaign demonstration
+(`campaigns/scripted_expedition/`, editable `.ctpkg` packages and external `.luau`
+sources; links `ct::campaign`, `ct::scripting`, `ct::content_io`, `ct::sim`, `ct::content`,
+`ct::content_model` and `ct::core`):
+
+```sh
+./build/dev-debug/bin/gorgon-ritcher-headless \
+  --campaign-root campaigns/scripted_expedition \
+  --campaign-id 'scripted.expedition:campaign.definition/expedition' \
+  --seed 42 \
+  --grant 'scripted.expedition:script.definition/beacon_ritual=state.read,state.write,actor.inspect,rng.draw,wait.request,time.read' \
+  --grant 'scripted.expedition:script.definition/tide_probe=state.read' \
+  --grant 'scripted.expedition:script.definition/echo_parent=state.read,event.emit' \
+  --grant 'scripted.expedition:script.definition/echo_child=state.write' \
+  --event scripted_denied --event scripted_fault --event-actor scripted_ritual \
+  --event scripted_echo --advance 1 --input scout --advance 1 --advance 1 \
+  --input pack --dump-trace
+```
+
+The demo exercises host-managed event dispatch, capability grants and denial (including
+failed contexts), actor wait/resume across logical ticks, nested event emit, campaign
+state mutations, flags, trace output and deterministic session fingerprints. Typed
+`script.definition` and `event.definition` content families reference editable `.luau`
+sources ingested only when referenced; source edits change behavior without recompiling
+the executable (verified by CTest `ct_m5_runtime`, `ct_m5_content`, `ct_m5_campaign`,
+`ct_m5_headless_demo` and `ct_m5_headless_reproducibility`). Scripts run in an
+in-process Luau sandbox with host-owned capability checks and resource budgets; this is
+not OS process isolation or production security certification. Full contracts, decisions,
+evidence and limitations are in the
+[M5 engineering report](docs/engineering/M5-scripting-execution.md).
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
@@ -172,8 +209,8 @@ configuration (LLVM-based, 2-space indentation, Allman braces, 120-column limit,
 include grouping and naming preserved). The configuration uses `RemoveBracesLLVM`, so it
 requires clang-format 17 or newer; the configuration was verified with clang-format
 23.1.8. Formatting covers engine, platform, simulation, content, content ingestion, campaign,
-application, headless tools, tests and first-party performance tools; third-party,
-generated, build and research files are excluded.
+scripting, application, headless tools, tests and first-party performance tools;
+third-party, generated, build and research files are excluded.
 
 ```sh
 cmake --build build/dev-debug --target ct_format         # modifies first-party C++ files
@@ -189,29 +226,32 @@ when the tool is unavailable. Doxygen can likewise be supplied with
 ## Project layout
 
 The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`,
-`ct::content`, `ct::content_io`, `ct::campaign`). CMake target names and aliases use the
-same convention (`ct_core`/`ct::core`, `ct_platform_sdl`/`ct::platform_sdl`,
-`ct_sim`/`ct::sim`, `ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`,
-`ct_content_io`/`ct::content_io`, `ct_campaign`/`ct::campaign`). First-party headers
-live under `include/ct/` and are included as `<ct/...>`. Executables are
-`gorgon-ritcher` and `gorgon-ritcher-headless`.
+`ct::content`, `ct::content_io`, `ct::campaign`, `ct::scripting`). CMake target names and
+aliases use the same convention (`ct_core`/`ct::core`,
+`ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`,
+`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`,
+`ct_content_io`/`ct::content_io`, `ct_campaign`/`ct::campaign`,
+`ct_scripting`/`ct::scripting`). First-party headers live under `include/ct/` and are
+included as `<ct/...>`. Executables are `gorgon-ritcher` and
+`gorgon-ritcher-headless`.
 
 | Path | Responsibility |
 |---|---|
 | `engine/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
-| `content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion and authored-campaign resolution helper; links only `ct::content` |
-| `campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, trace and in-memory snapshot/restore; links only `ct::sim`, no filesystem |
-| `campaigns/` | Independently authored ROM-free demonstration campaign packages (`aurora_expedition` base and Storm Watch variant) |
+| `content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script and event families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion including referenced `.luau` source loading and authored-campaign resolution helper; links only `ct::content` |
+| `scripting/` | `ct::scripting` target (`ct_scripting`, `ct::scripting` C++ namespace): session-scoped Luau runtime, host API capability checks, sandbox, deterministic scheduling, continuations, resource accounting, diagnostics and trace integration; links `ct::sim` publicly and Luau privately; no filesystem or SDL3/EnTT headers |
+| `campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim` and `ct::scripting`, no filesystem |
+| `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts) |
 | `simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
-| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign launch mode; `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
+| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign and scripted-event modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
-| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, demo reproducibility tests and dependency-direction/non-goal boundary checks |
+| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1 report and engineering documentation |
+| `docs/engineering/` | M1–M5 engineering reports and implementation evidence |
 | `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
 
 Dependency pins, provenance, licenses and the update process are documented in
@@ -244,5 +284,16 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   lifecycle, isolated sessions, state-dependent progression, authored demonstration
   campaign and composition variant, R6-DEC-009/010 resolutions, exact headless commands,
   verification results and completion report are recorded in
-  [docs/engineering/M4-campaign-lifecycle.md](docs/engineering/M4-campaign-lifecycle.md)
-  (implementation locally verified; owner acceptance pending).
+  [docs/engineering/M4-campaign-lifecycle.md](docs/engineering/M4-campaign-lifecycle.md).
+  The owner accepted M4 on 2027-01-01 at
+  `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`; acceptance remains limited to the verified
+  Apple Silicon macOS scope.
+- **M5 — Host-Managed Event Execution and Luau Integration:** typed script/event families
+  and trusted source ingestion, session-scoped Luau embedding, host API capability
+  enforcement, sandbox and threat model, host-owned contexts/continuations, deterministic
+  scheduling/waits, resource budgets, diagnostics, campaign/headless integration,
+  independent scripted campaign demonstration, R6-DEC-011/021 M5-local resolutions,
+  verification results, limitations and completion report are recorded in
+  [docs/engineering/M5-scripting-execution.md](docs/engineering/M5-scripting-execution.md).
+  Implementation and local verification are complete; **M5 owner acceptance is pending**
+  and M6–M13/R7 remain unauthorized.
