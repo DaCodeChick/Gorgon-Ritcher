@@ -17,6 +17,12 @@ directories, class hierarchy, final dependency libraries, public APIs, Luau APIs
   appropriate and platform lifecycle; simulation and content services must not depend on SDL
   presentation types. Platform services are injected through explicit boundaries so headless
   execution works without a window, GPU or audio device.
+- **EnTT** is an explicitly owner-authorized foundational production dependency and
+  implementation facility for entity-oriented responsibilities. It must not become the
+  governing architecture: domain state, content identity, continuations, persistence and
+  presentation remain separately owned, and raw EnTT handles are never semantic, persistent,
+  content or unrestricted script identities. EnTT does not establish deterministic ordering
+  or save semantics. Final component/system design belongs to later milestones.
 - **Luau** is embedded only through host-owned contexts and mediated capabilities. Engine core
   timing, RNG, state, event and content semantics remain host-owned; Luau cannot call native
   engine internals or bypass capabilities. Final Luau API/IR and embedding details remain F3.
@@ -42,7 +48,7 @@ module mechanisms are not fixed in R6; R6-DEC-003 resolves them at M1.
 
 - Every third-party dependency must have a documented owner, purpose, licence/provenance,
   version-support policy, update process and removal path. Prefer the standard library and
-  already-approved stack (C++23, SDL3, Luau) before adding anything else.
+  already-approved stack (C++23, SDL3, EnTT, Luau) before adding anything else.
 - Dependency provenance must be compatible with AGPL-3.0 and project source-provenance rules;
   generated or vendored code needs explicit review before use.
 - The build system must be reproducible on supported reference platforms, support headless
@@ -121,8 +127,9 @@ R6 identifies genuinely necessary entry decisions without manufacturing new ADRs
    `R6-implementation-entry-decisions.md`; the owner accepted Option 1 for all six
    sub-decisions on 2027-01-01 (see `R6-owner-decisions.md`).
 2. **R6-DEC-002 (F2):** explicit owner authorization of M1 Project Foundations, its
-   bounded scope and acceptance evidence. The prospective brief is
-   `R6-M1-authorization.md`; it remains unaccepted and M1 is unauthorized.
+   bounded scope and acceptance evidence. The owner accepted R6-DEC-002 on 2027-01-01
+   (see `R6-M1-authorization.md` and `R6-owner-decisions.md`). M1 is authorized;
+   M2–M13 remain unauthorized.
 
 R6-DEC-003 (internal module/resource/error conventions) is an M1-local design decision within
 the accepted architecture. No additional baseline-blocking architectural decision remains.

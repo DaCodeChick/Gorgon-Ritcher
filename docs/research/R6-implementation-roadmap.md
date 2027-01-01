@@ -18,7 +18,7 @@ the first verification point.
 
 | Milestone | Title | Prerequisites | Primary outcome |
 |---|---|---|---|
-| M1 | Project foundations, build infrastructure and platform boundaries | — | Conventional C++23/SDL3/Luau project foundations and dependency rules |
+| M1 | Project foundations, build infrastructure and platform boundaries | — | Conventional C++23/SDL3/EnTT/Luau project foundations and dependency rules |
 | M2 | Deterministic core services, semantic state and headless execution | M1 | Deterministic tick/state/trace/replay core with headless runner |
 | M3 | Content identity, validation, package resolution and composition | M1, M2 | Validated packages, deterministic resolution, composition and trace |
 | M4 | Campaign lifecycle and ROM-free authored campaign demonstration | M2, M3 | Independently authored campaign launches and runs with no CT content |
@@ -41,7 +41,7 @@ the first verification point.
 - **Requirements covered:** REQ-GR-001, REQ-GR-002, REQ-GR-007, REQ-GR-012, REQ-GR-013, REQ-GR-058, REQ-GR-059, REQ-GR-060, REQ-GR-061, REQ-GR-062
 - **Accepted ADRs exercised:** ADR-R4-001, ADR-R4-009, ADR-R4-010, ADR-R4-011, ADR-R4-013, ADR-R4-014, ADR-R5-013
 - **Decisions requiring resolution:** R6-DEC-001, R6-DEC-002, R6-DEC-003
-- **Deliverables:** Buildable project foundation and platform lifecycle boundary; dependency-direction checks; conventional module/resource/error conventions; target/compiler policy note; baseline scope and non-goal checks.
+- **Deliverables:** Buildable project foundation and platform lifecycle boundary; pinned SDL3, EnTT and Luau dependency integration with provenance/license records; dependency-direction checks; conventional module/resource/error conventions; target/compiler policy note; baseline scope and non-goal checks.
 - **Explicit exclusions:** No deterministic runtime, content loader, converter, editor, renderer, audio engine, production harness or final APIs.
 - **Acceptance criteria:** Clean build and diagnostic baseline on the agreed reference platform; dependency checks reject CT identifiers, SNES maps, upstream code, nativeshvc, editor and distribution-service dependencies; headless process boundary starts without presentation; non-requirement boundaries are recorded.
 - **Verification approach:** Build/compile checks, static dependency-direction review, platform lifecycle smoke test without original content.

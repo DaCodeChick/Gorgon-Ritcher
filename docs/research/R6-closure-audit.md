@@ -32,7 +32,7 @@ implementation; M1 remains subject to R6-DEC-001 selections and R6-DEC-002 autho
 | Do fidelity obligations remain visible? | Yes | `R6-evidence-obligations.md`: E-R6-01…E-R6-15; FP/JP/captures/audio/visual/runtime claims remain blocked or conditional, not hidden. |
 | Does the proposed roadmap have coherent dependencies? | Yes | `R6-implementation-roadmap.md`: M1–M13 acyclic dependency graph, critical path and parallel opportunities; every `REQ-GR-*` requirement is covered by at least one milestone. |
 | Are milestone acceptance criteria actionable? | Yes | Each M1–M13 block defines purpose, prerequisites, requirements, ADR exercise, decisions, deliverables, exclusions, acceptance criteria, verification, evidence limits, risks and exit conditions; gates G1–G13 in `R6-verification-strategy.md`. |
-| Is the native engine mandate preserved? | Yes | REQ-GR-001–013, 032–062; no SNES emulator/HAL, ROM runtime, upstream wrapper, nativeshvc or CT-only runtime; C++23/SDL3/Luau/AGPL-3.0 preserved. |
+| Is the native engine mandate preserved? | Yes | REQ-GR-001–013, 032–062; no SNES emulator/HAL, ROM runtime, upstream wrapper, nativeshvc or CT-only runtime; C++23/SDL3/EnTT/Luau/AGPL-3.0 preserved with EnTT bounded by change control. |
 | Have original hardware constraints leaked into universal requirements? | No | Historical mechanisms are classified as observable profile policy, incidental/rejected or evidence-dependent: REQ-GR-022, 058–062; CT profile requirements 014–023 remain scope-scoped. |
 | Was the candidate baseline accepted after bounded final review? | Yes | All 10 deliverables complete; final review in `R6-baseline-freeze.md` found no material blocker; `GR-REQ-BASELINE-01` is ACCEPTED — FROZEN 2027-01-01 from revision `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`. |
 
@@ -65,9 +65,10 @@ R6-DEC-001 and explicit authorization of the first milestone (R6-DEC-002). The f
   engine or Chrono Trigger profile implementation.
 - JP-specific compatibility is explicitly blocked (REQ-GR-023) pending separately authorized
   JP evidence.
-- `GR-REQ-BASELINE-01` is accepted and frozen; implementation remains unauthorized. At R6
-  closure both F2 decisions were unaccepted. Post-closure on 2027-01-01 the owner accepted
-  R6-DEC-001 (Option 1 for D1.1–D1.6). R6-DEC-002 remains unaccepted and M1 is not authorized.
+- `GR-REQ-BASELINE-01` is accepted and frozen. At R6 closure both F2 decisions were
+  unaccepted. Post-closure on 2027-01-01 the owner accepted R6-DEC-001 (Option 1 for
+  D1.1–D1.6) and R6-DEC-002 (M1 Implementation Authorization), adding EnTT through
+  baseline change control. M1 is authorized; M2–M13 remain unauthorized.
 - R6 performed no implementation, scaffolding, converter/editor construction, production
   harness, original-game/upstream execution, JP ROM use, captures, pushes or history rewriting.
 
@@ -115,6 +116,7 @@ These checks validate record structure, traceability and consistency only; they 
 establish architectural soundness, semantic correctness, security or original-game fidelity.
 
 R6 stops here. `GR-REQ-BASELINE-01` is accepted and frozen 2027-01-01. Post-closure the
-owner recorded R6-DEC-001 selections (all D1.1–D1.6 Option 1 on 2027-01-01); R6-DEC-002
-remains prepared and unaccepted, implementation is not authorized, and no further research
-phase is initiated.
+owner recorded R6-DEC-001 selections (all D1.1–D1.6 Option 1) and accepted R6-DEC-002
+(M1 Implementation Authorization) on 2027-01-01, with EnTT added through baseline change
+control. M1 is authorized; M2–M13 remain unauthorized and no further research phase is
+initiated.

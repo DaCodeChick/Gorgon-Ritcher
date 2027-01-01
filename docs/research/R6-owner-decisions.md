@@ -7,7 +7,7 @@
 **Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
 **Freeze record:** [R6-baseline-freeze.md](R6-baseline-freeze.md)
 **R6-DEC-001:** accepted 2027-01-01 — all D1.1–D1.6 Option 1
-**R6-DEC-002:** prepared — unaccepted; M1 is unauthorized
+**R6-DEC-002:** accepted 2027-01-01 — M1 authorized; EnTT owner-authorized production dependency
 
 ## 1. Owner-review status
 
@@ -15,8 +15,11 @@
   final baseline review recorded in `R6-baseline-freeze.md`. No material
   baseline-blocking defect remains (F1 = 0).
 - **R6-DEC-001 acceptance:** the owner selected Option 1 for D1.1–D1.6 on 2027-01-01;
-  the foundational engineering conventions are recorded as accepted. R6-DEC-002 remains
-  unaccepted and M1 is not authorized.
+  the foundational engineering conventions are recorded as accepted.
+- **R6-DEC-002 acceptance:** the owner formally accepted R6-DEC-002 — M1 Implementation
+  Authorization on 2027-01-01 and authorized M1 within its documented scope. M2–M13
+  remain unauthorized. EnTT was explicitly authorized as a foundational production
+  dependency alongside SDL3 and Luau and recorded through baseline change control.
 - **R5 acceptance:** R5 is accepted as CONDITIONAL PASS — OWNER DECISION PROCESS COMPLETE
   at commit `c6603f6`; decisions D1.1–D1.4, D2.1–D2.3, D3.1–D3.4, D4.1–D4.4 and D5.1
   are all option 1; all 16 R5 ADRs are accepted as conceptual directions;
@@ -36,9 +39,9 @@
 the R6 reconciliation were sufficient to accept and freeze `GR-REQ-BASELINE-01`.
 
 The frozen baseline is the authoritative prospective implementation reference while
-historical research remains supporting evidence. Freezing the baseline does not by
-itself authorize implementation; M1 requires the separate authorization in
-`R6-DEC-002`.
+historical research remains supporting evidence. The separate authorization in
+`R6-DEC-002` was accepted on 2027-01-01; M1 is authorized within its documented scope
+and M2–M13 remain unauthorized.
 
 ## 3. Implementation-entry prerequisites (F2)
 
@@ -47,7 +50,7 @@ The two F2 prerequisites in `R6-deferred-decisions.md` remain correctly classifi
 | ID | Prerequisite | State | Decision record |
 |---|---|---|---|
 | R6-DEC-001 | Foundational engineering conventions: D1.1 build system, D1.2 project organization, D1.3 compiler/diagnostics, D1.4 dependency ownership/acquisition, D1.5 reference platforms, D1.6 foundational verification/build acceptance. | **ACCEPTED — owner selected Option 1 for D1.1–D1.6 on 2027-01-01.** | [R6-implementation-entry-decisions.md](R6-implementation-entry-decisions.md) |
-| R6-DEC-002 | M1 Project Foundations authorization and bounded scope. | **Prepared — unaccepted and unexecuted.** M1 is not authorized. | [R6-M1-authorization.md](R6-M1-authorization.md) |
+| R6-DEC-002 | M1 Project Foundations authorization and bounded scope. | **ACCEPTED — M1 authorized 2027-01-01.** M2–M13 remain unauthorized. | [R6-M1-authorization.md](R6-M1-authorization.md) |
 
 Everything else that remains open is classified F3–F6 and does not block baseline
 entry: milestone-local design decisions (F3), evidence-dependent fidelity decisions
@@ -69,7 +72,8 @@ in `R6-deferred-decisions.md` remain F1 = 0, F2 = 2, F3 = 19, F4 = 9, F5 = 3, F6
 | D1.6 — Foundational Verification | **Option 1 — ACCEPTED** | Minimal layered CMake/CTest foundation gate |
 
 The full analysis and alternatives remain in `R6-implementation-entry-decisions.md`.
-R6-DEC-002 remains unaccepted; M1 is not authorized.
+R6-DEC-002 was accepted on 2027-01-01; M1 is authorized within the scope recorded in
+`R6-M1-authorization.md`, and M2–M13 remain unauthorized.
 
 ## 5. Non-decisions preserved
 
@@ -80,4 +84,17 @@ boundaries, corpus pins (`CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7`,
 and verification-register entries, or standing restrictions on implementation,
 scaffolding, original-game execution, upstream converter/corpus execution, JP ROM use,
 captures, pushes and history rewriting. The R6-DEC-001 selections are recorded all
-Option 1 as above; R6-DEC-002 remains unaccepted and M1 is not authorized.
+Option 1 as above. R6-DEC-002 is accepted; M1 is authorized only within its documented
+scope, and M2–M13 remain unauthorized.
+
+## 6. R6-DEC-002 acceptance and EnTT authorization
+
+**R6-DEC-002 accepted 2027-01-01** — the owner formally accepted **R6-DEC-002 — M1
+Implementation Authorization** and authorized implementation of M1 — Project Foundations
+within its documented scope and acceptance criteria. The same authorization explicitly added
+**EnTT** as a foundational production dependency alongside SDL3 and Luau. This is a
+material dependency addition recorded under the baseline change-control policy in
+`R6-baseline-freeze.md` §5 and reflected in `REQ-GR-002`; no accepted ADR was changed.
+EnTT is an implementation facility and must not become the governing engine
+architecture. M1 is authorized; M2–M13, R7 and further research phases are not
+authorized.

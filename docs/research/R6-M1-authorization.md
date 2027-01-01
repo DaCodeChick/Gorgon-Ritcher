@@ -1,19 +1,20 @@
-# R6 — Prospective M1 Authorization Brief: R6-DEC-002
+# R6 — M1 Authorization: R6-DEC-002
 
 ## M1 Project Foundations
 
-**Status:** PREPARED — UNAUTHORIZED AND UNEXECUTED
-**Prerequisite decisions:** R6-DEC-001 accepted 2027-01-01 (all D1.1–D1.6 Option 1); R6-DEC-002 unaccepted
+**Status:** ACCEPTED — OWNER AUTHORIZED (2027-01-01)
+**Owner authorization:** R6-DEC-002 — M1 Implementation Authorization (2027-01-01)
+**Prerequisite decisions:** R6-DEC-001 accepted 2027-01-01 (all D1.1–D1.6 Option 1); R6-DEC-002 accepted 2027-01-01
 **Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
 **Decision class:** F2 implementation-entry prerequisite
 **Date:** 2027-01-01
 
-This brief is preparatory only. **R6-DEC-002 is not accepted and M1 is not
-authorized.** No project scaffolding, source file, build file, dependency acquisition
-or implementation activity is performed by this document. The owner recorded the
-`R6-DEC-001` selections (D1.1–D1.6, all Option 1) on 2027-01-01. M1 starts only after
-explicit acceptance of this `R6-DEC-002` authorization.
+This is the accepted M1 authorization record. On 2027-01-01 the owner formally accepted
+**R6-DEC-002 — M1 Project Foundations** and authorized implementation of M1 within the
+scope and acceptance criteria below, including the EnTT production dependency addition.
+M1 is authorized; M2–M13, R7 and further research phases are not authorized. No project
+implementation is performed by this record alone.
 
 ## 1. M1 purpose
 
@@ -33,7 +34,8 @@ M1 execution requires these recorded prerequisites:
 - `R6-DEC-001` D1.4 dependency ownership selected: Option 1, project-managed pinned acquisition (accepted 2027-01-01).
 - `R6-DEC-001` D1.5 reference platforms selected: Option 1, staged three-platform policy with Apple Silicon macOS primary (accepted 2027-01-01).
 - `R6-DEC-001` D1.6 foundational verification selected: Option 1, minimal layered CMake/CTest foundation gate (accepted 2027-01-01).
-- `R6-DEC-002` (this authorization) explicitly accepted for the scope below — **not yet accepted**.
+- `R6-DEC-002` (this authorization) explicitly accepted by the owner for the scope below on 2027-01-01.
+- EnTT explicitly owner-authorized as a foundational production dependency alongside SDL3 and Luau; recorded through baseline change control.
 
 Milestone-local decisions needed to implement M1 (for example exact target names,
 preset names, pin versions or small directory details) remain M1-local and must stay
@@ -54,9 +56,12 @@ milestones may be created:
   future responsibility.
 - Platform lifecycle adapter boundary sufficient to initialize/use SDL3 at a minimal
   level and shut down cleanly, with headless operation possible without presentation.
-- Minimal dependency integration for accepted dependencies SDL3 and Luau under the
+- Minimal dependency integration for accepted dependencies SDL3, EnTT and Luau under the
   selected D1.4 acquisition/version-pinning policy, including provenance and license
   records; only the shortest compile/link/embed smoke path needed to check integration.
+- Bounded EnTT integration smoke test only (registry, entity creation, component assignment
+  and retrieval, entity destruction and validity); no production actor/gameplay architecture.
+- M1 must apply the EnTT architectural boundaries in §3.1.
 - Minimal executable/headless process entry point(s) that start, perform a trivial
   foundation smoke action, and exit cleanly.
 - CTest registration with a minimal native foundation test entry point and smoke tests.
@@ -69,10 +74,33 @@ milestones may be created:
 - Reproducible build/test instructions, including clean-checkout setup and offline
   rebuild after authorized dependencies are acquired.
 
+### 3.1 EnTT authorization and boundaries
+
+EnTT is explicitly authorized as a foundational production dependency. Its anticipated
+uses are entity identity/lifecycle, actor component storage, gameplay component
+composition, data-oriented simulation, entity queries, runtime relationships, entity
+validity/lifetime tracking and extensible behavior through component/system composition.
+Actual component definitions, system boundaries and actor architecture remain deferred
+to later authorized milestones.
+
+EnTT must not become the governing architecture of the entire engine. Do not force every
+responsibility into an entity registry; campaign state, content definitions, resources,
+packages, immutable resolved graphs, event continuations, script contexts, persistent
+semantic state, save migration, presentation/audio resources, authoring services and
+verification infrastructure may require independent ownership. Use ECS only where it
+provides a meaningful engineering benefit.
+
+Do not treat raw EnTT entity identifiers as stable content identifiers, persistent save
+identifiers, cross-campaign identities, unrestricted Luau handles or permanent public
+engine interfaces. Do not serialize registry layouts, component memory representations
+or raw entity handles as save formats. EnTT does not establish deterministic ordering,
+semantic identity or parallel determinism; explicit logical ordering and domain-owned
+state remain required. M1 must not expose registry access or final Luau-to-ECS interfaces.
+
 ## 4. Requirements covered
 
 - `REQ-GR-001` — modern native C++23 engine foundation.
-- `REQ-GR-002` — C++23/SDL3/Luau/AGPL-3.0 technology baseline.
+- `REQ-GR-002` — C++23/SDL3/EnTT/Luau/AGPL-3.0 technology baseline.
 - `REQ-GR-007` — ROM-independent execution boundary (foundation smoke uses no ROM).
 - `REQ-GR-012` — deterministic, capability-scoped, validated execution boundary
   foundation only (no simulation implementation in M1).
@@ -107,9 +135,9 @@ ADR features. All 30 accepted ADRs remain unmodified.
    implementation headers by default and only deliberate interface headers exposed.
 3. Minimal platform integration boundary and headless-capable executable(s) per D1.5.
 4. Dependency acquisition manifest/pins, license notices and offline rebuild support
-   per D1.4 (actual acquisition only after authorization).
-5. CTest-registered foundation tests covering build/lifecycle/dependency/boundary smoke
-   behavior per D1.6.
+   for SDL3, EnTT and Luau per D1.4 and the owner's EnTT authorization.
+5. CTest-registered foundation tests covering build/lifecycle/SDL3/EnTT/Luau dependency
+   and boundary smoke behavior per D1.6.
 6. Dependency-direction and non-goal checks that run as part of M1 verification.
 7. Reproducible build/test instructions and a short M1 foundation report recording
    observed checks, toolchain/dependency pins and any deferred platform gaps.
@@ -135,8 +163,10 @@ M1 must not include or create:
   (M12 and standing restrictions).
 - Final public APIs, final Luau interfaces, production verification harness, full test
   framework selection, production security implementation, or distribution service.
-- Additional production dependencies beyond SDL3 and Luau without concrete
+- Additional production dependencies beyond SDL3, EnTT and Luau without concrete
   justification and separate milestone authorization.
+- Production ECS actor systems, final ECS component hierarchies or speculative ECS
+  abstractions; EnTT integration is a bounded dependency smoke path only.
 - Git pushes, force-pushes or history rewriting.
 
 ## 8. Acceptance criteria
@@ -150,9 +180,10 @@ applicable checks pass:
    under the selected compiler/diagnostic baseline.
 3. The minimal executable/lifecycle boundary starts and shuts down cleanly; headless
    mode runs without requiring presentation initialization or a display.
-4. Minimal dependency integration checks for SDL3 and Luau succeed (only the bounded
-   smoke level justified for M1), with versions/hashes, provenance and license notices
-   recorded.
+4. Minimal dependency integration checks for SDL3, EnTT and Luau succeed (only the
+   bounded smoke level justified for M1), with versions/hashes, provenance and license
+   notices recorded. The EnTT test covers registry construction, entity creation,
+   component assignment/retrieval, entity destruction and validity behavior.
 5. CTest discovers and passes the minimal foundation tests; first-party warning policy
    is clean; third-party warnings remain isolated.
 6. Dependency-direction and non-goal checks pass, demonstrating no core dependency on
@@ -180,6 +211,7 @@ provide and run:
   correct exit status.
 - Run the minimal executable start/stop and headless smoke checks directly and through
   CTest.
+- Run dependency integration smoke checks for SDL3, EnTT and Luau through CTest.
 - Run dependency-direction/boundary/non-goal checks as automated scripts or build-time
   checks with failing exit status on violation.
 - Run a sanitizer diagnostic configuration where supported and record results/toolchain
@@ -217,6 +249,9 @@ or original-game fidelity.
 - **Warning/tooling fragility:** strict warnings or sanitizers may conflict with
   third-party code/toolchain gaps. Mitigation: isolate third-party include settings,
   curate first-party warning set, record sanitizer gaps explicitly.
+- **EnTT scope creep:** ECS abstractions becoming the governing architecture or
+  premature actor/component design. Mitigation: bounded smoke integration only,
+  independent ownership boundaries, later authorized milestones for component/system design.
 - **Scope creep:** foundation work drifting into simulation, content, presentation or
   verification harness construction. Mitigation: explicit exclusions, exit conditions
   and stop condition.
@@ -226,6 +261,5 @@ or original-game fidelity.
 M1 ends after delivering the bounded foundation, recording all verification evidence
 and the closure report, and stopping for owner review. M1 must not begin M2,
 implementation of future systems, converter/editor work, original-game execution,
-captures, additional research or git pushes. If this brief is accepted, the owner must
-record the authorization date and any conditions; until then, M1 is unauthorized and
-no implementation may start.
+captures, additional research or git pushes. This authorization is accepted as of
+2027-01-01; M2–M13 remain unauthorized and no further research phase is initiated.

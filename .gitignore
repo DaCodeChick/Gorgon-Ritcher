@@ -43,6 +43,9 @@
 [Bb]uild-*/
 cmake-build-*/
 
+# Project-managed dependency sources/archives (acquired locally, not committed)
+.deps/
+
 # CMake generated files
 CMakeFiles/
 CMakeCache.txt

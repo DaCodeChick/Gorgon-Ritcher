@@ -1,0 +1,81 @@
+# Gorgon Ritcher
+
+Gorgon Ritcher is a modern, hardware-independent, extensible, PC-class 2D JRPG engine.
+Chrono Trigger is its initial reference game, fidelity target and supported content
+profile, not its architectural foundation. Preserve the game, not the machine.
+
+**Status:** M1 — Project Foundations (authorized by `R6-DEC-002`). M2–M13 are not
+authorized and no gameplay, simulation, rendering, audio, content, persistence,
+converter, editor or Chrono Trigger profile systems exist yet.
+
+**License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
+[third_party/README.md](third_party/README.md) and `third_party/licenses/`.
+
+## Requirements
+
+Verified primary reference platform: Apple Silicon macOS with Apple Clang C++23,
+CMake 4.5.2 and Ninja 1.13.2 (see the [M1 foundation report](docs/engineering/M1-project-foundations.md)
+for exact observed versions). Minimum declared build requirements are CMake 3.28, Ninja
+and a C++23-capable compiler. Windows x86-64 and Linux x86-64 are planned reference
+platforms; they are not yet configured, built or tested.
+
+## Clean checkout setup and build
+
+Dependency acquisition is an explicit, project-managed step. It downloads the pinned
+SDL3, EnTT and Luau source archives into the git-ignored `.deps/` directory and verifies
+their SHA256 hashes. No dependency sources or build outputs are committed.
+
+```sh
+cmake -P cmake/AcquireDependencies.cmake
+cmake --preset dev-debug
+cmake --build --preset dev-debug
+ctest --preset dev-debug
+```
+
+Available presets are `dev-debug`, `dev-release` and `dev-asan` (AddressSanitizer and
+UndefinedBehaviorSanitizer on first-party targets). Replace `dev-debug` in the commands
+above with either other preset to configure, build and test it.
+
+Run the minimal foundation executable:
+
+```sh
+./build/dev-debug/bin/gorgon --headless
+./build/dev-debug/bin/gorgon --help
+```
+
+The executable initializes and shuts down the SDL3 lifecycle boundary and requires no
+graphical window or display. Headless behavior is also the default when no option is
+given; `--headless` is accepted explicitly. An unknown option prints usage to stderr and
+exits with status 2.
+
+### Offline rebuild after acquisition
+
+Configure and build use only `.deps/src/`. After `cmake -P cmake/AcquireDependencies.cmake`
+has completed, a clean build directory can be configured, built and tested without
+network access and without `.deps/archives/`. See the foundation report for the verified
+procedure and results.
+
+## Project layout
+
+| Path | Responsibility |
+|---|---|
+| `engine/` | `gorgon::core`: dependency-free core foundation library, diagnostics/status and assertions |
+| `platform/` | `gorgon::platform_sdl`: SDL3 lifecycle boundary; SDL3 headers are private |
+| `app/` | `gorgon`: minimal native executable using only the platform interface |
+| `tests/` | CTest smoke tests and dependency-direction/non-goal boundary checks |
+| `cmake/` | Pin manifest, dependency acquisition and build helper modules |
+| `third_party/` | Provenance, update procedure and upstream license notices |
+| `docs/research/` | Accepted baseline, architecture, roadmap and research records |
+| `docs/engineering/` | M1 report and engineering documentation |
+| `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
+
+Dependency pins, provenance, licenses and the update process are documented in
+[third_party/README.md](third_party/README.md). Accepted engineering decisions are in
+[docs/research/R6-implementation-entry-decisions.md](docs/research/R6-implementation-entry-decisions.md)
+and [docs/research/R6-M1-authorization.md](docs/research/R6-M1-authorization.md).
+
+## M1 verification
+
+The M1 acceptance report, observed toolchain results, dependency integration results,
+sanitizer and offline rebuild evidence, platform matrix and limitations are recorded in
+[docs/engineering/M1-project-foundations.md](docs/engineering/M1-project-foundations.md).

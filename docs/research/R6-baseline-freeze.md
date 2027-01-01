@@ -20,7 +20,7 @@
 | Verification and acceptance strategy | [R6-verification-strategy.md](R6-verification-strategy.md): 14 R5 scenarios S1–S14, 10 integrated scenarios I1–I10, gates G1–G13 |
 | Requirements baseline | [R6-requirements-baseline.md](R6-requirements-baseline.md) |
 | Machine traceability | `verification/research-integrity/R6-traceability.json` |
-| Remaining implementation-entry prerequisites | F2 only. At freeze: `R6-DEC-001` (D1.1–D1.6 owner selections) and `R6-DEC-002` (explicit M1 authorization) were prepared and unaccepted. Post-freeze on 2027-01-01 the owner accepted `R6-DEC-001` with Option 1 for D1.1–D1.6; `R6-DEC-002` remains prepared and unaccepted. |
+| Remaining implementation-entry prerequisites | At freeze: `R6-DEC-001` (D1.1–D1.6 owner selections) and `R6-DEC-002` (explicit M1 authorization) were prepared and unaccepted. Post-freeze on 2027-01-01 the owner accepted `R6-DEC-001` with Option 1 for D1.1–D1.6 and then accepted `R6-DEC-002` — M1 Implementation Authorization. No F2 prerequisite remains open; M1 is authorized and M2–M13 are not authorized. |
 
 The 62 accepted requirements have dispositions: 43 ready, 15 conditional, 3 deferred and
 1 blocked. Their scope classes are 13 universal, 10 ct-profile, 3 conversion, 5 ecosystem,
@@ -179,3 +179,4 @@ into verified facts.
 | Date | Baseline | Change | Authority |
 |---|---|---|---|
 | 2027-01-01 | `GR-REQ-BASELINE-01` | Initial acceptance and freeze from candidate revision `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`, including bounded-review corrections in §3 and the change-control policy in §4. | R6 Final Baseline Review, Freeze and Implementation-Entry Preparation |
+| 2027-01-01 | `GR-REQ-BASELINE-01` | Scope/dependency expansion: added **EnTT** as an explicitly owner-authorized foundational production dependency alongside SDL3 and Luau. Updated `REQ-GR-002` to include EnTT as a bounded implementation facility; no ADR changed. | R6-DEC-002 — M1 Implementation Authorization |

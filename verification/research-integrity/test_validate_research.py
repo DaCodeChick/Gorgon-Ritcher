@@ -1869,7 +1869,7 @@ class TestR6FrozenBaseline(R6Fixture):
             "**Acceptance date:** 2027-01-01\n"
             "**Source candidate revision:** 65a0d1dea9bd5d20eaf228df77d4151c41dd12c2\n"
             "R6-DEC-001 accepted (all D1.1–D1.6 Option 1).\n"
-            "R6-DEC-002 remains unaccepted.\n"
+            "R6-DEC-002 accepted; EnTT owner-authorized.\n"
             "No baseline-blocking architectural decision remains.",
         )
         self.edit_r6(

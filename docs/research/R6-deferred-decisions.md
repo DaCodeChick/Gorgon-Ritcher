@@ -6,8 +6,9 @@
 The register is carried forward unchanged under the frozen baseline. F2 decision
 R6-DEC-001 is accepted: the owner selected Option 1 for D1.1–D1.6 on 2027-01-01
 (see `R6-owner-decisions.md` and `R6-implementation-entry-decisions.md`). F2 decision
-R6-DEC-002 remains prepared in `R6-M1-authorization.md` and unaccepted pending explicit
-M1 authorization.
+R6-DEC-002 is accepted: the owner authorized M1 Project Foundations on 2027-01-01
+(see `R6-M1-authorization.md`), with EnTT added as an owner-authorized production
+dependency through baseline change control. M2–M13 remain unauthorized.
 
 This register consolidates outstanding decisions from R0–R5 into stable `R6-DEC-NNN`
 identifiers and classifies each as F1–F6. Existing accepted ADR identifiers are preserved;

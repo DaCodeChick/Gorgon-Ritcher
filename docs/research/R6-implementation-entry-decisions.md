@@ -18,7 +18,10 @@ These choices establish conventions needed for M1. They do not change the frozen
 requirements baseline or any of the 30 accepted ADRs. Concrete directory names, target
 names, exact dependency pins and test-framework choices may be refined during M1 within
 the selected principles. No project scaffolding, build files or dependency acquisition
-are created by this brief. R6-DEC-002 remains unaccepted and M1 is not authorized.
+are created by this brief. R6-DEC-002 was accepted on 2027-01-01; M1 is authorized within
+its documented scope, and M2–M13 remain unauthorized. The owner also added EnTT as an
+explicitly authorized production dependency through baseline change control; the D1.4
+dependency policy applies to SDL3, EnTT and Luau.
 
 ## Owner decision record (accepted 2027-01-01)
 
@@ -635,6 +638,8 @@ These belong to later milestones and the accepted verification strategy.
 | D1.5 | 1 | **Option 1 — ACCEPTED** | Staged three-platform policy with Apple Silicon macOS as primary development platform |
 | D1.6 | 1 | **Option 1 — ACCEPTED** | Minimal layered CMake/CTest foundation gate |
 
-The owner selections are recorded and accepted. R6-DEC-002 remains unaccepted; M1 is
-unauthorized until `R6-DEC-002` is separately accepted. See
-[R6-M1-authorization.md](R6-M1-authorization.md).
+The owner selections are recorded and accepted. R6-DEC-002 was accepted on 2027-01-01;
+M1 is authorized within the scope recorded in [R6-M1-authorization.md](R6-M1-authorization.md).
+M2–M13 remain unauthorized. EnTT is an explicitly owner-authorized production
+dependency added through baseline change control; the D1.4 policy covers SDL3, EnTT
+and Luau.
