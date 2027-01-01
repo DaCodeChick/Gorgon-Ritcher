@@ -24,15 +24,32 @@ platforms; they are not yet configured, built or tested.
 
 ## Clean checkout setup and build
 
-Dependency acquisition is an explicit, project-managed step. It downloads the pinned
-SDL3, EnTT and Luau source archives into the git-ignored `.deps/` directory and verifies
-their SHA256 hashes. No dependency sources or build outputs are committed.
+Dependency resolution uses the system-first, cached-source reuse, pinned-fallback
+policy (`CT_DEPENDENCY_MODE`, default `AUTO`). It prefers a compatible installed or
+explicitly supplied local dependency, then verified cached sources or archives, then
+pinned SHA256-verified acquisition. `SYSTEM` requires installed dependencies only;
+`PINNED` uses exact pins from verified cache or permitted acquisition; `OFFLINE` uses
+installed or cached dependencies without network access. See
+[third_party/README.md](third_party/README.md) for validation criteria and provenance.
+No dependency sources or build outputs are committed.
+
+For an explicit project-local pinned acquisition before configuring (the pinned
+reference workflow), run:
 
 ```sh
 cmake -P cmake/AcquireDependencies.cmake
 cmake --preset dev-debug
 cmake --build --preset dev-debug
 ctest --preset dev-debug
+```
+
+To reproduce the exact pinned baseline offline from the verified cache:
+
+```sh
+cmake -S . -B build/pinned-offline -G Ninja \
+  -DCT_DEPENDENCY_MODE=PINNED -DCT_ALLOW_DEPENDENCY_DOWNLOAD=OFF
+cmake --build build/pinned-offline
+ctest --test-dir build/pinned-offline --output-on-failure
 ```
 
 Available presets are `dev-debug`, `dev-release` and `dev-asan` (AddressSanitizer and
@@ -66,10 +83,11 @@ arguments print usage to stderr and exit with status 2.
 
 ### Offline rebuild after acquisition
 
-Configure and build use only `.deps/src/`. After `cmake -P cmake/AcquireDependencies.cmake`
-has completed, a clean build directory can be configured, built and tested without
-network access and without `.deps/archives/`. See the foundation report for the verified
-procedure and results.
+After verified dependency sources are present (or cached archives can be extracted
+locally), `CT_DEPENDENCY_MODE=PINNED -DCT_ALLOW_DEPENDENCY_DOWNLOAD=OFF` or
+`CT_DEPENDENCY_MODE=OFFLINE` configures, builds and tests without network acquisition;
+a clean build directory does not need `.deps/archives/` when verified sources are
+present. `SYSTEM` and `OFFLINE` never invoke download paths.
 
 ## Project layout
 
@@ -87,7 +105,7 @@ target names and aliases use the same convention (`ct_core`/`ct::core`,
 | `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner linked only to `ct::sim`/`ct::core` |
 | `app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
 | `tests/` | CTest smoke, deterministic-core and reproducibility tests plus dependency-direction/non-goal boundary checks |
-| `cmake/` | Pin manifest, dependency acquisition and build helper modules |
+| `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
 | `docs/engineering/` | M1 report and engineering documentation |

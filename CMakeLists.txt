@@ -35,7 +35,7 @@ add_library(ct::platform_sdl ALIAS ct_platform_sdl)
 target_include_directories(ct_platform_sdl PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/platform/include>"
 )
-target_link_libraries(ct_platform_sdl PUBLIC ct::core PRIVATE SDL3::SDL3)
+target_link_libraries(ct_platform_sdl PUBLIC ct::core PRIVATE ct_dependency_sdl3)
 ct_configure_first_party_target(ct_platform_sdl)
 
 add_executable(ct_app app/main.cpp)
@@ -49,15 +49,15 @@ target_link_libraries(ct_m1_test_core PRIVATE ct::core)
 ct_configure_first_party_target(ct_m1_test_core)
 
 add_executable(ct_m1_test_sdl3 tests/test_sdl3.cpp)
-target_link_libraries(ct_m1_test_sdl3 PRIVATE ct::platform_sdl SDL3::SDL3)
+target_link_libraries(ct_m1_test_sdl3 PRIVATE ct::platform_sdl ct_dependency_sdl3)
 ct_configure_first_party_target(ct_m1_test_sdl3)
 
 add_executable(ct_m1_test_entt tests/test_entt.cpp)
-target_link_libraries(ct_m1_test_entt PRIVATE EnTT::EnTT)
+target_link_libraries(ct_m1_test_entt PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_m1_test_entt)
 
 add_executable(ct_m1_test_luau tests/test_luau.cpp)
-target_link_libraries(ct_m1_test_luau PRIVATE Luau.Compiler Luau.VM)
+target_link_libraries(ct_m1_test_luau PRIVATE ct_dependency_luau)
 ct_configure_first_party_target(ct_m1_test_luau)
 
 add_test(NAME ct_m1_core_status COMMAND ct_m1_test_core)
@@ -83,12 +83,12 @@ add_library(ct::sim ALIAS ct_sim)
 target_include_directories(ct_sim PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/simulation/include>"
 )
-target_link_libraries(ct_sim PUBLIC ct::core PRIVATE EnTT::EnTT)
+target_link_libraries(ct_sim PUBLIC ct::core PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_sim)
 
 get_target_property(CT_SIM_LINK_LIBRARIES ct_sim LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_SIM_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "EnTT::EnTT")
+  if(NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct_dependency_entt")
     message(FATAL_ERROR "ct_sim has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()

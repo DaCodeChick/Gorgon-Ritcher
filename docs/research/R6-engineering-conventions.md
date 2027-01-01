@@ -66,6 +66,20 @@ module mechanisms are not fixed in R6; R6-DEC-003 resolves them at M1.
 - Every third-party dependency must have a documented owner, purpose, licence/provenance,
   version-support policy, update process and removal path. Prefer the standard library and
   already-approved stack (C++23, SDL3, EnTT, Luau) before adding anything else.
+- **Owner-authorized dependency acquisition policy (R6-DEC-001 D1.4 amendment, 2027-01-01):**
+  Dependencies use a system-first, cached-source reuse, pinned-fallback policy selected
+  through `CT_DEPENDENCY_MODE`: `AUTO` (default; compatible system/explicit local
+  installation, explicit local source, verified cached source, verified cached archive,
+  then pinned SHA256-verified fallback acquisition), `SYSTEM` (compatible installed
+  dependencies only; never downloads or silently falls back), `PINNED` (exact pinned
+  sources/archives; missing pins acquired only when `CT_ALLOW_DEPENDENCY_DOWNLOAD` is
+  enabled) and `OFFLINE` (installed or cached dependencies only; never downloads). The
+  pinned versions SDL3 3.4.22, EnTT 4.0.0 and Luau 0.751 remain the reproducibility
+  reference. Installed candidates are validated for version, API, targets, compile/link
+  and architecture compatibility; system artifacts are not claimed to be SHA256-verified.
+  The project never automatically installs, upgrades or modifies system packages or
+  global configuration. The explicit `cmake -P cmake/AcquireDependencies.cmake`
+  procedure remains supported.
 - Dependency provenance must be compatible with AGPL-3.0 and project source-provenance rules;
   generated or vendored code needs explicit review before use.
 - The build system must be reproducible on supported reference platforms, support headless

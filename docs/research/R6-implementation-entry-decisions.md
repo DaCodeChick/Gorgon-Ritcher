@@ -2,8 +2,12 @@
 
 ## Foundational Engineering Conventions
 
-**Status:** ACCEPTED — OWNER SELECTIONS RECORDED (2027-01-01)
+**Status:** ACCEPTED — OWNER SELECTIONS RECORDED (2027-01-01); D1.4 AMENDED BY OWNER AUTHORIZATION (2027-01-01)
 **Owner decision:** R6-DEC-001 accepted 2027-01-01 — Option 1 for D1.1–D1.6
+**D1.4 amendment:** The owner authorized the M2 bounded refinement to replace the
+mandatory project-managed pinned acquisition policy in D1.4 with a system-first,
+cached-source reuse, pinned-fallback policy. The original D1.4 decision record is
+preserved below as historical text; the amendment record is in the D1.4 section.
 **Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
 **Decision class:** F2 implementation-entry prerequisite
@@ -30,7 +34,7 @@ dependency policy applies to SDL3, EnTT and Luau.
 | D1.1 — Build System | **Option 1 — ACCEPTED** | CMake with CMakePresets and CTest |
 | D1.2 — Project Organization | **Option 1 — ACCEPTED** | Coarse architecture-aligned targets with internal logical modules and deliberate interfaces |
 | D1.3 — Compiler and Diagnostic Baseline | **Option 1 — ACCEPTED** | Validated portable C++23 subset with current reference toolchains and strict first-party diagnostics |
-| D1.4 — Dependency Ownership and Acquisition | **Option 1 — ACCEPTED** | Project-managed pinned acquisition with provenance and offline rebuild after acquisition |
+| D1.4 — Dependency Ownership and Acquisition | **Option 1 — ACCEPTED; AMENDED 2027-01-01** | Original: project-managed pinned acquisition with provenance and offline rebuild after acquisition. Amended: system-first, cached-source reuse, pinned-fallback policy with `CT_DEPENDENCY_MODE` (`AUTO` default, `SYSTEM`, `PINNED`, `OFFLINE`) and unchanged pins. |
 | D1.5 — Reference Platforms | **Option 1 — ACCEPTED** | Staged three-platform policy with Apple Silicon macOS as primary development platform |
 | D1.6 — Foundational Verification | **Option 1 — ACCEPTED** | Minimal layered CMake/CTest foundation gate |
 
@@ -422,6 +426,39 @@ external setup script/cache), directory/cache location, minimum CMake version re
 the chosen pins, subset of SDL3 subsystems enabled, Luau library/tool targets used, and
 future package-manager integration. No dependency is acquired in R6.
 
+### D1.4 owner-authorized amendment (2027-01-01, M2 bounded refinement)
+
+The owner authorized an amendment to the accepted dependency ownership and acquisition
+policy. The mandatory project-managed pinned acquisition policy is replaced by a
+**system-first, cached-source reuse, pinned-fallback policy** for SDL3, EnTT and Luau.
+The pinned versions (SDL3 3.4.22, EnTT 4.0.0, Luau 0.751), archive URLs, commits and
+SHA256 hashes remain unchanged as the reproducibility baseline. No requirement or ADR
+is changed, and no new dependency is authorized.
+
+| Resolution mode (`CT_DEPENDENCY_MODE`) | Behavior |
+|---|---|
+| `AUTO` (default) | Resolve each dependency independently: compatible installed/package-discoverable dependency, then compatible explicitly supplied local installation or source location, then verified cached project-local source, then verified cached archive, then project-pinned SHA256-verified fallback acquisition. |
+| `SYSTEM` | Require compatible installed dependencies. Never download, use cached sources/archives or silently fall back. Fail with the validation reason when incompatible/missing. |
+| `PINNED` | Use exact project-pinned revisions from verified cached sources or archives, or acquire missing pins only when `CT_ALLOW_DEPENDENCY_DOWNLOAD` explicitly permits it. Ignore system/local alternatives. |
+| `OFFLINE` | Resolve compatible installed or cached dependencies without network acquisition. Fail clearly when unavailable. |
+
+`CT_ALLOW_DEPENDENCY_DOWNLOAD` (default `ON`) is the explicit configure-time permission
+control for automatic pinned fallback acquisition in `AUTO`/`PINNED`; setting it `OFF`
+with `PINNED` supports an explicitly requested offline pinned rebuild from the verified
+cache. `SYSTEM` and `OFFLINE` never invoke download paths regardless of that setting.
+The explicit acquisition procedure (`cmake -P cmake/AcquireDependencies.cmake`) remains
+available for users who acquire dependencies before configuring.
+
+Installed dependency discovery uses normal CMake package configuration (`find_package`,
+package configuration files, `CMAKE_PREFIX_PATH`, package-specific hints, toolchain
+files and explicitly supplied local locations). Compatibility is validated for version,
+required API/header/target availability, architecture/compile/link capability and
+capabilities; expected licenses remain the pinned zlib/MIT licenses recorded in
+`third_party/README.md`. System-installed artifacts are not claimed to have SHA256
+verification, and a successful build with a different compatible installed version is
+not automatically equivalent to the pinned reference configuration. The project never
+automatically installs, upgrades or modifies system packages or global configuration.
+
 ---
 
 ## D1.5 — Reference Platforms and Portability Priorities
@@ -642,4 +679,8 @@ The owner selections are recorded and accepted. R6-DEC-002 was accepted on 2027-
 M1 is authorized within the scope recorded in [R6-M1-authorization.md](R6-M1-authorization.md).
 M2–M13 remain unauthorized. EnTT is an explicitly owner-authorized production
 dependency added through baseline change control; the D1.4 policy covers SDL3, EnTT
-and Luau.
+and Luau. On 2027-01-01 the owner authorized the D1.4 amendment recorded in the D1.4
+section: system-first, cached-source reuse, pinned-fallback dependency resolution with
+`CT_DEPENDENCY_MODE` (`AUTO` default, `SYSTEM`, `PINNED`, `OFFLINE`). The original
+Option 1 record above is retained as history; the amendment changes the dependency
+acquisition convention without changing the frozen requirements baseline or ADRs.
