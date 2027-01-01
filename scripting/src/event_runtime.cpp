@@ -1,3 +1,4 @@
+#include <ct/core/hash.hpp>
 #include <ct/scripting/event_runtime.hpp>
 
 #include <lua.h>
@@ -251,6 +252,10 @@ struct EventRuntime::Impl final
     std::vector<char> bytecode{};
   };
 
+  struct Lifetime final
+  {
+  };
+
   struct Context final
   {
     Impl* owner{nullptr};
@@ -282,7 +287,7 @@ struct EventRuntime::Impl final
     std::string diagnostic_code{};
     std::string diagnostic_message{};
     std::uint32_t diagnostic_line{0};
-    std::uint64_t ledger_hash{14695981039346656037ULL};
+    core::Fnv1a64 ledger_hash{};
   };
 
   const content::ResolvedContent* resolved{nullptr};
@@ -291,6 +296,7 @@ struct EventRuntime::Impl final
   ExecutionLimits limits{};
   AllocState alloc{};
   lua_State* vm{nullptr};
+  std::shared_ptr<Lifetime> lifetime{};
   std::map<std::string, const content::EventDefinition*> events{};
   std::map<content::ContentId, CompiledScript> compiled{};
   std::map<content::ContentId, CapabilityMask> grants{};
@@ -1101,28 +1107,20 @@ struct EventRuntime::Impl final
     out += " diagnostic=";
     out += append_canonical(context.diagnostic_code);
     out += " ledger=";
-    out += std::to_string(context.ledger_hash);
+    out += std::to_string(context.ledger_hash.value());
     out += '\n';
   }
 
   static void mix_semantic(Context& context, std::string_view operation, std::string_view key,
                            std::int64_t value) noexcept
   {
-    const auto mix = [&context](std::string_view text) noexcept
-    {
-      for (const char character : text)
-      {
-        context.ledger_hash ^= static_cast<unsigned char>(character);
-        context.ledger_hash *= 1099511628211ULL;
-      }
-    };
-    mix(operation);
-    mix("|");
-    mix(key);
-    mix("|");
+    context.ledger_hash.update(operation);
+    context.ledger_hash.update("|");
+    context.ledger_hash.update(key);
+    context.ledger_hash.update("|");
     const std::string number = std::to_string(value);
-    mix(number);
-    mix(";");
+    context.ledger_hash.update(number);
+    context.ledger_hash.update(";");
   }
 
   bool read_content_id_argument(lua_State* L, Context* context, int index, const char* operation,
@@ -1699,10 +1697,17 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
       return probe_status;
   }
 
+  impl->lifetime = std::make_shared<Impl::Lifetime>();
   Impl* raw_impl = impl.get();
+  const std::weak_ptr<Impl::Lifetime> weak_lifetime = impl->lifetime;
   const core::Status registration =
     simulation.register_system(sim::SimulationPhase::simulate, "campaign-event-execution",
-                               [raw_impl](sim::SimulationContext& context) { return raw_impl->run_tick(context); });
+                               [raw_impl, weak_lifetime](sim::SimulationContext& context)
+                               {
+                                 if (weak_lifetime.expired())
+                                   return core::Status::ok();
+                                 return raw_impl->run_tick(context);
+                               });
   if (!registration)
     return registration;
   out = std::unique_ptr<EventRuntime>(new EventRuntime(std::move(impl)));

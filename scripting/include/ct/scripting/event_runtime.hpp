@@ -221,10 +221,12 @@ struct EventContextInfo final
 ///
 /// One instance owns at most one Luau VM and creates it only when created through
 /// `create`; no VM is created per tick. Compiled artifacts are produced once from
-/// validated source through Luau's embedded compiler and cached in memory. All contexts
-/// share the single VM allocation domain; memory limits therefore apply to the runtime
-/// VM heap and not independently per context. All operations are single-threaded and
-/// non-reentrant with respect to the owning simulation tick.
+/// validated source through Luau's embedded compiler and cached in memory. Module
+/// top-level setup runs once per context on first resume to build its isolated global
+/// environment. All contexts share the single VM allocation domain; memory limits
+/// therefore apply to the runtime VM heap and not independently per context, and one
+/// context retaining heap objects can reduce memory available to another. All operations
+/// are single-threaded and non-reentrant with respect to the owning simulation tick.
 class EventRuntime final
 {
 public:
@@ -232,7 +234,8 @@ public:
   EventRuntime& operator=(const EventRuntime&) = delete;
   EventRuntime(EventRuntime&&) = delete;
   EventRuntime& operator=(EventRuntime&&) = delete;
-  /// @brief Destroys the VM, compiled artifacts and all contexts.
+  /// @brief Destroys the VM, compiled artifacts and all contexts, and disarms the
+  /// simulation callback registered by `create`.
   ~EventRuntime();
 
   /// @brief Validates script content, compiles referenced active scripts once and
@@ -242,8 +245,9 @@ public:
   /// are missing or exceed limits, declared capabilities are unknown or duplicated,
   /// host API versions are unsupported, Luau compilation or top-level module loading
   /// fails, the declared entry function is absent, grants contain unknown tokens, policy
-  /// callbacks are null or the VM memory limit cannot cover safe initialization. No
-  /// context is executed during construction.
+  /// callbacks are null or the VM memory limit cannot cover safe initialization. No event
+  /// entry function is executed during construction; each event context executes its
+  /// module top-level setup once on first resume to create an isolated environment.
   ///
   /// @param resolved Immutable resolved content retained by reference; must outlive the
   /// runtime.

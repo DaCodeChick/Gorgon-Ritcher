@@ -119,8 +119,10 @@ new dependency now.
   content-ingestion dependency is introduced.
 - One Luau VM exists per campaign session and is created only when the resolved content
   has active event definitions; non-scripted campaigns create no VM and preserve M2–M4
-  behavior and outputs. Compilation/loading occurs once at session creation, never per
-  tick.
+  behavior and outputs. Luau compilation to in-memory bytecode occurs once at session
+  creation. Top-level module setup is probed at creation and executed again once per
+  context on its first resume to create an isolated per-context environment; it is never
+  executed again on later resumes of that context.
 - Host-owned contexts have monotonic invocation identity (`ContextId`), script identity,
   optional actor `EntityId`, target event, effective capabilities, state
   (`queued|running|waiting|completed|failed|cancelled|invalidated`), logical wait
@@ -189,8 +191,10 @@ new dependency now.
   guard rejects a longjmp Luau build. Luau's protected resume/call boundary catches
   standard C++ exceptions escaping a host callback and converts them to `LUA_ERRRUN`;
   the runtime reconciles host-owned context state after every protected resume returns
-  and avoids relying on VM cleanup of host-visible state. Host callbacks are not marked
-  `noexcept` and do not call Lua API recursively from GC interrupt notifications.
+  and avoids relying on VM cleanup of host-visible state. A regression test invokes a
+  throwing host callback and verifies the context fails with `script.runtime_error`
+  while unrelated contexts continue. Host callbacks are not marked `noexcept` and do not
+  call Lua API recursively from GC interrupt notifications.
 
 ### 2.6 Resource accounting and budgets (`R6-DEC-011`, `R6-DEC-021`)
 
@@ -428,8 +432,10 @@ order independence.
 
 One Luau VM exists per scripted session, owned by the session runtime. It is created
 only when resolved content has active event definitions; non-scripted campaigns create
-no VM and preserve M2–M4 behavior and fingerprints. Compilation/loading occurs once at
-session creation; the VM is destroyed with the runtime, and sessions are isolated.
+no VM and preserve M2–M4 behavior and fingerprints. Compilation to bytecode occurs once
+at session creation; per-context top-level setup occurs on first resume. The VM and its
+registered simulation callback are torn down safely with the runtime, and sessions are
+isolated.
 
 ### 18. Protected execution and error-unwinding behavior — PASS
 
@@ -464,6 +470,11 @@ No session objects or foreign entity authority are exposed to scripts. Contexts 
 independent capability masks, budgets, actors and state; failure or cancellation of one
 context does not stop unrelated contexts or sessions. Runtime tests cover cross-session
 isolation, independent RNG/state, foreign context handles and foreign entity rejection.
+This is execution-context isolation, not resource isolation: contexts in one session
+share the single VM heap. A suspended context can retain heap objects that cause a
+later, unrelated context to fail with `script.memory_budget_exhausted`; cancelling a
+context releases its VM thread reference, but heap reclamation still follows Luau GC.
+A regression test verifies this shared-heap limitation and its bounded error behavior.
 
 ### 22. Threat model and sandbox implementation — PASS
 
@@ -492,9 +503,11 @@ approximation; runtime tests verify deterministic exhaustion and isolation.
 The custom `lua_Alloc` tracks the single session VM heap's bytes/peak and enforces
 `max_memory_bytes` after safe initialization; allocation failure produces a controlled
 Luau error mapped to `script.memory_budget_exhausted`. Coverage is the shared VM heap,
-not per-context memory. `luau_compile` internal allocations, host vectors, source
-storage, trace retention and diagnostic strings are outside the VM allocator and bounded
-by configured source/compiled-byte/count and host resource limits as documented.
+not per-context memory: suspended contexts retain heap objects and can cause another
+context to exhaust the same heap budget. `luau_compile` internal allocations, host
+vectors, source storage, trace retention and diagnostic strings are outside the VM
+allocator and bounded by configured source/compiled-byte/count and host resource limits
+as documented.
 
 ### 25. Host resource accounting — PASS
 

@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -169,11 +170,14 @@ struct HostStore final
   std::map<ContentId, std::int64_t> counters{};
   std::map<ContentId, bool> flags{};
   Simulation* simulation{nullptr};
+  bool throw_on_read_counter{false};
 };
 
 Status store_read_counter(void* context, const ContentId& counter_id, std::int64_t& out)
 {
   HostStore* store = static_cast<HostStore*>(context);
+  if (store->throw_on_read_counter)
+    throw std::runtime_error("host callback failure");
   const auto iterator = store->counters.find(counter_id);
   if (iterator == store->counters.end())
     return Status::error(ErrorCategory::validation, "campaign.unknown_counter", "Counter is unknown");
@@ -1425,6 +1429,125 @@ end
   return true;
 }
 
+bool test_runtime_cleanup_exceptions_and_shared_heap()
+{
+  const Fixture cleanup_fixture = make_fixture({ScriptSpec{"simple",
+                                                           "entry",
+                                                           "",
+                                                           R"LUAU(function entry()
+end
+)LUAU",
+                                                           {},
+                                                           ct::content::kScriptHostApiVersion}},
+                                               {EventSpec{"simple", "simple", "simple", false}});
+  {
+    Simulation simulation;
+    HostStore store;
+    std::unique_ptr<EventRuntime> runtime;
+    TEST_CHECK(start_scenario(cleanup_fixture, simulation, store, {}, ExecutionLimits{}, runtime));
+    ContextId context = 0;
+    TEST_OK(runtime->submit("simple", std::nullopt, context));
+    runtime.reset();
+    TEST_OK(simulation.advance_tick());
+    TEST_CHECK(simulation.current_tick() == 1u);
+  }
+
+  const Fixture exception_fixture =
+    make_fixture({ScriptSpec{"thrower",
+                             "entry",
+                             "",
+                             R"LUAU(function entry()
+  host.counter("test.m5:campaign.counter/supplies")
+end
+)LUAU",
+                             {"state.read"},
+                             ct::content::kScriptHostApiVersion},
+                  ScriptSpec{"mark",
+                             "entry",
+                             "",
+                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+function entry()
+  host.set_flag(flag_id, true)
+end
+)LUAU",
+                             {"state.write"},
+                             ct::content::kScriptHostApiVersion}},
+                 {EventSpec{"throw_ev", "throw_ev", "thrower", false}, EventSpec{"mark", "mark", "mark", false}});
+  {
+    Simulation simulation;
+    HostStore store;
+    store.counters[id(kCounter)] = 7;
+    store.flags[id(kFlag)] = false;
+    store.throw_on_read_counter = true;
+    const std::vector<CapabilityGrant> grants = {grant("thrower", {"state.read"}), grant("mark", {"state.write"})};
+    std::unique_ptr<EventRuntime> runtime;
+    TEST_CHECK(start_scenario(exception_fixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
+    ContextId throw_context = 0;
+    ContextId mark_context = 0;
+    TEST_OK(runtime->submit("throw_ev", std::nullopt, throw_context));
+    TEST_OK(runtime->submit("mark", std::nullopt, mark_context));
+    TEST_OK(simulation.advance_tick());
+    const std::optional<EventContextInfo> throw_info = info_for(*runtime, throw_context);
+    TEST_CHECK(throw_info->state == ContextState::failed);
+    TEST_CHECK(throw_info->diagnostic_code == "script.runtime_error");
+    TEST_CHECK(throw_info->host_calls == 1u);
+    TEST_CHECK(info_for(*runtime, mark_context)->state == ContextState::completed);
+    TEST_CHECK(store.flags[id(kFlag)]);
+    TEST_CHECK(runtime->vm_memory_bytes() <= runtime->limits().max_memory_bytes);
+  }
+
+  const Fixture memory_fixture =
+    make_fixture({ScriptSpec{"retain",
+                             "entry",
+                             "",
+                             R"LUAU(function entry()
+  local retained = string.rep("x", 1024 * 1024)
+  host.wait(1)
+  if #retained ~= 1024 * 1024 then
+    error("retained value changed")
+  end
+end
+)LUAU",
+                             {"wait.request"},
+                             ct::content::kScriptHostApiVersion},
+                  ScriptSpec{"large",
+                             "entry",
+                             "",
+                             R"LUAU(function entry()
+  local temp = string.rep("y", 3584 * 1024)
+  if #temp ~= 3584 * 1024 then
+    error("short allocation")
+  end
+end
+)LUAU",
+                             {},
+                             ct::content::kScriptHostApiVersion}},
+                 {EventSpec{"retain", "retain", "retain", false}, EventSpec{"large", "large", "large", false}});
+  {
+    Simulation simulation;
+    HostStore store;
+    ExecutionLimits limits;
+    limits.max_memory_bytes = 4u * 1024u * 1024u;
+    const std::vector<CapabilityGrant> grants = {grant("retain", {"wait.request"})};
+    std::unique_ptr<EventRuntime> runtime;
+    TEST_CHECK(start_scenario(memory_fixture, simulation, store, grants, limits, runtime, true));
+    ContextId retain_context = 0;
+    ContextId large_context = 0;
+    TEST_OK(runtime->submit("retain", std::nullopt, retain_context));
+    TEST_OK(runtime->submit("large", std::nullopt, large_context));
+    TEST_OK(simulation.advance_tick());
+    TEST_CHECK(info_for(*runtime, retain_context)->state == ContextState::waiting);
+    const std::optional<EventContextInfo> large_info = info_for(*runtime, large_context);
+    TEST_CHECK(large_info->state == ContextState::failed);
+    TEST_CHECK(large_info->diagnostic_code == "script.memory_budget_exhausted");
+    TEST_CHECK(trace_contains(simulation, TraceEventKind::budget_exhausted, "memory"));
+    TEST_CHECK(runtime->vm_peak_memory_bytes() <= limits.max_memory_bytes);
+    TEST_OK(runtime->cancel(retain_context));
+    TEST_CHECK(info_for(*runtime, retain_context)->state == ContextState::cancelled);
+  }
+  return true;
+}
+
 bool test_determinism_tracing_and_capability_tokens()
 {
   TEST_CHECK(std::string_view(ct::scripting::to_string(Capability::time_read)) == "time.read");
@@ -1559,6 +1682,8 @@ int main()
   if (!test_budgets_and_diagnostics())
     return 1;
   if (!test_failure_isolation_cancellation_and_invalidation())
+    return 1;
+  if (!test_runtime_cleanup_exceptions_and_shared_heap())
     return 1;
   if (!test_determinism_tracing_and_capability_tokens())
     return 1;
