@@ -6,12 +6,13 @@ profile, not its architectural foundation. Preserve the game, not the machine.
 
 **Status:** M1 — Project Foundations accepted. M2 — Deterministic Core accepted by the
 owner on 2027-01-01 at `a44720059f0ee0ce4c75ad159f2fb781fb772468`. M3 — Content
-Identity, Resolution and Composition is implemented and locally verified pending owner
-acceptance. M4–M13 and R7 remain unauthorized; no production content, campaign, gameplay,
-rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
-yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
-content identity, resolution, composition and immutable resolved-content foundation with
-synthetic verification fixtures.
+Identity, Resolution and Composition accepted by the owner on 2027-01-01 at
+`2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`. M4 — Campaign Lifecycle and ROM-Free Authored
+Campaign is authorized and under implementation. M5–M13 and R7 remain unauthorized; no
+production gameplay, rendering, audio, persistence, converter, editor or Chrono Trigger
+profile systems exist yet. M2 provides the reusable deterministic simulation foundation;
+M3 adds the reusable content identity, resolution, composition and immutable
+resolved-content foundation with synthetic verification fixtures.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.

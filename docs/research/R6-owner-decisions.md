@@ -9,7 +9,9 @@
 **R6-DEC-001:** accepted 2027-01-01 — all D1.1–D1.6 Option 1
 **R6-DEC-002:** accepted 2027-01-01 — M1 authorized; EnTT owner-authorized production dependency
 **M2 acceptance:** accepted 2027-01-01 at `a44720059f0ee0ce4c75ad159f2fb781fb772468`
-**M3 authorization:** M3 — Content Identity, Resolution and Composition authorized 2027-01-01; M4–M13 and R7 remain unauthorized
+**M3 authorization:** M3 — Content Identity, Resolution and Composition authorized 2027-01-01
+**M3 acceptance:** accepted 2027-01-01 at `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`
+**M4 authorization:** M4 — Campaign Lifecycle and ROM-Free Authored Campaign authorized 2027-01-01; M5–M13 and R7 remain unauthorized
 
 ## 1. Owner-review status
 
@@ -140,3 +142,29 @@ under the frozen baseline and roadmap, including the M3 acceptance criteria in
 `R6-implementation-roadmap.md`. M4–M13 and R7 remain unauthorized. M3-local decisions
 R6-DEC-005–R6-DEC-008 are resolved within the authorized M3 implementation and recorded
 in the M3 engineering report; no accepted requirement or ADR is changed.
+
+## 8. Post-M3 acceptance and M4 authorization
+
+On 2027-01-01 the owner formally accepted **M3 — Content Identity, Resolution and
+Composition** as complete at revision `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`, including
+the accepted commits `da7896dec92b912a3d30a37108a38b8d62eff474`, `d209776ecfb38067adddb9cce5f98b83bdedf1bd`,
+`58d1174dd13b61ce309168ce4a138a9a0dca8c7f`, `9785771d3691c5cef886651e80c8aeb8c24f5f86`,
+`4096c9ae90bdc4362d4bbe609f8252cccffb9be6`, `a0120acd9f4ff9740d7bb7aa3f9573dcccbceff3`,
+`4e98b7b93852304c5db478f77904b67761699de9` and `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`.
+The reported verification results (Debug, Release, ASan+UBSan and clean pinned offline
+CTest 20/20; research-integrity validator 605/605; research-integrity regression tests
+121; ROM synthetic tests 34; clang-format conformance 53/53; Doxygen zero first-party
+warnings; cross-configuration deterministic headless and content-resolution outputs) were
+accepted for the verified primary development platform, actual implementation and
+synthetic scenarios. The documented M3 limitations (transport-neutral in-memory package
+ingestion, synthetic content definitions, canonical identities without implicit aliases,
+single-version package selection, non-cryptographic fingerprints and deferred production
+content schemas) were accepted. M3 is not reopened.
+
+The same owner decision authorized **M4 — Campaign Lifecycle and ROM-Free Authored
+Campaign** as the only newly authorized implementation milestone under the frozen
+baseline and accepted roadmap, including the M4 acceptance criteria, requirements,
+ADRs, deferred decisions `R6-DEC-009`/`R6-DEC-010` and evidence obligations in the
+accepted research records. M5–M13 and R7 remain unauthorized. M4-local decisions are
+recorded in `docs/engineering/M4-campaign-lifecycle.md`; no accepted requirement or ADR
+is changed.
