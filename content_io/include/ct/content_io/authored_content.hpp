@@ -3,6 +3,7 @@
 #include <ct/content/package.hpp>
 #include <ct/content/resolved_content.hpp>
 #include <ct/content/resolver.hpp>
+#include <ct/content/script_definition.hpp>
 #include <ct/core/status.hpp>
 
 #include <cstddef>
@@ -54,15 +55,7 @@ struct AuthoredContentFile final
 };
 
 /// @brief One validated Luau source file referenced by a declared script definition.
-struct ScriptSourceFile final
-{
-  /// Safe relative forward-slash source path within the ingested root.
-  std::string path{};
-  /// Validated UTF-8 source text.
-  std::string text{};
-
-  friend bool operator==(const ScriptSourceFile&, const ScriptSourceFile&) = default;
-};
+using ScriptSourceFile = ct::content::ScriptSource;
 
 /// @brief Deterministically ingested authored packages and their logical catalog.
 struct AuthoredContentSet final

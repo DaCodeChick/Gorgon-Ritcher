@@ -1,0 +1,151 @@
+# Scripted Expedition: independent ROM-free campaign with authored Luau events.
+format ct-authored-content-v1
+package scripted_expedition
+version 1.0.0
+contributor scripted_expedition_team
+namespace scripted.expedition
+
+definition scripted.expedition:campaign.definition/expedition
+  label "Scripted Expedition"
+  description "An independent authored campaign combining declarative progression with host-managed Luau events."
+  profile "scripted_expedition"
+  root scripted_expedition
+  bootstrap scripted.expedition:campaign.bootstrap/start
+end
+
+definition scripted.expedition:campaign.bootstrap/start
+  label "Camp departure"
+  stage scripted.expedition:campaign.stage/camp
+  initial_counter scripted.expedition:campaign.counter/supplies 1
+  initial_flag scripted.expedition:campaign.flag/scouted false
+end
+
+definition scripted.expedition:campaign.counter/supplies
+  label "Supplies"
+  minimum 0
+  maximum 10
+  initial 1
+end
+
+definition scripted.expedition:campaign.flag/scouted
+  label "Trail scouted"
+end
+
+definition scripted.expedition:campaign.flag/ritual_complete
+  label "Ritual completed"
+end
+
+definition scripted.expedition:campaign.flag/actor_blessed
+  label "Actor blessed"
+end
+
+definition scripted.expedition:campaign.flag/echo_seen
+  label "Nested echo seen"
+end
+
+definition scripted.expedition:campaign.stage/camp
+  label "Trail camp"
+  description "Scout the trail and pack supplies while scripted events operate on the same campaign state."
+  transition scout
+    condition flag_equals scripted.expedition:campaign.flag/scouted 0
+    effect flag_set scripted.expedition:campaign.flag/scouted 1
+    target scripted.expedition:campaign.stage/camp
+  end
+  transition pack
+    condition flag_equals scripted.expedition:campaign.flag/scouted 1
+    condition counter_at_least scripted.expedition:campaign.counter/supplies 1
+    effect counter_add scripted.expedition:campaign.counter/supplies 3
+    target scripted.expedition:campaign.stage/camp
+  end
+end
+
+definition scripted.expedition:script.definition/beacon_ritual
+  label "Beacon ritual"
+  description "Actor-scoped script that waits two logical ticks, draws host RNG and mutates authorized state."
+  source "scripts/beacon_ritual.luau"
+  entry "beacon_ritual"
+  host_api 1
+  capability state.read
+  capability state.write
+  capability actor.inspect
+  capability rng.draw
+  capability wait.request
+  capability time.read
+end
+
+definition scripted.expedition:script.definition/tide_probe
+  label "Tide probe"
+  description "Script that requests time.read but is denied it by host policy."
+  source "scripts/tide_probe.luau"
+  entry "tide_probe"
+  host_api 1
+  capability state.read
+  capability time.read
+end
+
+definition scripted.expedition:script.definition/faulty_probe
+  label "Faulty probe"
+  description "Script that raises a controlled runtime error."
+  source "scripts/faulty_probe.luau"
+  entry "faulty_probe"
+  host_api 1
+end
+
+definition scripted.expedition:script.definition/echo_parent
+  label "Echo parent"
+  description "Script that reads campaign state and emits a nested event."
+  source "scripts/echo_parent.luau"
+  entry "echo_parent"
+  host_api 1
+  capability state.read
+  capability event.emit
+end
+
+definition scripted.expedition:script.definition/echo_child
+  label "Echo child"
+  description "Script invoked by a nested event that commits an authorized flag."
+  source "scripts/echo_child.luau"
+  entry "echo_child"
+  host_api 1
+  capability state.write
+end
+
+definition scripted.expedition:event.definition/scripted_ritual
+  label "Scripted ritual"
+  description "Actor-scoped ritual event with host-managed waiting and resumption."
+  trigger scripted_ritual
+  context actor
+  script scripted.expedition:script.definition/beacon_ritual
+end
+
+definition scripted.expedition:event.definition/scripted_denied
+  label "Scripted denied capability"
+  description "Event whose script requests an ungranted host capability."
+  trigger scripted_denied
+  context campaign
+  script scripted.expedition:script.definition/tide_probe
+end
+
+definition scripted.expedition:event.definition/scripted_fault
+  label "Scripted controlled fault"
+  description "Event whose script raises an isolated runtime error."
+  trigger scripted_fault
+  context campaign
+  script scripted.expedition:script.definition/faulty_probe
+end
+
+definition scripted.expedition:event.definition/scripted_echo
+  label "Scripted echo"
+  description "Event that requests one nested host-mediated event."
+  trigger scripted_echo
+  context campaign
+  script scripted.expedition:script.definition/echo_parent
+end
+
+definition scripted.expedition:event.definition/scripted_echo_child
+  label "Scripted echo child"
+  description "Nested event that commits an authorized flag mutation."
+  trigger scripted_echo_child
+  context campaign
+  script scripted.expedition:script.definition/echo_child
+end

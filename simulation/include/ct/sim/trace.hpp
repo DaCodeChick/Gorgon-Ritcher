@@ -14,14 +14,25 @@ namespace ct::sim
 /// @brief Kind of record in the diagnostic simulation trace.
 enum class TraceEventKind : std::uint8_t
 {
-  tick_started,      ///< A logical tick began.
-  phase_started,     ///< A simulation phase began.
-  system_executed,   ///< A registered system returned success.
-  observation,       ///< A system recorded an explicit label/value observation.
-  rng_draw,          ///< A named RNG stream draw completed.
-  handover_staged,   ///< A synthetic handover was staged in `prepare`.
-  handover_consumed, ///< A synthetic handover was consumed in `simulate`.
-  tick_completed,    ///< A logical tick completed successfully.
+  tick_started,        ///< A logical tick began.
+  phase_started,       ///< A simulation phase began.
+  system_executed,     ///< A registered system returned success.
+  observation,         ///< A system recorded an explicit label/value observation.
+  rng_draw,            ///< A named RNG stream draw completed.
+  handover_staged,     ///< A synthetic handover was staged in `prepare`.
+  handover_consumed,   ///< A synthetic handover was consumed in `simulate`.
+  tick_completed,      ///< A logical tick completed successfully.
+  context_created,     ///< A host-owned execution context was created.
+  invocation_queued,   ///< A host-managed event invocation was queued.
+  context_resumed,     ///< A host accepted and resumed an execution context.
+  context_waiting,     ///< An execution context suspended on a host-owned wait.
+  host_operation,      ///< A capability-scoped host operation succeeded.
+  capability_denied,   ///< A host operation was refused for missing authority.
+  budget_exhausted,    ///< A configured execution, host or nesting budget was exhausted.
+  event_completed,     ///< An event execution context completed successfully.
+  event_cancelled,     ///< An event execution context was cancelled by the host.
+  event_failed,        ///< An event execution context failed and was isolated.
+  context_invalidated, ///< An event execution context was invalidated by host lifetime changes.
 };
 
 /// @brief Returns the stable lowercase name of a trace event kind.

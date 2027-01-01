@@ -33,6 +33,20 @@ enum class EventContextKind : std::uint8_t
 /// @return Static string such as `"campaign"` or `"actor"`.
 [[nodiscard]] const char* to_string(EventContextKind kind) noexcept;
 
+/// @brief Validated Luau source text associated with a normalized relative path.
+///
+/// The path is a logical content-relative identifier, not a host absolute path. Runtime
+/// options carry validated sources separately from resolved immutable content.
+struct ScriptSource final
+{
+  /// Safe relative forward-slash source path within an ingested content root.
+  std::string path{};
+  /// Validated UTF-8 source text.
+  std::string text{};
+
+  friend bool operator==(const ScriptSource&, const ScriptSource&) = default;
+};
+
 /// @brief Typed authored script definition referencing an external Luau source file.
 ///
 /// The identity must use family `script.definition`. `source` is a normalized relative

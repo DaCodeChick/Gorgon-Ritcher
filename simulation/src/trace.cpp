@@ -67,6 +67,28 @@ const char* to_string(TraceEventKind kind) noexcept
       return "handover_consumed";
     case TraceEventKind::tick_completed:
       return "tick_completed";
+    case TraceEventKind::context_created:
+      return "context_created";
+    case TraceEventKind::invocation_queued:
+      return "invocation_queued";
+    case TraceEventKind::context_resumed:
+      return "context_resumed";
+    case TraceEventKind::context_waiting:
+      return "context_waiting";
+    case TraceEventKind::host_operation:
+      return "host_operation";
+    case TraceEventKind::capability_denied:
+      return "capability_denied";
+    case TraceEventKind::budget_exhausted:
+      return "budget_exhausted";
+    case TraceEventKind::event_completed:
+      return "event_completed";
+    case TraceEventKind::event_cancelled:
+      return "event_cancelled";
+    case TraceEventKind::event_failed:
+      return "event_failed";
+    case TraceEventKind::context_invalidated:
+      return "context_invalidated";
   }
   return "unknown";
 }

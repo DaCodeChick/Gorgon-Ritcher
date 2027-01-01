@@ -165,6 +165,16 @@ void SimulationContext::observe(std::string_view label, std::int64_t value)
   simulation_.append_trace_event(TraceEventKind::observation, phase_, label, value);
 }
 
+bool SimulationContext::tracing_enabled() const noexcept
+{
+  return simulation_.trace_options_.enabled;
+}
+
+void SimulationContext::record(TraceEventKind kind, std::string_view label, std::int64_t value)
+{
+  simulation_.append_trace_event(kind, phase_, label, value);
+}
+
 Simulation::Simulation() = default;
 
 Simulation::~Simulation()
@@ -351,6 +361,53 @@ core::Status Simulation::advance_tick()
 
   append_trace_event(TraceEventKind::tick_completed, std::nullopt, "tick", 0);
   return clock_.advance();
+}
+
+void Simulation::record_trace_event(TraceEventKind kind, std::string_view label, std::int64_t value)
+{
+  append_trace_event(kind, std::nullopt, label, value);
+}
+
+core::Status Simulation::create_entity(EntityId& out)
+{
+  if (executing_tick_)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+                               "Entities cannot be created during a tick");
+  if (lifecycle_ == Lifecycle::created)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+                               "Simulation must be initialized before creating entities");
+  if (lifecycle_ == Lifecycle::stopped)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+                               "Stopped simulation cannot create entities");
+  return entities_.create(out);
+}
+
+core::Status Simulation::destroy_entity(EntityId id)
+{
+  if (executing_tick_)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+                               "Entities cannot be destroyed during a tick");
+  if (lifecycle_ == Lifecycle::created)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+                               "Simulation must be initialized before destroying entities");
+  if (lifecycle_ == Lifecycle::stopped)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+                               "Stopped simulation cannot destroy entities");
+  return entities_.destroy(id);
+}
+
+core::Status Simulation::set_entity_payload(EntityId id, EntityPayload payload)
+{
+  if (executing_tick_)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+                               "Entity payloads cannot be changed during a tick through this interface");
+  if (lifecycle_ == Lifecycle::created)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+                               "Simulation must be initialized before changing entity payloads");
+  if (lifecycle_ == Lifecycle::stopped)
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+                               "Stopped simulation cannot change entity payloads");
+  return entities_.set_payload(id, payload);
 }
 
 core::Status Simulation::pause()

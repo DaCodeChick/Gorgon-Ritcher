@@ -22,6 +22,20 @@
 namespace
 {
 
+struct Action final
+{
+  enum class Kind : std::uint8_t
+  {
+    input,
+    event,
+    event_actor,
+    advance,
+  };
+  Kind kind{Kind::input};
+  std::string text{};
+  std::uint64_t count{0};
+};
+
 struct Options final
 {
   std::uint64_t ticks{8};
@@ -30,7 +44,8 @@ struct Options final
   bool dump_trace{false};
   std::string campaign_root{};
   std::string campaign_id{};
-  std::vector<std::string> inputs{};
+  std::vector<Action> actions{};
+  std::vector<ct::scripting::CapabilityGrant> grants{};
 };
 
 struct ScenarioResult final
@@ -48,9 +63,37 @@ struct ScenarioResult final
 
 void print_usage(std::ostream& out)
 {
-  out << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n"
-      << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID [--seed N] [--input TOKEN]... "
-         "[--dump-trace]\n";
+  out
+    << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n"
+    << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID [--seed N] [--grant SCRIPT_ID=CAP,...]...\n"
+       "              [--input TOKEN] [--event TRIGGER] [--event-actor TRIGGER] [--advance N]... [--dump-trace]\n";
+}
+
+bool split_grant(std::string_view text, ct::scripting::CapabilityGrant& out)
+{
+  const std::size_t equals = text.find('=');
+  if (equals == std::string_view::npos || equals == 0)
+    return false;
+  ct::content::ContentId script;
+  if (!ct::content::ContentId::parse(text.substr(0, equals), script))
+    return false;
+  out.script = script;
+  const std::string_view tokens = text.substr(equals + 1);
+  if (tokens.empty())
+    return true;
+  std::size_t start = 0;
+  while (start <= tokens.size())
+  {
+    const std::size_t comma = tokens.find(',', start);
+    const std::size_t end = comma == std::string_view::npos ? tokens.size() : comma;
+    if (end == start)
+      return false;
+    out.capabilities.emplace_back(tokens.substr(start, end - start));
+    if (comma == std::string_view::npos)
+      break;
+    start = comma + 1;
+  }
+  return true;
 }
 
 bool parse_u64(std::string_view text, std::uint64_t& out)
@@ -273,31 +316,78 @@ int run_campaign(const Options& options)
   ct::campaign::CampaignOptions campaign_options;
   campaign_options.enable_trace = options.dump_trace;
   campaign_options.max_trace_events = 1024;
+  campaign_options.script_sources = set.script_sources;
+  campaign_options.script_grants = options.grants;
   if (!report_status(
         ct::campaign::CampaignSession::create(content, campaign_id, options.seed, session, campaign_options)))
     return 1;
 
   std::uint64_t accepted_inputs = 0;
   std::uint64_t refused_inputs = 0;
-  for (std::size_t index = 0; index < options.inputs.size(); ++index)
+  std::uint64_t input_step = 0;
+  std::uint64_t actor_serial = 0;
+  for (const Action& action : options.actions)
   {
-    const std::string_view input = options.inputs[index];
     const std::uint64_t tick = session->simulation().current_tick();
-    const ct::core::Status status = session->submit_input(input);
-    if (status)
+    if (action.kind == Action::Kind::input)
     {
-      ++accepted_inputs;
-      std::cout << "step=" << (index + 1u) << " tick=" << tick << " input=" << input
-                << " result=accepted stage=" << session->current_stage().canonical() << " outcome="
-                << (session->outcome().has_value() ? session->outcome()->canonical() : std::string("none"))
-                << " transitions=" << session->transition_count() << '\n';
+      ++input_step;
+      const ct::core::Status status = session->submit_input(action.text);
+      if (status)
+      {
+        ++accepted_inputs;
+        std::cout << "step=" << input_step << " tick=" << tick << " input=" << action.text
+                  << " result=accepted stage=" << session->current_stage().canonical() << " outcome="
+                  << (session->outcome().has_value() ? session->outcome()->canonical() : std::string("none"))
+                  << " transitions=" << session->transition_count() << '\n';
+      }
+      else
+      {
+        ++refused_inputs;
+        const auto& diagnostic = status.diagnostics().front();
+        std::cout << "step=" << input_step << " tick=" << tick << " input=" << action.text
+                  << " result=refused code=" << diagnostic.code << " diagnostic=" << diagnostic.message << '\n';
+      }
+      continue;
     }
+    if (action.kind == Action::Kind::advance)
+    {
+      for (std::uint64_t step = 0; step < action.count; ++step)
+      {
+        const ct::core::Status status = session->advance();
+        if (!status)
+        {
+          report_status(status);
+          return 1;
+        }
+      }
+      std::cout << "advance count=" << action.count << " from_tick=" << tick
+                << " to_tick=" << session->simulation().current_tick() << '\n';
+      continue;
+    }
+    std::optional<ct::sim::EntityId> actor;
+    if (action.kind == Action::Kind::event_actor)
+    {
+      ct::sim::EntityId created;
+      const ct::core::Status actor_status =
+        session->create_actor(actor_serial + 1u, static_cast<std::int64_t>(100u + actor_serial), created);
+      if (!actor_status)
+      {
+        report_status(actor_status);
+        return 1;
+      }
+      ++actor_serial;
+      actor = created;
+    }
+    ct::scripting::ContextId context_id = 0;
+    const ct::core::Status status = session->submit_event(action.text, actor, &context_id);
+    if (status)
+      std::cout << "event=" << action.text << " context=" << context_id << " result=accepted\n";
     else
     {
-      ++refused_inputs;
       const auto& diagnostic = status.diagnostics().front();
-      std::cout << "step=" << (index + 1u) << " tick=" << tick << " input=" << input
-                << " result=refused code=" << diagnostic.code << " diagnostic=" << diagnostic.message << '\n';
+      std::cout << "event=" << action.text << " result=refused code=" << diagnostic.code
+                << " diagnostic=" << diagnostic.message << '\n';
     }
   }
 
@@ -315,6 +405,23 @@ int run_campaign(const Options& options)
             << " simulation_fingerprint=" << ct::sim::hex_u64(session->simulation().state_fingerprint())
             << " trace_events=" << session->trace().size() << " trace_dropped=" << session->simulation().trace_dropped()
             << " trace_fingerprint=" << ct::sim::hex_u64(session->trace_fingerprint()) << '\n';
+  if (session->event_runtime() != nullptr)
+  {
+    for (const ct::scripting::EventContextInfo& context : session->event_contexts())
+    {
+      std::cout << "event_context id=" << context.id << " state=" << ct::scripting::to_string(context.state)
+                << " trigger=" << context.trigger << " event=" << context.event_id.canonical()
+                << " script=" << context.script_id.canonical() << " actor_scope=" << (context.has_actor ? 1 : 0)
+                << " capabilities=" << context.capabilities << " resumes=" << context.resumes
+                << " host_calls=" << context.host_calls << " safepoints=" << context.safepoints_total
+                << " diagnostic_code=" << context.diagnostic_code << " diagnostic_line=" << context.diagnostic_line
+                << " diagnostic_message=\"" << context.diagnostic_message << "\"\n";
+    }
+    for (const ct::campaign::CampaignStateCounter& counter : session->counters())
+      std::cout << "campaign_state counter=" << counter.id.canonical() << " value=" << counter.value << '\n';
+    for (const ct::campaign::CampaignStateFlag& flag : session->flags())
+      std::cout << "campaign_state flag=" << flag.id.canonical() << " value=" << (flag.value ? 1 : 0) << '\n';
+  }
   if (options.dump_trace)
     std::cout << session->trace_text();
   return 0;
@@ -340,7 +447,8 @@ int main(int argc, char** argv)
       continue;
     }
     if (argument == "--ticks" || argument == "--seed" || argument == "--campaign-root" || argument == "--campaign-id" ||
-        argument == "--input")
+        argument == "--input" || argument == "--event" || argument == "--event-actor" || argument == "--advance" ||
+        argument == "--grant")
     {
       if (index + 1 >= argc)
       {
@@ -361,7 +469,29 @@ int main(int argc, char** argv)
       }
       if (argument == "--input")
       {
-        options.inputs.emplace_back(value);
+        options.actions.push_back(Action{Action::Kind::input, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--event")
+      {
+        options.actions.push_back(Action{Action::Kind::event, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--event-actor")
+      {
+        options.actions.push_back(Action{Action::Kind::event_actor, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--grant")
+      {
+        ct::scripting::CapabilityGrant grant;
+        if (!split_grant(value, grant))
+        {
+          std::cerr << "gorgon-ritcher-headless: invalid grant: " << value << '\n';
+          print_usage(std::cerr);
+          return 2;
+        }
+        options.grants.push_back(std::move(grant));
         continue;
       }
       std::uint64_t parsed = 0;
@@ -376,6 +506,10 @@ int main(int argc, char** argv)
         options.ticks = parsed;
         options.ticks_given = true;
       }
+      else if (argument == "--advance")
+      {
+        options.actions.push_back(Action{Action::Kind::advance, {}, parsed});
+      }
       else
       {
         options.seed = parsed;
@@ -388,7 +522,8 @@ int main(int argc, char** argv)
     return 2;
   }
 
-  const bool campaign_mode = !options.campaign_root.empty() || !options.campaign_id.empty() || !options.inputs.empty();
+  const bool campaign_mode = !options.campaign_root.empty() || !options.campaign_id.empty() ||
+                             !options.actions.empty() || !options.grants.empty();
   if (campaign_mode)
   {
     if (options.campaign_root.empty() || options.campaign_id.empty())

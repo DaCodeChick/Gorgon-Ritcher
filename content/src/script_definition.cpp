@@ -1,6 +1,5 @@
-#include <ct/content/script_definition.hpp>
-
 #include <ct/content/definition.hpp>
+#include <ct/content/script_definition.hpp>
 
 #include <algorithm>
 #include <string>
@@ -131,8 +130,8 @@ core::Status validate_script_entry(std::string_view entry, const ContentLimits& 
     for (std::size_t index = 0; index < component.size(); ++index)
     {
       const char character = component[index];
-      const bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
-                          character == '_';
+      const bool letter =
+        (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character == '_';
       const bool digit = character >= '0' && character <= '9';
       if (index == 0u ? !letter : !(letter || digit))
       {
@@ -192,8 +191,7 @@ core::Status validate_event_trigger(std::string_view trigger, const ContentLimit
     if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_'))
     {
       return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
-                                 "Event trigger '" + token_excerpt(trigger) +
-                                   "' contains a disallowed character");
+                                 "Event trigger '" + token_excerpt(trigger) + "' contains a disallowed character");
     }
   }
   return core::Status::ok();
@@ -226,8 +224,8 @@ core::Status validate_script_definition_payload(std::string_view label, std::str
   if (capabilities.size() > limits.max_script_capabilities)
   {
     return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
-                               "Script requests " + std::to_string(capabilities.size()) +
-                                 " capabilities; limit is " + std::to_string(limits.max_script_capabilities));
+                               "Script requests " + std::to_string(capabilities.size()) + " capabilities; limit is " +
+                                 std::to_string(limits.max_script_capabilities));
   }
   for (std::size_t index = 0; index < capabilities.size(); ++index)
   {

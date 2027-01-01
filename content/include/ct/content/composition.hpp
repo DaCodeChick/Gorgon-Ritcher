@@ -265,9 +265,9 @@ enum class CompositionOperationKind : std::uint8_t
 using CompositionAction =
   std::variant<SyntheticTraitReplacement, SyntheticOptionReplacement, SyntheticTraitOverlay, SyntheticOptionOverlay,
                CampaignDefinitionReplacement, CampaignBootstrapReplacement, CampaignCounterReplacement,
-               CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement, ScriptDefinitionReplacement,
-               EventDefinitionReplacement, CampaignStageOverlay, CampaignOutcomeOverlay, DisableOperation,
-               RemoveOperation>;
+               CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement,
+               ScriptDefinitionReplacement, EventDefinitionReplacement, CampaignStageOverlay, CampaignOutcomeOverlay,
+               DisableOperation, RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
 ///

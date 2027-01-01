@@ -532,6 +532,25 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
                                                          { return raw_session->run_progression_system(context); });
       !status.is_ok())
     return status;
+  const bool has_event_definitions =
+    std::any_of(resolved_content->definitions().begin(), resolved_content->definitions().end(),
+                [](const content::ResolvedDefinition& record)
+                { return std::holds_alternative<content::EventDefinition>(record.definition); });
+  if (has_event_definitions)
+  {
+    scripting::HostCallbacks callbacks;
+    callbacks.context = raw_session;
+    callbacks.read_counter = &CampaignSession::read_counter_callback;
+    callbacks.read_flag = &CampaignSession::read_flag_callback;
+    callbacks.write_counter = &CampaignSession::write_counter_callback;
+    callbacks.write_flag = &CampaignSession::write_flag_callback;
+    callbacks.actor_info = &CampaignSession::actor_info_callback;
+    if (auto status = scripting::EventRuntime::create(*resolved_content, session->simulation_, options.script_sources,
+                                                      options.script_grants, options.execution_limits, callbacks,
+                                                      session->event_runtime_);
+        !status.is_ok())
+      return status;
+  }
   if (auto status = session->simulation_.initialize(resolved_content, 0); !status.is_ok())
     return status;
   out = std::move(session);
@@ -613,6 +632,103 @@ const std::vector<CampaignStateFlag>& CampaignSession::flags() const noexcept
   return flags_;
 }
 
+core::Status CampaignSession::create_actor(std::uint64_t tag, std::int64_t value, sim::EntityId& out)
+{
+  if (lifecycle_ == CampaignLifecycle::paused)
+    return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  sim::EntityId actor;
+  if (auto status = simulation_.create_entity(actor); !status.is_ok())
+    return status;
+  if (auto status = simulation_.set_entity_payload(actor, sim::EntityPayload{tag, value}); !status.is_ok())
+  {
+    (void)simulation_.destroy_entity(actor);
+    return status;
+  }
+  out = actor;
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::destroy_actor(sim::EntityId actor)
+{
+  if (lifecycle_ == CampaignLifecycle::paused)
+    return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  if (auto status = simulation_.destroy_entity(actor); !status.is_ok())
+    return status;
+  if (event_runtime_ != nullptr)
+    (void)event_runtime_->invalidate_actor(actor);
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::submit_event(std::string_view trigger, std::optional<sim::EntityId> actor,
+                                           scripting::ContextId* out)
+{
+  if (lifecycle_ == CampaignLifecycle::paused)
+    return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  if (event_runtime_ == nullptr)
+    return refused("campaign.event_runtime_unavailable",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active event definitions");
+  scripting::ContextId id = 0;
+  if (auto status = event_runtime_->submit(trigger, actor, id); !status.is_ok())
+    return status;
+  if (out != nullptr)
+    *out = id;
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::advance()
+{
+  if (lifecycle_ == CampaignLifecycle::paused)
+    return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  return simulation_.advance_tick();
+}
+
+std::vector<scripting::EventContextInfo> CampaignSession::event_contexts() const
+{
+  if (event_runtime_ == nullptr)
+    return {};
+  return event_runtime_->contexts();
+}
+
+std::optional<scripting::EventContextInfo> CampaignSession::event_context(scripting::ContextId id) const
+{
+  if (event_runtime_ == nullptr)
+    return std::nullopt;
+  return event_runtime_->context(id);
+}
+
+core::Status CampaignSession::cancel_event(scripting::ContextId id)
+{
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (event_runtime_ == nullptr)
+    return refused("campaign.event_runtime_unavailable",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active event definitions");
+  return event_runtime_->cancel(id);
+}
+
+const scripting::EventRuntime* CampaignSession::event_runtime() const noexcept
+{
+  return event_runtime_.get();
+}
+
 core::Status CampaignSession::pause()
 {
   if (lifecycle_ == CampaignLifecycle::paused)
@@ -651,6 +767,8 @@ core::Status CampaignSession::terminate()
     return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is already terminated");
   if (auto status = simulation_.shutdown(); !status.is_ok())
     return status;
+  if (event_runtime_ != nullptr)
+    (void)event_runtime_->invalidate_all("session.terminated", "Campaign session terminated");
   pending_.reset();
   lifecycle_ = CampaignLifecycle::terminated;
   return core::Status::ok();
@@ -811,7 +929,11 @@ core::Status CampaignSession::submit_input(std::string_view input)
   if (!status.is_ok())
     return status;
   if (outcome_.has_value() && lifecycle_ == CampaignLifecycle::active)
+  {
     lifecycle_ = CampaignLifecycle::completed;
+    if (event_runtime_ != nullptr)
+      (void)event_runtime_->invalidate_all("session.completed", "Campaign session completed");
+  }
   return core::Status::ok();
 }
 
@@ -820,6 +942,10 @@ core::Status CampaignSession::snapshot(CampaignSessionSnapshot& out) const
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated",
                    "Campaign '" + campaign_id_.canonical() + "' is terminated and cannot be snapshotted");
+  if (event_runtime_ != nullptr)
+    return refused("campaign.execution_state_unsupported",
+                   "Campaign '" + campaign_id_.canonical() +
+                     "' owns an event runtime whose execution and continuation state is not snapshotted");
   CampaignSessionSnapshot snapshot;
   snapshot.campaign_id = campaign_id_;
   snapshot.content_revision = content_revision_;
@@ -843,6 +969,10 @@ core::Status CampaignSession::restore(const CampaignSessionSnapshot& snapshot)
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated",
                    "Campaign '" + campaign_id_.canonical() + "' is terminated and cannot restore a snapshot");
+  if (event_runtime_ != nullptr)
+    return refused("campaign.execution_state_unsupported",
+                   "Campaign '" + campaign_id_.canonical() +
+                     "' owns an event runtime whose execution and continuation state cannot be restored");
   if (snapshot.campaign_id != campaign_id_)
     return invalid_campaign("campaign.snapshot_mismatch", "Snapshot campaign '" + snapshot.campaign_id.canonical() +
                                                             "' does not match session campaign '" +
@@ -931,6 +1061,11 @@ std::uint64_t CampaignSession::semantic_fingerprint() const
     text += "counter=" + entry.id.canonical() + ":" + std::to_string(entry.value) + "\n";
   for (const CampaignStateFlag& entry : flags_)
     text += "flag=" + entry.id.canonical() + ":" + (entry.value ? "1" : "0") + "\n";
+  if (event_runtime_ != nullptr)
+  {
+    text += "execution:\n";
+    event_runtime_->append_semantic_text(text);
+  }
   text += "simulation=" + sim::hex_u64(simulation_.state_fingerprint()) + "\n";
   return fnv1a(text);
 }
@@ -963,9 +1098,7 @@ std::uint64_t CampaignSession::trace_fingerprint() const
 core::Status CampaignSession::run_progression_system(sim::SimulationContext& context)
 {
   if (!pending_.has_value())
-    return core::Status::error(core::ErrorCategory::internal_defect, "campaign.no_pending_transition",
-                               "Campaign '" + campaign_id_.canonical() +
-                                 "' progression system ran without a pending transition");
+    return core::Status::ok();
   const bool tracing = simulation_.trace_options().enabled;
   const content::ContentId source_stage = current_stage_;
   PendingTransition plan = std::move(*pending_);
@@ -1021,6 +1154,67 @@ core::Status CampaignSession::run_progression_system(sim::SimulationContext& con
       context.observe(outcome_label, *outcome_success_ ? 1 : 0);
     }
   }
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::read_counter_callback(void* context, const content::ContentId& id, std::int64_t& out)
+{
+  return static_cast<CampaignSession*>(context)->counter(id, out);
+}
+
+core::Status CampaignSession::read_flag_callback(void* context, const content::ContentId& id, bool& out)
+{
+  return static_cast<CampaignSession*>(context)->flag(id, out);
+}
+
+core::Status CampaignSession::write_counter_callback(void* context, const content::ContentId& id, std::int64_t value)
+{
+  return static_cast<CampaignSession*>(context)->write_script_counter(id, value);
+}
+
+core::Status CampaignSession::write_flag_callback(void* context, const content::ContentId& id, bool value)
+{
+  return static_cast<CampaignSession*>(context)->write_script_flag(id, value);
+}
+
+core::Status CampaignSession::actor_info_callback(void* context, sim::EntityId actor, sim::EntityPayload& payload,
+                                                  bool& has_payload)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (!session->simulation_.entities().is_alive(actor))
+    return invalid_campaign("actor.invalidated", "Actor handle is not a live entity of this session");
+  has_payload = false;
+  if (!session->simulation_.entities().has_payload(actor))
+    return core::Status::ok();
+  if (auto status = session->simulation_.entities().get_payload(actor, payload); !status.is_ok())
+    return status;
+  has_payload = true;
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::write_script_counter(const content::ContentId& id, std::int64_t value)
+{
+  CampaignStateCounter* state = find_counter(counters_, id);
+  const auto* definition = find_counter_definition(*content_, id);
+  if (state == nullptr || definition == nullptr)
+    return invalid_campaign("campaign.unknown_counter",
+                            "Campaign '" + campaign_id_.canonical() + "' has no counter '" + id.canonical() + "'");
+  if (value < definition->minimum || value > definition->maximum)
+    return invalid_campaign("campaign.counter_out_of_range",
+                            "Campaign '" + campaign_id_.canonical() + "' counter '" + id.canonical() + "' value " +
+                              std::to_string(value) + " is outside declared range [" +
+                              std::to_string(definition->minimum) + ", " + std::to_string(definition->maximum) + "]");
+  state->value = value;
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::write_script_flag(const content::ContentId& id, bool value)
+{
+  CampaignStateFlag* state = find_flag(flags_, id);
+  if (state == nullptr)
+    return invalid_campaign("campaign.unknown_flag",
+                            "Campaign '" + campaign_id_.canonical() + "' has no flag '" + id.canonical() + "'");
+  state->value = value;
   return core::Status::ok();
 }
 

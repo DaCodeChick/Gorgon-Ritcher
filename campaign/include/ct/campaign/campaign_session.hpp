@@ -3,6 +3,7 @@
 #include <ct/content/campaign_definition.hpp>
 #include <ct/content/resolved_content.hpp>
 #include <ct/core/status.hpp>
+#include <ct/scripting/event_runtime.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
@@ -44,6 +45,12 @@ struct CampaignOptions final
   bool enable_trace{false};
   /// Maximum retained trace events when tracing is enabled; `0` means unlimited.
   std::size_t max_trace_events{1024};
+  /// Validated Luau source files carried from content ingestion for active scripts.
+  std::vector<content::ScriptSource> script_sources{};
+  /// Trusted host capability grants keyed by script definition identity.
+  std::vector<scripting::CapabilityGrant> script_grants{};
+  /// Resource and execution limits for the owned event runtime.
+  scripting::ExecutionLimits execution_limits{};
 };
 
 /// @brief One campaign counter state value in canonical identity order.
@@ -195,6 +202,52 @@ public:
   /// @brief Returns all campaign flags in canonical identity order.
   [[nodiscard]] const std::vector<CampaignStateFlag>& flags() const noexcept;
 
+  /// @brief Creates one actor entity with a synthetic payload in the session's entity store.
+  /// @param tag Synthetic actor payload tag.
+  /// @param value Synthetic actor payload value.
+  /// @param out Receives the new live handle only on success; unchanged on error.
+  /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
+  /// `campaign.terminated` when the session is not active; otherwise the owning
+  /// entity-store status.
+  [[nodiscard]] core::Status create_actor(std::uint64_t tag, std::int64_t value, sim::EntityId& out);
+  /// @brief Destroys a live actor and invalidates non-terminal contexts bound to it.
+  /// @param actor Live handle owned by this session.
+  /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
+  /// `campaign.terminated` when the session is not active; otherwise the entity-store
+  /// handle status. Contexts are invalidated only after the entity is destroyed.
+  [[nodiscard]] core::Status destroy_actor(sim::EntityId actor);
+
+  /// @brief Queues one event invocation for deterministic execution on a later tick.
+  /// @param trigger Event trigger token resolved from active content.
+  /// @param actor Optional live actor handle required by actor-scoped events and
+  /// refused for campaign-scoped events.
+  /// @param out Optional receiver for the created context identity on success.
+  /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
+  /// `campaign.terminated` when the session is not active; refused/
+  /// `campaign.event_runtime_unavailable` when active content declares no events;
+  /// otherwise the event runtime submission status.
+  [[nodiscard]] core::Status submit_event(std::string_view trigger, std::optional<sim::EntityId> actor,
+                                          scripting::ContextId* out = nullptr);
+  /// @brief Advances one logical simulation tick without a campaign input transition.
+  /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
+  /// `campaign.terminated` when the session is not active; otherwise the simulation
+  /// advance status. Event contexts submitted before the tick execute in the simulate
+  /// phase after declarative campaign progression.
+  [[nodiscard]] core::Status advance();
+  /// @brief Returns copied inspection views of all event contexts in identity order.
+  [[nodiscard]] std::vector<scripting::EventContextInfo> event_contexts() const;
+  /// @brief Returns one event context inspection view, or empty when unavailable.
+  [[nodiscard]] std::optional<scripting::EventContextInfo> event_context(scripting::ContextId id) const;
+  /// @brief Cancels a queued or waiting event context by host request.
+  /// @param id Context identity.
+  /// @return Status::ok(); refused/`campaign.terminated` or `campaign.completed` when
+  /// the session is terminal; refused/`campaign.event_runtime_unavailable` when no
+  /// runtime exists; otherwise the event runtime cancellation status.
+  [[nodiscard]] core::Status cancel_event(scripting::ContextId id);
+  /// @brief Returns the owned event runtime for read-only inspection, or null when
+  /// active content declares no events.
+  [[nodiscard]] const scripting::EventRuntime* event_runtime() const noexcept;
+
   /// @brief Pauses an active session and its owned simulation.
   /// @return Status::ok(); refused/`campaign.already_paused` when already paused,
   /// refused/`campaign.completed` when completed, refused/`campaign.terminated` when
@@ -236,8 +289,10 @@ public:
 
   /// @brief Captures complete in-memory campaign and simulation state.
   /// @param out Receives the snapshot only on success; unchanged on error.
-  /// @return Status::ok(); refused/`campaign.terminated` for a terminated session, or the
-  /// simulation snapshot status. Allowed while active, paused or completed.
+  /// @return Status::ok(); refused/`campaign.terminated` for a terminated session,
+  /// refused/`campaign.execution_state_unsupported` when an event runtime exists because
+  /// suspended execution and continuation state cannot be omitted, or the simulation
+  /// snapshot status. Allowed while active, paused or completed without an event runtime.
   [[nodiscard]] core::Status snapshot(CampaignSessionSnapshot& out) const;
   /// @brief Validates and restores an in-memory snapshot taken before completion.
   ///
@@ -251,9 +306,10 @@ public:
   ///
   /// @param snapshot Snapshot to restore.
   /// @return Status::ok(); refused/`campaign.completed` or `campaign.terminated` for a
-  /// completed or terminated session; validation/`campaign.snapshot_mismatch` for a
-  /// different campaign or content revision; validation/`campaign.invalid_snapshot` for
-  /// an invalid snapshot lifecycle or campaign state; simulation restore statuses.
+  /// completed or terminated session; refused/`campaign.execution_state_unsupported` when
+  /// an event runtime exists; validation/`campaign.snapshot_mismatch` for a different
+  /// campaign or content revision; validation/`campaign.invalid_snapshot` for an invalid
+  /// snapshot lifecycle or campaign state; simulation restore statuses.
   [[nodiscard]] core::Status restore(const CampaignSessionSnapshot& snapshot);
 
   /// @brief Computes a canonical semantic fingerprint on demand.
@@ -291,6 +347,14 @@ private:
                   std::vector<CampaignStateCounter> counters, std::vector<CampaignStateFlag> flags);
 
   [[nodiscard]] core::Status run_progression_system(sim::SimulationContext& context);
+  [[nodiscard]] core::Status write_script_counter(const content::ContentId& id, std::int64_t value);
+  [[nodiscard]] core::Status write_script_flag(const content::ContentId& id, bool value);
+  static core::Status read_counter_callback(void* context, const content::ContentId& id, std::int64_t& out);
+  static core::Status read_flag_callback(void* context, const content::ContentId& id, bool& out);
+  static core::Status write_counter_callback(void* context, const content::ContentId& id, std::int64_t value);
+  static core::Status write_flag_callback(void* context, const content::ContentId& id, bool value);
+  static core::Status actor_info_callback(void* context, sim::EntityId actor, sim::EntityPayload& payload,
+                                          bool& has_payload);
 
   std::shared_ptr<const content::ResolvedContent> content_{};
   content::ContentId campaign_id_{};
@@ -304,6 +368,7 @@ private:
   std::vector<CampaignStateFlag> flags_{};
   std::uint64_t transition_count_{0};
   sim::Simulation simulation_{};
+  std::unique_ptr<scripting::EventRuntime> event_runtime_{};
   std::optional<PendingTransition> pending_{};
 };
 

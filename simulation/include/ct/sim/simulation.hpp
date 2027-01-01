@@ -78,6 +78,15 @@ public:
   /// @param value Signed observation value.
   /// @note Disabled tracing performs no label copy, formatting or allocation.
   void observe(std::string_view label, std::int64_t value);
+  /// @brief Reports whether diagnostic trace retention is enabled.
+  /// @return True when trace events are recorded; no label should be built otherwise.
+  [[nodiscard]] bool tracing_enabled() const noexcept;
+  /// @brief Records a typed diagnostic trace event without semantic effect.
+  /// @param kind Event classification.
+  /// @param label Event-specific label; copied only when tracing retains the event.
+  /// @param value Signed event value.
+  /// @note Can be called only while the owning system is executing.
+  void record(TraceEventKind kind, std::string_view label, std::int64_t value = 0);
 
 private:
   SimulationContext(Simulation& simulation, Tick tick_index, SimulationPhase phase) noexcept;
@@ -194,6 +203,30 @@ public:
   /// @return Status::ok(); refused/`simulation.reentrant` during a tick, or refused errors
   /// `simulation.not_initialized`, `simulation.stopped`, `simulation.not_paused`.
   [[nodiscard]] core::Status resume();
+  /// @brief Records a typed diagnostic trace event outside system execution.
+  /// @param kind Event classification; intended for host lifecycle diagnostics.
+  /// @param label Event-specific label; copied only when tracing retains the event.
+  /// @param value Signed event value.
+  /// @note Has no semantic effect and records no phase. Allowed at any lifecycle
+  /// state; no label is built by callers when tracing is disabled.
+  void record_trace_event(TraceEventKind kind, std::string_view label, std::int64_t value = 0);
+  /// @brief Creates a live entity owned by this simulation.
+  /// @param out Receives the handle only on success; unchanged on error.
+  /// @return Status::ok(); refused/`simulation.reentrant` during a tick;
+  /// refused/`simulation.not_initialized` or `simulation.stopped`; otherwise the
+  /// entity store status.
+  [[nodiscard]] core::Status create_entity(EntityId& out);
+  /// @brief Destroys a live entity owned by this simulation.
+  /// @param id Handle to destroy; must be live and owned by this simulation.
+  /// @return Status::ok(); refused/`simulation.reentrant` during a tick or lifecycle
+  /// refusals; otherwise the entity store handle validation status.
+  [[nodiscard]] core::Status destroy_entity(EntityId id);
+  /// @brief Sets the synthetic payload component of a live entity.
+  /// @param id Live handle owned by this simulation.
+  /// @param payload Payload value to store.
+  /// @return Status::ok(); refused/`simulation.reentrant` during a tick or lifecycle
+  /// refusals; otherwise the entity store status.
+  [[nodiscard]] core::Status set_entity_payload(EntityId id, EntityPayload payload);
   /// @brief Stops the simulation and clears pending handover state.
   /// @return Status::ok(); refused/`simulation.reentrant` during a tick, or refused errors
   /// `simulation.not_initialized`, `simulation.stopped` if already stopped.

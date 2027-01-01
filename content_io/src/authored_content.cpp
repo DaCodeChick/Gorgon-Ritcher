@@ -1835,7 +1835,7 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
         return status;
       operation.action = ct::content::ScriptDefinitionReplacement{
         std::move(payload.label), std::move(payload.description), std::move(payload.source), std::move(payload.entry),
-        payload.host_api, std::move(payload.capabilities)};
+        payload.host_api,         std::move(payload.capabilities)};
     }
     else if (family == ct::content::kEventDefinitionFamily && !overlay)
     {
@@ -1855,10 +1855,9 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
       status = require_present(ctx, header.number, payload.has_script, "script");
       if (!status)
         return status;
-      operation.action = ct::content::EventDefinitionReplacement{std::move(payload.label),
-                                                                 std::move(payload.description),
-                                                                 std::move(payload.trigger), payload.context,
-                                                                 payload.script};
+      operation.action =
+        ct::content::EventDefinitionReplacement{std::move(payload.label), std::move(payload.description),
+                                                std::move(payload.trigger), payload.context, payload.script};
     }
     else
     {
@@ -2574,8 +2573,7 @@ core::Status load_source_file(const std::filesystem::path& root, const std::stri
   if (ec)
   {
     return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
-                               "Cannot resolve campaign content root for source '" + relative +
-                                 "': " + ec.message());
+                               "Cannot resolve campaign content root for source '" + relative + "': " + ec.message());
   }
   std::filesystem::path current = root;
   std::size_t start = 0;
@@ -2999,15 +2997,11 @@ core::Status ingest_authored_content_directory(const std::filesystem::path& root
   for (const AuthoredContentFile& file : result.files)
   {
     for (const ct::content::ContentDefinition& definition : file.package.definitions)
-    {
       if (const auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
         declared_sources.insert(script->source);
-    }
     for (const ct::content::ContentOperation& operation : file.package.operations)
-    {
       if (const auto* replacement = std::get_if<ct::content::ScriptDefinitionReplacement>(&operation.action))
         declared_sources.insert(replacement->source);
-    }
   }
   if (declared_sources.size() > limits.max_source_files)
   {
