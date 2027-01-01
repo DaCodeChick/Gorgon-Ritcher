@@ -167,9 +167,62 @@ the accepted architecture. No additional baseline-blocking architectural decisio
 
 **Post-M1 owner actions (2027-01-01):** M1 — Project Foundations was accepted as PASS at
 commit `8fef7150b9e60acf319b38e1e10c749acce46669`; the canonical C++ namespace was
-renamed from `gorgon` to `ct`; and M2 — Deterministic Core was owner-authorized under the
-frozen baseline and roadmap. The owner provisionally accepted M2 at commit
+renamed from `gorgon` to `ct`; and M2 — Deterministic Core was owner-authorized under
+the frozen baseline and roadmap. The owner provisionally accepted M2 at commit
 `51346ccdc0c9dbbb1fdf022241237cb8cf26b26a` subject to a bounded naming standardization,
 dependency-policy amendment and deterministic-core refinement; the full first-party
 naming convention above is part of that refinement. M2-local decisions and implementation
-records are kept in the engineering documentation. M3–M13 and R7 remain unauthorized.
+records are kept in the engineering documentation. M2 was accepted by the owner at commit
+`a44720059f0ee0ce4c75ad159f2fb781fb772468` on 2027-01-01; M3 — Content Identity,
+Resolution and Composition is authorized; M4–M13 and R7 remain unauthorized.
+
+### 7.1 Mandatory Doxygen documentation convention (owner amendment, 2027-01-01)
+
+Doxygen-compatible source documentation is mandatory for existing and subsequent
+first-party implementation. Use consistent `///` documentation comments with applicable
+`@brief`, `@param`, `@tparam`, `@return`, `@retval`, `@throws`, `@pre`, `@post`, `@note`,
+`@warning` and `@see` commands. Document applicable first-party namespaces, public
+classes/structs, public enumerations, public functions/methods, constructors and
+destructors whose behavior requires explanation, public templates and template
+parameters, public type aliases with non-self-evident semantics, public constants with
+semantic significance, internal interfaces with non-obvious contracts and important
+implementation invariants. Documentation must state real contracts and limitations:
+semantic responsibilities, parameter expectations, return and error semantics,
+ownership, object lifetime, handle validity, reference/iterator invalidation, mutation,
+thread-safety assumptions, deterministic behavior, ordering guarantees, resource
+requirements, exception behavior, preconditions/postconditions and relevant limitations.
+Do not invent guarantees, restate trivial implementation, duplicate declaration and
+definition documentation or use comments in place of clear code. Document public
+contracts at declarations; use implementation comments for non-obvious decisions,
+invariants and algorithms. Documentation is part of implementation completeness for all
+subsequent milestones.
+
+A repository-root `Doxyfile` configures HTML generation for first-party C++ source and
+headers. Third-party sources, `.deps/`, build directories, generated files, reference
+corpora, original-game material and unrelated research artifacts are excluded. HTML
+output goes to an ignored build directory (not committed). The optional `ct_docs` CMake
+target discovers Doxygen through normal CMake/system tooling (`find_package(Doxygen)`);
+Doxygen is never downloaded, installed or made mandatory for ordinary engine
+compilation, Graphviz is not required, and generated HTML is never committed.
+
+### 7.2 Mandatory clang-format convention (owner amendment, 2027-01-01)
+
+All first-party C++ source and header files must conform to the repository-owned
+`.clang-format` configuration. The existing repository-root `.clang-format` (LLVM-based
+style with the project's 2-space, Allman-brace, 120-column conventions and naming
+preserved) is authoritative; it is not replaced with an unrelated style. Formatting
+applies to engine, platform, simulation, content, application, headless tools,
+first-party tests, first-party performance tools and subsequent content/gameplay
+modules. Third-party dependencies, `.deps/`, generated files, build outputs, reference
+corpora, original-game material and historical research evidence are excluded;
+non-C++ files are not reformatted.
+
+Explicit CMake targets `ct_format` (may modify applicable first-party source files) and
+`ct_format_check` (non-mutating, using the equivalent of `clang-format --dry-run
+--Werror`) discover clang-format from the system or an explicitly supplied executable
+location. clang-format is never downloaded or installed; ordinary engine builds must
+not fail when it is unavailable, and explicit format requests must give a clear
+diagnostic. The configuration uses options requiring clang-format 17 or newer; the
+verified version is recorded in the engineering documentation. Broad mechanical
+formatting changes remain separate from semantic changes, and all subsequent milestone
+implementations must conform before completion.

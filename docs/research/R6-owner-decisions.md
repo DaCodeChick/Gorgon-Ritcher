@@ -8,6 +8,8 @@
 **Freeze record:** [R6-baseline-freeze.md](R6-baseline-freeze.md)
 **R6-DEC-001:** accepted 2027-01-01 — all D1.1–D1.6 Option 1
 **R6-DEC-002:** accepted 2027-01-01 — M1 authorized; EnTT owner-authorized production dependency
+**M2 acceptance:** accepted 2027-01-01 at `a44720059f0ee0ce4c75ad159f2fb781fb772468`
+**M3 authorization:** M3 — Content Identity, Resolution and Composition authorized 2027-01-01; M4–M13 and R7 remain unauthorized
 
 ## 1. Owner-review status
 
@@ -98,3 +100,43 @@ material dependency addition recorded under the baseline change-control policy i
 EnTT is an implementation facility and must not become the governing engine
 architecture. M1 is authorized; M2–M13, R7 and further research phases are not
 authorized.
+
+## 7. Post-M2 acceptance, engineering convention amendments and M3 authorization
+
+On 2027-01-01 the owner formally accepted **M2 — Deterministic Core** as complete at
+revision `a44720059f0ee0ce4c75ad159f2fb781fb772468`, including the refinement commits
+`1d61baa53578e85cadf9f52276939e7cf5b7a77d` (first-party naming standardization),
+`089a7da9c8819d3296b545ddc7133144e0a69ffd` (system-first dependency policy amendment)
+and `a44720059f0ee0ce4c75ad159f2fb781fb772468` (deterministic-core refinement). The
+reported M2 verification results (Debug, Release and ASan+UBSan CTest 13/13; research
+validator 605/605; research-integrity regression tests 121; ROM synthetic tests 34;
+cross-configuration headless reproducibility; clean pinned offline rebuild; no observed
+first-party sanitizer diagnostics) were accepted for the verified primary development
+platform and synthetic scenarios. Windows and Linux remain unverified. The documented
+M2 limitations (finite EnTT generations, runtime ownership tokens, restoration epochs,
+explicit snapshot restoration costs, single-threaded execution and partial semantic
+mutations after failed ticks) were accepted. M2 is not reopened.
+
+The same owner decision recorded four engineering convention amendments through this
+change-control record:
+
+1. Mandatory Doxygen-compatible first-party source documentation, with repository-root
+   `Doxyfile`, optional `ct_docs` CMake target and no mandatory Doxygen dependency for
+   ordinary builds (recorded in `R6-engineering-conventions.md`).
+2. Mandatory repository-owned `.clang-format` conformance for first-party C++ source and
+   headers, with explicit `ct_format` and non-mutating `ct_format_check` targets and no
+   mandatory clang-format dependency for ordinary builds (recorded in
+   `R6-engineering-conventions.md`).
+3. Optional documentation generation and explicit formatting tooling as above; tool
+   availability failure for an explicit request must be diagnosed clearly.
+4. Dependency compatibility policy correction: reference pins remain reproducibility and
+   fallback references, not automatic compatibility bounds. Compatibility is established
+   from actual required APIs, representation/target requirements and compile/link/runtime
+   verification; this correction is implemented and recorded under the R6-DEC-001 D1.4
+   amendment in `R6-implementation-entry-decisions.md`.
+
+**M3 — Content Identity, Resolution and Composition** is authorized from this revision
+under the frozen baseline and roadmap, including the M3 acceptance criteria in
+`R6-implementation-roadmap.md`. M4–M13 and R7 remain unauthorized. M3-local decisions
+R6-DEC-005–R6-DEC-008 are resolved within the authorized M3 implementation and recorded
+in the M3 engineering report; no accepted requirement or ADR is changed.

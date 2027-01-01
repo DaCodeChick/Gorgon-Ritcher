@@ -1,6 +1,6 @@
 # M2 — Targeted Refinement and Closure Report
 
-**Status:** M2 targeted refinement implemented and locally verified — owner acceptance pending
+**Status:** M2 targeted refinement implemented and locally verified — **M2 accepted by the owner on 2027-01-01 at revision `a44720059f0ee0ce4c75ad159f2fb781fb772468`**
 **Authorization:** Owner-authorized M2 bounded refinement (2027-01-01): naming
 standardization, dependency policy amendment, targeted deterministic-core refinement and
 regression verification
