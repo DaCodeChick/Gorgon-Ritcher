@@ -163,6 +163,22 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
   return Status::ok();
 }
 
+/// @brief Adds two signed 64-bit integers with overflow detection.
+/// @param lhs First addend.
+/// @param rhs Second addend.
+/// @param out Receives the sum; unchanged when the result overflows.
+/// @return True when the exact sum fits in `int64`; false otherwise.
+[[nodiscard]] inline bool checked_add_i64(std::int64_t lhs, std::int64_t rhs, std::int64_t& out) noexcept
+{
+  if ((rhs > 0 && lhs > std::numeric_limits<std::int64_t>::max() - rhs) ||
+      (rhs < 0 && lhs < std::numeric_limits<std::int64_t>::min() - rhs))
+  {
+    return false;
+  }
+  out = lhs + rhs;
+  return true;
+}
+
 /// @brief Clamps a signed 32-bit value to an inclusive range.
 /// @param value Value to clamp.
 /// @param low Inclusive lower bound.

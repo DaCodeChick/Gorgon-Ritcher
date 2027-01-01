@@ -1,7 +1,8 @@
 #include <ct/campaign/campaign_session.hpp>
+#include <ct/core/fixed_width.hpp>
+#include <ct/core/hash.hpp>
 
 #include <algorithm>
-#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -410,27 +411,6 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
 
   bootstrap_out = bootstrap;
   return core::Status::ok();
-}
-
-bool checked_counter_add(std::int64_t current, std::int64_t delta, std::int64_t& result) noexcept
-{
-  if (delta > 0 && current > std::numeric_limits<std::int64_t>::max() - delta)
-    return false;
-  if (delta < 0 && current < std::numeric_limits<std::int64_t>::min() - delta)
-    return false;
-  result = current + delta;
-  return true;
-}
-
-std::uint64_t fnv1a(std::string_view text) noexcept
-{
-  std::uint64_t hash = 0xCBF29CE484222325ull;
-  for (const char character : text)
-  {
-    hash ^= static_cast<std::uint64_t>(static_cast<unsigned char>(character));
-    hash *= 0x100000001B3ull;
-  }
-  return hash;
 }
 
 } // namespace
@@ -877,7 +857,7 @@ core::Status CampaignSession::submit_input(std::string_view input)
     std::int64_t next_value = effect.value;
     if (effect.kind == content::CampaignEffectKind::counter_add)
     {
-      if (!checked_counter_add(state->value, effect.value, next_value))
+      if (!core::checked_add_i64(state->value, effect.value, next_value))
         return invalid_campaign("campaign.counter_out_of_range",
                                 "Campaign '" + campaign_id_.canonical() + "' counter '" +
                                   effect.target.target.canonical() + "' arithmetic overflow adding " +
@@ -1067,7 +1047,7 @@ std::uint64_t CampaignSession::semantic_fingerprint() const
     event_runtime_->append_semantic_text(text);
   }
   text += "simulation=" + sim::hex_u64(simulation_.state_fingerprint()) + "\n";
-  return fnv1a(text);
+  return core::fnv1a64(text);
 }
 
 const sim::Simulation& CampaignSession::simulation() const noexcept

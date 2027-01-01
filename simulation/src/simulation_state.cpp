@@ -1,6 +1,5 @@
+#include <ct/core/fixed_width.hpp>
 #include <ct/sim/simulation_state.hpp>
-
-#include <limits>
 
 namespace ct::sim
 {
@@ -19,15 +18,14 @@ std::uint64_t SyntheticState::updates() const noexcept
 
 core::Status SyntheticState::apply_delta(std::int64_t delta)
 {
-  constexpr std::int64_t minimum = std::numeric_limits<std::int64_t>::min();
-  constexpr std::int64_t maximum = std::numeric_limits<std::int64_t>::max();
-  if ((delta > 0 && counter_ > maximum - delta) || (delta < 0 && counter_ < minimum - delta))
+  std::int64_t next_counter = 0;
+  if (!core::checked_add_i64(counter_, delta, next_counter))
   {
     return core::Status::error(core::ErrorCategory::validation, "state.overflow",
                                "synthetic state delta would overflow int64");
   }
 
-  counter_ += delta;
+  counter_ = next_counter;
   ++updates_;
   return core::Status::ok();
 }

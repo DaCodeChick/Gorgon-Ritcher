@@ -307,6 +307,11 @@ add_test(NAME ct_m4_headless_reproducibility
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m4_campaign_check.cmake"
 )
 
+add_executable(ct_shared_utilities_test tests/test_shared_utilities.cpp)
+target_link_libraries(ct_shared_utilities_test PRIVATE ct::content ct::core)
+ct_configure_first_party_target(ct_shared_utilities_test)
+add_test(NAME ct_shared_utilities COMMAND ct_shared_utilities_test)
+
 add_executable(ct_m5_test_runtime tests/test_m5_runtime.cpp)
 target_link_libraries(ct_m5_test_runtime PRIVATE ct::scripting ct::campaign ct::content_io ct::content ct::core)
 ct_configure_first_party_target(ct_m5_test_runtime)

@@ -1,3 +1,5 @@
+#include <ct/core/hash.hpp>
+#include <ct/core/text.hpp>
 #include <ct/sim/simulation.hpp>
 
 #include <utility>
@@ -7,56 +9,6 @@ namespace ct::sim
 
 namespace
 {
-
-constexpr std::uint64_t kFnvOffsetBasis = 0xCBF29CE484222325ULL;
-constexpr std::uint64_t kFnvPrime = 0x100000001B3ULL;
-
-void append_canonical_text(std::string& out, std::string_view text)
-{
-  constexpr char digits[] = "0123456789ABCDEF";
-  for (const char character : text)
-  {
-    const unsigned char value = static_cast<unsigned char>(character);
-    switch (character)
-    {
-      case '\\':
-        out += "\\\\";
-        break;
-      case '\n':
-        out += "\\n";
-        break;
-      case '\r':
-        out += "\\r";
-        break;
-      case '\t':
-        out += "\\t";
-        break;
-      default:
-        if (value < 0x20u || value == 0x7Fu)
-        {
-          out += "\\x";
-          out += digits[static_cast<std::size_t>((value >> 4) & 0x0Fu)];
-          out += digits[static_cast<std::size_t>(value & 0x0Fu)];
-        }
-        else
-        {
-          out += character;
-        }
-        break;
-    }
-  }
-}
-
-std::uint64_t fnv1a64(std::string_view text)
-{
-  std::uint64_t hash = kFnvOffsetBasis;
-  for (const char character : text)
-  {
-    hash ^= static_cast<std::uint64_t>(static_cast<unsigned char>(character));
-    hash *= kFnvPrime;
-  }
-  return hash;
-}
 
 const char* lifecycle_name(bool created, bool stopped, bool paused) noexcept
 {
@@ -555,7 +507,7 @@ std::uint64_t Simulation::state_fingerprint() const
   canonical += "ct-state-v2\n";
   canonical += "content=";
   if (content_ != nullptr)
-    append_canonical_text(canonical, content_->revision());
+    core::append_canonical_text(canonical, content_->revision());
   canonical += '\n';
   canonical += "tick=";
   canonical += std::to_string(clock_.current_tick());
@@ -572,7 +524,7 @@ std::uint64_t Simulation::state_fingerprint() const
   for (const RngStreamSnapshot& entry : rng_snapshot)
   {
     canonical += "rng name=";
-    append_canonical_text(canonical, entry.name);
+    core::append_canonical_text(canonical, entry.name);
     canonical += " seed=";
     canonical += hex_u64(entry.seed);
     canonical += " state=";
@@ -610,7 +562,7 @@ std::uint64_t Simulation::state_fingerprint() const
   canonical += " updates=";
   canonical += std::to_string(state_snapshot.updates);
   canonical += '\n';
-  return fnv1a64(canonical);
+  return core::fnv1a64(canonical);
 }
 
 core::Status Simulation::snapshot(SimulationSnapshot& out) const

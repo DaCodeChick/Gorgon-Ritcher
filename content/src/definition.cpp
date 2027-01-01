@@ -1,3 +1,5 @@
+#include "content_text.hpp"
+
 #include <ct/content/definition.hpp>
 
 #include <cstdint>
@@ -11,51 +13,14 @@ namespace ct::content
 namespace
 {
 
-bool valid_label_chars(std::string_view label) noexcept
-{
-  for (const char character : label)
-  {
-    const unsigned char value = static_cast<unsigned char>(character);
-    if (value < 0x20u || value == 0x7Fu)
-      return false;
-  }
-  return true;
-}
-
-std::string label_excerpt(std::string_view text)
-{
-  constexpr char digits[] = "0123456789ABCDEF";
-  std::string result;
-  const std::size_t limit = text.size() < 48u ? text.size() : 48u;
-  for (std::size_t index = 0; index < limit; ++index)
-  {
-    const unsigned char value = static_cast<unsigned char>(text[index]);
-    if (value >= 0x20u && value <= 0x7Eu && value != '\\')
-    {
-      result.push_back(static_cast<char>(value));
-    }
-    else
-    {
-      result += "\\x";
-      result.push_back(digits[(value >> 4u) & 0x0Fu]);
-      result.push_back(digits[value & 0x0Fu]);
-    }
-  }
-  if (text.size() > limit)
-    result += "...";
-  return result;
-}
-
 core::Status validate_reference_shape(const ContentReference& reference, const ContentLimits& limits)
 {
-  if (reference.expected_family.value().size() > limits.max_family_length || !reference.expected_family.valid())
+  if (!detail::reference_family_shape_valid(reference, limits))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
                                "Content reference has an invalid expected family");
   }
-  if (reference.target.canonical().size() >
-        limits.max_namespace_length + limits.max_family_length + limits.max_local_name_length + 2u ||
-      !reference.target.valid())
+  if (!detail::reference_target_shape_valid(reference, limits))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
                                "Content reference has an invalid target identity");
@@ -107,10 +72,10 @@ std::string_view definition_family_name(const ContentDefinition& definition) noe
 
 core::Status validate_content_label(std::string_view label, const ContentLimits& limits)
 {
-  if (label.empty() || label.size() > limits.max_label_length || !valid_label_chars(label))
+  if (label.empty() || label.size() > limits.max_label_length || detail::has_ascii_control(label))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_label",
-                               "Invalid content label '" + label_excerpt(label) +
+                               "Invalid content label '" + detail::diagnostic_excerpt(label) +
                                  "': expected non-empty text without ASCII control bytes, within " +
                                  std::to_string(limits.max_label_length) + " bytes");
   }

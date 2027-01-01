@@ -1,4 +1,7 @@
+#include "content_text.hpp"
+
 #include <ct/content/resolver.hpp>
+#include <ct/core/text.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -48,67 +51,6 @@ struct ReferenceSite final
 using BaseMap = std::map<ContentId, BaseEntry>;
 using ClosureMap = std::map<PackageId, std::set<PackageId>>;
 
-std::string diagnostic_excerpt(std::string_view text)
-{
-  constexpr char digits[] = "0123456789ABCDEF";
-  constexpr std::size_t limit = 48u;
-  std::string result;
-  const std::size_t count = text.size() < limit ? text.size() : limit;
-  for (std::size_t index = 0; index < count; ++index)
-  {
-    const unsigned char value = static_cast<unsigned char>(text[index]);
-    if (value >= 0x20u && value <= 0x7Eu && value != '\\')
-    {
-      result.push_back(static_cast<char>(value));
-    }
-    else
-    {
-      result += "\\x";
-      result.push_back(digits[(value >> 4u) & 0x0Fu]);
-      result.push_back(digits[value & 0x0Fu]);
-    }
-  }
-  if (text.size() > limit)
-    result += "...";
-  return result;
-}
-
-void append_canonical_text(std::string& out, std::string_view text)
-{
-  constexpr char digits[] = "0123456789ABCDEF";
-  for (const char character : text)
-  {
-    const unsigned char value = static_cast<unsigned char>(character);
-    switch (character)
-    {
-      case '\\':
-        out += "\\\\";
-        break;
-      case '\n':
-        out += "\\n";
-        break;
-      case '\r':
-        out += "\\r";
-        break;
-      case '\t':
-        out += "\\t";
-        break;
-      default:
-        if (value < 0x20u || value == 0x7Fu)
-        {
-          out += "\\x";
-          out.push_back(digits[(value >> 4u) & 0x0Fu]);
-          out.push_back(digits[value & 0x0Fu]);
-        }
-        else
-        {
-          out.push_back(character);
-        }
-        break;
-    }
-  }
-}
-
 void append_reference(std::string& out, const ContentReference& reference)
 {
   out += reference.expected_family.value();
@@ -125,7 +67,7 @@ void append_synthetic_definition_line(std::string& out, const SyntheticDefinitio
   if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
   {
     out += " payload=trait label=";
-    append_canonical_text(out, trait->label);
+    core::append_canonical_text(out, trait->label);
     out += " magnitude=";
     out += std::to_string(trait->magnitude);
   }
@@ -133,7 +75,7 @@ void append_synthetic_definition_line(std::string& out, const SyntheticDefinitio
   {
     const auto& option = std::get<SyntheticOptionDefinition>(definition);
     out += " payload=option label=";
-    append_canonical_text(out, option.label);
+    core::append_canonical_text(out, option.label);
     out += " value=";
     out += std::to_string(option.value);
     out += " trait=";
@@ -168,9 +110,9 @@ void append_campaign_stage_records(std::string& out, const ContentId& stage_id, 
   for (const CampaignTransition& transition : transitions)
   {
     out += "stage_transition stage=";
-    append_canonical_text(out, stage_id.canonical());
+    core::append_canonical_text(out, stage_id.canonical());
     out += " input=";
-    append_canonical_text(out, transition.input);
+    core::append_canonical_text(out, transition.input);
     out += " target=";
     append_reference(out, transition.target);
     out += " conditions=";
@@ -182,9 +124,9 @@ void append_campaign_stage_records(std::string& out, const ContentId& stage_id, 
     for (std::size_t index = 0; index < conditions.size(); ++index)
     {
       out += "stage_condition stage=";
-      append_canonical_text(out, stage_id.canonical());
+      core::append_canonical_text(out, stage_id.canonical());
       out += " input=";
-      append_canonical_text(out, transition.input);
+      core::append_canonical_text(out, transition.input);
       out += " index=";
       out += std::to_string(index);
       out += " kind=";
@@ -198,9 +140,9 @@ void append_campaign_stage_records(std::string& out, const ContentId& stage_id, 
     for (std::size_t index = 0; index < transition.effects.size(); ++index)
     {
       out += "stage_effect stage=";
-      append_canonical_text(out, stage_id.canonical());
+      core::append_canonical_text(out, stage_id.canonical());
       out += " input=";
-      append_canonical_text(out, transition.input);
+      core::append_canonical_text(out, transition.input);
       out += " index=";
       out += std::to_string(index);
       out += " kind=";
@@ -234,11 +176,11 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
   if (const auto* campaign = std::get_if<CampaignDefinition>(&definition))
   {
     out += " payload=definition label=";
-    append_canonical_text(out, campaign->label);
+    core::append_canonical_text(out, campaign->label);
     out += " description=";
-    append_canonical_text(out, campaign->description);
+    core::append_canonical_text(out, campaign->description);
     out += " profile=";
-    append_canonical_text(out, campaign->profile_name);
+    core::append_canonical_text(out, campaign->profile_name);
     std::vector<PackageId> roots = campaign->root_packages;
     std::sort(roots.begin(), roots.end());
     out += " roots=";
@@ -246,7 +188,7 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     {
       if (index != 0u)
         out += ',';
-      append_canonical_text(out, roots[index].value());
+      core::append_canonical_text(out, roots[index].value());
     }
     out += " bootstrap=";
     append_reference(out, campaign->bootstrap);
@@ -256,7 +198,7 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
   if (const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&definition))
   {
     out += " payload=bootstrap label=";
-    append_canonical_text(out, bootstrap->label);
+    core::append_canonical_text(out, bootstrap->label);
     out += " stage=";
     append_reference(out, bootstrap->initial_stage);
     std::vector<CampaignCounterInitial> counters = bootstrap->initial_counters;
@@ -274,7 +216,7 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     for (const CampaignCounterInitial& entry : counters)
     {
       out += "bootstrap_counter bootstrap=";
-      append_canonical_text(out, id.canonical());
+      core::append_canonical_text(out, id.canonical());
       out += " target=";
       append_reference(out, entry.counter);
       out += " value=";
@@ -284,7 +226,7 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     for (const CampaignFlagInitial& entry : flags)
     {
       out += "bootstrap_flag bootstrap=";
-      append_canonical_text(out, id.canonical());
+      core::append_canonical_text(out, id.canonical());
       out += " target=";
       append_reference(out, entry.flag);
       out += " value=";
@@ -296,7 +238,7 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
   if (const auto* counter = std::get_if<CampaignCounterDefinition>(&definition))
   {
     out += " payload=counter label=";
-    append_canonical_text(out, counter->label);
+    core::append_canonical_text(out, counter->label);
     out += " minimum=";
     out += std::to_string(counter->minimum);
     out += " maximum=";
@@ -309,16 +251,16 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
   if (const auto* flag = std::get_if<CampaignFlagDefinition>(&definition))
   {
     out += " payload=flag label=";
-    append_canonical_text(out, flag->label);
+    core::append_canonical_text(out, flag->label);
     out += '\n';
     return;
   }
   if (const auto* stage = std::get_if<CampaignStageDefinition>(&definition))
   {
     out += " payload=stage label=";
-    append_canonical_text(out, stage->label);
+    core::append_canonical_text(out, stage->label);
     out += " description=";
-    append_canonical_text(out, stage->description);
+    core::append_canonical_text(out, stage->description);
     out += " transitions=";
     out += std::to_string(stage->transitions.size());
     out += '\n';
@@ -328,9 +270,9 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
   if (const auto* outcome = std::get_if<CampaignOutcomeDefinition>(&definition))
   {
     out += " payload=outcome label=";
-    append_canonical_text(out, outcome->label);
+    core::append_canonical_text(out, outcome->label);
     out += " description=";
-    append_canonical_text(out, outcome->description);
+    core::append_canonical_text(out, outcome->description);
     out += " success=";
     out += outcome->success ? "1" : "0";
     out += '\n';
@@ -339,13 +281,13 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
   if (const auto* script = std::get_if<ScriptDefinition>(&definition))
   {
     out += " payload=script label=";
-    append_canonical_text(out, script->label);
+    core::append_canonical_text(out, script->label);
     out += " description=";
-    append_canonical_text(out, script->description);
+    core::append_canonical_text(out, script->description);
     out += " source=";
-    append_canonical_text(out, script->source);
+    core::append_canonical_text(out, script->source);
     out += " entry=";
-    append_canonical_text(out, script->entry);
+    core::append_canonical_text(out, script->entry);
     out += " host_api=";
     out += std::to_string(script->host_api_version);
     std::vector<std::string> capabilities = script->requested_capabilities;
@@ -355,40 +297,23 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     {
       if (index != 0u)
         out += ',';
-      append_canonical_text(out, capabilities[index]);
+      core::append_canonical_text(out, capabilities[index]);
     }
     out += '\n';
     return;
   }
   const auto& event = std::get<EventDefinition>(definition);
   out += " payload=event label=";
-  append_canonical_text(out, event.label);
+  core::append_canonical_text(out, event.label);
   out += " description=";
-  append_canonical_text(out, event.description);
+  core::append_canonical_text(out, event.description);
   out += " trigger=";
-  append_canonical_text(out, event.trigger);
+  core::append_canonical_text(out, event.trigger);
   out += " context=";
-  append_canonical_text(out, to_string(event.context));
+  core::append_canonical_text(out, to_string(event.context));
   out += " script=";
   append_reference(out, event.script);
   out += '\n';
-}
-
-bool valid_profile_name(std::string_view name, const ContentLimits& limits) noexcept
-{
-  if (name.empty() || name.size() > limits.max_profile_name_length)
-    return false;
-  if (name.front() < 'a' || name.front() > 'z')
-    return false;
-  for (std::size_t index = 1; index < name.size(); ++index)
-  {
-    const char character = name[index];
-    const bool valid = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') ||
-                       character == '_' || character == '-' || character == '.';
-    if (!valid)
-      return false;
-  }
-  return true;
 }
 
 std::string_view action_family_name(const CompositionAction& action) noexcept
@@ -605,11 +530,11 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
                              std::shared_ptr<const ResolvedContent>& out, const ResolutionOptions& options)
 {
   const ContentLimits& limits = options.limits;
-  if (!valid_profile_name(profile.name, limits))
+  if (!detail::valid_profile_name(profile.name, limits))
   {
     return core::Status::error(
       core::ErrorCategory::validation, "content.invalid_profile",
-      "Invalid resolution profile name '" + diagnostic_excerpt(profile.name) +
+      "Invalid resolution profile name '" + detail::diagnostic_excerpt(profile.name) +
         "': expected a lowercase ASCII letter followed by lowercase letters, digits, '_', '-' or '.', within " +
         std::to_string(limits.max_profile_name_length) + " bytes");
   }
@@ -1328,30 +1253,30 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
   std::string provenance_text;
   provenance_text += "ct-content-trace-v1\n";
   provenance_text += "profile=";
-  append_canonical_text(provenance_text, profile.name);
+  core::append_canonical_text(provenance_text, profile.name);
   provenance_text += "\n";
   provenance_text += "packages=" + std::to_string(package_records.size()) + "\n";
   for (const ResolvedPackageRecord& package : package_records)
   {
     provenance_text += "package id=";
-    append_canonical_text(provenance_text, package.id.value());
+    core::append_canonical_text(provenance_text, package.id.value());
     provenance_text += " version=";
-    append_canonical_text(provenance_text, package.version.canonical());
+    core::append_canonical_text(provenance_text, package.version.canonical());
     provenance_text += " contributor=";
-    append_canonical_text(provenance_text, package.contributor.value());
+    core::append_canonical_text(provenance_text, package.contributor.value());
     provenance_text += " namespaces=";
     for (std::size_t index = 0; index < package.owned_namespaces.size(); ++index)
     {
       if (index != 0u)
         provenance_text += ',';
-      append_canonical_text(provenance_text, package.owned_namespaces[index].value());
+      core::append_canonical_text(provenance_text, package.owned_namespaces[index].value());
     }
     provenance_text += " origin=";
     if (package.source_origin.has_value())
     {
-      append_canonical_text(provenance_text, package.source_origin->kind);
+      core::append_canonical_text(provenance_text, package.source_origin->kind);
       provenance_text += ':';
-      append_canonical_text(provenance_text, package.source_origin->locator);
+      core::append_canonical_text(provenance_text, package.source_origin->locator);
     }
     else
     {
@@ -1361,11 +1286,11 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
     for (const ResolvedDependencyRecord& dependency : package.dependencies)
     {
       provenance_text += "dependency package=";
-      append_canonical_text(provenance_text, package.id.value());
+      core::append_canonical_text(provenance_text, package.id.value());
       provenance_text += " target=";
-      append_canonical_text(provenance_text, dependency.id.value());
+      core::append_canonical_text(provenance_text, dependency.id.value());
       provenance_text += " constraint=";
-      append_canonical_text(provenance_text, dependency.constraint.canonical());
+      core::append_canonical_text(provenance_text, dependency.constraint.canonical());
       provenance_text += " optional=";
       provenance_text += dependency.optional ? "1" : "0";
       provenance_text += " selected=";
@@ -1380,7 +1305,7 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
   for (const DefinitionProvenance& record : provenance_records)
   {
     provenance_text += "composition id=";
-    append_canonical_text(provenance_text, record.id.canonical());
+    core::append_canonical_text(provenance_text, record.id.canonical());
     provenance_text += " status=";
     provenance_text += to_string(record.status);
     provenance_text += "\n";
@@ -1388,14 +1313,14 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
     {
       const CompositionHistoryEntry& entry = record.history[index];
       provenance_text += "history id=";
-      append_canonical_text(provenance_text, record.id.canonical());
+      core::append_canonical_text(provenance_text, record.id.canonical());
       provenance_text += " index=" + std::to_string(index);
       provenance_text += " contributor=";
-      append_canonical_text(provenance_text, entry.contributor.value());
+      core::append_canonical_text(provenance_text, entry.contributor.value());
       provenance_text += " package=";
-      append_canonical_text(provenance_text, entry.package.value());
+      core::append_canonical_text(provenance_text, entry.package.value());
       provenance_text += " version=";
-      append_canonical_text(provenance_text, entry.version.canonical());
+      core::append_canonical_text(provenance_text, entry.version.canonical());
       provenance_text += " operation=";
       provenance_text += to_string(entry.operation);
       provenance_text += "\n";

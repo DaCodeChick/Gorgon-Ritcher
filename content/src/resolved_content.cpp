@@ -1,4 +1,5 @@
 #include <ct/content/resolved_content.hpp>
+#include <ct/core/hash.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -12,20 +13,6 @@ namespace ct::content
 
 namespace
 {
-
-constexpr std::uint64_t kFnvOffsetBasis = 0xCBF29CE484222325ULL;
-constexpr std::uint64_t kFnvPrime = 0x100000001B3ULL;
-
-std::uint64_t fnv1a64(std::string_view text) noexcept
-{
-  std::uint64_t hash = kFnvOffsetBasis;
-  for (const char character : text)
-  {
-    hash ^= static_cast<std::uint64_t>(static_cast<unsigned char>(character));
-    hash *= kFnvPrime;
-  }
-  return hash;
-}
 
 std::string format_revision(std::uint64_t fingerprint)
 {
@@ -81,8 +68,8 @@ ResolvedContent::ResolvedContent(std::string profile_name, std::vector<ResolvedP
     , provenance_records_(std::move(provenance_records))
     , semantic_text_(std::move(semantic_text))
     , provenance_text_(std::move(provenance_text))
-    , semantic_fingerprint_(fnv1a64(semantic_text_))
-    , provenance_fingerprint_(fnv1a64(provenance_text_))
+    , semantic_fingerprint_(core::fnv1a64(semantic_text_))
+    , provenance_fingerprint_(core::fnv1a64(provenance_text_))
     , revision_(format_revision(semantic_fingerprint_))
 {
 }

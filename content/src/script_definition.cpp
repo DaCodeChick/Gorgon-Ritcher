@@ -1,3 +1,5 @@
+#include "content_text.hpp"
+
 #include <ct/content/definition.hpp>
 #include <ct/content/script_definition.hpp>
 
@@ -10,19 +12,6 @@ namespace ct::content
 
 namespace
 {
-
-bool valid_dot_token(std::string_view token) noexcept
-{
-  if (token.empty() || token.front() < 'a' || token.front() > 'z')
-    return false;
-  for (std::size_t index = 1; index < token.size(); ++index)
-  {
-    const char character = token[index];
-    if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_'))
-      return false;
-  }
-  return true;
-}
 
 std::string token_excerpt(std::string_view token)
 {
@@ -91,10 +80,7 @@ core::Status validate_script_source_path(std::string_view source, const ContentL
     }
     for (const char character : component)
     {
-      const unsigned char value = static_cast<unsigned char>(character);
-      const bool allowed = (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
-                           (value >= '0' && value <= '9') || character == '_' || character == '-' || character == '.';
-      if (!allowed)
+      if (!detail::is_path_segment_char(character))
       {
         return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_source",
                                    "Script source path '" + token_excerpt(source) +
@@ -130,9 +116,8 @@ core::Status validate_script_entry(std::string_view entry, const ContentLimits& 
     for (std::size_t index = 0; index < component.size(); ++index)
     {
       const char character = component[index];
-      const bool letter =
-        (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character == '_';
-      const bool digit = character >= '0' && character <= '9';
+      const bool letter = detail::is_lower_ascii(character) || detail::is_upper_ascii(character) || character == '_';
+      const bool digit = detail::is_digit_ascii(character);
       if (index == 0u ? !letter : !(letter || digit))
       {
         return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_entry",
@@ -159,7 +144,7 @@ core::Status validate_capability_token(std::string_view token, const ContentLimi
   {
     const std::size_t dot = token.find('.', start);
     const std::size_t end = dot == std::string_view::npos ? token.size() : dot;
-    if (!valid_dot_token(token.substr(start, end - start)))
+    if (!detail::valid_lower_token(token.substr(start, end - start), false))
     {
       return core::Status::error(core::ErrorCategory::validation, "content.invalid_capability_token",
                                  "Invalid capability token '" + token_excerpt(token) + "'");
@@ -179,20 +164,16 @@ core::Status validate_event_trigger(std::string_view trigger, const ContentLimit
                                "Event trigger '" + token_excerpt(trigger) + "' must be non-empty and within " +
                                  std::to_string(limits.max_event_trigger_length) + " bytes");
   }
-  if (trigger.front() < 'a' || trigger.front() > 'z')
+  if (!detail::is_lower_ascii(trigger.front()))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
                                "Event trigger '" + token_excerpt(trigger) +
                                  "' must start with a lowercase ASCII letter");
   }
-  for (std::size_t index = 1; index < trigger.size(); ++index)
+  if (!detail::valid_lower_token(trigger, false))
   {
-    const char character = trigger[index];
-    if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_'))
-    {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
-                                 "Event trigger '" + token_excerpt(trigger) + "' contains a disallowed character");
-    }
+    return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
+                               "Event trigger '" + token_excerpt(trigger) + "' contains a disallowed character");
   }
   return core::Status::ok();
 }

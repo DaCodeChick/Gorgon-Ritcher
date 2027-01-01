@@ -1,3 +1,5 @@
+#include "content_text.hpp"
+
 #include <ct/content/campaign_definition.hpp>
 #include <ct/content/definition.hpp>
 
@@ -13,68 +15,10 @@ namespace ct::content
 namespace
 {
 
-bool valid_label_chars(std::string_view text) noexcept
-{
-  for (const char character : text)
-  {
-    const unsigned char value = static_cast<unsigned char>(character);
-    if (value < 0x20u || value == 0x7Fu)
-      return false;
-  }
-  return true;
-}
-
-std::string excerpt(std::string_view text)
-{
-  constexpr char digits[] = "0123456789ABCDEF";
-  std::string result;
-  const std::size_t limit = text.size() < 48u ? text.size() : 48u;
-  for (std::size_t index = 0; index < limit; ++index)
-  {
-    const unsigned char value = static_cast<unsigned char>(text[index]);
-    if (value >= 0x20u && value <= 0x7Eu && value != '\\')
-      result.push_back(static_cast<char>(value));
-    else
-    {
-      result += "\\x";
-      result.push_back(digits[(value >> 4u) & 0x0Fu]);
-      result.push_back(digits[value & 0x0Fu]);
-    }
-  }
-  if (text.size() > limit)
-    result += "...";
-  return result;
-}
-
-bool valid_profile_name(std::string_view name, const ContentLimits& limits) noexcept
-{
-  if (name.empty() || name.size() > limits.max_profile_name_length)
-    return false;
-  if (name.front() < 'a' || name.front() > 'z')
-    return false;
-  for (std::size_t index = 1; index < name.size(); ++index)
-  {
-    const char character = name[index];
-    const bool valid = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') ||
-                       character == '_' || character == '-' || character == '.';
-    if (!valid)
-      return false;
-  }
-  return true;
-}
-
-bool valid_reference_shape(const ContentReference& reference, const ContentLimits& limits) noexcept
-{
-  return reference.expected_family.valid() && reference.expected_family.value().size() <= limits.max_family_length &&
-         reference.target.valid() &&
-         reference.target.canonical().size() <=
-           limits.max_namespace_length + limits.max_family_length + limits.max_local_name_length + 2u;
-}
-
 core::Status check_reference(const ContentReference& reference, std::string_view required_family,
                              std::string_view field, const ContentLimits& limits)
 {
-  if (!valid_reference_shape(reference, limits))
+  if (!detail::reference_shape_valid(reference, limits))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
                                "Field '" + std::string(field) + "' has an invalid or missing content reference");
@@ -154,7 +98,7 @@ core::Status validate_transition(const CampaignTransition& transition, std::size
                                    " requires value 0 or 1");
     }
   }
-  if (!valid_reference_shape(transition.target, limits))
+  if (!detail::reference_shape_valid(transition.target, limits))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
                                "Transition '" + transition.input + "' has an invalid or missing target reference");
@@ -227,10 +171,10 @@ const char* to_string(CampaignEffectKind kind) noexcept
 
 core::Status validate_content_description(std::string_view description, const ContentLimits& limits)
 {
-  if (description.size() > limits.max_description_length || !valid_label_chars(description))
+  if (description.size() > limits.max_description_length || detail::has_ascii_control(description))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_description",
-                               "Invalid content description '" + excerpt(description) +
+                               "Invalid content description '" + detail::diagnostic_excerpt(description) +
                                  "': expected text without ASCII control bytes, within " +
                                  std::to_string(limits.max_description_length) + " bytes");
   }
@@ -239,17 +183,10 @@ core::Status validate_content_description(std::string_view description, const Co
 
 core::Status validate_campaign_input(std::string_view input, const ContentLimits& limits)
 {
-  bool valid =
-    !input.empty() && input.size() <= limits.max_input_name_length && input.front() >= 'a' && input.front() <= 'z';
-  for (std::size_t index = 1; valid && index < input.size(); ++index)
-  {
-    const char character = input[index];
-    valid = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_';
-  }
-  if (!valid)
+  if (!detail::valid_lower_token(input, false) || input.size() > limits.max_input_name_length)
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
-                               "Invalid campaign input '" + excerpt(input) +
+                               "Invalid campaign input '" + detail::diagnostic_excerpt(input) +
                                  "': expected lowercase letter followed by lowercase letters, digits or underscores, "
                                  "within " +
                                  std::to_string(limits.max_input_name_length) + " bytes");
@@ -268,10 +205,10 @@ core::Status validate_campaign_definition_payload(std::string_view label, std::s
   status = validate_content_description(description, limits);
   if (!status)
     return status;
-  if (!valid_profile_name(profile_name, limits))
+  if (!detail::valid_profile_name(profile_name, limits))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_profile",
-                               "Invalid campaign profile name '" + excerpt(profile_name) +
+                               "Invalid campaign profile name '" + detail::diagnostic_excerpt(profile_name) +
                                  "': expected a lowercase ASCII letter followed by lowercase letters, digits, '_', "
                                  "'-' or '.', within " +
                                  std::to_string(limits.max_profile_name_length) + " bytes");
