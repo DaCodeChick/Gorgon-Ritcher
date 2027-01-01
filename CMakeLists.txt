@@ -215,13 +215,13 @@ add_library(ct::campaign ALIAS ct_campaign)
 target_include_directories(ct_campaign PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_campaign PUBLIC ct::sim ct::scripting ct::field)
+target_link_libraries(ct_campaign PUBLIC ct::sim ct::scripting ct::field ct::presentation)
 ct_configure_first_party_target(ct_campaign)
 
 get_target_property(CT_CAMPAIGN_LINK_LIBRARIES ct_campaign LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CAMPAIGN_LINK_LIBRARIES)
   if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::scripting"
-     AND NOT dependency STREQUAL "ct::field")
+     AND NOT dependency STREQUAL "ct::field" AND NOT dependency STREQUAL "ct::presentation")
     message(FATAL_ERROR "ct_campaign has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()

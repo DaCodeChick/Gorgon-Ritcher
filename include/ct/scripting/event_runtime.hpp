@@ -43,6 +43,8 @@ enum class Capability : std::uint8_t
   field_read,
   /// Request authorized field runtime mutations through host field operations.
   field_write,
+  /// Emit presentation-only logical signal tokens through the host presentation boundary.
+  presentation_emit,
 };
 
 /// @brief Bitmask of effective capabilities held by one execution context.
@@ -74,7 +76,7 @@ using CapabilityMask = std::uint32_t;
          capability_bit(Capability::state_write) | capability_bit(Capability::actor_inspect) |
          capability_bit(Capability::rng_draw) | capability_bit(Capability::wait_request) |
          capability_bit(Capability::event_emit) | capability_bit(Capability::field_read) |
-         capability_bit(Capability::field_write);
+         capability_bit(Capability::field_write) | capability_bit(Capability::presentation_emit);
 }
 
 /// @brief Configurable resource and execution limits for one event runtime.
@@ -157,6 +159,8 @@ struct HostCallbacks final
   core::Status (*field_actor_present)(void*, std::string_view, bool&){nullptr};
   /// Changes whether an active field object is solid.
   core::Status (*field_set_object_solid)(void*, std::string_view, bool){nullptr};
+  /// Records a bounded presentation-only signal token; must not mutate simulation state.
+  core::Status (*presentation_emit)(void*, std::string_view){nullptr};
 };
 
 /// @brief Monotonic host-owned execution context identifier.

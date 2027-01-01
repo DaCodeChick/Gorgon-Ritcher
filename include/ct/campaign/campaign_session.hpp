@@ -4,6 +4,7 @@
 #include <ct/content/resolved_content.hpp>
 #include <ct/core/status.hpp>
 #include <ct/field/field_world.hpp>
+#include <ct/presentation/presentation.hpp>
 #include <ct/scripting/event_runtime.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
@@ -52,6 +53,13 @@ struct CampaignOptions final
   std::vector<scripting::CapabilityGrant> script_grants{};
   /// Resource and execution limits for the owned event runtime.
   scripting::ExecutionLimits execution_limits{};
+  /// Replaceable logical presentation provider; required when bootstrap binds a show.
+  /// The provider must remain alive for the campaign session lifetime.
+  presentation::PresentationProvider* presentation_provider{nullptr};
+  /// Requested presentation locale token; empty selects the show default locale.
+  std::string presentation_locale{};
+  /// Bounded logical presentation evaluation limits.
+  presentation::PresentationLimits presentation_limits{};
 };
 
 /// @brief One campaign counter state value in canonical identity order.
@@ -294,6 +302,11 @@ public:
   /// @brief Returns the owned event runtime for read-only inspection, or null when
   /// active content declares no events.
   [[nodiscard]] const scripting::EventRuntime* event_runtime() const noexcept;
+  /// @brief Returns the owned presentation session for read-only inspection, or null
+  /// when the active bootstrap does not bind a presentation show.
+  [[nodiscard]] const presentation::PresentationSession* presentation_session() const noexcept;
+  /// @brief Returns the most recent logical presentation frame, if a show is active.
+  [[nodiscard]] const std::optional<presentation::PresentationFrame>& last_presentation_frame() const noexcept;
 
   /// @brief Pauses an active session and its owned simulation.
   /// @return Status::ok(); refused/`campaign.already_paused` when already paused,
@@ -411,6 +424,8 @@ private:
   [[nodiscard]] core::Status submit_field_interaction(bool actor_target, std::string_view name,
                                                       const content::ContentId& event_id, sim::EntityId target);
   [[nodiscard]] core::Status field_command_refusal() const;
+  [[nodiscard]] core::Status refresh_presentation();
+  static core::Status presentation_emit_callback(void* context, std::string_view key);
 
   std::shared_ptr<const content::ResolvedContent> content_{};
   content::ContentId campaign_id_{};
@@ -426,6 +441,11 @@ private:
   sim::Simulation simulation_{};
   std::unique_ptr<field::FieldRuntime> field_runtime_{};
   std::unique_ptr<scripting::EventRuntime> event_runtime_{};
+  std::unique_ptr<presentation::PresentationSession> presentation_session_{};
+  std::optional<presentation::PresentationFrame> last_presentation_frame_{};
+  std::vector<std::string> pending_presentation_signals_{};
+  std::string presentation_focus_{};
+  presentation::PresentationLimits presentation_limits_{};
   std::optional<PendingTransition> pending_{};
   field::FieldInteractionOutcome last_field_interaction_{};
 };

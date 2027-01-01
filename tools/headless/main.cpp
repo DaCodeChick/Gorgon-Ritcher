@@ -5,6 +5,7 @@
 #include <ct/content_io/authored_content.hpp>
 #include <ct/core/status.hpp>
 #include <ct/field/field_world.hpp>
+#include <ct/presentation/presentation.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -49,8 +51,11 @@ struct Options final
   std::uint64_t seed{42};
   bool ticks_given{false};
   bool dump_trace{false};
+  bool dump_presentation{false};
   std::string campaign_root{};
   std::string campaign_id{};
+  std::string presentation_locale{};
+  std::vector<std::string> presentation_capabilities{};
   std::vector<Action> actions{};
   std::vector<ct::scripting::CapabilityGrant> grants{};
 };
@@ -76,7 +81,8 @@ void print_usage(std::ostream& out)
        "              [--input TOKEN] [--event TRIGGER] [--event-actor TRIGGER] [--advance N]...\n"
        "              [--field-move DIR] [--field-handover PLACE X Y] [--field-interact-actor NAME]\n"
        "              [--field-interact-object NAME] [--field-leave-actor NAME] [--field-leave-object NAME]\n"
-       "              [--dump-trace]\n";
+       "              [--presentation-locale LOCALE] [--presentation-capability TOKEN@VERSION]...\n"
+       "              [--dump-presentation] [--dump-trace]\n";
 }
 
 bool split_grant(std::string_view text, ct::scripting::CapabilityGrant& out)
@@ -322,12 +328,66 @@ int run_campaign(const Options& options)
   std::shared_ptr<const ct::content::ResolvedContent> content;
   if (!report_status(ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content)))
     return 1;
+  ct::presentation::ProviderDeclaration provider_declaration;
+  provider_declaration.name = "headless_full";
+  const auto add_capability = [&provider_declaration](std::string token, std::uint32_t version)
+  { provider_declaration.capabilities.push_back(ct::presentation::ProviderCapability{std::move(token), version}); };
+  add_capability("core.color", 1);
+  add_capability("core.layers", 1);
+  add_capability("core.text", 1);
+  add_capability("core.ui", 1);
+  add_capability("core.audio_cue", 1);
+  add_capability("standard.true_color", 1);
+  add_capability("standard.utf8_text", 1);
+  add_capability("standard.proportional_text", 1);
+  add_capability("standard.clip_region", 1);
+  add_capability("standard.camera", 1);
+  add_capability("standard.transitions", 1);
+  add_capability("standard.sequence_audio", 1);
+  add_capability("modern.high_resolution", 2);
+  add_capability("modern.widescreen", 1);
+  add_capability("modern.additional_layers", 1);
+  add_capability("modern.parallax", 1);
+  add_capability("modern.palette_animation", 1);
+  add_capability("modern.particles", 1);
+  add_capability("modern.dynamic_lighting", 1);
+  add_capability("modern.programmable_effects", 1);
+  add_capability("modern.multi_locale", 1);
+  add_capability("modern.high_gain_mixing", 1);
+  add_capability("studio.parallax_boost", 1);
+  if (!options.presentation_capabilities.empty())
+  {
+    provider_declaration.name = "headless_custom";
+    provider_declaration.capabilities.clear();
+    for (const std::string& entry : options.presentation_capabilities)
+    {
+      const std::size_t at = entry.find('@');
+      const std::string token = entry.substr(0, at);
+      std::uint64_t version = 1;
+      if (at != std::string::npos && !parse_u64(entry.substr(at + 1), version))
+      {
+        std::cerr << "gorgon-ritcher-headless: invalid presentation capability: " << entry << '\n';
+        return 2;
+      }
+      if (version == 0 || version > std::numeric_limits<std::uint32_t>::max() ||
+          !ct::presentation::validate_capability_token(token))
+      {
+        std::cerr << "gorgon-ritcher-headless: invalid presentation capability: " << entry << '\n';
+        return 2;
+      }
+      provider_declaration.capabilities.push_back(
+        ct::presentation::ProviderCapability{token, static_cast<std::uint32_t>(version)});
+    }
+  }
+  ct::presentation::HeadlessRecordingProvider presentation_provider(std::move(provider_declaration), 4096);
   std::unique_ptr<ct::campaign::CampaignSession> session;
   ct::campaign::CampaignOptions campaign_options;
   campaign_options.enable_trace = options.dump_trace;
   campaign_options.max_trace_events = 1024;
   campaign_options.script_sources = set.script_sources;
   campaign_options.script_grants = options.grants;
+  campaign_options.presentation_provider = &presentation_provider;
+  campaign_options.presentation_locale = options.presentation_locale;
   if (!report_status(
         ct::campaign::CampaignSession::create(content, campaign_id, options.seed, session, campaign_options)))
     return 1;
@@ -600,6 +660,72 @@ int run_campaign(const Options& options)
                   << " left_play=" << (object.left_play ? 1 : 0) << '\n';
     }
   }
+  if (session->presentation_session() != nullptr)
+  {
+    const ct::presentation::PresentationSession& presentation = *session->presentation_session();
+    const ct::presentation::NegotiationResult& negotiation = presentation.negotiation();
+    std::size_t fallback_count = 0;
+    for (const ct::presentation::NegotiationEntry& entry : negotiation.entries)
+      if (entry.status == ct::presentation::NegotiationStatus::fallback)
+        ++fallback_count;
+    std::cout << "presentation_negotiation provider=" << presentation.provider_name()
+              << " accepted=" << (negotiation.accepted ? 1 : 0) << " locale=" << presentation.locale()
+              << " requirements=" << negotiation.entries.size() << " fallbacks=" << fallback_count
+              << " fingerprint=" << ct::sim::hex_u64(ct::presentation::negotiation_fingerprint(negotiation)) << '\n';
+    for (const ct::presentation::NegotiationEntry& entry : negotiation.entries)
+      std::cout << "presentation_capability capability=" << entry.requirement.capability
+                << " min=" << entry.requirement.min_version << " status=" << ct::presentation::to_string(entry.status)
+                << " resolved=" << (entry.resolved_token.empty() ? std::string("none") : entry.resolved_token)
+                << " version=" << entry.resolved_version << '\n';
+    if (session->last_presentation_frame().has_value())
+    {
+      const ct::presentation::PresentationFrame& frame = *session->last_presentation_frame();
+      std::cout << "presentation_frame tick=" << frame.presentation_tick << " logical_tick=" << frame.logical_tick
+                << " scene=" << frame.scene << " scene_key=" << frame.scene_key << " epoch=" << frame.scene_epoch
+                << " items=" << frame.display_list.size() << " texts=" << frame.texts.size()
+                << " focus=" << (frame.ui.focus.empty() ? std::string("none") : frame.ui.focus)
+                << " music=" << (frame.audio.active_music.empty() ? std::string("none") : frame.audio.active_music)
+                << " sfx=" << (frame.audio.active_sfx.empty() ? std::string("none") : frame.audio.active_sfx)
+                << " signals=" << frame.signals.size()
+                << " frame_fingerprint=" << ct::sim::hex_u64(ct::presentation::frame_fingerprint(frame)) << '\n';
+      for (const ct::presentation::ResolvedText& text : frame.texts)
+        std::cout << "presentation_text key=" << text.key << " family=" << text.family << " locale=" << text.locale
+                  << " fallback=" << (text.fallback_used ? 1 : 0)
+                  << " font_fallback=" << (text.font_fallback_used ? 1 : 0) << " lines=" << text.lines.size()
+                  << " value=\"" << text.text << "\"\n";
+      for (const ct::presentation::DisplayItem& item : frame.display_list)
+        if (item.kind == ct::presentation::DisplayItemKind::scene_layer ||
+            item.kind == ct::presentation::DisplayItemKind::observation_entity)
+          std::cout << "presentation_item kind=" << ct::presentation::to_string(item.kind) << " source=" << item.source
+                    << " order=" << item.order << " resource=" << item.resource << " x=" << item.position.x
+                    << " y=" << item.position.y << " visible=" << (item.visible ? 1 : 0)
+                    << " focused=" << (item.focused ? 1 : 0) << " frame=" << item.animation_frame << " state=\""
+                    << item.state << "\"\n";
+      for (const ct::presentation::AudioTimelineEvent& event : frame.timeline)
+        std::cout << "presentation_audio_cue tick=" << event.tick << " action=" << event.action
+                  << " audio=" << event.audio << " gain=" << event.gain << " applied=" << (event.applied ? 1 : 0)
+                  << '\n';
+    }
+    std::cout << "presentation_retirements count=" << presentation.scene_history().size() << " fingerprint="
+              << ct::sim::hex_u64(ct::presentation::retirement_fingerprint(presentation.scene_history())) << '\n';
+    std::cout << "presentation_provider frames=" << presentation_provider.frames().size()
+              << " digest=" << ct::sim::hex_u64(presentation_provider.digest()) << '\n';
+    if (options.dump_presentation)
+    {
+      std::cout << ct::presentation::negotiation_text(negotiation);
+      const auto& recorded = presentation_provider.frames();
+      for (std::size_t index = 0; index < recorded.size(); ++index)
+      {
+        std::cout << "presentation_recorded index=" << index << '\n';
+        std::cout << ct::presentation::frame_text(recorded[index]);
+      }
+      std::cout << ct::presentation::retirement_text(presentation.scene_history());
+    }
+  }
+  else if (options.dump_presentation)
+  {
+    std::cout << "presentation_state none\n";
+  }
   if (options.dump_trace)
     std::cout << session->trace_text();
   return 0;
@@ -624,6 +750,11 @@ int main(int argc, char** argv)
       options.dump_trace = true;
       continue;
     }
+    if (argument == "--dump-presentation")
+    {
+      options.dump_presentation = true;
+      continue;
+    }
     if (argument == "--field-handover")
     {
       if (index + 3 >= argc)
@@ -643,7 +774,8 @@ int main(int argc, char** argv)
         argument == "--input" || argument == "--event" || argument == "--event-actor" || argument == "--advance" ||
         argument == "--grant" || argument == "--field-move" || argument == "--field-interact-actor" ||
         argument == "--field-interact-object" || argument == "--field-leave-actor" ||
-        argument == "--field-leave-object")
+        argument == "--field-leave-object" || argument == "--presentation-locale" ||
+        argument == "--presentation-capability")
     {
       if (index + 1 >= argc)
       {
@@ -660,6 +792,16 @@ int main(int argc, char** argv)
       if (argument == "--campaign-id")
       {
         options.campaign_id.assign(value);
+        continue;
+      }
+      if (argument == "--presentation-locale")
+      {
+        options.presentation_locale.assign(value);
+        continue;
+      }
+      if (argument == "--presentation-capability")
+      {
+        options.presentation_capabilities.emplace_back(value);
         continue;
       }
       if (argument == "--input")
@@ -743,7 +885,9 @@ int main(int argc, char** argv)
   }
 
   const bool campaign_mode = !options.campaign_root.empty() || !options.campaign_id.empty() ||
-                             !options.actions.empty() || !options.grants.empty();
+                             !options.actions.empty() || !options.grants.empty() ||
+                             !options.presentation_locale.empty() || !options.presentation_capabilities.empty() ||
+                             options.dump_presentation;
   if (campaign_mode)
   {
     if (options.campaign_root.empty() || options.campaign_id.empty())

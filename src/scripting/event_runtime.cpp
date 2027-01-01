@@ -99,7 +99,7 @@ constexpr CapabilityName kCapabilityNames[] = {
   {Capability::state_write, "state.write"}, {Capability::actor_inspect, "actor.inspect"},
   {Capability::rng_draw, "rng.draw"},       {Capability::wait_request, "wait.request"},
   {Capability::event_emit, "event.emit"},   {Capability::field_read, "field.read"},
-  {Capability::field_write, "field.write"},
+  {Capability::field_write, "field.write"}, {Capability::presentation_emit, "presentation.emit"},
 };
 
 core::Status script_error(std::string code, std::string message)
@@ -331,6 +331,7 @@ struct EventRuntime::Impl final
   static int host_field_object_present(lua_State* L);
   static int host_field_actor_present(lua_State* L);
   static int host_field_set_object_solid(lua_State* L);
+  static int host_presentation_emit(lua_State* L);
 
   static Context* context_upvalue(lua_State* L) noexcept
   {
@@ -549,6 +550,13 @@ struct EventRuntime::Impl final
       add("set_object_solid", &Impl::host_field_set_object_solid);
       lua_setreadonly(L, -1, 1);
       lua_setfield(L, -2, "field");
+    }
+    if (context->compiled != nullptr && context->compiled->host_api_version >= 3u && host.presentation_emit != nullptr)
+    {
+      lua_newtable(L);
+      add("emit", &Impl::host_presentation_emit);
+      lua_setreadonly(L, -1, 1);
+      lua_setfield(L, -2, "presentation");
     }
     lua_setreadonly(L, -1, 1);
     lua_setfield(L, LUA_GLOBALSINDEX, "host");
@@ -1443,6 +1451,29 @@ struct EventRuntime::Impl final
     return 1;
   }
 
+  int operation_presentation_emit(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::presentation_emit, "presentation.emit");
+    const std::string key = read_name_argument(L, context, 1, "presentation.emit");
+    const core::Status token_status = content::validate_capability_token(key);
+    if (!token_status)
+      raise_host_error(L, context, "script.invalid_argument",
+                       "Host operation 'presentation.emit' requires a lowercase dot-separated signal token",
+                       static_cast<std::uint32_t>(current_line(L)));
+    const core::Status status = host.presentation_emit(host.context, key);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    mix_semantic(*context, "presentation.emit:" + key, "signal", 0);
+    if (tracing_enabled())
+    {
+      std::string label = "presentation.emit:";
+      label += key;
+      trace_host(label, 0);
+    }
+    return 0;
+  }
+
   int operation_field_set_object_solid(Context* context, lua_State* L)
   {
     require_capability(L, context, Capability::field_write, "field.set_object_solid");
@@ -1770,6 +1801,11 @@ int EventRuntime::Impl::host_field_set_object_solid(lua_State* L)
   return guarded(L, &Impl::operation_field_set_object_solid);
 }
 
+int EventRuntime::Impl::host_presentation_emit(lua_State* L)
+{
+  return guarded(L, &Impl::operation_presentation_emit);
+}
+
 /// @endcond
 EventRuntime::EventRuntime(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 
@@ -1795,6 +1831,15 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     callbacks.field_set_object_solid != nullptr;
   if (any_field_callbacks && !all_field_callbacks)
     return script_error("script.invalid_content", "Field host callbacks must be complete");
+  bool presentation_requested = false;
+  for (const content::ResolvedDefinition& resolved_definition : resolved.definitions())
+    if (const auto* script = std::get_if<content::ScriptDefinition>(&resolved_definition.definition))
+      for (const std::string& token : script->requested_capabilities)
+        if (token == "presentation.emit")
+          presentation_requested = true;
+  if (presentation_requested && callbacks.presentation_emit == nullptr)
+    return script_error("script.invalid_content",
+                        "Presentation host callback must be non-null when scripts request presentation.emit");
   auto impl = std::make_unique<Impl>();
   impl->resolved = &resolved;
   impl->simulation = &simulation;
@@ -1857,7 +1902,11 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
       if (script->host_api_version < 2u &&
           (*capability == Capability::field_read || *capability == Capability::field_write))
         return script_error("script.invalid_content", "Script '" + script_id.canonical() +
-                                                        "' requests a field capability with host API version 1");
+                                                        "' requests a field capability below host API version 2");
+      if (script->host_api_version < 3u && *capability == Capability::presentation_emit)
+        return script_error("script.invalid_content",
+                            "Script '" + script_id.canonical() +
+                              "' requests a presentation capability below host API version 3");
       requested_mask |= capability_bit(*capability);
     }
 

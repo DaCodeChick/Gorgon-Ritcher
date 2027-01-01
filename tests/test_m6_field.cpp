@@ -924,9 +924,9 @@ bool test_invalid_content_references_and_host_api()
     TEST_CHECK(ct::scripting::capability_from_token("field.write") == ct::scripting::Capability::field_write);
     TEST_CHECK(std::string_view(ct::scripting::to_string(ct::scripting::Capability::field_read)) == "field.read");
     TEST_CHECK(std::string_view(ct::scripting::to_string(ct::scripting::Capability::field_write)) == "field.write");
-    TEST_CHECK(ct::scripting::all_capability_bits() == 511u);
+    TEST_CHECK(ct::scripting::all_capability_bits() == 1023u);
     TEST_CHECK(ct::content::kMinScriptHostApiVersion == 1u);
-    TEST_CHECK(ct::content::kScriptHostApiVersion == 2u);
+    TEST_CHECK(ct::content::kScriptHostApiVersion == 3u);
   }
   return true;
 }

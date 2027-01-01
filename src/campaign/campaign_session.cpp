@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace ct::campaign
@@ -340,7 +341,7 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
                               campaign.bootstrap.target.canonical() + "' is missing or not an active bootstrap");
   status = contextualize(content::validate_campaign_bootstrap_payload(
                            bootstrap->label, bootstrap->initial_stage, bootstrap->initial_counters,
-                           bootstrap->initial_flags, {}, bootstrap->field_world),
+                           bootstrap->initial_flags, {}, bootstrap->field_world, bootstrap->presentation),
                          campaign_id);
   if (!status.is_ok())
     return status;
@@ -489,6 +490,27 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
     if (auto status = contextualize(content::validate_field_world_payload(*field_world), campaign_id); !status.is_ok())
       return status;
   }
+  if (bootstrap->presentation.has_value())
+  {
+    if (auto status = check_reference_family(*bootstrap->presentation, content::kPresentationShowFamily,
+                                             "Campaign '" + campaign_id.canonical() + "' bootstrap presentation");
+        !status.is_ok())
+      return contextualize(status, campaign_id);
+    const content::ContentDefinition* show_definition = resolved_content->find(bootstrap->presentation->target);
+    const auto* show =
+      show_definition == nullptr ? nullptr : std::get_if<content::PresentationShowDefinition>(show_definition);
+    if (show == nullptr)
+      return invalid_campaign("content.invalid_campaign_definition",
+                              "Campaign '" + campaign_id.canonical() + "' bootstrap presentation '" +
+                                bootstrap->presentation->target.canonical() +
+                                "' is missing, unavailable or not a presentation show");
+    if (auto status = contextualize(content::validate_presentation_show_payload(*show), campaign_id); !status.is_ok())
+      return status;
+    if (options.presentation_provider == nullptr)
+      return invalid_campaign("presentation.provider_required",
+                              "Campaign '" + campaign_id.canonical() +
+                                "' binds a presentation show and requires an explicit presentation provider");
+  }
 
   std::vector<CampaignStateCounter> counters;
   std::vector<CampaignStateFlag> flags;
@@ -536,6 +558,18 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
         !status.is_ok())
       return status;
   }
+  session->presentation_limits_ = options.presentation_limits;
+  if (bootstrap->presentation.has_value())
+  {
+    presentation::PresentationOptions presentation_options;
+    presentation_options.locale = options.presentation_locale;
+    presentation_options.limits = options.presentation_limits;
+    if (auto status = presentation::PresentationSession::create(resolved_content, bootstrap->presentation->target,
+                                                                *options.presentation_provider, presentation_options,
+                                                                session->presentation_session_);
+        !status.is_ok())
+      return status;
+  }
   const bool has_event_definitions =
     std::any_of(resolved_content->definitions().begin(), resolved_content->definitions().end(),
                 [](const content::ResolvedDefinition& record)
@@ -549,6 +583,7 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
     callbacks.write_counter = &CampaignSession::write_counter_callback;
     callbacks.write_flag = &CampaignSession::write_flag_callback;
     callbacks.actor_info = &CampaignSession::actor_info_callback;
+    callbacks.presentation_emit = &CampaignSession::presentation_emit_callback;
     if (session->field_runtime_ != nullptr)
     {
       callbacks.field_place = &CampaignSession::field_place_callback;
@@ -569,6 +604,8 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
   if (session->field_runtime_ != nullptr)
     if (auto status = session->field_runtime_->populate_initial_scene(); !status.is_ok())
       return status;
+  if (auto status = session->refresh_presentation(); !status.is_ok())
+    return status;
   out = std::move(session);
   return core::Status::ok();
 }
@@ -812,7 +849,9 @@ core::Status CampaignSession::advance()
     return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
-  return simulation_.advance_tick();
+  if (auto status = simulation_.advance_tick(); !status.is_ok())
+    return status;
+  return refresh_presentation();
 }
 
 std::vector<scripting::EventContextInfo> CampaignSession::event_contexts() const
@@ -844,6 +883,16 @@ core::Status CampaignSession::cancel_event(scripting::ContextId id)
 const scripting::EventRuntime* CampaignSession::event_runtime() const noexcept
 {
   return event_runtime_.get();
+}
+
+const presentation::PresentationSession* CampaignSession::presentation_session() const noexcept
+{
+  return presentation_session_.get();
+}
+
+const std::optional<presentation::PresentationFrame>& CampaignSession::last_presentation_frame() const noexcept
+{
+  return last_presentation_frame_;
 }
 
 core::Status CampaignSession::pause()
@@ -882,6 +931,9 @@ core::Status CampaignSession::terminate()
                    "Campaign '" + campaign_id_.canonical() + "' is completed and cannot terminate");
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is already terminated");
+  if (presentation_session_ != nullptr)
+    if (auto status = presentation_session_->retire(); !status.is_ok())
+      return status;
   if (auto status = simulation_.shutdown(); !status.is_ok())
     return status;
   if (event_runtime_ != nullptr)
@@ -1051,7 +1103,7 @@ core::Status CampaignSession::submit_input(std::string_view input)
     if (event_runtime_ != nullptr)
       (void)event_runtime_->invalidate_all("session.completed", "Campaign session completed");
   }
-  return core::Status::ok();
+  return refresh_presentation();
 }
 
 core::Status CampaignSession::snapshot(CampaignSessionSnapshot& out) const
@@ -1059,10 +1111,10 @@ core::Status CampaignSession::snapshot(CampaignSessionSnapshot& out) const
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated",
                    "Campaign '" + campaign_id_.canonical() + "' is terminated and cannot be snapshotted");
-  if (event_runtime_ != nullptr)
+  if (event_runtime_ != nullptr || presentation_session_ != nullptr)
     return refused("campaign.execution_state_unsupported",
                    "Campaign '" + campaign_id_.canonical() +
-                     "' owns an event runtime whose execution and continuation state is not snapshotted");
+                     "' owns execution or presentation state that is not snapshotted");
   CampaignSessionSnapshot snapshot;
   snapshot.campaign_id = campaign_id_;
   snapshot.content_revision = content_revision_;
@@ -1093,10 +1145,10 @@ core::Status CampaignSession::restore(const CampaignSessionSnapshot& snapshot)
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated",
                    "Campaign '" + campaign_id_.canonical() + "' is terminated and cannot restore a snapshot");
-  if (event_runtime_ != nullptr)
+  if (event_runtime_ != nullptr || presentation_session_ != nullptr)
     return refused("campaign.execution_state_unsupported",
                    "Campaign '" + campaign_id_.canonical() +
-                     "' owns an event runtime whose execution and continuation state cannot be restored");
+                     "' owns execution or presentation state that cannot be restored");
   if (snapshot.campaign_id != campaign_id_)
     return invalid_campaign("campaign.snapshot_mismatch", "Snapshot campaign '" + snapshot.campaign_id.canonical() +
                                                             "' does not match session campaign '" +
@@ -1423,6 +1475,105 @@ core::Status CampaignSession::write_script_counter(const content::ContentId& id,
                               std::to_string(value) + " is outside declared range [" +
                               std::to_string(definition->minimum) + ", " + std::to_string(definition->maximum) + "]");
   state->value = value;
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::refresh_presentation()
+{
+  if (presentation_session_ == nullptr)
+    return core::Status::ok();
+  presentation::PresentationObservation observation;
+  observation.logical_tick = simulation_.current_tick();
+  observation.stage = current_stage_.canonical();
+  if (outcome_.has_value())
+  {
+    observation.outcome = outcome_->canonical();
+    observation.outcome_success = outcome_success_.value_or(false);
+  }
+  if (last_field_interaction_.accepted)
+    observation.interaction = "context:" + std::to_string(last_field_interaction_.context);
+  if (field_runtime_ != nullptr)
+  {
+    field::FieldSnapshot snapshot;
+    if (auto status = field_runtime_->capture_snapshot(snapshot); !status.is_ok())
+      return status;
+    observation.scene_key = snapshot.place.value();
+    if (observation.scene_key.empty())
+      observation.scene_key = "default";
+    auto logical_position = [](std::int32_t x, std::int32_t y) -> presentation::LogicalPosition
+    {
+      constexpr std::int64_t kCellLogicalScale = 16;
+      const std::int64_t scaled_x = static_cast<std::int64_t>(x) * kCellLogicalScale;
+      const std::int64_t scaled_y = static_cast<std::int64_t>(y) * kCellLogicalScale;
+      return presentation::LogicalPosition{static_cast<std::int32_t>(scaled_x), static_cast<std::int32_t>(scaled_y)};
+    };
+    presentation::PresentationEntityObservation leader;
+    leader.id = "leader";
+    leader.kind = "leader";
+    leader.position = logical_position(snapshot.leader.x, snapshot.leader.y);
+    leader.state = "facing=" + std::string(content::to_string(snapshot.leader.facing)) +
+                   ";steps=" + std::to_string(snapshot.leader.steps);
+    observation.entities.push_back(std::move(leader));
+    for (const field::FieldActorSnapshot& actor : snapshot.actors)
+    {
+      presentation::PresentationEntityObservation entry;
+      entry.id = actor.id.value();
+      entry.kind = "actor";
+      entry.position = logical_position(actor.x, actor.y);
+      entry.state = "facing=" + std::string(content::to_string(actor.facing)) + ";steps=" + std::to_string(actor.steps);
+      observation.entities.push_back(std::move(entry));
+    }
+    for (const field::FieldObjectSnapshot& object : snapshot.objects)
+    {
+      presentation::PresentationEntityObservation entry;
+      entry.id = object.id.value();
+      entry.kind = "object";
+      entry.position = logical_position(object.x, object.y);
+      entry.state = object.solid ? "solid" : "open";
+      observation.entities.push_back(std::move(entry));
+    }
+    std::sort(observation.entities.begin(), observation.entities.end(),
+              [](const presentation::PresentationEntityObservation& first,
+                 const presentation::PresentationEntityObservation& second)
+              { return std::tie(first.id, first.kind) < std::tie(second.id, second.kind); });
+  }
+  else
+  {
+    observation.scene_key = "default";
+  }
+  observation.signals = pending_presentation_signals_;
+  std::string next_focus = presentation_focus_;
+  for (const std::string& signal : observation.signals)
+  {
+    constexpr std::string_view kFocusPrefix = "focus.";
+    if (signal.size() > kFocusPrefix.size() && signal.compare(0, kFocusPrefix.size(), kFocusPrefix) == 0)
+      next_focus = signal.substr(kFocusPrefix.size());
+  }
+  observation.focused_element = next_focus;
+  presentation::PresentationFrame frame;
+  if (auto status = presentation_session_->evaluate(observation, simulation_.current_tick(), frame); !status.is_ok())
+    return status;
+  presentation_focus_ = std::move(next_focus);
+  last_presentation_frame_ = std::move(frame);
+  pending_presentation_signals_.clear();
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::presentation_emit_callback(void* context, std::string_view key)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->presentation_session_ == nullptr)
+    return refused("presentation.unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active presentation show");
+  if (session->presentation_session_->retired())
+    return refused("presentation.session_retired",
+                   "Campaign '" + session->campaign_id_.canonical() + "' presentation session is retired");
+  if (auto status = presentation::validate_capability_token(key); !status.is_ok())
+    return status;
+  if (session->pending_presentation_signals_.size() >= session->presentation_limits_.max_signals)
+    return core::Status::error(core::ErrorCategory::resource_exhausted, "presentation.limit_exceeded",
+                               "Presentation signal queue exceeds configured limit");
+  session->pending_presentation_signals_.emplace_back(key);
   return core::Status::ok();
 }
 
