@@ -1,11 +1,14 @@
 # Third-Party Dependencies
 
 Gorgon Ritcher has three owner-authorized production dependencies. The pinned versions
-remain the reproducibility baseline. Dependency resolution uses the owner-authorized
-**system-first, cached-source reuse, pinned-fallback** policy recorded in
-`docs/research/R6-implementation-entry-decisions.md` (R6-DEC-001 D1.4 amendment,
-2027-01-01) and `docs/research/R6-baseline-freeze.md`. No dependency was added or
-version-bumped by that amendment.
+remain the reproducibility baseline and fallback acquisition references. Dependency
+resolution uses the owner-authorized **system-first, cached-source reuse, pinned-fallback**
+policy recorded in `docs/research/R6-implementation-entry-decisions.md` (R6-DEC-001 D1.4
+amendment and compatibility correction, 2027-01-01) and `docs/research/R6-baseline-freeze.md`.
+No dependency was added or version-bumped by those amendments. **Pin the reproducibility
+reference, not the compatibility policy:** compatible installed or local versions are
+reused when they satisfy the engine's actual API, target and representation requirements;
+exact pins are mandatory only in `PINNED` mode.
 
 | Dependency | Version | Pinned revision | Source | License | Purpose |
 |---|---|---|---|---|---|
@@ -52,38 +55,43 @@ toolchain files and explicitly supplied local prefixes. No package-manager-speci
 installation directory is hardcoded. The project never installs, upgrades or modifies
 packages, requests elevation or edits global CMake configuration.
 
-An installed package is accepted only after validation in an isolated probe scope:
+Reference pins are reproducibility and offline fallback references, not automatically
+minimum compatible versions. Compatibility is established from actual required APIs,
+targets, entity-representation guarantees and compile/link/execution verification:
 
-- **SDL3:** package reports a version in the compatible series `3.4.x` with version
-  `>= 3.4.22` (and `< 3.5`), exports `SDL3::SDL3` (or `SDL3::SDL3-shared` /
-  `SDL3::SDL3-static`), and compiles/links a C++23 check against `<SDL3/SDL.h>` with
-  `SDL_VERSION_ATLEAST(3, 4, 22)` and `SDL_GetError()`.
-- **EnTT:** package reports a version in the compatible series `4.0.x` with version
-  `>= 4.0.0` (and `< 4.1`), exports `EnTT::EnTT`, and compiles/links a C++23 check using
-  `<entt/entt.hpp>`, `<entt/config/version.h>` and basic registry/entity/component
-  operations.
-- **Luau:** package reports version `0.751` exactly and exports one supported target
-  combination: `Luau::Compiler` + `Luau::VM`, `Luau.Compiler` + `Luau.VM`,
-  `Luau::Luau`, or `unofficial::luau::Luau.Compiler` + `unofficial::luau::Luau.VM`
-  (vcpkg package `unofficial-luau`). It compiles/links a C++23 check against
-  `<luacode.h>`, `<lua.h>` and `<lualib.h>` using `luau_compile`, `luaL_newstate` and
-  `lua_close`.
+| Dependency | Reference pin | Compatibility boundary | Required capability checks |
+|---|---|---|---|
+| SDL3 | 3.4.22 | SDL3 major series 3 at `>= 3.2.0` (first stable SDL3 release); pre-3.2, SDL2 and SDL4 rejected | Exports `SDL3::SDL3` (or `-shared`/`-static`); C++23 compile/link check against `<SDL3/SDL.h>` with `SDL_VERSION_ATLEAST(3, 2, 0)` and calls to `SDL_GetError()`, `SDL_Init(0)`, `SDL_Quit()`; M1 lifecycle test executes initialization/shutdown |
+| EnTT | 4.0.0 | EnTT major series 4 at `>= 4.0.0`; earlier majors and EnTT 5.x rejected | Exports `EnTT::EnTT`; compile check asserts 32-bit `entt::entity`, index mask `0xFFFFF`, version mask `0xFFF`, `0xFFFFFFFF` null sentinel; registry create/valid/emplace/get/view/destroy capability check; M2 entity tests execute lifecycle/snapshot behavior |
+| Luau | 0.751 | No conventional semantic-version range and no exact `0.751` gate (pre-1.0 release numbering is independent) | Exports `Luau::Compiler` + `Luau::VM`, `Luau.Compiler` + `Luau.VM`, `Luau::Luau`, or `unofficial::luau::Luau.Compiler` + `unofficial::luau::Luau.VM`; C++23 compile/link check using `<luacode.h>`, `<lua.h>`, `<lualib.h>` and `luau_compile`, `luaL_newstate`, `luaL_openlibs`, `luau_load`, `lua_pcall`, `lua_tointeger`, `lua_close`; M1 integration test compiles/loads/executes a script |
 
-The compile/link checks also reject incompatible architectures or broken link
-interfaces. Expected upstream licenses are the documented zlib (SDL3) and MIT (EnTT,
-Luau) licenses; automatic package-manager license auditing is not performed, so an
-installed package must be the corresponding upstream project with an acceptable
-license. Only the pinned versions (SDL3 3.4.22, EnTT 4.0.0, Luau 0.751) have been
-evaluated; accepting another version within the stated series is an API/link
-compatibility decision, not a claim that it is equivalent to the pinned reference
-configuration.
+An installed package is accepted only after validation in an isolated probe scope using
+these checks; missing build/development headers or libraries still fail. Package version
+metadata for SDL3 and EnTT is required and checked against the boundary; Luau version
+metadata is reported when supplied and is not required. The compile/link checks also
+reject incompatible architectures or broken link interfaces. Expected upstream licenses
+are the documented zlib (SDL3) and MIT (EnTT, Luau) licenses; automatic package-manager
+license auditing is not performed, so an installed package must be the corresponding
+upstream project with an acceptable license.
+
+**Verified versions and unverified assumptions:** only the reference pins (SDL3 3.4.22,
+EnTT 4.0.0, Luau 0.751) have been actually compiled and executed in this repository.
+Compatibility boundaries are policy decisions backed by API/representation probes and
+documented upstream compatibility expectations; they are not a claim that other releases
+are fully equivalent or verified. SDL3 follows a backward-compatible 3.x API/ABI policy;
+EnTT requires a 4.x release preserving the verified entity representation; Luau is
+accepted only under the capability checks above. Known incompatible inputs include
+SDL3 `< 3.2.0`, SDL2, SDL4, EnTT `< 4.0.0`, EnTT `5.x`, CLI-only Luau installations and
+packages lacking the required APIs/targets. Other versions remain unverified until an
+actual alternate release is tested.
 
 Explicit local source overrides (`CT_SDL3_SOURCE_DIR`, `CT_ENTT_SOURCE_DIR`,
 `CT_LUAU_SOURCE_DIR`) are accepted only in `AUTO` and `OFFLINE`, are not SHA256-verified
 against the project pin, and report `exact_pin=no`. SDL3 and EnTT source versions are
-read from their version headers and checked against the compatible series; the Luau
-upstream tree does not report a version, so it is reported as an explicit source tree
-and its API/link compatibility is validated by the M1 integration test build.
+read from their version headers and checked against the same compatibility boundaries and
+API/representation probes; the Luau upstream tree does not report a version, so it is
+reported as an explicit source tree and its compiler/VM API and link compatibility are
+validated by the M1 integration test build.
 
 ### Cache layout and verification
 

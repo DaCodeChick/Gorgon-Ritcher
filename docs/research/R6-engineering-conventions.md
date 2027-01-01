@@ -75,11 +75,18 @@ module mechanisms are not fixed in R6; R6-DEC-003 resolves them at M1.
   sources/archives; missing pins acquired only when `CT_ALLOW_DEPENDENCY_DOWNLOAD` is
   enabled) and `OFFLINE` (installed or cached dependencies only; never downloads). The
   pinned versions SDL3 3.4.22, EnTT 4.0.0 and Luau 0.751 remain the reproducibility
-  reference. Installed candidates are validated for version, API, targets, compile/link
-  and architecture compatibility; system artifacts are not claimed to be SHA256-verified.
-  The project never automatically installs, upgrades or modifies system packages or
-  global configuration. The explicit `cmake -P cmake/AcquireDependencies.cmake`
-  procedure remains supported.
+  reference and fallback acquisition versions; they are not automatic compatibility
+  floors or ceilings. Compatibility is established from the actual required APIs,
+  targets, representation guarantees and compile/link/execution verification: SDL3 3.x
+  at `>= 3.2.0` subject to capability checks; EnTT 4.x at `>= 4.0.0` subject to entity
+  representation and API checks; Luau with a supported compiler/VM target pair and
+  required API compile/link checks (no conventional semantic-version range for the
+  pre-1.0 dependency). Exact pins are required only in `PINNED` mode. Installed
+  candidates are validated for version compatibility, API, targets, compile/link and
+  architecture; system artifacts are not claimed to be SHA256-verified. The project
+  never automatically installs, upgrades or modifies system packages or global
+  configuration. The explicit `cmake -P cmake/AcquireDependencies.cmake` procedure
+  remains supported.
 - Dependency provenance must be compatible with AGPL-3.0 and project source-provenance rules;
   generated or vendored code needs explicit review before use.
 - The build system must be reproducible on supported reference platforms, support headless

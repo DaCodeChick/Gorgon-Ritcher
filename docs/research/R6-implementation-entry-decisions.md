@@ -8,6 +8,11 @@
 mandatory project-managed pinned acquisition policy in D1.4 with a system-first,
 cached-source reuse, pinned-fallback policy. The original D1.4 decision record is
 preserved below as historical text; the amendment record is in the D1.4 section.
+**D1.4 compatibility correction (M3 entry procedure, 2027-01-01):** The owner directed
+that reference pins are reproducibility/fallback references, not automatic compatibility
+bounds. Compatible installed/cached versions are accepted under capability- and
+representation-verified compatibility boundaries; exact pins are required only in
+`PINNED` mode. The correction is recorded below and in `R6-engineering-conventions.md`.
 **Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
 **Decision class:** F2 implementation-entry prerequisite
@@ -435,6 +440,31 @@ The pinned versions (SDL3 3.4.22, EnTT 4.0.0, Luau 0.751), archive URLs, commits
 SHA256 hashes remain unchanged as the reproducibility baseline. No requirement or ADR
 is changed, and no new dependency is authorized.
 
+#### D1.4 compatibility correction (2027-01-01, M3 entry procedure)
+
+The owner directed a correction to this amendment: **pin the reproducibility reference,
+not the project's compatibility policy.** The pins above remain exact reproducibility
+and fallback acquisition references, but they are not automatically minimum compatible
+versions or upper bounds. Installed or locally supplied compatible dependencies are
+reused when they satisfy the actual engine requirements; the project does not download
+an exact reference version solely because an installed compatible version differs.
+
+| Dependency | Reference pin | Compatibility boundary and required capabilities |
+|---|---|---|
+| SDL3 | 3.4.22 | SDL3 major series 3 at `>= 3.2.0` (first stable SDL3 release; core lifecycle APIs `SDL_Init`, `SDL_Quit`, `SDL_GetError`, version macros). Compatible 3.x minor/patch releases are accepted when the compile/link capability probe succeeds; pre-3.2 releases, SDL2 and SDL4 are rejected. |
+| EnTT | 4.0.0 | EnTT major series 4 at `>= 4.0.0`, verified by representation static assertions (32-bit entity, 20-bit index mask `0xFFFFF`, 12-bit version mask `0xFFF`, `0xFFFFFFFF` null sentinel) and registry/entity/component/view capability checks. Other 4.x releases are accepted when those checks succeed; earlier majors and EnTT 5.x are rejected. |
+| Luau | 0.751 | Pre-1.0 release numbering is not treated as semantic version compatibility. Any reported/unknown version is accepted only with a supported compiler/VM target pair and successful compile/link checks of the required compiler/VM APIs (`luau_compile`, `luaL_newstate`, `luaL_openlibs`, `luau_load`, `lua_pcall`, `lua_tointeger`, `lua_close`). A CLI-only installation remains insufficient. |
+
+Resolution modes (`AUTO` default, `SYSTEM`, `PINNED`, `OFFLINE`), `CT_ALLOW_DEPENDENCY_
+DOWNLOAD`, explicit local source overrides and the verified cache/lock pins are unchanged.
+`PINNED` remains the exact-reference mode. Only SDL3 3.4.22, EnTT 4.0.0 and Luau 0.751
+were actually compiled and executed in this repository; compatibility with other
+releases is established by the documented boundaries and capability probes, not by
+broad equivalence claims, and remains unverified until an actual alternate version is
+tested. System artifacts are never claimed to be SHA256-verified. The implementation is
+in `cmake/DependencyCompatibility.cmake`, `cmake/DependencyProbe.cmake` and
+`cmake/Dependencies.cmake`; verification results are recorded in the M3 report.
+
 | Resolution mode (`CT_DEPENDENCY_MODE`) | Behavior |
 |---|---|
 | `AUTO` (default) | Resolve each dependency independently: compatible installed/package-discoverable dependency, then compatible explicitly supplied local installation or source location, then verified cached project-local source, then verified cached archive, then project-pinned SHA256-verified fallback acquisition. |
@@ -683,4 +713,6 @@ and Luau. On 2027-01-01 the owner authorized the D1.4 amendment recorded in the 
 section: system-first, cached-source reuse, pinned-fallback dependency resolution with
 `CT_DEPENDENCY_MODE` (`AUTO` default, `SYSTEM`, `PINNED`, `OFFLINE`). The original
 Option 1 record above is retained as history; the amendment changes the dependency
-acquisition convention without changing the frozen requirements baseline or ADRs.
+acquisition convention without changing the frozen requirements baseline or ADRs. The
+D1.4 compatibility correction recorded above further separates reference pins from
+compatibility validation without changing pins, modes, requirements or ADRs.

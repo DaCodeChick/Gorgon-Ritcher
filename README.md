@@ -30,9 +30,12 @@ policy (`CT_DEPENDENCY_MODE`, default `AUTO`). It prefers a compatible installed
 explicitly supplied local dependency, then verified cached sources or archives, then
 pinned SHA256-verified acquisition. `SYSTEM` requires installed dependencies only;
 `PINNED` uses exact pins from verified cache or permitted acquisition; `OFFLINE` uses
-installed or cached dependencies without network access. See
-[third_party/README.md](third_party/README.md) for validation criteria and provenance.
-No dependency sources or build outputs are committed.
+installed or cached dependencies without network access. Reference pins (SDL3 3.4.22,
+EnTT 4.0.0, Luau 0.751) are reproducibility/fallback references, not automatic
+compatibility bounds: compatible versions are validated by API, target and
+representation probes (see [third_party/README.md](third_party/README.md) for validation
+criteria, compatibility boundaries and provenance). No dependency sources or build
+outputs are committed.
 
 For an explicit project-local pinned acquisition before configuring (the pinned
 reference workflow), run:
