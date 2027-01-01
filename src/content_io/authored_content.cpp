@@ -397,6 +397,8 @@ struct BootstrapPayload final
   std::string label{};
   bool has_stage{false};
   ct::content::ContentReference stage{};
+  bool has_field{false};
+  ct::content::ContentReference field{};
   std::vector<ct::content::CampaignCounterInitial> counters{};
   std::vector<ct::content::CampaignFlagInitial> flags{};
 };
@@ -745,6 +747,20 @@ core::Status parse_campaign_bootstrap_payload(const ParserContext& ctx, std::siz
       if (!status)
         return status;
       out.has_stage = true;
+    }
+    else if (keyword == "field")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'field' requires one field-world content identity");
+      if (out.has_field)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'field'");
+      core::Status status = reference_from_id(ct::content::kFieldWorldFamily, tokens[1].text, out.field,
+                                              std::string(ctx.source), line.number, *ctx.limits);
+      if (!status)
+        return status;
+      out.has_field = true;
     }
     else if (keyword == "initial_counter")
     {
@@ -1349,6 +1365,610 @@ core::Status require_present(const ParserContext& ctx, std::size_t line, bool pr
                      "missing required field '" + std::string(field) + "'");
 }
 
+bool parse_i32_token(const Token& token, std::int32_t& out, std::string& error)
+{
+  std::int64_t value = 0;
+  if (!parse_i64(token, value, error))
+    return false;
+  if (value < std::numeric_limits<std::int32_t>::min() || value > std::numeric_limits<std::int32_t>::max())
+  {
+    error = "coordinate is outside the 32-bit signed range";
+    return false;
+  }
+  out = static_cast<std::int32_t>(value);
+  return true;
+}
+
+core::Status read_field_tokens(const ParserContext& ctx, const Line& line, std::vector<Token>& tokens)
+{
+  std::string token_error;
+  if (!tokenize_line(line.text, tokens, token_error))
+    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                       token_error);
+  return core::Status::ok();
+}
+
+core::Status parse_field_map_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                     ct::content::FieldMapDefinition& out)
+{
+  bool has_label = false;
+  bool has_width = false;
+  bool has_height = false;
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "map block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+      return status;
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      break;
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected a map field keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'label' requires one quoted text value");
+      if (has_label)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate map field 'label'");
+      has_label = true;
+      out.label = tokens[1].text;
+    }
+    else if (keyword == "width" || keyword == "height")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field '" + keyword + "' requires one integer value");
+      bool& present = keyword == "width" ? has_width : has_height;
+      std::int32_t& target = keyword == "width" ? out.width : out.height;
+      if (present)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate map field '" + keyword + "'");
+      std::string int_error;
+      if (!parse_i32_token(tokens[1], target, int_error))
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           int_error);
+      present = true;
+    }
+    else if (keyword == "row")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'row' requires one quoted tile row");
+      if (out.rows.size() >= ctx.limits->content_limits.max_field_height)
+        return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
+                           line.number, "map exceeds configured row limit");
+      out.rows.push_back(tokens[1].text);
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown map field '" + keyword + "'");
+    }
+    ++index;
+  }
+  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_width, "width"); !status)
+    return status;
+  return require_present(ctx, header_line, has_height, "height");
+}
+
+core::Status parse_field_place_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                       ct::content::FieldPlaceDefinition& out)
+{
+  bool has_label = false;
+  bool has_map = false;
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "place block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+      return status;
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      break;
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected a place field keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'label' requires one quoted text value");
+      if (has_label)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate place field 'label'");
+      has_label = true;
+      out.label = tokens[1].text;
+    }
+    else if (keyword == "map")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'map' requires one map name");
+      if (has_map)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate place field 'map'");
+      has_map = true;
+      out.map = tokens[1].text;
+    }
+    else if (keyword == "connect")
+    {
+      if (tokens.size() != 8 || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted || tokens[3].text != "to" ||
+          tokens[4].quoted || tokens[5].quoted || tokens[5].text != "at" || tokens[6].quoted || tokens[7].quoted)
+      {
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'connect' requires '<x> <y> to <place> at <x> <y>'");
+      }
+      ct::content::FieldConnection connection;
+      std::string int_error;
+      if (!parse_i32_token(tokens[1], connection.from_x, int_error) ||
+          !parse_i32_token(tokens[2], connection.from_y, int_error) ||
+          !parse_i32_token(tokens[6], connection.to_x, int_error) ||
+          !parse_i32_token(tokens[7], connection.to_y, int_error))
+      {
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           int_error);
+      }
+      connection.target_place = tokens[4].text;
+      out.connections.push_back(std::move(connection));
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown place field '" + keyword + "'");
+    }
+    ++index;
+  }
+  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+    return status;
+  return require_present(ctx, header_line, has_map, "map");
+}
+
+core::Status parse_field_actor_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                       ct::content::FieldActorDefinition& out)
+{
+  bool has_label = false;
+  bool has_role = false;
+  bool has_persistent = false;
+  bool has_place = false;
+  bool has_position = false;
+  bool has_facing = false;
+  bool has_interaction = false;
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "actor block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+      return status;
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      break;
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected an actor field keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'label' requires one quoted text value");
+      if (has_label)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate actor field 'label'");
+      has_label = true;
+      out.label = tokens[1].text;
+    }
+    else if (keyword == "role")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'role' requires 'leader' or 'npc'");
+      if (has_role)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate actor field 'role'");
+      const std::optional<ct::content::FieldActorRole> role = ct::content::field_actor_role_from_token(tokens[1].text);
+      if (!role.has_value())
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'role' requires 'leader' or 'npc'");
+      out.role = *role;
+      has_role = true;
+    }
+    else if (keyword == "persistent")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'persistent' requires 'true' or 'false'");
+      if (has_persistent)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate actor field 'persistent'");
+      std::string bool_error;
+      if (!parse_bool_token(tokens[1], out.persistent, bool_error))
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           bool_error);
+      has_persistent = true;
+    }
+    else if (keyword == "place")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'place' requires 'none' or a place name");
+      if (has_place)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate actor field 'place'");
+      has_place = true;
+      out.place = tokens[1].text == "none" ? std::string{} : tokens[1].text;
+    }
+    else if (keyword == "position")
+    {
+      if (tokens.size() == 2 && !tokens[1].quoted && tokens[1].text == "none")
+      {
+        if (has_position)
+          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
+                             line.number, "duplicate actor field 'position'");
+        has_position = true;
+        out.has_position = false;
+      }
+      else if (tokens.size() == 3 && !tokens[1].quoted && !tokens[2].quoted)
+      {
+        if (has_position)
+          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
+                             line.number, "duplicate actor field 'position'");
+        std::string int_error;
+        if (!parse_i32_token(tokens[1], out.x, int_error) || !parse_i32_token(tokens[2], out.y, int_error))
+          return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                             int_error);
+        has_position = true;
+        out.has_position = true;
+      }
+      else
+      {
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'position' requires 'none' or two integer coordinates");
+      }
+    }
+    else if (keyword == "facing")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'facing' requires a cardinal direction");
+      if (has_facing)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate actor field 'facing'");
+      const std::optional<ct::content::FieldDirection> direction =
+        ct::content::field_direction_from_token(tokens[1].text);
+      if (!direction.has_value())
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'facing' requires north, east, south or west");
+      out.facing = *direction;
+      has_facing = true;
+    }
+    else if (keyword == "interact")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'interact' requires 'none' or an event identity");
+      if (has_interaction)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate actor field 'interact'");
+      has_interaction = true;
+      if (tokens[1].text != "none")
+      {
+        ct::content::ContentReference reference;
+        core::Status status = reference_from_id(ct::content::kEventDefinitionFamily, tokens[1].text, reference,
+                                                std::string(ctx.source), line.number, *ctx.limits);
+        if (!status)
+          return status;
+        out.interaction = reference;
+      }
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown actor field '" + keyword + "'");
+    }
+    ++index;
+  }
+  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_role, "role"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_persistent, "persistent"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_place, "place"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_position, "position"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_facing, "facing"); !status)
+    return status;
+  return require_present(ctx, header_line, has_interaction, "interact");
+}
+
+core::Status parse_field_object_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                        ct::content::FieldObjectDefinition& out)
+{
+  bool has_label = false;
+  bool has_place = false;
+  bool has_position = false;
+  bool has_blocking = false;
+  bool has_persistent = false;
+  bool has_interaction = false;
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "object block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+      return status;
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      break;
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected an object field keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'label' requires one quoted text value");
+      if (has_label)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate object field 'label'");
+      has_label = true;
+      out.label = tokens[1].text;
+    }
+    else if (keyword == "place")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'place' requires one place name");
+      if (has_place)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate object field 'place'");
+      has_place = true;
+      out.place = tokens[1].text;
+    }
+    else if (keyword == "position")
+    {
+      if (tokens.size() != 3 || tokens[1].quoted || tokens[2].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'position' requires two integer coordinates");
+      if (has_position)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate object field 'position'");
+      std::string int_error;
+      if (!parse_i32_token(tokens[1], out.x, int_error) || !parse_i32_token(tokens[2], out.y, int_error))
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           int_error);
+      has_position = true;
+    }
+    else if (keyword == "blocking" || keyword == "persistent")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field '" + keyword + "' requires 'true' or 'false'");
+      bool& present = keyword == "blocking" ? has_blocking : has_persistent;
+      bool& target = keyword == "blocking" ? out.blocking : out.persistent;
+      if (present)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate object field '" + keyword + "'");
+      std::string bool_error;
+      if (!parse_bool_token(tokens[1], target, bool_error))
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           bool_error);
+      present = true;
+    }
+    else if (keyword == "interact")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'interact' requires 'none' or an event identity");
+      if (has_interaction)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate object field 'interact'");
+      has_interaction = true;
+      if (tokens[1].text != "none")
+      {
+        ct::content::ContentReference reference;
+        core::Status status = reference_from_id(ct::content::kEventDefinitionFamily, tokens[1].text, reference,
+                                                std::string(ctx.source), line.number, *ctx.limits);
+        if (!status)
+          return status;
+        out.interaction = reference;
+      }
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown object field '" + keyword + "'");
+    }
+    ++index;
+  }
+  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_place, "place"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_position, "position"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_blocking, "blocking"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_persistent, "persistent"); !status)
+    return status;
+  return require_present(ctx, header_line, has_interaction, "interact");
+}
+
+core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                       ct::content::FieldWorldDefinition& out)
+{
+  bool has_label = false;
+  bool has_description = false;
+  bool has_start = false;
+  bool has_leader = false;
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "field world block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+      return status;
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      break;
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected a field world keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label" || keyword == "description")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field '" + keyword + "' requires one quoted text value");
+      if (keyword == "label")
+      {
+        if (has_label)
+          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
+                             line.number, "duplicate field 'label'");
+        has_label = true;
+        out.label = tokens[1].text;
+      }
+      else
+      {
+        if (has_description)
+          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
+                             line.number, "duplicate field 'description'");
+        has_description = true;
+        out.description = tokens[1].text;
+      }
+    }
+    else if (keyword == "start")
+    {
+      if (tokens.size() != 4 || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'start' requires '<place> <x> <y>'");
+      if (has_start)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'start'");
+      std::string int_error;
+      if (!parse_i32_token(tokens[2], out.start_x, int_error) || !parse_i32_token(tokens[3], out.start_y, int_error))
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           int_error);
+      out.start_place = tokens[1].text;
+      has_start = true;
+    }
+    else if (keyword == "leader")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'leader' requires one actor name");
+      if (has_leader)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'leader'");
+      out.leader = tokens[1].text;
+      has_leader = true;
+    }
+    else if (keyword == "map" || keyword == "place" || keyword == "actor" || keyword == "object")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "block '" + keyword + "' requires one local name");
+      const std::string name = tokens[1].text;
+      const std::size_t block_line = line.number;
+      ++index;
+      core::Status status = core::Status::ok();
+      if (keyword == "map")
+      {
+        if (out.maps.size() >= ctx.limits->content_limits.max_field_maps)
+          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
+                             line.number, "world exceeds configured map limit");
+        ct::content::FieldMapDefinition map;
+        map.name = name;
+        status = parse_field_map_payload(ctx, index, block_line, map);
+        if (!status)
+          return status;
+        out.maps.push_back(std::move(map));
+      }
+      else if (keyword == "place")
+      {
+        if (out.places.size() >= ctx.limits->content_limits.max_field_places)
+          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
+                             line.number, "world exceeds configured place limit");
+        ct::content::FieldPlaceDefinition place;
+        place.name = name;
+        status = parse_field_place_payload(ctx, index, block_line, place);
+        if (!status)
+          return status;
+        out.places.push_back(std::move(place));
+      }
+      else if (keyword == "actor")
+      {
+        if (out.actors.size() + out.objects.size() >= ctx.limits->content_limits.max_field_entities)
+          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
+                             line.number, "world exceeds configured actor and object limit");
+        ct::content::FieldActorDefinition actor;
+        actor.name = name;
+        status = parse_field_actor_payload(ctx, index, block_line, actor);
+        if (!status)
+          return status;
+        out.actors.push_back(std::move(actor));
+      }
+      else
+      {
+        if (out.actors.size() + out.objects.size() >= ctx.limits->content_limits.max_field_entities)
+          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
+                             line.number, "world exceeds configured actor and object limit");
+        ct::content::FieldObjectDefinition object;
+        object.name = name;
+        status = parse_field_object_payload(ctx, index, block_line, object);
+        if (!status)
+          return status;
+        out.objects.push_back(std::move(object));
+      }
+      continue;
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown field world keyword '" + keyword + "'");
+    }
+    ++index;
+  }
+  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+    return status;
+  if (core::Status status = require_present(ctx, header_line, has_start, "start"); !status)
+    return status;
+  return require_present(ctx, header_line, has_leader, "leader");
+}
+
 core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index, ct::content::ContentPackage& package)
 {
   const Line header = (*ctx.lines)[index];
@@ -1438,6 +2058,8 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     bootstrap.id = id;
     bootstrap.label = std::move(payload.label);
     bootstrap.initial_stage = payload.stage;
+    if (payload.has_field)
+      bootstrap.field_world = payload.field;
     bootstrap.initial_counters = std::move(payload.counters);
     bootstrap.initial_flags = std::move(payload.flags);
     definition = std::move(bootstrap);
@@ -1563,6 +2185,15 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     event.context = payload.context;
     event.script = payload.script;
     definition = std::move(event);
+  }
+  else if (family == ct::content::kFieldWorldFamily)
+  {
+    ct::content::FieldWorldDefinition world;
+    world.id = id;
+    status = parse_field_world_payload(ctx, cursor, header.number, world);
+    if (!status)
+      return status;
+    definition = std::move(world);
   }
   else
   {
@@ -1720,8 +2351,11 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
       status = require_present(ctx, header.number, payload.has_stage, "stage");
       if (!status)
         return status;
+      std::optional<ct::content::ContentReference> field_world;
+      if (payload.has_field)
+        field_world = payload.field;
       operation.action = ct::content::CampaignBootstrapReplacement{
-        std::move(payload.label), payload.stage, std::move(payload.counters), std::move(payload.flags)};
+        std::move(payload.label), payload.stage, field_world, std::move(payload.counters), std::move(payload.flags)};
     }
     else if (family == ct::content::kCampaignCounterFamily && !overlay)
     {
@@ -1860,6 +2494,15 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
         ct::content::EventDefinitionReplacement{std::move(payload.label), std::move(payload.description),
                                                 std::move(payload.trigger), payload.context, payload.script};
     }
+    else if (family == ct::content::kFieldWorldFamily && !overlay)
+    {
+      ct::content::FieldWorldDefinition world;
+      world.id = operation.target;
+      status = parse_field_world_payload(ctx, cursor, header.number, world);
+      if (!status)
+        return status;
+      operation.action = ct::content::FieldWorldReplacement{std::move(world)};
+    }
     else
     {
       return parse_error(core::ErrorCategory::unsupported, "content_io.unsupported_operation", ctx.source,
@@ -1922,6 +2565,10 @@ void normalize_definition(ct::content::ContentDefinition& definition)
   {
     std::sort(script->requested_capabilities.begin(), script->requested_capabilities.end());
   }
+  else if (auto* field_world = std::get_if<ct::content::FieldWorldDefinition>(&definition))
+  {
+    ct::content::normalize_field_world_definition(*field_world);
+  }
 }
 
 void normalize_action(ct::content::CompositionAction& action)
@@ -1953,6 +2600,10 @@ void normalize_action(ct::content::CompositionAction& action)
   {
     if (stage_overlay->transitions.has_value())
       normalize_transitions(*stage_overlay->transitions);
+  }
+  else if (auto* field_world = std::get_if<ct::content::FieldWorldReplacement>(&action))
+  {
+    ct::content::normalize_field_world_definition(field_world->world);
   }
 }
 
@@ -2092,6 +2743,87 @@ void append_stage_fields(const std::string& label, const std::string& descriptio
   }
 }
 
+void emit_field_world_payload(const ct::content::FieldWorldDefinition& source, std::string& out,
+                              std::string_view indent)
+{
+  ct::content::FieldWorldDefinition world = source;
+  ct::content::normalize_field_world_definition(world);
+  const std::string inner(indent);
+  const std::string nested = inner + "  ";
+  out += inner + "label ";
+  append_quoted(out, world.label);
+  out.push_back('\n');
+  out += inner + "description ";
+  append_quoted(out, world.description);
+  out.push_back('\n');
+  out += inner + "start " + world.start_place + " " + std::to_string(world.start_x) + " " +
+         std::to_string(world.start_y) + "\n";
+  out += inner + "leader " + world.leader + "\n";
+  for (const ct::content::FieldMapDefinition& map : world.maps)
+  {
+    out += inner + "map " + map.name + "\n";
+    out += nested + "label ";
+    append_quoted(out, map.label);
+    out.push_back('\n');
+    out += nested + "width " + std::to_string(map.width) + "\n";
+    out += nested + "height " + std::to_string(map.height) + "\n";
+    for (const std::string& row : map.rows)
+    {
+      out += nested + "row ";
+      append_quoted(out, row);
+      out.push_back('\n');
+    }
+    out += inner + "end\n";
+  }
+  for (const ct::content::FieldPlaceDefinition& place : world.places)
+  {
+    out += inner + "place " + place.name + "\n";
+    out += nested + "label ";
+    append_quoted(out, place.label);
+    out.push_back('\n');
+    out += nested + "map " + place.map + "\n";
+    for (const ct::content::FieldConnection& connection : place.connections)
+    {
+      out += nested + "connect " + std::to_string(connection.from_x) + " " + std::to_string(connection.from_y) +
+             " to " + connection.target_place + " at " + std::to_string(connection.to_x) + " " +
+             std::to_string(connection.to_y) + "\n";
+    }
+    out += inner + "end\n";
+  }
+  for (const ct::content::FieldActorDefinition& actor : world.actors)
+  {
+    out += inner + "actor " + actor.name + "\n";
+    out += nested + "label ";
+    append_quoted(out, actor.label);
+    out.push_back('\n');
+    out += nested + "role " + ct::content::to_string(actor.role) + "\n";
+    out += nested + "persistent " + (actor.persistent ? "true" : "false") + "\n";
+    out += nested + "place " + (actor.place.empty() ? "none" : actor.place) + "\n";
+    if (actor.has_position)
+      out += nested + "position " + std::to_string(actor.x) + " " + std::to_string(actor.y) + "\n";
+    else
+      out += nested + "position none\n";
+    out += nested + "facing " + ct::content::to_string(actor.facing) + "\n";
+    out += nested + "interact " +
+           (actor.interaction.has_value() ? actor.interaction->target.canonical() : std::string("none")) + "\n";
+    out += inner + "end\n";
+  }
+  for (const ct::content::FieldObjectDefinition& object : world.objects)
+  {
+    out += inner + "object " + object.name + "\n";
+    out += nested + "label ";
+    append_quoted(out, object.label);
+    out.push_back('\n');
+    out += nested + "place " + object.place + "\n";
+    out += nested + "position " + std::to_string(object.x) + " " + std::to_string(object.y) + "\n";
+    out += nested + "blocking " + (object.blocking ? "true" : "false") + "\n";
+    out += nested + "persistent " + (object.persistent ? "true" : "false") + "\n";
+    out += nested + "interact " +
+           (object.interaction.has_value() ? object.interaction->target.canonical() : std::string("none")) + "\n";
+    out += inner + "end\n";
+  }
+}
+
 core::Status emit_definition_payload(const ct::content::ContentDefinition& definition, std::string& out)
 {
   if (const auto* trait = std::get_if<ct::content::SyntheticTraitDefinition>(&definition))
@@ -2133,6 +2865,8 @@ core::Status emit_definition_payload(const ct::content::ContentDefinition& defin
     append_quoted(out, bootstrap->label);
     out.push_back('\n');
     out += "  stage " + bootstrap->initial_stage.target.canonical() + "\n";
+    if (bootstrap->field_world.has_value())
+      out += "  field " + bootstrap->field_world->target.canonical() + "\n";
     append_counter_initial_block(bootstrap->initial_counters, out);
     append_flag_initial_block(bootstrap->initial_flags, out);
   }
@@ -2184,6 +2918,10 @@ core::Status emit_definition_payload(const ct::content::ContentDefinition& defin
     std::sort(capabilities.begin(), capabilities.end());
     for (const std::string& capability : capabilities)
       out += "  capability " + capability + "\n";
+  }
+  else if (const auto* field_world = std::get_if<ct::content::FieldWorldDefinition>(&definition))
+  {
+    emit_field_world_payload(*field_world, out, "  ");
   }
   else
   {
@@ -2274,6 +3012,8 @@ core::Status emit_operation_payload(const ct::content::ContentOperation& operati
     append_quoted(out, bootstrap_replacement->label);
     out.push_back('\n');
     out += "  stage " + bootstrap_replacement->initial_stage.target.canonical() + "\n";
+    if (bootstrap_replacement->field_world.has_value())
+      out += "  field " + bootstrap_replacement->field_world->target.canonical() + "\n";
     append_counter_initial_block(bootstrap_replacement->initial_counters, out);
     append_flag_initial_block(bootstrap_replacement->initial_flags, out);
   }
@@ -2362,6 +3102,10 @@ core::Status emit_operation_payload(const ct::content::ContentOperation& operati
     out += "  trigger " + event_replacement->trigger + "\n";
     out += "  context " + std::string(ct::content::to_string(event_replacement->context)) + "\n";
     out += "  script " + event_replacement->script.target.canonical() + "\n";
+  }
+  else if (const auto* field_replacement = std::get_if<ct::content::FieldWorldReplacement>(&operation.action))
+  {
+    emit_field_world_payload(field_replacement->world, out, "  ");
   }
   else
   {

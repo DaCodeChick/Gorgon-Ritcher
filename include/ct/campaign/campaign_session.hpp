@@ -3,6 +3,7 @@
 #include <ct/content/campaign_definition.hpp>
 #include <ct/content/resolved_content.hpp>
 #include <ct/core/status.hpp>
+#include <ct/field/field_world.hpp>
 #include <ct/scripting/event_runtime.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
@@ -101,6 +102,8 @@ struct CampaignSessionSnapshot final
   std::uint64_t transition_count{0};
   /// Owned deterministic simulation snapshot.
   sim::SimulationSnapshot simulation{};
+  /// Optional semantic field world state when the session has an authored field world.
+  std::optional<field::FieldSnapshot> field{};
 
   friend bool operator==(const CampaignSessionSnapshot&, const CampaignSessionSnapshot&) = default;
 };
@@ -228,11 +231,55 @@ public:
   /// otherwise the event runtime submission status.
   [[nodiscard]] core::Status submit_event(std::string_view trigger, std::optional<sim::EntityId> actor,
                                           scripting::ContextId* out = nullptr);
+  /// @brief Returns the owned field runtime, or null when this campaign has no field world.
+  [[nodiscard]] const field::FieldRuntime* field_runtime() const noexcept;
+
+  /// @brief Stages one leader movement request for execution in the next tick.
+  /// @param direction Cardinal movement direction.
+  /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
+  /// `campaign.terminated` when not active; refused/`campaign.field_runtime_unavailable`
+  /// when no field world is active; otherwise the field runtime status
+  /// (`field.uninitialized`, `field.command_pending`, `field.invalid_direction`).
+  [[nodiscard]] core::Status prepare_field_move(content::FieldDirection direction);
+  /// @brief Stages an explicit block-free handover request for the next tick.
+  /// @param destination Destination place local identity.
+  /// @param x Destination x coordinate.
+  /// @param y Destination y coordinate.
+  /// @return Status::ok(); campaign lifecycle refusals; field runtime status
+  /// (`field.unknown_place`, `field.handover_same_place`, `field.command_pending`).
+  [[nodiscard]] core::Status prepare_field_handover(const field::FieldPlaceId& destination, std::int32_t x,
+                                                    std::int32_t y);
+  /// @brief Stages a persistent or scene-local non-leader actor leave-play request.
+  /// @param actor Active actor local identity.
+  /// @return Status::ok(); campaign lifecycle refusals; field runtime status
+  /// (`field.unknown_actor`, `field.actor_not_present`, `field.leader_cannot_leave`).
+  [[nodiscard]] core::Status prepare_field_leave_actor(const field::FieldActorId& actor);
+  /// @brief Stages an object leave-play request for the next tick.
+  /// @param object Active object local identity.
+  /// @return Status::ok(); campaign lifecycle refusals; field runtime status
+  /// (`field.unknown_object`, `field.object_not_present`).
+  [[nodiscard]] core::Status prepare_field_leave_object(const field::FieldObjectId& object);
+
+  /// @brief Submits an active actor's interaction event and advances one field turn.
+  /// @param actor Active actor local identity.
+  /// @return Status::ok(); campaign lifecycle, missing event runtime or field command
+  /// refusals; field runtime status (`field.unknown_actor`, `field.actor_not_present`,
+  /// `field.no_interaction`); event runtime submission status; simulation tick status.
+  [[nodiscard]] core::Status field_interact_actor(const field::FieldActorId& actor);
+  /// @brief Submits an active object's interaction event and advances one field turn.
+  /// @param object Active object local identity.
+  /// @return Status::ok(); campaign lifecycle, missing event runtime or field command
+  /// refusals; field runtime status (`field.unknown_object`, `field.object_not_present`,
+  /// `field.no_interaction`); event runtime submission status; simulation tick status.
+  [[nodiscard]] core::Status field_interact_object(const field::FieldObjectId& object);
+  /// @brief Returns the most recent accepted field interaction outcome.
+  [[nodiscard]] const field::FieldInteractionOutcome& last_field_interaction_outcome() const noexcept;
+
   /// @brief Advances one logical simulation tick without a campaign input transition.
   /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
   /// `campaign.terminated` when the session is not active; otherwise the simulation
   /// advance status. Event contexts submitted before the tick execute in the simulate
-  /// phase after declarative campaign progression.
+  /// phase after declarative campaign progression and field system execution.
   [[nodiscard]] core::Status advance();
   /// @brief Returns copied inspection views of all event contexts in identity order.
   [[nodiscard]] std::vector<scripting::EventContextInfo> event_contexts() const;
@@ -355,6 +402,15 @@ private:
   static core::Status write_flag_callback(void* context, const content::ContentId& id, bool value);
   static core::Status actor_info_callback(void* context, sim::EntityId actor, sim::EntityPayload& payload,
                                           bool& has_payload);
+  static core::Status field_place_callback(void* context, std::string& out);
+  static core::Status field_leader_callback(void* context, std::int32_t& x, std::int32_t& y, std::uint64_t& steps);
+  static core::Status field_object_solid_callback(void* context, std::string_view object, bool& out);
+  static core::Status field_object_present_callback(void* context, std::string_view object, bool& out);
+  static core::Status field_actor_present_callback(void* context, std::string_view actor, bool& out);
+  static core::Status field_set_object_solid_callback(void* context, std::string_view object, bool solid);
+  [[nodiscard]] core::Status submit_field_interaction(bool actor_target, std::string_view name,
+                                                      const content::ContentId& event_id, sim::EntityId target);
+  [[nodiscard]] core::Status field_command_refusal() const;
 
   std::shared_ptr<const content::ResolvedContent> content_{};
   content::ContentId campaign_id_{};
@@ -368,8 +424,10 @@ private:
   std::vector<CampaignStateFlag> flags_{};
   std::uint64_t transition_count_{0};
   sim::Simulation simulation_{};
+  std::unique_ptr<field::FieldRuntime> field_runtime_{};
   std::unique_ptr<scripting::EventRuntime> event_runtime_{};
   std::optional<PendingTransition> pending_{};
+  field::FieldInteractionOutcome last_field_interaction_{};
 };
 
 } // namespace ct::campaign

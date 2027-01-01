@@ -4,6 +4,7 @@
 #include <ct/content/resolver.hpp>
 #include <ct/content_io/authored_content.hpp>
 #include <ct/core/status.hpp>
+#include <ct/field/field_world.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
@@ -30,6 +31,12 @@ struct Action final
     event,
     event_actor,
     advance,
+    field_move,
+    field_handover,
+    field_interact_actor,
+    field_interact_object,
+    field_leave_actor,
+    field_leave_object,
   };
   Kind kind{Kind::input};
   std::string text{};
@@ -66,7 +73,10 @@ void print_usage(std::ostream& out)
   out
     << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n"
     << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID [--seed N] [--grant SCRIPT_ID=CAP,...]...\n"
-       "              [--input TOKEN] [--event TRIGGER] [--event-actor TRIGGER] [--advance N]... [--dump-trace]\n";
+       "              [--input TOKEN] [--event TRIGGER] [--event-actor TRIGGER] [--advance N]...\n"
+       "              [--field-move DIR] [--field-handover PLACE X Y] [--field-interact-actor NAME]\n"
+       "              [--field-interact-object NAME] [--field-leave-actor NAME] [--field-leave-object NAME]\n"
+       "              [--dump-trace]\n";
 }
 
 bool split_grant(std::string_view text, ct::scripting::CapabilityGrant& out)
@@ -365,6 +375,142 @@ int run_campaign(const Options& options)
                 << " to_tick=" << session->simulation().current_tick() << '\n';
       continue;
     }
+    if (action.kind == Action::Kind::field_move)
+    {
+      ct::content::FieldDirection direction = ct::content::FieldDirection::north;
+      bool valid = true;
+      if (action.text == "north")
+        direction = ct::content::FieldDirection::north;
+      else if (action.text == "east")
+        direction = ct::content::FieldDirection::east;
+      else if (action.text == "south")
+        direction = ct::content::FieldDirection::south;
+      else if (action.text == "west")
+        direction = ct::content::FieldDirection::west;
+      else
+        valid = false;
+      if (!valid)
+      {
+        std::cout << "field_move direction=" << action.text << " result=refused code=field.invalid_direction\n";
+        continue;
+      }
+      const ct::core::Status status = session->prepare_field_move(direction);
+      if (!status)
+      {
+        const auto& diagnostic = status.diagnostics().front();
+        std::cout << "field_move direction=" << action.text << " result=refused code=" << diagnostic.code
+                  << " diagnostic=\"" << diagnostic.message << "\"\n";
+        continue;
+      }
+      if (!report_status(session->advance()))
+        return 1;
+      const ct::field::FieldMoveOutcome& outcome = session->field_runtime()->last_move_outcome();
+      std::cout << "field_move direction=" << action.text << " result=" << outcome.reason
+                << " moved=" << (outcome.moved ? 1 : 0) << " transitioned=" << (outcome.transitioned ? 1 : 0)
+                << " place=" << outcome.place.value() << " leader=" << outcome.x << ',' << outcome.y
+                << " facing=" << ct::content::to_string(outcome.facing) << " steps=" << outcome.steps << '\n';
+      continue;
+    }
+    if (action.kind == Action::Kind::field_handover)
+    {
+      const std::size_t first = action.text.find(' ');
+      const std::size_t second = first == std::string::npos ? std::string::npos : action.text.find(' ', first + 1);
+      const std::size_t third = second == std::string::npos ? std::string::npos : action.text.find(' ', second + 1);
+      ct::field::FieldPlaceId place;
+      std::int32_t x = 0;
+      std::int32_t y = 0;
+      bool valid =
+        first != std::string::npos && second != std::string::npos && third == std::string::npos &&
+        ct::field::FieldPlaceId::parse(action.text.substr(0, first), place) &&
+        std::from_chars(action.text.data() + first + 1, action.text.data() + second, x).ec == std::errc{} &&
+        std::from_chars(action.text.data() + second + 1, action.text.data() + action.text.size(), y).ec == std::errc{};
+      if (!valid || first == 0 || second == first + 1 || second + 1 >= action.text.size())
+      {
+        std::cout << "field_handover result=refused code=field.invalid_identity\n";
+        continue;
+      }
+      const ct::core::Status status = session->prepare_field_handover(place, x, y);
+      if (!status)
+      {
+        const auto& diagnostic = status.diagnostics().front();
+        std::cout << "field_handover place=" << place.value() << " at=" << x << ',' << y
+                  << " result=refused code=" << diagnostic.code << " diagnostic=\"" << diagnostic.message << "\"\n";
+        continue;
+      }
+      if (!report_status(session->advance()))
+        return 1;
+      const ct::field::FieldHandoverOutcome& outcome = session->field_runtime()->last_handover_outcome();
+      std::cout << "field_handover source=" << outcome.source.value() << " destination=" << outcome.destination.value()
+                << " result=" << outcome.reason << " transitioned=" << (outcome.transitioned ? 1 : 0)
+                << " at=" << outcome.x << ',' << outcome.y << '\n';
+      continue;
+    }
+    if (action.kind == Action::Kind::field_interact_actor || action.kind == Action::Kind::field_interact_object)
+    {
+      const bool actor_target = action.kind == Action::Kind::field_interact_actor;
+      ct::core::Status status;
+      if (actor_target)
+      {
+        ct::field::FieldActorId id;
+        status = ct::field::FieldActorId::parse(action.text, id);
+        if (status)
+          status = session->field_interact_actor(id);
+      }
+      else
+      {
+        ct::field::FieldObjectId id;
+        status = ct::field::FieldObjectId::parse(action.text, id);
+        if (status)
+          status = session->field_interact_object(id);
+      }
+      if (status)
+      {
+        const ct::field::FieldInteractionOutcome& outcome = session->last_field_interaction_outcome();
+        std::cout << "field_interact kind=" << (actor_target ? "actor" : "object") << " target=" << action.text
+                  << " result=" << outcome.reason << " accepted=" << (outcome.accepted ? 1 : 0)
+                  << " context=" << outcome.context << '\n';
+      }
+      else
+      {
+        const auto& diagnostic = status.diagnostics().front();
+        std::cout << "field_interact kind=" << (actor_target ? "actor" : "object") << " target=" << action.text
+                  << " result=refused code=" << diagnostic.code << " diagnostic=\"" << diagnostic.message << "\"\n";
+      }
+      continue;
+    }
+    if (action.kind == Action::Kind::field_leave_actor || action.kind == Action::Kind::field_leave_object)
+    {
+      const bool actor_target = action.kind == Action::Kind::field_leave_actor;
+      ct::core::Status status;
+      if (actor_target)
+      {
+        ct::field::FieldActorId id;
+        status = ct::field::FieldActorId::parse(action.text, id);
+        if (status)
+          status = session->prepare_field_leave_actor(id);
+      }
+      else
+      {
+        ct::field::FieldObjectId id;
+        status = ct::field::FieldObjectId::parse(action.text, id);
+        if (status)
+          status = session->prepare_field_leave_object(id);
+      }
+      if (!status)
+      {
+        const auto& diagnostic = status.diagnostics().front();
+        std::cout << "field_leave kind=" << (actor_target ? "actor" : "object") << " target=" << action.text
+                  << " result=refused code=" << diagnostic.code << " diagnostic=\"" << diagnostic.message << "\"\n";
+        continue;
+      }
+      if (!report_status(session->advance()))
+        return 1;
+      const ct::field::FieldRemovalOutcome& outcome = session->field_runtime()->last_removal_outcome();
+      std::cout << "field_leave kind=" << (actor_target ? "actor" : "object") << " target=" << action.text
+                << " result=" << outcome.reason << " removed=" << (outcome.removed ? 1 : 0)
+                << " place=" << session->field_runtime()->active_place_name() << '\n';
+      continue;
+    }
     std::optional<ct::sim::EntityId> actor;
     if (action.kind == Action::Kind::event_actor)
     {
@@ -417,10 +563,42 @@ int run_campaign(const Options& options)
                 << " diagnostic_code=" << context.diagnostic_code << " diagnostic_line=" << context.diagnostic_line
                 << " diagnostic_message=\"" << context.diagnostic_message << "\"\n";
     }
+  }
+  if (session->event_runtime() != nullptr || session->field_runtime() != nullptr)
+  {
     for (const ct::campaign::CampaignStateCounter& counter : session->counters())
       std::cout << "campaign_state counter=" << counter.id.canonical() << " value=" << counter.value << '\n';
     for (const ct::campaign::CampaignStateFlag& flag : session->flags())
       std::cout << "campaign_state flag=" << flag.id.canonical() << " value=" << (flag.value ? 1 : 0) << '\n';
+  }
+  if (session->field_runtime() != nullptr)
+  {
+    const ct::field::FieldRuntime& runtime = *session->field_runtime();
+    std::int32_t leader_x = 0;
+    std::int32_t leader_y = 0;
+    ct::content::FieldDirection facing = ct::content::FieldDirection::south;
+    std::uint64_t leader_steps = 0;
+    if (report_status(runtime.leader_info(leader_x, leader_y, facing, leader_steps)))
+    {
+      ct::field::FieldSnapshot snapshot;
+      if (!report_status(runtime.capture_snapshot(snapshot)))
+        return 1;
+      std::cout << "field_state place=" << runtime.active_place_name() << " leader=" << leader_x << ',' << leader_y
+                << " facing=" << ct::content::to_string(facing) << " steps=" << leader_steps
+                << " field_fingerprint=" << ct::sim::hex_u64(runtime.semantic_fingerprint()) << '\n';
+      for (const ct::field::FieldActorSnapshot& actor : snapshot.actors)
+        std::cout << "field_actor id=" << actor.id.value() << " x=" << actor.x << " y=" << actor.y
+                  << " facing=" << ct::content::to_string(actor.facing) << " steps=" << actor.steps << '\n';
+      for (const ct::field::FieldObjectSnapshot& object : snapshot.objects)
+        std::cout << "field_object id=" << object.id.value() << " x=" << object.x << " y=" << object.y
+                  << " solid=" << (object.solid ? 1 : 0) << '\n';
+      for (const ct::field::FieldPersistentActorSnapshot& actor : snapshot.persistent_actors)
+        std::cout << "field_retained_actor id=" << actor.id.value() << " left_play=" << (actor.left_play ? 1 : 0)
+                  << '\n';
+      for (const ct::field::FieldPersistentObjectSnapshot& object : snapshot.persistent_objects)
+        std::cout << "field_retained_object id=" << object.id.value() << " solid=" << (object.solid ? 1 : 0)
+                  << " left_play=" << (object.left_play ? 1 : 0) << '\n';
+    }
   }
   if (options.dump_trace)
     std::cout << session->trace_text();
@@ -446,9 +624,26 @@ int main(int argc, char** argv)
       options.dump_trace = true;
       continue;
     }
+    if (argument == "--field-handover")
+    {
+      if (index + 3 >= argc)
+      {
+        std::cerr << "gorgon-ritcher-headless: --field-handover requires PLACE X Y\n";
+        print_usage(std::cerr);
+        return 2;
+      }
+      const std::string_view place(argv[++index]);
+      const std::string_view x_text(argv[++index]);
+      const std::string_view y_text(argv[++index]);
+      options.actions.push_back(Action{Action::Kind::field_handover,
+                                       std::string(place) + " " + std::string(x_text) + " " + std::string(y_text), 0});
+      continue;
+    }
     if (argument == "--ticks" || argument == "--seed" || argument == "--campaign-root" || argument == "--campaign-id" ||
         argument == "--input" || argument == "--event" || argument == "--event-actor" || argument == "--advance" ||
-        argument == "--grant")
+        argument == "--grant" || argument == "--field-move" || argument == "--field-interact-actor" ||
+        argument == "--field-interact-object" || argument == "--field-leave-actor" ||
+        argument == "--field-leave-object")
     {
       if (index + 1 >= argc)
       {
@@ -480,6 +675,31 @@ int main(int argc, char** argv)
       if (argument == "--event-actor")
       {
         options.actions.push_back(Action{Action::Kind::event_actor, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--field-move")
+      {
+        options.actions.push_back(Action{Action::Kind::field_move, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--field-interact-actor")
+      {
+        options.actions.push_back(Action{Action::Kind::field_interact_actor, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--field-interact-object")
+      {
+        options.actions.push_back(Action{Action::Kind::field_interact_object, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--field-leave-actor")
+      {
+        options.actions.push_back(Action{Action::Kind::field_leave_actor, std::string(value), 0});
+        continue;
+      }
+      if (argument == "--field-leave-object")
+      {
+        options.actions.push_back(Action{Action::Kind::field_leave_object, std::string(value), 0});
         continue;
       }
       if (argument == "--grant")

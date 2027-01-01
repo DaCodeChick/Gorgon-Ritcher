@@ -5,6 +5,7 @@
 // This header is not installed or part of the public ct::sim include surface.
 
 #include <ct/sim/entity_store.hpp>
+#include <ct/sim/simulation.hpp>
 
 #include <entt/entt.hpp>
 
@@ -41,6 +42,21 @@ public:
   /// @return Status::ok(); validation errors `entity.invalid_handle`, `entity.foreign_handle`
   /// or `entity.stale_handle`; internal_defect/`entity.store_unavailable`.
   [[nodiscard]] static core::Status resolve(const EntityStore& store, EntityId id, entt::entity& out) noexcept;
+};
+
+/// @brief Friend-mediated internal access to a `Simulation`'s mutable entity store.
+///
+/// This internal boundary is for trusted native systems that initialize, restore, or
+/// retire field-owned entities outside an ordinary system callback. Callers must
+/// preserve the simulation lifecycle, entity-store live-order, ownership, and snapshot
+/// invariants.
+class SimulationAccess final
+{
+public:
+  /// @brief Returns the mutable entity store owned by a simulation.
+  /// @param simulation Simulation whose store is accessed; must outlive the reference.
+  /// @return Mutable reference to the simulation-owned entity store.
+  [[nodiscard]] static EntityStore& entities(Simulation& simulation) noexcept { return simulation.entities_; }
 };
 
 } // namespace ct::sim::detail

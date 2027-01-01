@@ -98,7 +98,8 @@ constexpr CapabilityName kCapabilityNames[] = {
   {Capability::time_read, "time.read"},     {Capability::state_read, "state.read"},
   {Capability::state_write, "state.write"}, {Capability::actor_inspect, "actor.inspect"},
   {Capability::rng_draw, "rng.draw"},       {Capability::wait_request, "wait.request"},
-  {Capability::event_emit, "event.emit"},
+  {Capability::event_emit, "event.emit"},   {Capability::field_read, "field.read"},
+  {Capability::field_write, "field.write"},
 };
 
 core::Status script_error(std::string code, std::string message)
@@ -242,6 +243,7 @@ struct EventRuntime::Impl final
     std::string entry{};
     std::string chunkname{};
     CapabilityMask requested_mask{0};
+    std::uint32_t host_api_version{1};
     std::vector<char> bytecode{};
   };
 
@@ -323,6 +325,12 @@ struct EventRuntime::Impl final
   static int host_random(lua_State* L);
   static int host_wait(lua_State* L);
   static int host_emit(lua_State* L);
+  static int host_field_place(lua_State* L);
+  static int host_field_leader(lua_State* L);
+  static int host_field_object_solid(lua_State* L);
+  static int host_field_object_present(lua_State* L);
+  static int host_field_actor_present(lua_State* L);
+  static int host_field_set_object_solid(lua_State* L);
 
   static Context* context_upvalue(lua_State* L) noexcept
   {
@@ -528,6 +536,20 @@ struct EventRuntime::Impl final
     add("random", &Impl::host_random);
     add("wait", &Impl::host_wait);
     add("emit", &Impl::host_emit);
+    if (context->compiled != nullptr && context->compiled->host_api_version >= 2u && host.field_place != nullptr &&
+        host.field_leader != nullptr && host.field_object_solid != nullptr && host.field_object_present != nullptr &&
+        host.field_actor_present != nullptr && host.field_set_object_solid != nullptr)
+    {
+      lua_newtable(L);
+      add("place", &Impl::host_field_place);
+      add("leader", &Impl::host_field_leader);
+      add("object_solid", &Impl::host_field_object_solid);
+      add("object_present", &Impl::host_field_object_present);
+      add("actor_present", &Impl::host_field_actor_present);
+      add("set_object_solid", &Impl::host_field_set_object_solid);
+      lua_setreadonly(L, -1, 1);
+      lua_setfield(L, -2, "field");
+    }
     lua_setreadonly(L, -1, 1);
     lua_setfield(L, LUA_GLOBALSINDEX, "host");
   }
@@ -1296,6 +1318,156 @@ struct EventRuntime::Impl final
     return 0;
   }
 
+  std::string read_name_argument(lua_State* L, Context* context, int index, const char* operation)
+  {
+    if (lua_type(L, index) != LUA_TSTRING)
+    {
+      raise_host_error(L, context, "script.invalid_argument",
+                       std::string("Host operation '") + operation + "' requires a name string",
+                       static_cast<std::uint32_t>(current_line(L)));
+    }
+    std::size_t length = 0;
+    const char* text = lua_tolstring(L, index, &length);
+    if (text == nullptr || length == 0 || length > 128)
+    {
+      raise_host_error(L, context, "script.invalid_argument",
+                       std::string("Host operation '") + operation + "' received an invalid name",
+                       static_cast<std::uint32_t>(current_line(L)));
+    }
+    return std::string(text, length);
+  }
+
+  int operation_field_place(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::field_read, "field.place");
+    std::string place;
+    const core::Status status = host.field_place(host.context, place);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    mix_semantic(*context, "field.place", place, 0);
+    if (tracing_enabled())
+    {
+      std::string label = "field.place:";
+      label += place;
+      trace_host(label, 0);
+    }
+    lua_pushlstring(L, place.data(), place.size());
+    return 1;
+  }
+
+  int operation_field_leader(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::field_read, "field.leader");
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+    std::uint64_t steps = 0;
+    const core::Status status = host.field_leader(host.context, x, y, steps);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    lua_newtable(L);
+    lua_pushnumber(L, static_cast<double>(x));
+    lua_setfield(L, -2, "x");
+    lua_pushnumber(L, static_cast<double>(y));
+    lua_setfield(L, -2, "y");
+    lua_pushnumber(L, static_cast<double>(steps));
+    lua_setfield(L, -2, "steps");
+    mix_semantic(*context, "field.leader", std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(steps),
+                 0);
+    if (tracing_enabled())
+    {
+      std::string label = "field.leader:" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(steps);
+      trace_host(label, 0);
+    }
+    return 1;
+  }
+
+  int operation_field_object_solid(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::field_read, "field.object_solid");
+    const std::string name = read_name_argument(L, context, 1, "field.object_solid");
+    bool solid = false;
+    const core::Status status = host.field_object_solid(host.context, name, solid);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    mix_semantic(*context, "field.object_solid:" + name, "value", solid ? 1 : 0);
+    if (tracing_enabled())
+    {
+      std::string label = "field.object_solid:";
+      label += name;
+      trace_host(label, solid ? 1 : 0);
+    }
+    lua_pushboolean(L, solid ? 1 : 0);
+    return 1;
+  }
+
+  int operation_field_object_present(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::field_read, "field.object_present");
+    const std::string name = read_name_argument(L, context, 1, "field.object_present");
+    bool present = false;
+    const core::Status status = host.field_object_present(host.context, name, present);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    mix_semantic(*context, "field.object_present:" + name, "value", present ? 1 : 0);
+    if (tracing_enabled())
+    {
+      std::string label = "field.object_present:";
+      label += name;
+      trace_host(label, present ? 1 : 0);
+    }
+    lua_pushboolean(L, present ? 1 : 0);
+    return 1;
+  }
+
+  int operation_field_actor_present(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::field_read, "field.actor_present");
+    const std::string name = read_name_argument(L, context, 1, "field.actor_present");
+    bool present = false;
+    const core::Status status = host.field_actor_present(host.context, name, present);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    mix_semantic(*context, "field.actor_present:" + name, "value", present ? 1 : 0);
+    if (tracing_enabled())
+    {
+      std::string label = "field.actor_present:";
+      label += name;
+      trace_host(label, present ? 1 : 0);
+    }
+    lua_pushboolean(L, present ? 1 : 0);
+    return 1;
+  }
+
+  int operation_field_set_object_solid(Context* context, lua_State* L)
+  {
+    require_capability(L, context, Capability::field_write, "field.set_object_solid");
+    const std::string name = read_name_argument(L, context, 1, "field.set_object_solid");
+    if (lua_type(L, 2) != LUA_TBOOLEAN)
+    {
+      raise_host_error(L, context, "script.invalid_argument",
+                       "Host operation 'field.set_object_solid' requires a boolean argument",
+                       static_cast<std::uint32_t>(current_line(L)));
+    }
+    const bool solid = lua_toboolean(L, 2) != 0;
+    const core::Status status = host.field_set_object_solid(host.context, name, solid);
+    if (!status)
+      raise_host_error(L, context, first_status_code(status), first_status_message(status),
+                       static_cast<std::uint32_t>(current_line(L)));
+    mix_semantic(*context, "field.set_object_solid:" + name, "value", solid ? 1 : 0);
+    if (tracing_enabled())
+    {
+      std::string label = "field.set_object_solid:";
+      label += name;
+      trace_host(label, solid ? 1 : 0);
+    }
+    return 0;
+  }
+
   int operation_actor(Context* context, lua_State* L)
   {
     require_capability(L, context, Capability::actor_inspect, "actor");
@@ -1568,6 +1740,36 @@ int EventRuntime::Impl::host_emit(lua_State* L)
   return guarded(L, &Impl::operation_emit);
 }
 
+int EventRuntime::Impl::host_field_place(lua_State* L)
+{
+  return guarded(L, &Impl::operation_field_place);
+}
+
+int EventRuntime::Impl::host_field_leader(lua_State* L)
+{
+  return guarded(L, &Impl::operation_field_leader);
+}
+
+int EventRuntime::Impl::host_field_object_solid(lua_State* L)
+{
+  return guarded(L, &Impl::operation_field_object_solid);
+}
+
+int EventRuntime::Impl::host_field_object_present(lua_State* L)
+{
+  return guarded(L, &Impl::operation_field_object_present);
+}
+
+int EventRuntime::Impl::host_field_actor_present(lua_State* L)
+{
+  return guarded(L, &Impl::operation_field_actor_present);
+}
+
+int EventRuntime::Impl::host_field_set_object_solid(lua_State* L)
+{
+  return guarded(L, &Impl::operation_field_set_object_solid);
+}
+
 /// @endcond
 EventRuntime::EventRuntime(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 
@@ -1583,6 +1785,16 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
   {
     return script_error("script.invalid_content", "Host callbacks must all be non-null");
   }
+  const bool any_field_callbacks =
+    callbacks.field_place != nullptr || callbacks.field_leader != nullptr || callbacks.field_object_solid != nullptr ||
+    callbacks.field_object_present != nullptr || callbacks.field_actor_present != nullptr ||
+    callbacks.field_set_object_solid != nullptr;
+  const bool all_field_callbacks =
+    callbacks.field_place != nullptr && callbacks.field_leader != nullptr && callbacks.field_object_solid != nullptr &&
+    callbacks.field_object_present != nullptr && callbacks.field_actor_present != nullptr &&
+    callbacks.field_set_object_solid != nullptr;
+  if (any_field_callbacks && !all_field_callbacks)
+    return script_error("script.invalid_content", "Field host callbacks must be complete");
   auto impl = std::make_unique<Impl>();
   impl->resolved = &resolved;
   impl->simulation = &simulation;
@@ -1618,7 +1830,8 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     const auto* script = std::get_if<content::ScriptDefinition>(definition);
     if (script == nullptr)
       return script_error("script.invalid_content", "Event script reference is not a script definition");
-    if (script->host_api_version != content::kScriptHostApiVersion)
+    if (script->host_api_version < content::kMinScriptHostApiVersion ||
+        script->host_api_version > content::kScriptHostApiVersion)
       return script_error("script.unsupported_host_api", "Script '" + script_id.canonical() +
                                                            "' requires unsupported host API version " +
                                                            std::to_string(script->host_api_version));
@@ -1641,6 +1854,10 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
         return script_error("script.unknown_capability", "Script declares unknown capability '" + token + "'");
       if (!seen_tokens.insert(token).second)
         return script_error("script.unknown_capability", "Script declares duplicate capability '" + token + "'");
+      if (script->host_api_version < 2u &&
+          (*capability == Capability::field_read || *capability == Capability::field_write))
+        return script_error("script.invalid_content", "Script '" + script_id.canonical() +
+                                                        "' requests a field capability with host API version 1");
       requested_mask |= capability_bit(*capability);
     }
 
@@ -1683,6 +1900,7 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     total_compiled_bytes += compiled_size;
     Impl::CompiledScript entry;
     entry.script_id = script_id;
+    entry.host_api_version = script->host_api_version;
     entry.source_path = script->source;
     entry.entry = script->entry;
     entry.chunkname = script->source;

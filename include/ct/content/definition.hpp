@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ct/content/campaign_definition.hpp>
+#include <ct/content/field_definition.hpp>
 #include <ct/content/identity.hpp>
 #include <ct/content/script_definition.hpp>
 #include <ct/core/status.hpp>
@@ -76,7 +77,7 @@ using SyntheticDefinition = std::variant<SyntheticTraitDefinition, SyntheticOpti
 using ContentDefinition =
   std::variant<SyntheticTraitDefinition, SyntheticOptionDefinition, CampaignDefinition, CampaignBootstrapDefinition,
                CampaignCounterDefinition, CampaignFlagDefinition, CampaignStageDefinition, CampaignOutcomeDefinition,
-               ScriptDefinition, EventDefinition>;
+               ScriptDefinition, EventDefinition, FieldWorldDefinition>;
 
 /// @brief Returns the semantic identity of a synthetic definition.
 /// @param definition Definition to inspect.

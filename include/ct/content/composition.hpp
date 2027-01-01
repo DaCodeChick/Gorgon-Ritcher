@@ -98,6 +98,8 @@ struct CampaignBootstrapReplacement final
   std::string label{};
   /// Replacement initial stage reference.
   ContentReference initial_stage{};
+  /// Replacement optional field-world reference.
+  std::optional<ContentReference> field_world{};
   /// Replacement initial counter entries.
   std::vector<CampaignCounterInitial> initial_counters{};
   /// Replacement initial flag entries.
@@ -223,6 +225,15 @@ struct EventDefinitionReplacement final
   friend bool operator==(const EventDefinitionReplacement&, const EventDefinitionReplacement&) = default;
 };
 
+/// @brief Explicit full replacement for a field-world definition payload.
+struct FieldWorldReplacement final
+{
+  /// Replacement world payload.
+  FieldWorldDefinition world{};
+
+  friend bool operator==(const FieldWorldReplacement&, const FieldWorldReplacement&) = default;
+};
+
 /// @brief Explicitly disables a visible target definition.
 ///
 /// A disabled definition is absent from resolved content. References to it fail with
@@ -266,8 +277,8 @@ using CompositionAction =
   std::variant<SyntheticTraitReplacement, SyntheticOptionReplacement, SyntheticTraitOverlay, SyntheticOptionOverlay,
                CampaignDefinitionReplacement, CampaignBootstrapReplacement, CampaignCounterReplacement,
                CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement,
-               ScriptDefinitionReplacement, EventDefinitionReplacement, CampaignStageOverlay, CampaignOutcomeOverlay,
-               DisableOperation, RemoveOperation>;
+               ScriptDefinitionReplacement, EventDefinitionReplacement, FieldWorldReplacement, CampaignStageOverlay,
+               CampaignOutcomeOverlay, DisableOperation, RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
 ///

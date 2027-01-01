@@ -221,7 +221,7 @@ bool test_typed_validation_and_parse()
   TEST_ERROR(ct::content::validate_new_script_definition(script), ErrorCategory::validation,
              "content.duplicate_capability");
   script.requested_capabilities = {"state.read"};
-  script.host_api_version = 2;
+  script.host_api_version = 3;
   TEST_ERROR(ct::content::validate_new_script_definition(script), ErrorCategory::validation,
              "content.unsupported_script_host_api");
   script.host_api_version = 1;

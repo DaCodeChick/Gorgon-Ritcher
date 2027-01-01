@@ -156,6 +156,145 @@ void append_campaign_stage_records(std::string& out, const ContentId& stage_id, 
   }
 }
 
+void append_field_world_definition(std::string& out, const ContentId& id, const FieldWorldDefinition& source)
+{
+  FieldWorldDefinition world = source;
+  normalize_field_world_definition(world);
+  out += " payload=field_world label=";
+  core::append_canonical_text(out, world.label);
+  out += " description=";
+  core::append_canonical_text(out, world.description);
+  out += " start_place=";
+  core::append_canonical_text(out, world.start_place);
+  out += " start_x=";
+  out += std::to_string(world.start_x);
+  out += " start_y=";
+  out += std::to_string(world.start_y);
+  out += " leader=";
+  core::append_canonical_text(out, world.leader);
+  out += " maps=";
+  out += std::to_string(world.maps.size());
+  out += " places=";
+  out += std::to_string(world.places.size());
+  out += " actors=";
+  out += std::to_string(world.actors.size());
+  out += " objects=";
+  out += std::to_string(world.objects.size());
+  out += '\n';
+  for (const FieldMapDefinition& map : world.maps)
+  {
+    out += "field_map world=";
+    core::append_canonical_text(out, id.canonical());
+    out += " name=";
+    core::append_canonical_text(out, map.name);
+    out += " label=";
+    core::append_canonical_text(out, map.label);
+    out += " width=";
+    out += std::to_string(map.width);
+    out += " height=";
+    out += std::to_string(map.height);
+    out += '\n';
+    for (std::size_t row_index = 0; row_index < map.rows.size(); ++row_index)
+    {
+      out += "field_row world=";
+      core::append_canonical_text(out, id.canonical());
+      out += " map=";
+      core::append_canonical_text(out, map.name);
+      out += " index=";
+      out += std::to_string(row_index);
+      out += " row=";
+      core::append_canonical_text(out, map.rows[row_index]);
+      out += '\n';
+    }
+  }
+  for (const FieldPlaceDefinition& place : world.places)
+  {
+    out += "field_place world=";
+    core::append_canonical_text(out, id.canonical());
+    out += " name=";
+    core::append_canonical_text(out, place.name);
+    out += " label=";
+    core::append_canonical_text(out, place.label);
+    out += " map=";
+    core::append_canonical_text(out, place.map);
+    out += " connections=";
+    out += std::to_string(place.connections.size());
+    out += '\n';
+    for (const FieldConnection& connection : place.connections)
+    {
+      out += "field_connection world=";
+      core::append_canonical_text(out, id.canonical());
+      out += " place=";
+      core::append_canonical_text(out, place.name);
+      out += " from_x=";
+      out += std::to_string(connection.from_x);
+      out += " from_y=";
+      out += std::to_string(connection.from_y);
+      out += " target=";
+      core::append_canonical_text(out, connection.target_place);
+      out += " to_x=";
+      out += std::to_string(connection.to_x);
+      out += " to_y=";
+      out += std::to_string(connection.to_y);
+      out += '\n';
+    }
+  }
+  for (const FieldActorDefinition& actor : world.actors)
+  {
+    out += "field_actor world=";
+    core::append_canonical_text(out, id.canonical());
+    out += " name=";
+    core::append_canonical_text(out, actor.name);
+    out += " label=";
+    core::append_canonical_text(out, actor.label);
+    out += " role=";
+    core::append_canonical_text(out, to_string(actor.role));
+    out += " persistent=";
+    out += actor.persistent ? "1" : "0";
+    out += " place=";
+    core::append_canonical_text(out, actor.place);
+    out += " has_position=";
+    out += actor.has_position ? "1" : "0";
+    out += " x=";
+    out += std::to_string(actor.x);
+    out += " y=";
+    out += std::to_string(actor.y);
+    out += " facing=";
+    core::append_canonical_text(out, to_string(actor.facing));
+    out += " interaction=";
+    if (actor.interaction.has_value())
+      append_reference(out, *actor.interaction);
+    else
+      out += "none";
+    out += '\n';
+  }
+  for (const FieldObjectDefinition& object : world.objects)
+  {
+    out += "field_object world=";
+    core::append_canonical_text(out, id.canonical());
+    out += " name=";
+    core::append_canonical_text(out, object.name);
+    out += " label=";
+    core::append_canonical_text(out, object.label);
+    out += " place=";
+    core::append_canonical_text(out, object.place);
+    out += " x=";
+    out += std::to_string(object.x);
+    out += " y=";
+    out += std::to_string(object.y);
+    out += " blocking=";
+    out += object.blocking ? "1" : "0";
+    out += " persistent=";
+    out += object.persistent ? "1" : "0";
+    out += " interaction=";
+    if (object.interaction.has_value())
+      append_reference(out, *object.interaction);
+    else
+      out += "none";
+    out += '\n';
+  }
+}
+
 void append_definition_line(std::string& out, const ContentDefinition& definition)
 {
   if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
@@ -233,6 +372,14 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
       out += entry.value ? "1" : "0";
       out += '\n';
     }
+    if (bootstrap->field_world.has_value())
+    {
+      out += "bootstrap_field bootstrap=";
+      core::append_canonical_text(out, id.canonical());
+      out += " target=";
+      append_reference(out, *bootstrap->field_world);
+      out += '\n';
+    }
     return;
   }
   if (const auto* counter = std::get_if<CampaignCounterDefinition>(&definition))
@@ -302,6 +449,11 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     out += '\n';
     return;
   }
+  if (const auto* field_world = std::get_if<FieldWorldDefinition>(&definition))
+  {
+    append_field_world_definition(out, id, *field_world);
+    return;
+  }
   const auto& event = std::get<EventDefinition>(definition);
   out += " payload=event label=";
   core::append_canonical_text(out, event.label);
@@ -341,6 +493,8 @@ std::string_view action_family_name(const CompositionAction& action) noexcept
     return kScriptDefinitionFamily;
   if (std::holds_alternative<EventDefinitionReplacement>(action))
     return kEventDefinitionFamily;
+  if (std::holds_alternative<FieldWorldReplacement>(action))
+    return kFieldWorldFamily;
   return {};
 }
 
@@ -378,6 +532,8 @@ void collect_definition_references(const ContentDefinition& definition, std::vec
   else if (const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&definition))
   {
     out.push_back(ReferenceSite{&bootstrap->initial_stage, kCampaignStageFamily, false});
+    if (bootstrap->field_world.has_value())
+      out.push_back(ReferenceSite{&(*bootstrap->field_world), kFieldWorldFamily, false});
     for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
       out.push_back(ReferenceSite{&entry.counter, kCampaignCounterFamily, false});
     for (const CampaignFlagInitial& entry : bootstrap->initial_flags)
@@ -390,6 +546,15 @@ void collect_definition_references(const ContentDefinition& definition, std::vec
   else if (const auto* event = std::get_if<EventDefinition>(&definition))
   {
     out.push_back(ReferenceSite{&event->script, kScriptDefinitionFamily, false});
+  }
+  else if (const auto* field_world = std::get_if<FieldWorldDefinition>(&definition))
+  {
+    for (const FieldActorDefinition& actor : field_world->actors)
+      if (actor.interaction.has_value())
+        out.push_back(ReferenceSite{&(*actor.interaction), kEventDefinitionFamily, false});
+    for (const FieldObjectDefinition& object : field_world->objects)
+      if (object.interaction.has_value())
+        out.push_back(ReferenceSite{&(*object.interaction), kEventDefinitionFamily, false});
   }
 }
 
@@ -412,6 +577,8 @@ void collect_operation_references(const ContentOperation& operation, std::vector
   else if (const auto* bootstrap = std::get_if<CampaignBootstrapReplacement>(&operation.action))
   {
     out.push_back(ReferenceSite{&bootstrap->initial_stage, kCampaignStageFamily, false});
+    if (bootstrap->field_world.has_value())
+      out.push_back(ReferenceSite{&(*bootstrap->field_world), kFieldWorldFamily, false});
     for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
       out.push_back(ReferenceSite{&entry.counter, kCampaignCounterFamily, false});
     for (const CampaignFlagInitial& entry : bootstrap->initial_flags)
@@ -429,6 +596,15 @@ void collect_operation_references(const ContentOperation& operation, std::vector
   else if (const auto* event = std::get_if<EventDefinitionReplacement>(&operation.action))
   {
     out.push_back(ReferenceSite{&event->script, kScriptDefinitionFamily, false});
+  }
+  else if (const auto* field_world = std::get_if<FieldWorldReplacement>(&operation.action))
+  {
+    for (const FieldActorDefinition& actor : field_world->world.actors)
+      if (actor.interaction.has_value())
+        out.push_back(ReferenceSite{&(*actor.interaction), kEventDefinitionFamily, false});
+    for (const FieldObjectDefinition& object : field_world->world.objects)
+      if (object.interaction.has_value())
+        out.push_back(ReferenceSite{&(*object.interaction), kEventDefinitionFamily, false});
   }
 }
 
@@ -1005,6 +1181,7 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
         {
           current->label = bootstrap_replacement->label;
           current->initial_stage = bootstrap_replacement->initial_stage;
+          current->field_world = bootstrap_replacement->field_world;
           current->initial_counters = bootstrap_replacement->initial_counters;
           current->initial_flags = bootstrap_replacement->initial_flags;
         }
@@ -1111,6 +1288,18 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
           current->trigger = event_replacement->trigger;
           current->context = event_replacement->context;
           current->script = event_replacement->script;
+        }
+      }
+      else if (const auto* field_replacement = std::get_if<FieldWorldReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<FieldWorldDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = field_replacement->world;
+          current->id = id;
         }
       }
       else if (std::holds_alternative<DisableOperation>(operation->action))

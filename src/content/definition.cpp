@@ -72,10 +72,12 @@ std::string_view definition_family_name(const ContentDefinition& definition) noe
         return kCampaignOutcomeFamily;
       else if constexpr (std::is_same_v<Type, ScriptDefinition>)
         return kScriptDefinitionFamily;
+      else if constexpr (std::is_same_v<Type, EventDefinition>)
+        return kEventDefinitionFamily;
       else
       {
-        static_assert(std::is_same_v<Type, EventDefinition>);
-        return kEventDefinitionFamily;
+        static_assert(std::is_same_v<Type, FieldWorldDefinition>);
+        return kFieldWorldFamily;
       }
     },
     definition);
@@ -143,10 +145,12 @@ core::Status validate_new_definition(const ContentDefinition& definition, const 
         return validate_new_campaign_definition(value, limits);
       else if constexpr (std::is_same_v<Type, ScriptDefinition>)
         return validate_new_script_definition(value, limits);
+      else if constexpr (std::is_same_v<Type, EventDefinition>)
+        return validate_new_event_definition(value, limits);
       else
       {
-        static_assert(std::is_same_v<Type, EventDefinition>);
-        return validate_new_event_definition(value, limits);
+        static_assert(std::is_same_v<Type, FieldWorldDefinition>);
+        return validate_new_field_world_definition(value, limits);
       }
     },
     definition);

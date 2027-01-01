@@ -24,6 +24,11 @@ namespace ct::sim
 
 class Simulation;
 
+namespace detail
+{
+class SimulationAccess;
+}
+
 /// @brief Short-lived view passed to a registered simulation system during one phase.
 ///
 /// The context references the owning `Simulation` and is valid only for the duration of
@@ -362,6 +367,7 @@ private:
   bool executing_tick_{false};
 
   friend class SimulationContext;
+  friend class detail::SimulationAccess;
 };
 
 } // namespace ct::sim

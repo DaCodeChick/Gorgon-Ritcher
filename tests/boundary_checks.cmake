@@ -39,6 +39,11 @@ file(GLOB_RECURSE campaign_files
   "${CT_SOURCE_DIR}/src/campaign/*.h"
   "${CT_SOURCE_DIR}/src/campaign/*.cpp"
 )
+file(GLOB_RECURSE field_files
+  "${CT_SOURCE_DIR}/src/field/*.hpp"
+  "${CT_SOURCE_DIR}/src/field/*.h"
+  "${CT_SOURCE_DIR}/src/field/*.cpp"
+)
 file(GLOB_RECURSE scripting_files
   "${CT_SOURCE_DIR}/src/scripting/*.hpp"
   "${CT_SOURCE_DIR}/src/scripting/*.h"
@@ -60,7 +65,7 @@ file(GLOB_RECURSE test_files
 )
 set(first_party_cpp_files ${core_files} ${platform_files} ${app_files}
     ${content_files} ${content_io_files} ${campaign_files} ${scripting_files}
-    ${simulation_files} ${public_header_files} ${headless_files} ${test_files})
+    ${simulation_files} ${field_files} ${public_header_files} ${headless_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
 set(retired_naming "namespace[ ]+gorgon|gorgon::|#include[ ]*[<\\\"]gorgon/|gorgon_core|gorgon_platform_sdl|gorgon_sim|gorgon_headless|gorgon_m1_|gorgon_m2_|gorgon_configure_first_party_target|gorgon_acquire_dependency|gorgon_assert|gorgon_enable_sanitizers|gorgon_warnings_as_errors|gorgon_deps_dir|gorgon_source_dir|gorgon_[a-z0-9_]+")
 
@@ -73,10 +78,11 @@ set(content_include_areas "core|content")
 set(content_io_include_areas "core|content|content_io")
 set(simulation_include_areas "core|content|sim")
 set(scripting_include_areas "core|content|sim|scripting")
-set(campaign_include_areas "core|content|sim|scripting|campaign")
+set(campaign_include_areas "core|content|sim|scripting|campaign|field")
+set(field_include_areas "core|content|sim|field")
 set(app_include_areas "core|platform")
-set(tool_include_areas "core|platform|content|content_io|sim|scripting|campaign")
-set(test_include_areas "core|platform|content|content_io|sim|scripting|campaign")
+set(tool_include_areas "core|platform|content|content_io|sim|scripting|campaign|field")
+set(test_include_areas "core|platform|content|content_io|sim|scripting|campaign|field")
 
 foreach(file IN LISTS first_party_cpp_files)
   file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
@@ -115,6 +121,8 @@ foreach(file IN LISTS first_party_cpp_files)
     set(allowed_include_areas "${scripting_include_areas}")
   elseif(relative MATCHES "^src/campaign/")
     set(allowed_include_areas "${campaign_include_areas}")
+  elseif(relative MATCHES "^src/field/")
+    set(allowed_include_areas "${field_include_areas}")
   elseif(relative MATCHES "^src/app/")
     set(allowed_include_areas "${app_include_areas}")
   elseif(relative MATCHES "^include/ct/core/")
@@ -131,6 +139,8 @@ foreach(file IN LISTS first_party_cpp_files)
     set(allowed_include_areas "${scripting_include_areas}")
   elseif(relative MATCHES "^include/ct/campaign/")
     set(allowed_include_areas "${campaign_include_areas}")
+  elseif(relative MATCHES "^include/ct/field/")
+    set(allowed_include_areas "${field_include_areas}")
   elseif(relative MATCHES "^tools/")
     set(allowed_include_areas "${tool_include_areas}")
   elseif(relative MATCHES "^tests/")
@@ -179,6 +189,12 @@ foreach(file IN LISTS first_party_cpp_files)
   endif()
   if(relative MATCHES "^include/ct/sim/" AND lowered MATCHES "#include.*entt/")
     string(APPEND failures "${relative}: public simulation headers must keep EnTT private\n")
+  endif()
+  if(relative MATCHES "^(src/field/|include/ct/field/)" AND lowered MATCHES "#include.*(sdl3/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>|ct/content_io/|ct/campaign/|ct/scripting/)")
+    string(APPEND failures "${relative}: field module must not include platform, Luau, filesystem, content_io, campaign or scripting headers\n")
+  endif()
+  if(relative MATCHES "^include/ct/field/" AND lowered MATCHES "#include.*entt/")
+    string(APPEND failures "${relative}: public field headers must keep EnTT private\n")
   endif()
   if(relative MATCHES "^tools/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: headless tools must not include platform or dependency headers\n")

@@ -83,6 +83,18 @@ struct ContentLimits final
   std::size_t max_script_capabilities{16};
   /// Maximum byte length of an event trigger token.
   std::size_t max_event_trigger_length{64};
+  /// Maximum number of map definitions in one field world.
+  std::size_t max_field_maps{32};
+  /// Maximum number of place definitions in one field world.
+  std::size_t max_field_places{64};
+  /// Maximum number of actor and object definitions in one field world.
+  std::size_t max_field_entities{256};
+  /// Maximum width of one field map in cells.
+  std::size_t max_field_width{128};
+  /// Maximum height of one field map in cells.
+  std::size_t max_field_height{128};
+  /// Maximum cells in one field map.
+  std::size_t max_field_cells{8192};
 };
 
 /// @brief Dot-separated lowercase ASCII namespace owning content identities.

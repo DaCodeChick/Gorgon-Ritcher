@@ -197,11 +197,12 @@ core::Status validate_script_definition_payload(std::string_view label, std::str
   status = validate_script_entry(entry, limits);
   if (!status)
     return status;
-  if (host_api_version != kScriptHostApiVersion)
+  if (host_api_version < kMinScriptHostApiVersion || host_api_version > kScriptHostApiVersion)
   {
     return core::Status::error(core::ErrorCategory::validation, "content.unsupported_script_host_api",
                                "Script requests unsupported host API version " + std::to_string(host_api_version) +
-                                 "; supported version is " + std::to_string(kScriptHostApiVersion));
+                                 "; supported versions are " + std::to_string(kMinScriptHostApiVersion) + " through " +
+                                 std::to_string(kScriptHostApiVersion));
   }
   if (capabilities.size() > limits.max_script_capabilities)
   {

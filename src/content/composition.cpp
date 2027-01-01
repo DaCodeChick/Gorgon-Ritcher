@@ -53,7 +53,8 @@ CompositionOperationKind operation_kind(const CompositionAction& action) noexcep
       std::holds_alternative<CampaignStageReplacement>(action) ||
       std::holds_alternative<CampaignOutcomeReplacement>(action) ||
       std::holds_alternative<ScriptDefinitionReplacement>(action) ||
-      std::holds_alternative<EventDefinitionReplacement>(action))
+      std::holds_alternative<EventDefinitionReplacement>(action) ||
+      std::holds_alternative<FieldWorldReplacement>(action))
     return CompositionOperationKind::replace;
   if (std::holds_alternative<SyntheticTraitOverlay>(action) || std::holds_alternative<SyntheticOptionOverlay>(action) ||
       std::holds_alternative<CampaignStageOverlay>(action) || std::holds_alternative<CampaignOutcomeOverlay>(action))
@@ -141,6 +142,8 @@ core::Status validate_operation_shape(const ContentOperation& operation, const C
   if (const auto* event = std::get_if<EventDefinitionReplacement>(&operation.action))
     return validate_event_definition_payload(event->label, event->description, event->trigger, event->context,
                                              event->script, limits);
+  if (const auto* field_world = std::get_if<FieldWorldReplacement>(&operation.action))
+    return validate_field_world_payload(field_world->world, limits);
   if (const auto* stage_overlay = std::get_if<CampaignStageOverlay>(&operation.action))
   {
     if (!stage_overlay->label.has_value() && !stage_overlay->description.has_value() &&

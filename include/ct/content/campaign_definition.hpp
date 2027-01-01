@@ -4,6 +4,7 @@
 #include <ct/core/status.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -177,6 +178,8 @@ struct CampaignBootstrapDefinition final
   std::string label{};
   /// Typed reference to the initial campaign stage.
   ContentReference initial_stage{};
+  /// Optional typed reference to an active field-world definition.
+  std::optional<ContentReference> field_world{};
   /// Explicit initial counter overrides.
   std::vector<CampaignCounterInitial> initial_counters{};
   /// Explicit initial flag overrides.
@@ -294,12 +297,12 @@ struct CampaignOutcomeDefinition final
 /// @param initial_counters Explicit initial counter entries.
 /// @param initial_flags Explicit initial flag entries.
 /// @param limits Structural and count limits.
+/// @param field_world Optional typed reference to a field world definition.
 /// @return Status::ok() or a validation/resource_exhausted status.
-[[nodiscard]] core::Status
-validate_campaign_bootstrap_payload(std::string_view label, const ContentReference& initial_stage,
-                                    const std::vector<CampaignCounterInitial>& initial_counters,
-                                    const std::vector<CampaignFlagInitial>& initial_flags,
-                                    const ContentLimits& limits = {});
+[[nodiscard]] core::Status validate_campaign_bootstrap_payload(
+  std::string_view label, const ContentReference& initial_stage,
+  const std::vector<CampaignCounterInitial>& initial_counters, const std::vector<CampaignFlagInitial>& initial_flags,
+  const ContentLimits& limits = {}, const std::optional<ContentReference>& field_world = {});
 
 /// @brief Validates campaign counter payload fields (excluding identity/family).
 /// @param label Display label.

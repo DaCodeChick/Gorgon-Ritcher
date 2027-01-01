@@ -243,7 +243,8 @@ core::Status validate_campaign_definition_payload(std::string_view label, std::s
 core::Status validate_campaign_bootstrap_payload(std::string_view label, const ContentReference& initial_stage,
                                                  const std::vector<CampaignCounterInitial>& initial_counters,
                                                  const std::vector<CampaignFlagInitial>& initial_flags,
-                                                 const ContentLimits& limits)
+                                                 const ContentLimits& limits,
+                                                 const std::optional<ContentReference>& field_world)
 {
   core::Status status = validate_content_label(label, limits);
   if (!status)
@@ -251,6 +252,12 @@ core::Status validate_campaign_bootstrap_payload(std::string_view label, const C
   status = check_reference(initial_stage, kCampaignStageFamily, "initial_stage", limits);
   if (!status)
     return status;
+  if (field_world.has_value())
+  {
+    status = check_reference(*field_world, kFieldWorldFamily, "field", limits);
+    if (!status)
+      return status;
+  }
   if (initial_counters.size() + initial_flags.size() > limits.max_bootstrap_entries)
     return limit_error("bootstrap initial entries", initial_counters.size() + initial_flags.size(),
                        limits.max_bootstrap_entries);
@@ -377,7 +384,7 @@ core::Status validate_new_campaign_definition(const CampaignBootstrapDefinition&
   if (!identity_status)
     return identity_status;
   return validate_campaign_bootstrap_payload(definition.label, definition.initial_stage, definition.initial_counters,
-                                             definition.initial_flags, limits);
+                                             definition.initial_flags, limits, definition.field_world);
 }
 
 core::Status validate_new_campaign_definition(const CampaignCounterDefinition& definition, const ContentLimits& limits)

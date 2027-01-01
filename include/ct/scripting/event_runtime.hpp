@@ -39,6 +39,10 @@ enum class Capability : std::uint8_t
   wait_request,
   /// Request host-mediated nested event invocations.
   event_emit,
+  /// Read authorized field runtime state through host field operations.
+  field_read,
+  /// Request authorized field runtime mutations through host field operations.
+  field_write,
 };
 
 /// @brief Bitmask of effective capabilities held by one execution context.
@@ -69,7 +73,8 @@ using CapabilityMask = std::uint32_t;
   return capability_bit(Capability::time_read) | capability_bit(Capability::state_read) |
          capability_bit(Capability::state_write) | capability_bit(Capability::actor_inspect) |
          capability_bit(Capability::rng_draw) | capability_bit(Capability::wait_request) |
-         capability_bit(Capability::event_emit);
+         capability_bit(Capability::event_emit) | capability_bit(Capability::field_read) |
+         capability_bit(Capability::field_write);
 }
 
 /// @brief Configurable resource and execution limits for one event runtime.
@@ -140,6 +145,18 @@ struct HostCallbacks final
   core::Status (*write_flag)(void*, const content::ContentId&, bool){nullptr};
   /// Reads the live actor subject's synthetic payload when present; sets `has_payload`.
   core::Status (*actor_info)(void*, sim::EntityId, sim::EntityPayload&, bool&){nullptr};
+  /// Reads the active field place local name.
+  core::Status (*field_place)(void*, std::string&){nullptr};
+  /// Reads the active leader coordinates and movement step count.
+  core::Status (*field_leader)(void*, std::int32_t&, std::int32_t&, std::uint64_t&){nullptr};
+  /// Reads whether an active field object is solid.
+  core::Status (*field_object_solid)(void*, std::string_view, bool&){nullptr};
+  /// Reads whether a field object is active in the current scene.
+  core::Status (*field_object_present)(void*, std::string_view, bool&){nullptr};
+  /// Reads whether a field actor is active in the current scene.
+  core::Status (*field_actor_present)(void*, std::string_view, bool&){nullptr};
+  /// Changes whether an active field object is solid.
+  core::Status (*field_set_object_solid)(void*, std::string_view, bool){nullptr};
 };
 
 /// @brief Monotonic host-owned execution context identifier.

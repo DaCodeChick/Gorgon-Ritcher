@@ -16,8 +16,10 @@ namespace ct::content
 inline constexpr std::string_view kScriptDefinitionFamily = "script.definition";
 /// @brief Canonical family name for authored event trigger definitions.
 inline constexpr std::string_view kEventDefinitionFamily = "event.definition";
-/// @brief Host API version implemented by the engine for authored scripts.
-inline constexpr std::uint32_t kScriptHostApiVersion = 1u;
+/// @brief Current host API version implemented by the engine for authored scripts.
+inline constexpr std::uint32_t kScriptHostApiVersion = 2u;
+/// @brief Oldest host API version still accepted for existing authored scripts.
+inline constexpr std::uint32_t kMinScriptHostApiVersion = 1u;
 
 /// @brief Execution subject scope of an event definition.
 enum class EventContextKind : std::uint8_t

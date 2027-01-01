@@ -338,10 +338,10 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
     return invalid_campaign("content.invalid_campaign_definition",
                             "Campaign '" + campaign_id.canonical() + "' bootstrap '" +
                               campaign.bootstrap.target.canonical() + "' is missing or not an active bootstrap");
-  status =
-    contextualize(content::validate_campaign_bootstrap_payload(bootstrap->label, bootstrap->initial_stage,
-                                                               bootstrap->initial_counters, bootstrap->initial_flags),
-                  campaign_id);
+  status = contextualize(content::validate_campaign_bootstrap_payload(
+                           bootstrap->label, bootstrap->initial_stage, bootstrap->initial_counters,
+                           bootstrap->initial_flags, {}, bootstrap->field_world),
+                         campaign_id);
   if (!status.is_ok())
     return status;
 
@@ -472,6 +472,23 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
   const content::CampaignBootstrapDefinition* bootstrap = nullptr;
   if (auto status = validate_session_content(*resolved_content, campaign_id, *campaign, bootstrap); !status.is_ok())
     return status;
+  if (bootstrap->field_world.has_value())
+  {
+    if (auto status = check_reference_family(*bootstrap->field_world, content::kFieldWorldFamily,
+                                             "Campaign '" + campaign_id.canonical() + "' bootstrap field world");
+        !status.is_ok())
+      return contextualize(status, campaign_id);
+    const content::ContentDefinition* field_definition = resolved_content->find(bootstrap->field_world->target);
+    const auto* field_world =
+      field_definition == nullptr ? nullptr : std::get_if<content::FieldWorldDefinition>(field_definition);
+    if (field_world == nullptr)
+      return invalid_campaign("content.invalid_campaign_definition",
+                              "Campaign '" + campaign_id.canonical() + "' bootstrap field world '" +
+                                bootstrap->field_world->target.canonical() +
+                                "' is missing, unavailable or not a field world");
+    if (auto status = contextualize(content::validate_field_world_payload(*field_world), campaign_id); !status.is_ok())
+      return status;
+  }
 
   std::vector<CampaignStateCounter> counters;
   std::vector<CampaignStateFlag> flags;
@@ -512,6 +529,13 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
                                                          { return raw_session->run_progression_system(context); });
       !status.is_ok())
     return status;
+  if (bootstrap->field_world.has_value())
+  {
+    if (auto status = field::FieldRuntime::create(*resolved_content, bootstrap->field_world->target,
+                                                  session->simulation_, session->field_runtime_);
+        !status.is_ok())
+      return status;
+  }
   const bool has_event_definitions =
     std::any_of(resolved_content->definitions().begin(), resolved_content->definitions().end(),
                 [](const content::ResolvedDefinition& record)
@@ -525,6 +549,15 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
     callbacks.write_counter = &CampaignSession::write_counter_callback;
     callbacks.write_flag = &CampaignSession::write_flag_callback;
     callbacks.actor_info = &CampaignSession::actor_info_callback;
+    if (session->field_runtime_ != nullptr)
+    {
+      callbacks.field_place = &CampaignSession::field_place_callback;
+      callbacks.field_leader = &CampaignSession::field_leader_callback;
+      callbacks.field_object_solid = &CampaignSession::field_object_solid_callback;
+      callbacks.field_object_present = &CampaignSession::field_object_present_callback;
+      callbacks.field_actor_present = &CampaignSession::field_actor_present_callback;
+      callbacks.field_set_object_solid = &CampaignSession::field_set_object_solid_callback;
+    }
     if (auto status = scripting::EventRuntime::create(*resolved_content, session->simulation_, options.script_sources,
                                                       options.script_grants, options.execution_limits, callbacks,
                                                       session->event_runtime_);
@@ -533,6 +566,9 @@ core::Status CampaignSession::create(std::shared_ptr<const content::ResolvedCont
   }
   if (auto status = session->simulation_.initialize(resolved_content, 0); !status.is_ok())
     return status;
+  if (session->field_runtime_ != nullptr)
+    if (auto status = session->field_runtime_->populate_initial_scene(); !status.is_ok())
+      return status;
   out = std::move(session);
   return core::Status::ok();
 }
@@ -665,6 +701,107 @@ core::Status CampaignSession::submit_event(std::string_view trigger, std::option
   if (out != nullptr)
     *out = id;
   return core::Status::ok();
+}
+
+const field::FieldRuntime* CampaignSession::field_runtime() const noexcept
+{
+  return field_runtime_.get();
+}
+
+core::Status CampaignSession::field_command_refusal() const
+{
+  if (lifecycle_ == CampaignLifecycle::paused)
+    return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  if (field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active field world");
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::prepare_field_move(content::FieldDirection direction)
+{
+  if (auto status = field_command_refusal(); !status.is_ok())
+    return status;
+  return field_runtime_->prepare_move(direction);
+}
+
+core::Status CampaignSession::prepare_field_handover(const field::FieldPlaceId& destination, std::int32_t x,
+                                                     std::int32_t y)
+{
+  if (auto status = field_command_refusal(); !status.is_ok())
+    return status;
+  return field_runtime_->prepare_handover(destination, x, y);
+}
+
+core::Status CampaignSession::prepare_field_leave_actor(const field::FieldActorId& actor)
+{
+  if (auto status = field_command_refusal(); !status.is_ok())
+    return status;
+  return field_runtime_->prepare_leave_actor(actor);
+}
+
+core::Status CampaignSession::prepare_field_leave_object(const field::FieldObjectId& object)
+{
+  if (auto status = field_command_refusal(); !status.is_ok())
+    return status;
+  return field_runtime_->prepare_leave_object(object);
+}
+
+core::Status CampaignSession::submit_field_interaction(bool actor_target, std::string_view name,
+                                                       const content::ContentId& event_id, sim::EntityId target)
+{
+  if (event_runtime_ == nullptr)
+    return refused("campaign.event_runtime_unavailable",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active event definitions");
+  if (field_runtime_->command_pending())
+    return refused("field.command_pending", "A field command is already pending for the next tick");
+  const content::ContentDefinition* event_definition = content_->find(event_id);
+  const auto* event = event_definition == nullptr ? nullptr : std::get_if<content::EventDefinition>(event_definition);
+  if (event == nullptr)
+    return invalid_state("Campaign '" + campaign_id_.canonical() + "' interaction event '" + event_id.canonical() +
+                         "' is unavailable");
+  scripting::ContextId context = 0;
+  if (auto status = event_runtime_->submit(event->trigger, target, context); !status.is_ok())
+    return status;
+  last_field_interaction_ = field::FieldInteractionOutcome{true, "accepted", context};
+  field_runtime_->set_pending_interaction_observation(actor_target ? "actor" : "object", name, context);
+  if (auto status = simulation_.advance_tick(); !status.is_ok())
+  {
+    field_runtime_->clear_pending_interaction_observation();
+    return status;
+  }
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::field_interact_actor(const field::FieldActorId& actor)
+{
+  if (auto status = field_command_refusal(); !status.is_ok())
+    return status;
+  content::ContentId event_id;
+  sim::EntityId target;
+  if (auto status = field_runtime_->actor_interaction(actor, event_id, target); !status.is_ok())
+    return status;
+  return submit_field_interaction(true, actor.value(), event_id, target);
+}
+
+core::Status CampaignSession::field_interact_object(const field::FieldObjectId& object)
+{
+  if (auto status = field_command_refusal(); !status.is_ok())
+    return status;
+  content::ContentId event_id;
+  sim::EntityId target;
+  if (auto status = field_runtime_->object_interaction(object, event_id, target); !status.is_ok())
+    return status;
+  return submit_field_interaction(false, object.value(), event_id, target);
+}
+
+const field::FieldInteractionOutcome& CampaignSession::last_field_interaction_outcome() const noexcept
+{
+  return last_field_interaction_;
 }
 
 core::Status CampaignSession::advance()
@@ -937,6 +1074,13 @@ core::Status CampaignSession::snapshot(CampaignSessionSnapshot& out) const
   snapshot.transition_count = transition_count_;
   if (auto status = simulation_.snapshot(snapshot.simulation); !status.is_ok())
     return status;
+  if (field_runtime_ != nullptr)
+  {
+    field::FieldSnapshot field_snapshot;
+    if (auto status = field_runtime_->capture_snapshot(field_snapshot); !status.is_ok())
+      return status;
+    snapshot.field = std::move(field_snapshot);
+  }
   out = std::move(snapshot);
   return core::Status::ok();
 }
@@ -995,14 +1139,40 @@ core::Status CampaignSession::restore(const CampaignSessionSnapshot& snapshot)
       return invalid_campaign("campaign.invalid_snapshot",
                               "Campaign '" + campaign_id_.canonical() +
                                 "' snapshot flag identities do not match active flag definitions");
-  if (snapshot.transition_count != snapshot.simulation.completed_ticks)
+  if (field_runtime_ == nullptr)
+  {
+    if (snapshot.transition_count != snapshot.simulation.completed_ticks)
+      return invalid_campaign("campaign.invalid_snapshot",
+                              "Campaign '" + campaign_id_.canonical() +
+                                "' snapshot transition count does not match simulation completed ticks");
+  }
+  else if (snapshot.transition_count > snapshot.simulation.completed_ticks)
+  {
     return invalid_campaign("campaign.invalid_snapshot",
                             "Campaign '" + campaign_id_.canonical() +
-                              "' snapshot transition count does not match simulation completed ticks");
+                              "' snapshot transition count exceeds simulation completed ticks");
+  }
   if (snapshot.simulation.paused != (snapshot.lifecycle == CampaignLifecycle::paused))
     return invalid_campaign("campaign.invalid_snapshot",
                             "Campaign '" + campaign_id_.canonical() +
                               "' snapshot lifecycle does not match simulation pause state");
+  if (field_runtime_ != nullptr)
+  {
+    if (!snapshot.field.has_value())
+      return invalid_campaign("campaign.invalid_snapshot",
+                              "Campaign '" + campaign_id_.canonical() + "' snapshot is missing field world state");
+    if (auto status = field_runtime_->validate_snapshot(*snapshot.field); !status.is_ok())
+      return status;
+    if (auto status = field_runtime_->validate_store_snapshot(*snapshot.field, snapshot.simulation.entities);
+        !status.is_ok())
+      return status;
+  }
+  else if (snapshot.field.has_value())
+  {
+    return invalid_campaign("campaign.invalid_snapshot",
+                            "Campaign '" + campaign_id_.canonical() +
+                              "' snapshot has field world state but the session has no field world");
+  }
 
   if (auto status = simulation_.restore(snapshot.simulation); !status.is_ok())
     return status;
@@ -1014,6 +1184,12 @@ core::Status CampaignSession::restore(const CampaignSessionSnapshot& snapshot)
   flags_ = snapshot.flags;
   transition_count_ = snapshot.transition_count;
   pending_.reset();
+  last_field_interaction_ = field::FieldInteractionOutcome{};
+  if (field_runtime_ != nullptr)
+  {
+    if (auto status = field_runtime_->restore_snapshot(*snapshot.field); !status.is_ok())
+      return status;
+  }
   return core::Status::ok();
 }
 
@@ -1045,6 +1221,11 @@ std::uint64_t CampaignSession::semantic_fingerprint() const
   {
     text += "execution:\n";
     event_runtime_->append_semantic_text(text);
+  }
+  if (field_runtime_ != nullptr)
+  {
+    text += "field:\n";
+    field_runtime_->append_semantic_text(text);
   }
   text += "simulation=" + sim::hex_u64(simulation_.state_fingerprint()) + "\n";
   return core::fnv1a64(text);
@@ -1170,6 +1351,63 @@ core::Status CampaignSession::actor_info_callback(void* context, sim::EntityId a
     return status;
   has_payload = true;
   return core::Status::ok();
+}
+
+core::Status CampaignSession::field_place_callback(void* context, std::string& out)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active field world");
+  out = session->field_runtime_->active_place_name();
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::field_leader_callback(void* context, std::int32_t& x, std::int32_t& y,
+                                                    std::uint64_t& steps)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active field world");
+  content::FieldDirection facing = content::FieldDirection::south;
+  return session->field_runtime_->leader_info(x, y, facing, steps);
+}
+
+core::Status CampaignSession::field_object_solid_callback(void* context, std::string_view object, bool& out)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active field world");
+  return session->field_runtime_->object_solid(object, out);
+}
+
+core::Status CampaignSession::field_object_present_callback(void* context, std::string_view object, bool& out)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active field world");
+  return session->field_runtime_->object_present(object, out);
+}
+
+core::Status CampaignSession::field_actor_present_callback(void* context, std::string_view actor, bool& out)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active field world");
+  return session->field_runtime_->actor_present(actor, out);
+}
+
+core::Status CampaignSession::field_set_object_solid_callback(void* context, std::string_view object, bool solid)
+{
+  CampaignSession* session = static_cast<CampaignSession*>(context);
+  if (session->field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + session->campaign_id_.canonical() + "' has no active field world");
+  return session->field_runtime_->set_object_solid(object, solid);
 }
 
 core::Status CampaignSession::write_script_counter(const content::ContentId& id, std::int64_t value)

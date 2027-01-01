@@ -1556,7 +1556,7 @@ bool test_determinism_tracing_and_capability_tokens()
   TEST_CHECK(ct::scripting::capability_from_token("rng.draw") == Capability::rng_draw);
   TEST_CHECK(!ct::scripting::capability_from_token("magic.read").has_value());
   TEST_CHECK(ct::scripting::capability_bit(Capability::state_read) == 2u);
-  TEST_CHECK(ct::scripting::all_capability_bits() == 127u);
+  TEST_CHECK(ct::scripting::all_capability_bits() == 511u);
 
   const Fixture fixture =
     make_fixture({ScriptSpec{"draw",
