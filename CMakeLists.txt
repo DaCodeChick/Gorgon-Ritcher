@@ -78,6 +78,7 @@ add_library(ct_content_model STATIC
   src/content/definition.cpp
   src/content/campaign_definition.cpp
   src/content/field_definition.cpp
+  src/content/presentation_definition.cpp
   src/content/script_definition.cpp
   src/content/resolved_content.cpp
 )
@@ -128,6 +129,24 @@ get_target_property(CT_CONTENT_IO_LINK_LIBRARIES ct_content_io LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CONTENT_IO_LINK_LIBRARIES)
   if(NOT dependency STREQUAL "ct::content")
     message(FATAL_ERROR "ct_content_io has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_library(ct_presentation STATIC
+  src/presentation/capability.cpp
+  src/presentation/presentation.cpp
+)
+add_library(ct::presentation ALIAS ct_presentation)
+target_include_directories(ct_presentation PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+)
+target_link_libraries(ct_presentation PUBLIC ct::content_model)
+ct_configure_first_party_target(ct_presentation)
+
+get_target_property(CT_PRESENTATION_LINK_LIBRARIES ct_presentation LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_PRESENTATION_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "ct::content_model")
+    message(FATAL_ERROR "ct_presentation has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
 
