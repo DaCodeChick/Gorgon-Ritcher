@@ -16,8 +16,8 @@ Systems, including its preimplementation source-tree and C++23 engineering refin
 accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`. M7 —
 Logical presentation, text, UI and audio service integration accepted by the owner on
 2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`. M8 — Battle simulation and
-replaceable gameplay rules is authorized; **M8 is not yet implemented** and M9–M13 and
-R7 remain unauthorized. No production
+replaceable gameplay rules implementation and verification are complete; **M8 owner
+acceptance is pending**, and M9–M13 and R7 remain unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -30,7 +30,10 @@ content and an EnTT-backed native field runtime with traversal, collision, actor
 lifecycle, deterministic field interactions, scene handover and an independently authored
 field slice campaign; M7 adds backend-neutral logical presentation content and services,
 deterministic capability negotiation, logical text/UI/audio timelines and a replaceable
-headless provider seam for the independently authored presentation slice campaign.
+headless provider seam for the independently authored presentation slice campaign; M8 adds
+a generic native EnTT battle simulation, replaceable typed gameplay rules profiles, a pure
+capability-mediated Luau rule-hook host API v4 capability, campaign/field/presentation
+integration, two independently authored battle slices and measured capacity/budget evidence.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -262,6 +265,21 @@ M7-local resolutions in
 [M7 deferred decisions](docs/engineering/M7-deferred-decisions.md). No final rendering or
 audio backend, original assets or original music playback is selected or implemented.
 
+M8 battle simulation and replaceable gameplay rules are implemented and verified on the
+Apple Silicon macOS scope. Headless battle mode runs the independently authored
+`campaigns/battle_ct_slice` (ATB) and `campaigns/battle_civic_slice` (round) profiles with
+`--battle-provider`, `--battle-encounter`, `--seed`, `--battle-ticks` and
+`--grant <script>=rules.hook`; deterministic reference hashes are checked by CTest
+`ct_m8_headless_reproducibility` (CT
+`a4dec23b958405a1eca92039a4208093f372a20de71c6e57f0c84b02ed8a45de`, civic
+`f5b360b3a836c91f7ce76343b2b2bd8e6b766e6b691b20fbc6dd5a2013c8495f`). Capacity and
+resource-budget observations are produced by `build/dev-debug/bin/ct_m8_budget`. Full
+contracts, R6-DEC-015 resolution, evidence and limitations are in the
+[M8 battle gameplay report](docs/engineering/M8-battle-gameplay-rules.md) and
+[M8 deferred decisions](docs/engineering/M8-deferred-decisions.md). M8 owner acceptance is
+pending; no final universal rules API, persistence, converter, editor or original-game
+profile is implemented.
+
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
 smoke check as `ct_m2_perf_smoke`. Ordinary simulation ticks perform no full-state
@@ -324,7 +342,7 @@ included as `<ct/...>`. Executables are `gorgon-ritcher` and
 | `include/ct/` | Public first-party headers in area hierarchies (`core`, `platform`, `content`, `content_io`, `sim`, `scripting`, `campaign`, `field`) included as `<ct/...>`; implementation details stay private under `src/` |
 | `src/core/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `src/platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script, event, field.world and presentation families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script, event, field.world, presentation and battle.profile families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
 | `src/content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion including referenced `.luau` source loading and authored-campaign resolution helper; links only `ct::content` |
 | `src/scripting/` | `ct::scripting` target (`ct_scripting`, `ct::scripting` C++ namespace): session-scoped Luau runtime, host API capability checks, sandbox, deterministic scheduling, continuations, resource accounting, diagnostics and trace integration; links `ct::sim` publicly and Luau privately; no filesystem or SDL3/EnTT headers |
 | `src/campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, field runtime and event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim`, `ct::scripting`, `ct::field` and `ct::presentation`, no filesystem |
@@ -334,11 +352,11 @@ included as `<ct/...>`. Executables are `gorgon-ritcher` and
 | `src/simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
 | `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign, scripted-event and field-slice modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--field-move`, `--field-handover`, `--field-interact-actor`, `--field-interact-object`, `--field-leave-actor`, `--field-leave-object`, `--presentation-locale`, repeatable `--presentation-capability`, `--dump-presentation`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `src/app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
-| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, M7 logical presentation/headless/reproducibility tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
+| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, M7 logical presentation/headless/reproducibility tests, M8 battle/headless/budget tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M7 engineering reports, M5/M6 refinement reports, M7 deferred-decision record and implementation evidence |
+| `docs/engineering/` | M1–M8 engineering reports, M5/M6 refinement reports, M7/M8 deferred-decision records and implementation evidence |
 | `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
 | `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
 
@@ -414,3 +432,14 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   Accepted by the owner on 2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`,
   including its documented logical/synthetic scope and limitations. M8 is authorized;
   M9–M13 and R7 remain unauthorized.
+- **M8 — Battle Simulation and Replaceable Gameplay Rules:** generic EnTT battle session,
+  typed `battle.profile` rules-provider family, replaceable rules via pure bounded Luau
+  hooks under host API v4 capability `rules.hook`, ATB/round scheduling, attributes,
+  actions, targeting, statuses, equipment, movement, enemy decisions, outcomes, rewards,
+  progression, campaign handover/outcome state and presentation observation mapping, two
+  authored profile slices, focused/budget/reproducibility tests, exact headless commands,
+  reference hashes, verification evidence, limitations and M8-local R6-DEC-015 resolution
+  are recorded in [docs/engineering/M8-battle-gameplay-rules.md](docs/engineering/M8-battle-gameplay-rules.md)
+  and [docs/engineering/M8-deferred-decisions.md](docs/engineering/M8-deferred-decisions.md).
+  Implementation and verification are complete; owner acceptance is pending, and M9–M13
+  and R7 remain unauthorized.
