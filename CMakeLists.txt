@@ -307,3 +307,37 @@ add_test(NAME ct_m4_headless_reproducibility
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m4_campaign_check.cmake"
 )
 
+add_executable(ct_m5_test_runtime tests/test_m5_runtime.cpp)
+target_link_libraries(ct_m5_test_runtime PRIVATE ct::scripting ct::campaign ct::content_io ct::content ct::core)
+ct_configure_first_party_target(ct_m5_test_runtime)
+add_test(NAME ct_m5_runtime COMMAND ct_m5_test_runtime)
+set_tests_properties(ct_m5_runtime PROPERTIES PASS_REGULAR_EXPRESSION "m5-runtime: all checks passed")
+add_executable(ct_m5_test_content tests/test_m5_content.cpp)
+target_link_libraries(ct_m5_test_content PRIVATE ct::content_io ct::content ct::core)
+ct_configure_first_party_target(ct_m5_test_content)
+add_test(NAME ct_m5_content COMMAND ct_m5_test_content)
+set_tests_properties(ct_m5_content PROPERTIES PASS_REGULAR_EXPRESSION "m5-content: all checks passed")
+add_executable(ct_m5_test_campaign tests/test_m5_campaign.cpp)
+target_link_libraries(ct_m5_test_campaign PRIVATE ct::campaign ct::content_io ct::content ct::core)
+target_compile_definitions(ct_m5_test_campaign PRIVATE
+  CT_M5_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/scripted_expedition"
+  CT_M4_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition")
+ct_configure_first_party_target(ct_m5_test_campaign)
+add_test(NAME ct_m5_campaign COMMAND ct_m5_test_campaign)
+set_tests_properties(ct_m5_campaign PROPERTIES PASS_REGULAR_EXPRESSION "m5-campaign: all checks passed")
+add_test(NAME ct_m5_headless_demo COMMAND ct_headless
+  --campaign-root "${CMAKE_CURRENT_SOURCE_DIR}/campaigns/scripted_expedition"
+  --campaign-id "scripted.expedition:campaign.definition/expedition" --seed 42
+  --grant "scripted.expedition:script.definition/beacon_ritual=state.read,state.write,actor.inspect,rng.draw,wait.request,time.read"
+  --grant "scripted.expedition:script.definition/tide_probe=state.read"
+  --grant "scripted.expedition:script.definition/echo_parent=state.read,event.emit"
+  --grant "scripted.expedition:script.definition/echo_child=state.write"
+  --event scripted_denied --event scripted_fault --event-actor scripted_ritual --event scripted_echo
+  --advance 1 --input scout --advance 1 --advance 1 --input pack)
+set_tests_properties(ct_m5_headless_demo PROPERTIES
+  PASS_REGULAR_EXPRESSION "campaign_state counter=scripted.expedition:campaign.counter/supplies value=5")
+add_test(NAME ct_m5_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
+          "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/scripted_expedition"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m5_demo_check.cmake"
+)
