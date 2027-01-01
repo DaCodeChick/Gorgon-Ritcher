@@ -14,9 +14,10 @@ Integration, including its engineering refinement, accepted by the owner on 2027
 `afacace256c8ee6aa1818160b219d93413738ed7`. M6 — Native Field, World, Actor and Interaction
 Systems, including its preimplementation source-tree and C++23 engineering refinement,
 accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`. M7 —
-Logical presentation, text, UI and audio service integration implementation and local
-verification are complete; **M7 owner acceptance is pending** and M8–M13 and R7 remain
-unauthorized. No production
+Logical presentation, text, UI and audio service integration accepted by the owner on
+2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`. M8 — Battle simulation and
+replaceable gameplay rules is authorized; **M8 is not yet implemented** and M9–M13 and
+R7 remain unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -410,4 +411,6 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   [docs/engineering/M7-logical-presentation.md](docs/engineering/M7-logical-presentation.md).
   M7-local resolutions of R6-DEC-012/013/014 are in
   [docs/engineering/M7-deferred-decisions.md](docs/engineering/M7-deferred-decisions.md).
-  **M7 owner acceptance is pending**; M8–M13 and R7 remain unauthorized.
+  Accepted by the owner on 2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`,
+  including its documented logical/synthetic scope and limitations. M8 is authorized;
+  M9–M13 and R7 remain unauthorized.

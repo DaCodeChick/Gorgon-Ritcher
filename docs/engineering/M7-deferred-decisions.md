@@ -1,7 +1,8 @@
 # M7 — Deferred Decision Resolutions
 
 **Status:** M7-local resolution record. Implemented and verified within authorized M7
-scope; M7 owner acceptance is pending.
+scope; M7 accepted by the owner at `6c98e7665a4aca4da1b55e0c2e981294c4badae3` on
+2027-01-01.
 **Baseline:** `GR-REQ-BASELINE-01` — ACCEPTED — FROZEN.
 **Authorization:** Owner M7 authorization (2027-01-01), recorded after formal acceptance
 of M6 at `888385342b8cec7bdd52289292ee2077afdfeaeb`.

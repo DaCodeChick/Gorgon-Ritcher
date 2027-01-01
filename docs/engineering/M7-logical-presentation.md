@@ -1,7 +1,9 @@
 # M7 — Logical Presentation, Text, UI and Audio Service Integration Report
 
-**Status:** Implementation and local verification complete; completion report recorded. M7
-owner acceptance is pending.
+**Status:** Implementation and local verification complete. **Accepted by the owner on
+2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`**, including its documented
+logical/synthetic scope and limitations; M8 implementation authorized; M9–M13 and R7
+remain unauthorized.
 **Authorization:** Owner M7 implementation authorization (2027-01-01), recorded after
 formal acceptance of M6 at `888385342b8cec7bdd52289292ee2077afdfeaeb`.
 **Accepted baseline:** `GR-REQ-BASELINE-01` — ACCEPTED — FROZEN.

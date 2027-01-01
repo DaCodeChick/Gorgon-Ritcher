@@ -16,6 +16,7 @@
 **M5 authorization:** M5 — Host-Managed Event Execution and Luau Integration authorized 2027-01-01; M6–M13 and R7 remain unauthorized
 **M5 acceptance:** accepted 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`, including its engineering refinement; M6 implementation authorized after source-tree organization and C++23 engineering refinement; M7–M13 and R7 remain unauthorized
 **M6 acceptance:** accepted 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`, including its preimplementation engineering refinement; M7 implementation authorized; M8–M13 and R7 remain unauthorized
+**M7 acceptance:** accepted 2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`, including its documented logical/synthetic scope and limitations; M8 implementation authorized; M9–M13 and R7 remain unauthorized
 
 ## 1. Owner-review status
 
@@ -254,3 +255,31 @@ frozen baseline and accepted roadmap, including the M7 acceptance criteria, requ
 and `ADR-R5-015`, and deferred decisions `R6-DEC-012`, `R6-DEC-013` and `R6-DEC-014`.
 M8–M13 and R7 remain unauthorized. M7-local decision resolutions are recorded in the M7
 engineering records; no accepted requirement or ADR is changed.
+
+## 12. Post-M7 acceptance and M8 authorization
+
+On 2027-01-01 the owner formally accepted **M7 — Logical Presentation, Text, UI and
+Audio Service Integration** at revision `6c98e7665a4aca4da1b55e0c2e981294c4badae3`. The
+acceptance rests on the reported verification evidence: Debug, Release, ASan+UBSan and
+clean pinned offline Release CTest 34/34; Doxygen zero warnings; clang-format 87/87;
+research-integrity validator 605/605; research-integrity regression tests 121; ROM
+synthetic tests 34; architectural boundary checks; preserved M2–M6 reference-output
+hashes and the documented M7 reference-output hash; and 50/50 first-party translation
+units sanitizer-instrumented with third-party dependencies not instrumented. The
+documented limitations were accepted, including logical and synthetic presentation
+verification rather than perceptual fidelity, deferred final rendering and audio backend
+selection, preliminary logical visual, animation, effect, text, UI and audio schemas,
+existing presentation-session snapshot/restore restrictions, Apple Silicon macOS
+verification only, third-party sanitizer coverage limitations, disabled leak detection in
+the reported macOS sanitizer configuration and existing scripting resource-isolation
+limitations. M1–M7 are accepted for their verified scope and are not reopened without a
+demonstrated defect or explicit owner authorization.
+
+The same owner decision authorized **M8 — Battle simulation and replaceable gameplay
+rules** as the only newly authorized implementation milestone under the frozen baseline
+and accepted roadmap, including the M8 acceptance criteria, requirements `REQ-GR-016`,
+`REQ-GR-017`, `REQ-GR-032`, `REQ-GR-033`, `REQ-GR-034` and `REQ-GR-035`, accepted ADRs
+`ADR-R4-002`, `ADR-R4-003`, `ADR-R4-008`, `ADR-R4-013`, `ADR-R5-006`, `ADR-R5-008`,
+`ADR-R5-012` and `ADR-R5-013`, and deferred decision `R6-DEC-015`. M9–M13 and R7 remain
+unauthorized. M8-local decision resolutions are recorded in the M8 engineering records;
+no accepted requirement or ADR is changed.
