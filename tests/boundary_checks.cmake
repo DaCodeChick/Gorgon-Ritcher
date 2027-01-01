@@ -19,6 +19,12 @@ file(GLOB_RECURSE app_files
   "${GORGON_SOURCE_DIR}/app/*.h"
   "${GORGON_SOURCE_DIR}/app/*.cpp"
 )
+file(GLOB_RECURSE test_files
+  "${GORGON_SOURCE_DIR}/tests/*.hpp"
+  "${GORGON_SOURCE_DIR}/tests/*.h"
+  "${GORGON_SOURCE_DIR}/tests/*.cpp"
+)
+set(first_party_cpp_files ${engine_files} ${platform_files} ${app_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
 
 foreach(file IN LISTS engine_files platform_files app_files)
@@ -38,6 +44,15 @@ foreach(file IN LISTS engine_files platform_files app_files)
   endif()
   if(relative MATCHES "^app/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: application must use platform interface, not dependency headers\n")
+  endif()
+endforeach()
+
+foreach(file IN LISTS first_party_cpp_files)
+  file(RELATIVE_PATH relative "${GORGON_SOURCE_DIR}" "${file}")
+  file(READ "${file}" content)
+  string(TOLOWER "${content}" lowered)
+  if(lowered MATCHES "namespace[ ]+gorgon|gorgon::")
+    string(APPEND failures "${relative}: uses the retired C++ namespace; use ct\n")
   endif()
 endforeach()
 

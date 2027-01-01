@@ -2,7 +2,7 @@
 
 #include <gorgon/core/status.hpp>
 
-namespace gorgon::platform
+namespace ct::platform
 {
 
 class SdlLifecycle final
@@ -24,4 +24,4 @@ private:
   bool initialized_{false};
 };
 
-}  // namespace gorgon::platform
+}  // namespace ct::platform

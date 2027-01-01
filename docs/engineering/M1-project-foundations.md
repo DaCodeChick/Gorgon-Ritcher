@@ -7,6 +7,13 @@
 **Scope:** M1 only. M2–M13, R7, converter/editor work, original-game execution and
 further research remain unauthorized.
 
+> **Post-acceptance namespace amendment:** The owner later authorized renaming the
+> canonical C++ namespace from `gorgon` to `ct` (M1 originally used `gorgon` at commit
+> `8fef7150b9e60acf319b38e1e10c749acce46669`). Current code and C++ namespace references
+> in this document use `ct`. CMake target names and aliases (`gorgon::core`,
+> `gorgon::platform_sdl`), the `gorgon` executable, project macros, repository/project
+> names and the recorded M1 results are unchanged.
+
 This report records observed M1 results. It does not claim original-game fidelity,
 production verification, deterministic simulation or cross-platform support that was
 not actually configured, compiled, executed or tested.
@@ -106,10 +113,10 @@ provenance and update procedures are documented in `third_party/README.md`.
   `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all`;
   MSVC branch uses `/fsanitize=address` (unverified). Third-party code is not compiled
   with these flags.
-- **Error/assertion conventions:** `gorgon::core::Status` carries one `Diagnostic`
+- **Error/assertion conventions:** `ct::core::Status` carries one `Diagnostic`
   (`category`, `code`, `message`) on error and none on success; `GORGON_ASSERT` wraps
   `<cassert>`. This is a minimal M1 foundation, not a final error/API contract.
-- **Startup/shutdown:** `gorgon::platform::SdlLifecycle` owns SDL initialize/quit,
+- **Startup/shutdown:** `ct::platform::SdlLifecycle` owns SDL initialize/quit,
   refuses duplicate initialize with `platform.already_initialized`, propagates
   `SDL_GetError()` as `platform.sdl_init_failed`, shuts down idempotently and in its
   destructor. App handles options, initializes lifecycle, reports readiness, shuts down.

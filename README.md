@@ -57,10 +57,14 @@ procedure and results.
 
 ## Project layout
 
+The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, ...). CMake target names
+and aliases such as `gorgon::core` are independent of the C++ namespace and remain
+unchanged.
+
 | Path | Responsibility |
 |---|---|
-| `engine/` | `gorgon::core`: dependency-free core foundation library, diagnostics/status and assertions |
-| `platform/` | `gorgon::platform_sdl`: SDL3 lifecycle boundary; SDL3 headers are private |
+| `engine/` | `gorgon::core` target (`ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status and assertions |
+| `platform/` | `gorgon::platform_sdl` target (`ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
 | `app/` | `gorgon`: minimal native executable using only the platform interface |
 | `tests/` | CTest smoke tests and dependency-direction/non-goal boundary checks |
 | `cmake/` | Pin manifest, dependency acquisition and build helper modules |

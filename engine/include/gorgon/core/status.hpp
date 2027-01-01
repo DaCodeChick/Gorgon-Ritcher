@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace gorgon::core
+namespace ct::core
 {
 
 enum class ErrorCategory
@@ -43,4 +43,4 @@ private:
   std::vector<Diagnostic> diagnostics_{};
 };
 
-}  // namespace gorgon::core
+}  // namespace ct::core

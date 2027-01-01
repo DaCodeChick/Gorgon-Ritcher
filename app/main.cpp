@@ -35,11 +35,11 @@ int main(int argc, char** argv)
     }
   }
 
-  gorgon::platform::SdlLifecycle lifecycle;
-  gorgon::core::Status status = lifecycle.initialize();
+  ct::platform::SdlLifecycle lifecycle;
+  ct::core::Status status = lifecycle.initialize();
   if (!status)
   {
-    const gorgon::core::Diagnostic& diagnostic = status.diagnostics().front();
+    const ct::core::Diagnostic& diagnostic = status.diagnostics().front();
     std::cerr << "gorgon: " << diagnostic.code << ": " << diagnostic.message << '\n';
     return 1;
   }

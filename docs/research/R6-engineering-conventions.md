@@ -13,6 +13,16 @@ directories, class hierarchy, final dependency libraries, public APIs, Luau APIs
   a later accepted decision explicitly replaces a component. Use standard-library facilities
   and conventional modern C++ ownership/error idioms rather than adopting another ecosystem's
   source layout or terminology.
+- **Owner-authorized C++ namespace convention (post-M1 acceptance):** The canonical C++
+  namespace for Gorgon Ritcher is `ct` (`ct::core`, `ct::platform`, `ct::sim`, and
+  nested namespaces). The M1 implementation initially used `gorgon`; the owner explicitly
+  authorized its rename to `ct` before M2 implementation. `ct` is an implementation
+  naming convention and does not imply that the universal engine is restricted to
+  Chrono Trigger. No compatibility alias for the previous C++ namespace is retained.
+  This changes the C++ namespace only: Gorgon Ritcher remains the project name, the
+  repository and `gorgon` executable names remain unchanged, CMake target names and
+  aliases (including `gorgon::core` and `gorgon::platform_sdl`) remain independent and
+  unchanged, and project macros (including `GORGON_ASSERT`) remain unchanged.
 - **SDL3** is the platform/presentation boundary for window, input, filesystem paths where
   appropriate and platform lifecycle; simulation and content services must not depend on SDL
   presentation types. Platform services are injected through explicit boundaries so headless
@@ -133,3 +143,9 @@ R6 identifies genuinely necessary entry decisions without manufacturing new ADRs
 
 R6-DEC-003 (internal module/resource/error conventions) is an M1-local design decision within
 the accepted architecture. No additional baseline-blocking architectural decision remains.
+
+**Post-M1 owner actions (2027-01-01):** M1 — Project Foundations was accepted as PASS at
+commit `8fef7150b9e60acf319b38e1e10c749acce46669`; the canonical C++ namespace was
+renamed from `gorgon` to `ct`; and M2 — Deterministic Core was owner-authorized under the
+frozen baseline and roadmap. M2-local decisions and implementation records are kept in
+the engineering documentation. M3–M13 and R7 remain unauthorized.

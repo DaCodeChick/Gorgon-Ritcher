@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace gorgon::core
+namespace ct::core
 {
 
 const char* to_string(ErrorCategory category) noexcept
@@ -55,4 +55,4 @@ const std::vector<Diagnostic>& Status::diagnostics() const noexcept
   return diagnostics_;
 }
 
-}  // namespace gorgon::core
+}  // namespace ct::core

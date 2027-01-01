@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace gorgon::platform
+namespace ct::platform
 {
 
 SdlLifecycle::~SdlLifecycle()
@@ -42,4 +42,4 @@ bool SdlLifecycle::is_initialized() const noexcept
   return initialized_;
 }
 
-}  // namespace gorgon::platform
+}  // namespace ct::platform
