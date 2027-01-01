@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <variant>
 
 namespace ct::content
@@ -49,25 +50,35 @@ std::string_view synthetic_family_name(const SyntheticDefinition& definition) no
 
 std::string_view definition_family_name(const ContentDefinition& definition) noexcept
 {
-  if (std::holds_alternative<SyntheticTraitDefinition>(definition))
-    return kSyntheticTraitFamily;
-  if (std::holds_alternative<SyntheticOptionDefinition>(definition))
-    return kSyntheticOptionFamily;
-  if (std::holds_alternative<CampaignDefinition>(definition))
-    return kCampaignDefinitionFamily;
-  if (std::holds_alternative<CampaignBootstrapDefinition>(definition))
-    return kCampaignBootstrapFamily;
-  if (std::holds_alternative<CampaignCounterDefinition>(definition))
-    return kCampaignCounterFamily;
-  if (std::holds_alternative<CampaignFlagDefinition>(definition))
-    return kCampaignFlagFamily;
-  if (std::holds_alternative<CampaignStageDefinition>(definition))
-    return kCampaignStageFamily;
-  if (std::holds_alternative<CampaignOutcomeDefinition>(definition))
-    return kCampaignOutcomeFamily;
-  if (std::holds_alternative<ScriptDefinition>(definition))
-    return kScriptDefinitionFamily;
-  return kEventDefinitionFamily;
+  return std::visit(
+    [](const auto& value) -> std::string_view
+    {
+      using Type = std::remove_cvref_t<decltype(value)>;
+      if constexpr (std::is_same_v<Type, SyntheticTraitDefinition>)
+        return kSyntheticTraitFamily;
+      else if constexpr (std::is_same_v<Type, SyntheticOptionDefinition>)
+        return kSyntheticOptionFamily;
+      else if constexpr (std::is_same_v<Type, CampaignDefinition>)
+        return kCampaignDefinitionFamily;
+      else if constexpr (std::is_same_v<Type, CampaignBootstrapDefinition>)
+        return kCampaignBootstrapFamily;
+      else if constexpr (std::is_same_v<Type, CampaignCounterDefinition>)
+        return kCampaignCounterFamily;
+      else if constexpr (std::is_same_v<Type, CampaignFlagDefinition>)
+        return kCampaignFlagFamily;
+      else if constexpr (std::is_same_v<Type, CampaignStageDefinition>)
+        return kCampaignStageFamily;
+      else if constexpr (std::is_same_v<Type, CampaignOutcomeDefinition>)
+        return kCampaignOutcomeFamily;
+      else if constexpr (std::is_same_v<Type, ScriptDefinition>)
+        return kScriptDefinitionFamily;
+      else
+      {
+        static_assert(std::is_same_v<Type, EventDefinition>);
+        return kEventDefinitionFamily;
+      }
+    },
+    definition);
 }
 
 core::Status validate_content_label(std::string_view label, const ContentLimits& limits)
@@ -117,25 +128,28 @@ core::Status validate_new_definition(const SyntheticDefinition& definition, cons
 
 core::Status validate_new_definition(const ContentDefinition& definition, const ContentLimits& limits)
 {
-  if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
-    return validate_new_definition(SyntheticDefinition{*trait}, limits);
-  if (const auto* option = std::get_if<SyntheticOptionDefinition>(&definition))
-    return validate_new_definition(SyntheticDefinition{*option}, limits);
-  if (const auto* campaign = std::get_if<CampaignDefinition>(&definition))
-    return validate_new_campaign_definition(*campaign, limits);
-  if (const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&definition))
-    return validate_new_campaign_definition(*bootstrap, limits);
-  if (const auto* counter = std::get_if<CampaignCounterDefinition>(&definition))
-    return validate_new_campaign_definition(*counter, limits);
-  if (const auto* flag = std::get_if<CampaignFlagDefinition>(&definition))
-    return validate_new_campaign_definition(*flag, limits);
-  if (const auto* stage = std::get_if<CampaignStageDefinition>(&definition))
-    return validate_new_campaign_definition(*stage, limits);
-  if (const auto* outcome = std::get_if<CampaignOutcomeDefinition>(&definition))
-    return validate_new_campaign_definition(*outcome, limits);
-  if (const auto* script = std::get_if<ScriptDefinition>(&definition))
-    return validate_new_script_definition(*script, limits);
-  return validate_new_event_definition(std::get<EventDefinition>(definition), limits);
+  return std::visit(
+    [&](const auto& value) -> core::Status
+    {
+      using Type = std::remove_cvref_t<decltype(value)>;
+      if constexpr (std::is_same_v<Type, SyntheticTraitDefinition> || std::is_same_v<Type, SyntheticOptionDefinition>)
+        return validate_new_definition(SyntheticDefinition{value}, limits);
+      else if constexpr (std::is_same_v<Type, CampaignDefinition> ||
+                         std::is_same_v<Type, CampaignBootstrapDefinition> ||
+                         std::is_same_v<Type, CampaignCounterDefinition> ||
+                         std::is_same_v<Type, CampaignFlagDefinition> ||
+                         std::is_same_v<Type, CampaignStageDefinition> ||
+                         std::is_same_v<Type, CampaignOutcomeDefinition>)
+        return validate_new_campaign_definition(value, limits);
+      else if constexpr (std::is_same_v<Type, ScriptDefinition>)
+        return validate_new_script_definition(value, limits);
+      else
+      {
+        static_assert(std::is_same_v<Type, EventDefinition>);
+        return validate_new_event_definition(value, limits);
+      }
+    },
+    definition);
 }
 
 } // namespace ct::content

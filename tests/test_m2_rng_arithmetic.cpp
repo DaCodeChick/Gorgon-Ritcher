@@ -8,6 +8,27 @@
 #include <string_view>
 #include <vector>
 
+static_assert(ct::core::wrap_add_u8(250, 10) == 4);
+static_assert(ct::core::wrap_sub_u24(0u, 1u) == 0xFFFFFFu);
+static_assert(ct::core::wrap_mul_u32(0x10000u, 0x10000u) == 0u);
+constexpr bool checked_add_boundary_is_constant_evaluable()
+{
+  std::int64_t out = 0;
+  return ct::core::checked_add_i64(1, 2, out) && out == 3 &&
+         !ct::core::checked_add_i64(std::numeric_limits<std::int64_t>::max(), 1, out) && out == 3;
+}
+static_assert(checked_add_boundary_is_constant_evaluable());
+static_assert(ct::sim::RandomStream(0).next_u64() == 0xE220A8397B1DCDAFULL);
+constexpr bool random_stream_state_is_constant_evaluable()
+{
+  ct::sim::RandomStream stream(42);
+  const std::uint64_t initial = stream.state();
+  const std::uint64_t first = stream.next_u64();
+  stream.restore_state(initial);
+  return initial == 42u && first == 0xBDD732262FEB6E95ULL && stream.state() == 42u && stream.next_u64() == first;
+}
+static_assert(random_stream_state_is_constant_evaluable());
+
 namespace
 {
 

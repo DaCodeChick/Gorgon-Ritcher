@@ -16,13 +16,8 @@ namespace
 
 bool parse_component(std::string_view text, std::uint64_t& out) noexcept
 {
-  if (text.empty())
+  if (text.empty() || (text.size() > 1u && text.front() == '0'))
     return false;
-  if (text.size() > 1u && text.front() == '0')
-    return false;
-  for (const char character : text)
-    if (!detail::is_digit_ascii(character))
-      return false;
   std::uint64_t value = 0;
   const char* const begin = text.data();
   const char* const end = begin + text.size();

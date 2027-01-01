@@ -53,18 +53,21 @@ class EntityId final
 {
 public:
   /// @brief Constructs an invalid handle.
-  EntityId() noexcept = default;
+  constexpr EntityId() noexcept = default;
 
   /// @brief Reports whether this handle has an owner token and non-sentinel entity bits.
   /// @return True for any handle issued by a store, including handles later invalidated
   /// by destruction or restoration; only the owning store can decide liveness.
-  [[nodiscard]] bool valid() const noexcept { return owner_token_ != 0 && entity_bits_ != kInvalidEntityBits; }
+  [[nodiscard]] constexpr bool valid() const noexcept
+  {
+    return owner_token_ != 0 && entity_bits_ != kInvalidEntityBits;
+  }
   /// @brief Returns the 20-bit EnTT index component of this handle.
   /// @return Index in `[0, kEntityIndexMask]`; not meaningful for an invalid handle.
-  [[nodiscard]] std::uint32_t index() const noexcept { return entity_bits_ & kEntityIndexMask; }
+  [[nodiscard]] constexpr std::uint32_t index() const noexcept { return entity_bits_ & kEntityIndexMask; }
   /// @brief Returns the 12-bit EnTT generation component of this handle.
   /// @return Generation in `[0, kEntityVersionMask]`; wraps after the finite period.
-  [[nodiscard]] std::uint32_t generation() const noexcept
+  [[nodiscard]] constexpr std::uint32_t generation() const noexcept
   {
     return (entity_bits_ >> kEntityVersionShift) & kEntityVersionMask;
   }
@@ -74,7 +77,7 @@ public:
 private:
   static constexpr std::uint32_t kInvalidEntityBits = 0xFFFFFFFFu;
 
-  EntityId(std::uint64_t owner_token, std::uint64_t restore_epoch, std::uint32_t entity_bits) noexcept
+  constexpr EntityId(std::uint64_t owner_token, std::uint64_t restore_epoch, std::uint32_t entity_bits) noexcept
       : owner_token_(owner_token), restore_epoch_(restore_epoch), entity_bits_(entity_bits)
   {
   }

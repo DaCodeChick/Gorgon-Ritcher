@@ -15,6 +15,19 @@ static_assert(ct::sim::kEntityIndexMask == 0xFFFFFu, "EnTT usable index mask mus
 static_assert(ct::sim::kEntityVersionMask == 0xFFFu, "EnTT version mask must be 12 bits");
 static_assert(ct::sim::kEntityVersionShift == 20u, "EnTT version shift must be 20 bits");
 static_assert(ct::sim::kEntityCapacity == 1048575u, "usable EnTT entity index capacity must be 0xFFFFF");
+static_assert(!ct::sim::EntityId{}.valid());
+static_assert(ct::sim::EntityId{}.index() == ct::sim::kEntityIndexMask);
+static_assert(ct::sim::EntityId{}.generation() == ct::sim::kEntityVersionMask);
+constexpr bool synthetic_state_snapshot_is_constant_evaluable()
+{
+  ct::sim::SyntheticState state(9);
+  const ct::sim::SyntheticStateSnapshot snapshot = state.capture();
+  state.restore(ct::sim::SyntheticStateSnapshot{1, 2});
+  const bool restored = state.counter() == 1 && state.updates() == 2;
+  state.restore(snapshot);
+  return restored && state.counter() == 9 && state.updates() == 0;
+}
+static_assert(synthetic_state_snapshot_is_constant_evaluable());
 
 namespace
 {

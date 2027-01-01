@@ -33,7 +33,7 @@ core::Status contextualize(core::Status status, const content::ContentId& campai
 {
   if (status.is_ok())
     return status;
-  const auto diagnostics = status.diagnostics();
+  const auto& diagnostics = status.diagnostics();
   if (diagnostics.empty())
     return status;
   return core::Status::error(diagnostics.front().category, diagnostics.front().code,
@@ -185,7 +185,7 @@ core::Status validate_stage_transition_targets(const content::ResolvedContent& r
       const std::string condition_context = transition_context + " condition '" + std::string(expected) + "'";
       if (auto status = check_reference_family(condition.target, expected, condition_context); !status.is_ok())
       {
-        const auto diagnostics = status.diagnostics();
+        const auto& diagnostics = status.diagnostics();
         if (diagnostics.empty())
           return status;
         return invalid_campaign(diagnostics.front().code,
@@ -220,7 +220,7 @@ core::Status validate_stage_transition_targets(const content::ResolvedContent& r
       const std::string effect_context = transition_context + " effect '" + std::string(expected) + "'";
       if (auto status = check_reference_family(effect.target, expected, effect_context); !status.is_ok())
       {
-        const auto diagnostics = status.diagnostics();
+        const auto& diagnostics = status.diagnostics();
         if (diagnostics.empty())
           return status;
         return invalid_campaign(diagnostics.front().code,
@@ -325,7 +325,7 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
                                   "Campaign '" + campaign_id.canonical() + "' bootstrap reference");
   if (!status.is_ok())
   {
-    const auto diagnostics = status.diagnostics();
+    const auto& diagnostics = status.diagnostics();
     if (diagnostics.empty())
       return status;
     return invalid_campaign(diagnostics.front().code,
@@ -349,7 +349,7 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
                                                      "Campaign '" + campaign_id.canonical() + "' bootstrap stage");
       !reference_status.is_ok())
   {
-    const auto diagnostics = reference_status.diagnostics();
+    const auto& diagnostics = reference_status.diagnostics();
     if (diagnostics.empty())
       return reference_status;
     return invalid_campaign(diagnostics.front().code,
@@ -369,7 +369,7 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
     if (auto entry_status = check_reference_family(entry.counter, content::kCampaignCounterFamily, entry_context);
         !entry_status.is_ok())
     {
-      const auto diagnostics = entry_status.diagnostics();
+      const auto& diagnostics = entry_status.diagnostics();
       if (diagnostics.empty())
         return entry_status;
       return invalid_campaign(diagnostics.front().code, entry_context + ": " + diagnostics.front().message);
@@ -396,7 +396,7 @@ core::Status validate_session_content(const content::ResolvedContent& resolved, 
     if (auto entry_status = check_reference_family(entry.flag, content::kCampaignFlagFamily, entry_context);
         !entry_status.is_ok())
     {
-      const auto diagnostics = entry_status.diagnostics();
+      const auto& diagnostics = entry_status.diagnostics();
       if (diagnostics.empty())
         return entry_status;
       return invalid_campaign(diagnostics.front().code, entry_context + ": " + diagnostics.front().message);

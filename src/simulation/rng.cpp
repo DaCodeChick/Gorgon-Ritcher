@@ -6,26 +6,6 @@
 namespace ct::sim
 {
 
-namespace
-{
-
-constexpr std::uint64_t kSplitMixIncrement = 0x9E3779B97F4A7C15ULL;
-constexpr std::uint64_t kSplitMixMultiplier1 = 0xBF58476D1CE4E5B9ULL;
-constexpr std::uint64_t kSplitMixMultiplier2 = 0x94D049BB133111EBULL;
-
-} // namespace
-
-RandomStream::RandomStream(std::uint64_t seed) noexcept : state_(seed) {}
-
-std::uint64_t RandomStream::next_u64() noexcept
-{
-  state_ += kSplitMixIncrement;
-  std::uint64_t z = state_;
-  z = (z ^ (z >> 30)) * kSplitMixMultiplier1;
-  z = (z ^ (z >> 27)) * kSplitMixMultiplier2;
-  return z ^ (z >> 31);
-}
-
 core::Status RandomStream::next_bounded(std::uint64_t bound, std::uint64_t& out)
 {
   if (bound == 0)
@@ -46,16 +26,6 @@ core::Status RandomStream::next_bounded(std::uint64_t bound, std::uint64_t& out)
       return core::Status::ok();
     }
   }
-}
-
-std::uint64_t RandomStream::state() const noexcept
-{
-  return state_;
-}
-
-void RandomStream::restore_state(std::uint64_t state) noexcept
-{
-  state_ = state;
 }
 
 core::Status RngService::add_stream(std::string name, std::uint64_t seed)

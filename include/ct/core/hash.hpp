@@ -43,7 +43,7 @@ private:
 /// @brief Computes the 64-bit FNV-1a hash of contiguous bytes.
 /// @param text Bytes to hash in order.
 /// @return The deterministic 64-bit hash value.
-[[nodiscard]] inline std::uint64_t fnv1a64(std::string_view text) noexcept
+[[nodiscard]] constexpr std::uint64_t fnv1a64(std::string_view text) noexcept
 {
   Fnv1a64 hash;
   hash.update(text);

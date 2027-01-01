@@ -2,6 +2,7 @@
 
 #include <ct/content/definition.hpp>
 #include <ct/content/script_definition.hpp>
+#include <ct/core/ascii.hpp>
 
 #include <algorithm>
 #include <string>
@@ -16,11 +17,11 @@ namespace
 std::string token_excerpt(std::string_view token)
 {
   std::string result;
-  const std::size_t limit = token.size() < 48u ? token.size() : 48u;
+  const std::size_t limit = std::min(token.size(), detail::kDiagnosticExcerptLimit);
   for (std::size_t index = 0; index < limit; ++index)
   {
     const unsigned char value = static_cast<unsigned char>(token[index]);
-    if (value >= 0x20u && value <= 0x7Eu)
+    if (core::is_ascii_printable(value))
       result.push_back(static_cast<char>(value));
     else
       result.push_back('?');
@@ -116,8 +117,8 @@ core::Status validate_script_entry(std::string_view entry, const ContentLimits& 
     for (std::size_t index = 0; index < component.size(); ++index)
     {
       const char character = component[index];
-      const bool letter = detail::is_lower_ascii(character) || detail::is_upper_ascii(character) || character == '_';
-      const bool digit = detail::is_digit_ascii(character);
+      const bool letter = core::is_ascii_alpha(character) || character == '_';
+      const bool digit = core::is_ascii_digit(character);
       if (index == 0u ? !letter : !(letter || digit))
       {
         return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_entry",
@@ -164,7 +165,7 @@ core::Status validate_event_trigger(std::string_view trigger, const ContentLimit
                                "Event trigger '" + token_excerpt(trigger) + "' must be non-empty and within " +
                                  std::to_string(limits.max_event_trigger_length) + " bytes");
   }
-  if (!detail::is_lower_ascii(trigger.front()))
+  if (!core::is_ascii_lower(trigger.front()))
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
                                "Event trigger '" + token_excerpt(trigger) +

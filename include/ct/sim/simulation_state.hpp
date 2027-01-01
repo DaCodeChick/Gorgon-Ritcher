@@ -43,13 +43,13 @@ class SyntheticState final
 public:
   /// @brief Constructs state with an initial counter and zero update count.
   /// @param initial_counter Starting counter value.
-  explicit SyntheticState(std::int64_t initial_counter = 0) noexcept;
+  explicit constexpr SyntheticState(std::int64_t initial_counter = 0) noexcept : counter_(initial_counter) {}
 
   /// @brief Returns the current signed counter.
-  [[nodiscard]] std::int64_t counter() const noexcept;
+  [[nodiscard]] constexpr std::int64_t counter() const noexcept { return counter_; }
 
   /// @brief Returns the number of successful delta applications.
-  [[nodiscard]] std::uint64_t updates() const noexcept;
+  [[nodiscard]] constexpr std::uint64_t updates() const noexcept { return updates_; }
 
   /// @brief Applies a signed delta with overflow checking.
   /// @param delta Amount to add.
@@ -58,11 +58,18 @@ public:
   [[nodiscard]] core::Status apply_delta(std::int64_t delta);
 
   /// @brief Captures the current counter and update count by value.
-  [[nodiscard]] SyntheticStateSnapshot capture() const noexcept;
+  [[nodiscard]] constexpr SyntheticStateSnapshot capture() const noexcept
+  {
+    return SyntheticStateSnapshot{counter_, updates_};
+  }
 
   /// @brief Restores counter and update count from a snapshot.
   /// @param snapshot Values to restore verbatim.
-  void restore(const SyntheticStateSnapshot& snapshot) noexcept;
+  constexpr void restore(const SyntheticStateSnapshot& snapshot) noexcept
+  {
+    counter_ = snapshot.counter;
+    updates_ = snapshot.updates;
+  }
 
 private:
   std::int64_t counter_{0};

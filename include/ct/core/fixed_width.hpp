@@ -2,6 +2,7 @@
 
 #include <ct/core/status.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 
@@ -159,7 +160,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
   if (low > high)
     return Status::error(ErrorCategory::validation, "arithmetic.invalid_range",
                          "clamp lower bound exceeds upper bound");
-  out = value < low ? low : (value > high ? high : value);
+  out = std::clamp(value, low, high);
   return Status::ok();
 }
 
@@ -168,7 +169,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
 /// @param rhs Second addend.
 /// @param out Receives the sum; unchanged when the result overflows.
 /// @return True when the exact sum fits in `int64`; false otherwise.
-[[nodiscard]] inline bool checked_add_i64(std::int64_t lhs, std::int64_t rhs, std::int64_t& out) noexcept
+[[nodiscard]] constexpr bool checked_add_i64(std::int64_t lhs, std::int64_t rhs, std::int64_t& out) noexcept
 {
   if ((rhs > 0 && lhs > std::numeric_limits<std::int64_t>::max() - rhs) ||
       (rhs < 0 && lhs < std::numeric_limits<std::int64_t>::min() - rhs))
@@ -190,7 +191,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
   if (low > high)
     return Status::error(ErrorCategory::validation, "arithmetic.invalid_range",
                          "clamp lower bound exceeds upper bound");
-  out = value < low ? low : (value > high ? high : value);
+  out = std::clamp(value, low, high);
   return Status::ok();
 }
 

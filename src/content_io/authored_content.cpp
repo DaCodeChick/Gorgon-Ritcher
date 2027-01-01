@@ -2,6 +2,7 @@
 #include <ct/content/definition.hpp>
 #include <ct/content/identity.hpp>
 #include <ct/content_io/authored_content.hpp>
+#include <ct/core/ascii.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -128,7 +129,7 @@ core::Status validate_text(std::string_view text, std::string_view source, const
       ++index;
       continue;
     }
-    if ((value < 0x20u && value != '\r') || value == 0x7Fu ||
+    if ((core::is_ascii_control(value) && value != '\r') ||
         (value == '\r' && (index + 1u >= text.size() || text[index + 1u] != '\n')))
       return invalid();
     if (value < 0x80u)
@@ -2390,7 +2391,7 @@ bool valid_path_component(std::string_view component)
   for (const char character : component)
   {
     const unsigned char value = static_cast<unsigned char>(character);
-    if (value < 0x20u || value == 0x7Fu || character == '/' || character == '\\' || character == ':')
+    if (core::is_ascii_control(value) || character == '/' || character == '\\' || character == ':')
       return false;
   }
   return true;
@@ -2506,7 +2507,7 @@ core::Status validate_source_text(std::string_view text, std::string_view source
     const unsigned char value = static_cast<unsigned char>(text[index]);
     if (value < 0x80u)
     {
-      if ((value < 0x20u && value != '\n' && value != '\r' && value != '\t') || value == 0x7Fu)
+      if (core::is_ascii_control(value) && value != '\n' && value != '\r' && value != '\t')
       {
         return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
                                    std::string(source) + ": source contains a disallowed control byte");

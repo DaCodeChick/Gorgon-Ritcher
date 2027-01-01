@@ -2,6 +2,7 @@
 
 #include <ct/sim/logical_time.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

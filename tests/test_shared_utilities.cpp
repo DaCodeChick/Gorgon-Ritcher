@@ -7,6 +7,7 @@
 #include <ct/content/resolved_content.hpp>
 #include <ct/content/resolver.hpp>
 #include <ct/content/script_definition.hpp>
+#include <ct/core/ascii.hpp>
 #include <ct/core/fixed_width.hpp>
 #include <ct/core/hash.hpp>
 #include <ct/core/text.hpp>
@@ -17,6 +18,31 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+static_assert(ct::core::is_ascii_lower('a') && ct::core::is_ascii_lower('z'));
+static_assert(!ct::core::is_ascii_lower('A') && !ct::core::is_ascii_lower('0'));
+static_assert(ct::core::is_ascii_upper('A') && ct::core::is_ascii_upper('Z'));
+static_assert(!ct::core::is_ascii_upper('a'));
+static_assert(ct::core::is_ascii_digit('0') && ct::core::is_ascii_digit('9'));
+static_assert(!ct::core::is_ascii_digit('/') && !ct::core::is_ascii_digit(':'));
+static_assert(ct::core::is_ascii_alpha('m') && ct::core::is_ascii_alpha('M'));
+static_assert(!ct::core::is_ascii_alpha('_'));
+static_assert(ct::core::is_ascii_control('\x00') && ct::core::is_ascii_control('\x1F') &&
+              ct::core::is_ascii_control('\x7F'));
+static_assert(!ct::core::is_ascii_control(' '));
+static_assert(ct::core::is_ascii_printable('a') && ct::core::is_ascii_printable(' '));
+static_assert(!ct::core::is_ascii_printable(static_cast<unsigned char>('\x7F')));
+static_assert(!ct::core::is_ascii_printable(static_cast<unsigned char>(0x80)));
+static_assert(ct::core::fnv1a64("foobar") == 0x85944171F73967E8ULL);
+constexpr bool canonical_append_is_constant_evaluable()
+{
+  std::string value = "prefix:";
+  ct::core::append_canonical_text(value, std::string_view("\x01", 1u));
+  return value == "prefix:\\x01";
+}
+static_assert(canonical_append_is_constant_evaluable());
+static_assert(!ct::content::ContentNamespace{}.valid());
+static_assert(!ct::content::ContentId{}.valid());
 
 namespace
 {

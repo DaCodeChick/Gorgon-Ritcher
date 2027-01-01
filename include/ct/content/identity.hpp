@@ -99,9 +99,9 @@ public:
   ContentNamespace() = default;
 
   /// @brief Reports whether this namespace passed parsing.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical namespace text, or empty for an invalid value.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContentNamespace&, const ContentNamespace&) = default;
 
@@ -125,9 +125,9 @@ public:
   ContentFamily() = default;
 
   /// @brief Reports whether this family passed parsing.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical family text, or empty for an invalid value.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContentFamily&, const ContentFamily&) = default;
 
@@ -152,9 +152,9 @@ public:
   ContentLocalName() = default;
 
   /// @brief Reports whether this local name passed parsing.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical local name text, or empty for an invalid value.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContentLocalName&, const ContentLocalName&) = default;
 
@@ -190,15 +190,15 @@ public:
   [[nodiscard]] static core::Status parse(std::string_view text, ContentId& out, const ContentLimits& limits = {});
 
   /// @brief Reports whether this identity was successfully parsed.
-  [[nodiscard]] bool valid() const noexcept { return !canonical_.empty(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return !canonical_.empty(); }
   /// @brief Returns the owning namespace component.
-  [[nodiscard]] const ContentNamespace& namespace_name() const noexcept { return namespace_; }
+  [[nodiscard]] constexpr const ContentNamespace& namespace_name() const noexcept { return namespace_; }
   /// @brief Returns the content family component.
-  [[nodiscard]] const ContentFamily& family() const noexcept { return family_; }
+  [[nodiscard]] constexpr const ContentFamily& family() const noexcept { return family_; }
   /// @brief Returns the local name component.
-  [[nodiscard]] const ContentLocalName& local_name() const noexcept { return local_name_; }
+  [[nodiscard]] constexpr const ContentLocalName& local_name() const noexcept { return local_name_; }
   /// @brief Returns the canonical `<namespace>:<family>/<local-name>` text.
-  [[nodiscard]] const std::string& canonical() const noexcept { return canonical_; }
+  [[nodiscard]] constexpr const std::string& canonical() const noexcept { return canonical_; }
 
   friend auto operator<=>(const ContentId&, const ContentId&) = default;
 
@@ -250,9 +250,9 @@ public:
   PackageId() = default;
 
   /// @brief Reports whether this identifier passed parsing.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical identifier text, or empty for an invalid value.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
 
   friend auto operator<=>(const PackageId&, const PackageId&) = default;
 
@@ -279,9 +279,9 @@ public:
   ContributorId() = default;
 
   /// @brief Reports whether this identifier passed parsing.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical identifier text, or empty for an invalid value.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContributorId&, const ContributorId&) = default;
 
@@ -321,15 +321,15 @@ public:
   [[nodiscard]] static core::Status parse(std::string_view text, PackageVersion& out, const ContentLimits& limits = {});
 
   /// @brief Reports whether this version was parsed successfully.
-  [[nodiscard]] bool valid() const noexcept { return valid_; }
+  [[nodiscard]] constexpr bool valid() const noexcept { return valid_; }
   /// @brief Returns the major component (zero for an invalid version).
-  [[nodiscard]] std::uint64_t major() const noexcept { return major_; }
+  [[nodiscard]] constexpr std::uint64_t major() const noexcept { return major_; }
   /// @brief Returns the minor component (zero for an invalid version).
-  [[nodiscard]] std::uint64_t minor() const noexcept { return minor_; }
+  [[nodiscard]] constexpr std::uint64_t minor() const noexcept { return minor_; }
   /// @brief Returns the patch component (zero for an invalid version).
-  [[nodiscard]] std::uint64_t patch() const noexcept { return patch_; }
+  [[nodiscard]] constexpr std::uint64_t patch() const noexcept { return patch_; }
   /// @brief Returns canonical `major.minor.patch` text, or empty if invalid.
-  [[nodiscard]] const std::string& canonical() const noexcept { return canonical_; }
+  [[nodiscard]] constexpr const std::string& canonical() const noexcept { return canonical_; }
 
   friend auto operator<=>(const PackageVersion&, const PackageVersion&) = default;
 
@@ -410,7 +410,7 @@ struct ContentReference final
   /// @brief Reports whether both reference fields have valid syntactic shape.
   /// @note Does not prove that the target exists, is visible or matches the family;
   /// those semantic checks belong to content resolution.
-  [[nodiscard]] bool structurally_valid() const noexcept { return expected_family.valid() && target.valid(); }
+  [[nodiscard]] constexpr bool structurally_valid() const noexcept { return expected_family.valid() && target.valid(); }
 
   friend bool operator==(const ContentReference&, const ContentReference&) = default;
 };

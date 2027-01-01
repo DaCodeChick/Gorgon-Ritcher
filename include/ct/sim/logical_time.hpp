@@ -51,11 +51,11 @@ class LogicalClock final
 {
 public:
   /// @brief Constructs a clock at tick zero.
-  LogicalClock() noexcept = default;
+  constexpr LogicalClock() noexcept = default;
 
   /// @brief Returns the number of completed logical ticks.
   /// @return Current tick; zero before the first completed advance.
-  [[nodiscard]] Tick current_tick() const noexcept;
+  [[nodiscard]] constexpr Tick current_tick() const noexcept { return tick_; }
 
   /// @brief Advances the clock by one completed tick.
   /// @return Status::ok() and increments the tick, or
@@ -65,7 +65,7 @@ public:
 
   /// @brief Sets the completed-tick counter to an explicit value.
   /// @param tick New tick value; may be `kMaxTick`.
-  void restore(Tick tick) noexcept;
+  constexpr void restore(Tick tick) noexcept { tick_ = tick; }
 
 private:
   Tick tick_{0};

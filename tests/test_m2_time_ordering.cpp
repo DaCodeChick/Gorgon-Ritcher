@@ -14,6 +14,16 @@
 #include <utility>
 #include <vector>
 
+constexpr bool logical_clock_is_constant_evaluable()
+{
+  ct::sim::LogicalClock clock;
+  if (clock.current_tick() != 0u)
+    return false;
+  clock.restore(ct::sim::kMaxTick);
+  return clock.current_tick() == ct::sim::kMaxTick;
+}
+static_assert(logical_clock_is_constant_evaluable());
+
 namespace
 {
 

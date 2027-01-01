@@ -17,11 +17,6 @@ const char* to_string(SimulationPhase phase) noexcept
   return "unknown";
 }
 
-Tick LogicalClock::current_tick() const noexcept
-{
-  return tick_;
-}
-
 core::Status LogicalClock::advance()
 {
   if (tick_ == kMaxTick)
@@ -29,11 +24,6 @@ core::Status LogicalClock::advance()
                                "logical tick counter is exhausted");
   ++tick_;
   return core::Status::ok();
-}
-
-void LogicalClock::restore(Tick tick) noexcept
-{
-  tick_ = tick;
 }
 
 } // namespace ct::sim

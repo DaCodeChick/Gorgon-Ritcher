@@ -22,11 +22,18 @@ class RandomStream final
 public:
   /// @brief Constructs a stream with an initial SplitMix64 state.
   /// @param seed Initial state value; `state()` returns this value before the first draw.
-  explicit RandomStream(std::uint64_t seed = 0) noexcept;
+  explicit constexpr RandomStream(std::uint64_t seed = 0) noexcept : state_(seed) {}
 
   /// @brief Produces the next 64-bit value and advances the state.
   /// @return Deterministic SplitMix64 output.
-  [[nodiscard]] std::uint64_t next_u64() noexcept;
+  [[nodiscard]] constexpr std::uint64_t next_u64() noexcept
+  {
+    state_ += 0x9E3779B97F4A7C15ULL;
+    std::uint64_t z = state_;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+  }
 
   /// @brief Produces a uniform value in `[0, bound)` using rejection sampling.
   /// @param bound Exclusive upper bound; must be at least one.
@@ -36,11 +43,11 @@ public:
   [[nodiscard]] core::Status next_bounded(std::uint64_t bound, std::uint64_t& out);
 
   /// @brief Returns the current internal generator state.
-  [[nodiscard]] std::uint64_t state() const noexcept;
+  [[nodiscard]] constexpr std::uint64_t state() const noexcept { return state_; }
 
   /// @brief Replaces the internal generator state verbatim.
   /// @param state State previously captured with `state()`; no validation is performed.
-  void restore_state(std::uint64_t state) noexcept;
+  constexpr void restore_state(std::uint64_t state) noexcept { state_ = state; }
 
 private:
   std::uint64_t state_{0};

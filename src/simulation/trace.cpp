@@ -5,11 +5,6 @@
 namespace ct::sim
 {
 
-namespace
-{
-
-} // namespace
-
 const char* to_string(TraceEventKind kind) noexcept
 {
   switch (kind)

@@ -1,3 +1,4 @@
+#include <ct/core/ascii.hpp>
 #include <ct/core/hash.hpp>
 #include <ct/scripting/event_runtime.hpp>
 
@@ -10,7 +11,10 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <limits>
@@ -22,6 +26,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -121,7 +126,7 @@ std::string bounded_excerpt(std::string_view text, std::size_t limit)
   for (std::size_t index = 0; index < count; ++index)
   {
     const unsigned char value = static_cast<unsigned char>(text[index]);
-    if (value < 0x20u || value == 0x7Fu)
+    if (core::is_ascii_control(value))
       out.push_back(' ');
     else
       out.push_back(static_cast<char>(value));
@@ -131,7 +136,7 @@ std::string bounded_excerpt(std::string_view text, std::size_t limit)
 
 std::string first_status_message(const core::Status& status)
 {
-  const auto diagnostics = status.diagnostics();
+  const auto& diagnostics = status.diagnostics();
   if (diagnostics.empty())
     return "host operation failed";
   return diagnostics.front().message;
@@ -139,7 +144,7 @@ std::string first_status_message(const core::Status& status)
 
 std::string first_status_code(const core::Status& status)
 {
-  const auto diagnostics = status.diagnostics();
+  const auto& diagnostics = status.diagnostics();
   if (diagnostics.empty())
     return "script.host_error";
   return diagnostics.front().code;
@@ -147,10 +152,9 @@ std::string first_status_code(const core::Status& status)
 
 std::int64_t clamp_to_i64(std::uint64_t value) noexcept
 {
-  const std::uint64_t maximum = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
-  if (value > maximum)
-    return std::numeric_limits<std::int64_t>::max();
-  return static_cast<std::int64_t>(value);
+  if (std::in_range<std::int64_t>(value))
+    return static_cast<std::int64_t>(value);
+  return std::numeric_limits<std::int64_t>::max();
 }
 
 std::string append_canonical(std::string_view text)
@@ -160,7 +164,7 @@ std::string append_canonical(std::string_view text)
   for (const char character : text)
   {
     const unsigned char value = static_cast<unsigned char>(character);
-    if (value >= 0x20u && value <= 0x7Eu && character != '\\' && character != ' ')
+    if (core::is_ascii_printable(value) && character != '\\' && character != ' ')
       out.push_back(character);
     else
     {
@@ -178,22 +182,11 @@ std::uint32_t line_from_message(std::string_view message)
   {
     if (message[index] != ':')
       continue;
-    std::size_t cursor = index + 1u;
+    const char* const begin = message.data() + index + 1u;
+    const char* const end = message.data() + message.size();
     std::uint32_t value = 0;
-    bool any = false;
-    while (cursor < message.size() && message[cursor] >= '0' && message[cursor] <= '9')
-    {
-      any = true;
-      const std::uint32_t digit = static_cast<std::uint32_t>(message[cursor] - '0');
-      if (value > (std::numeric_limits<std::uint32_t>::max() - digit) / 10u)
-      {
-        any = false;
-        break;
-      }
-      value = value * 10u + digit;
-      ++cursor;
-    }
-    if (any && cursor < message.size() && message[cursor] == ':')
+    const auto result = std::from_chars(begin, end, value, 10);
+    if (result.ec == std::errc{} && result.ptr != begin && result.ptr < end && *result.ptr == ':')
       return value;
   }
   return 0;
@@ -1111,6 +1104,34 @@ struct EventRuntime::Impl final
     out += '\n';
   }
 
+  static EventContextInfo context_info(ContextId id, const Context& context)
+  {
+    EventContextInfo info;
+    info.id = id;
+    info.state = context.state;
+    info.event_id = context.event_id;
+    info.script_id = context.script_id;
+    info.trigger = context.trigger;
+    if (context.compiled != nullptr)
+    {
+      info.source_path = context.compiled->source_path;
+      info.entry = context.compiled->entry;
+    }
+    info.has_actor = context.has_actor;
+    info.actor = context.actor;
+    info.created_tick = context.created_tick;
+    info.wait_deadline = context.wait_deadline;
+    info.nesting_depth = context.nesting_depth;
+    info.capabilities = context.capabilities;
+    info.resumes = context.resumes;
+    info.safepoints_total = context.safepoints_total;
+    info.host_calls = context.host_calls;
+    info.diagnostic_code = context.diagnostic_code;
+    info.diagnostic_message = context.diagnostic_message;
+    info.diagnostic_line = context.diagnostic_line;
+    return info;
+  }
+
   static void mix_semantic(Context& context, std::string_view operation, std::string_view key,
                            std::int64_t value) noexcept
   {
@@ -1781,33 +1802,7 @@ std::vector<EventContextInfo> EventRuntime::contexts() const
   std::vector<EventContextInfo> result;
   result.reserve(impl_->contexts.size());
   for (const auto& [id, context_ptr] : impl_->contexts)
-  {
-    const Impl::Context& context = *context_ptr;
-    EventContextInfo info;
-    info.id = id;
-    info.state = context.state;
-    info.event_id = context.event_id;
-    info.script_id = context.script_id;
-    info.trigger = context.trigger;
-    if (context.compiled != nullptr)
-    {
-      info.source_path = context.compiled->source_path;
-      info.entry = context.compiled->entry;
-    }
-    info.has_actor = context.has_actor;
-    info.actor = context.actor;
-    info.created_tick = context.created_tick;
-    info.wait_deadline = context.wait_deadline;
-    info.nesting_depth = context.nesting_depth;
-    info.capabilities = context.capabilities;
-    info.resumes = context.resumes;
-    info.safepoints_total = context.safepoints_total;
-    info.host_calls = context.host_calls;
-    info.diagnostic_code = context.diagnostic_code;
-    info.diagnostic_message = context.diagnostic_message;
-    info.diagnostic_line = context.diagnostic_line;
-    result.push_back(std::move(info));
-  }
+    result.push_back(Impl::context_info(id, *context_ptr));
   return result;
 }
 
@@ -1816,31 +1811,7 @@ std::optional<EventContextInfo> EventRuntime::context(ContextId id) const
   const auto iterator = impl_->contexts.find(id);
   if (iterator == impl_->contexts.end())
     return std::nullopt;
-  const Impl::Context& context = *iterator->second;
-  EventContextInfo info;
-  info.id = id;
-  info.state = context.state;
-  info.event_id = context.event_id;
-  info.script_id = context.script_id;
-  info.trigger = context.trigger;
-  if (context.compiled != nullptr)
-  {
-    info.source_path = context.compiled->source_path;
-    info.entry = context.compiled->entry;
-  }
-  info.has_actor = context.has_actor;
-  info.actor = context.actor;
-  info.created_tick = context.created_tick;
-  info.wait_deadline = context.wait_deadline;
-  info.nesting_depth = context.nesting_depth;
-  info.capabilities = context.capabilities;
-  info.resumes = context.resumes;
-  info.safepoints_total = context.safepoints_total;
-  info.host_calls = context.host_calls;
-  info.diagnostic_code = context.diagnostic_code;
-  info.diagnostic_message = context.diagnostic_message;
-  info.diagnostic_line = context.diagnostic_line;
-  return info;
+  return Impl::context_info(id, *iterator->second);
 }
 
 void EventRuntime::append_semantic_text(std::string& out) const

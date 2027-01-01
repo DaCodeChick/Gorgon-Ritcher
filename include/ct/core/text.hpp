@@ -1,5 +1,7 @@
 #pragma once
 
+#include <ct/core/ascii.hpp>
+
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -14,7 +16,7 @@ namespace ct::core
 /// Backslash, newline, carriage return and tab become `\\`, `\n`, `\r` and `\t`.
 /// Other bytes below 0x20 and byte 0x7F become `\xHH` with uppercase hexadecimal
 /// digits. All remaining bytes are copied unchanged, preserving UTF-8 sequences.
-inline void append_canonical_text(std::string& out, std::string_view text)
+constexpr void append_canonical_text(std::string& out, std::string_view text)
 {
   constexpr char digits[] = "0123456789ABCDEF";
   for (const char character : text)
@@ -35,7 +37,7 @@ inline void append_canonical_text(std::string& out, std::string_view text)
         out += "\\t";
         break;
       default:
-        if (value < 0x20u || value == 0x7Fu)
+        if (core::is_ascii_control(value))
         {
           out += "\\x";
           out += digits[static_cast<std::size_t>((value >> 4u) & 0x0Fu)];
