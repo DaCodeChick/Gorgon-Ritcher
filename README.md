@@ -8,11 +8,14 @@ profile, not its architectural foundation. Preserve the game, not the machine.
 owner on 2027-01-01 at `a44720059f0ee0ce4c75ad159f2fb781fb772468`. M3 — Content
 Identity, Resolution and Composition accepted by the owner on 2027-01-01 at
 `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`. M4 — Campaign Lifecycle and ROM-Free Authored
-Campaign is authorized and under implementation. M5–M13 and R7 remain unauthorized; no
-production gameplay, rendering, audio, persistence, converter, editor or Chrono Trigger
-profile systems exist yet. M2 provides the reusable deterministic simulation foundation;
-M3 adds the reusable content identity, resolution, composition and immutable
-resolved-content foundation with synthetic verification fixtures.
+Campaign implementation and local verification are complete; owner acceptance is
+pending. M5–M13 and R7 remain unauthorized; no production gameplay, rendering, audio,
+persistence, converter, editor or Chrono Trigger profile systems exist yet. M2 provides
+the reusable deterministic simulation foundation; M3 adds the reusable content identity,
+resolution, composition and immutable resolved-content foundation with synthetic
+verification fixtures; M4 adds typed campaign content, editable ROM-free authored
+content ingestion, campaign bootstrap/lifecycle/progression and an independently
+authored demonstration campaign.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -74,8 +77,9 @@ graphical window or display. Headless behavior is also the default when no optio
 given; `--headless` is accepted explicitly. An unknown option prints usage to stderr and
 exits with status 2.
 
-Run the deterministic headless simulation runner (links only `ct::sim`, `ct::content`
-and `ct::core`; no SDL3, Luau, display, audio device, ROM or converted content):
+Run the deterministic headless simulation runner (the default scenario links only
+`ct::sim`, `ct::content` and `ct::core`; the executable also hosts the authored-campaign
+mode below; no SDL3, Luau, display, audio device, network, ROM or converted content):
 
 ```sh
 ./build/dev-debug/bin/gorgon-ritcher-headless --ticks 8 --seed 42 --dump-trace
@@ -103,6 +107,39 @@ prints the content revision, semantic/provenance fingerprints, definitions and
 contributor composition history, then demonstrates refusal of malformed identity,
 overlapping composition and unresolved-reference inputs. CTest runs
 `ct_m3_content_demo` and `ct_m3_content_demo_reproducibility`.
+
+Run the ROM-free independently authored campaign demonstration (`campaigns/aurora_expedition/`,
+plain editable `*.ctpkg` text packages; links `ct::campaign`, `ct::content_io`,
+`ct::sim`, `ct::content`, `ct::content_model` and `ct::core`; no SDL3, Luau, display,
+audio device, network, ROM or original-game assets):
+
+```sh
+./build/dev-debug/bin/gorgon-ritcher-headless \
+  --campaign-root campaigns/aurora_expedition \
+  --campaign-id aurora.expedition:campaign.definition/aurora_expedition \
+  --seed 42 \
+  --input scout_tide --input gather --input prepare --input climb --input raise_beacon
+
+./build/dev-debug/bin/gorgon-ritcher-headless \
+  --campaign-root campaigns/aurora_expedition \
+  --campaign-id aurora.expedition:campaign.definition/aurora_expedition \
+  --seed 42 --input gather --input prepare --input ford
+
+./build/dev-debug/bin/gorgon-ritcher-headless \
+  --campaign-root campaigns/aurora_expedition \
+  --campaign-id aurora.stormwatch:campaign.definition/storm_watch \
+  --seed 43 \
+  --input scout_tide --input gather --input prepare --input climb --input shelter
+```
+
+The base campaign succeeds through the summit branch (`dawn_discovery`), the missing
+tide reading refuses `ford` with `campaign.condition_unmet`, and the composed Storm
+Watch variant refuses `climb` under its storm advisory and completes through its
+`shelter` outcome. Add `--dump-trace` to print canonical per-tick transition,
+condition/effect and outcome observations. The campaign directory is editable text:
+changing a progression effect, condition, initial value or outcome in `*.ctpkg` changes
+behavior without recompiling `gorgon-ritcher-headless` (verified by CTest
+`ct_m4_authored_content`, `ct_m4_campaign` and `ct_m4_headless_reproducibility`).
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
@@ -133,9 +170,9 @@ All first-party C++ source and header files follow the repository-owned `.clang-
 configuration (LLVM-based, 2-space indentation, Allman braces, 120-column limit, project
 include grouping and naming preserved). The configuration uses `RemoveBracesLLVM`, so it
 requires clang-format 17 or newer; the configuration was verified with clang-format
-23.1.8. Formatting covers engine, platform, simulation, content, application, headless
-tools, tests and first-party performance tools; third-party, generated, build and
-research files are excluded.
+23.1.8. Formatting covers engine, platform, simulation, content, content ingestion, campaign,
+application, headless tools, tests and first-party performance tools; third-party,
+generated, build and research files are excluded.
 
 ```sh
 cmake --build build/dev-debug --target ct_format         # modifies first-party C++ files
@@ -151,21 +188,25 @@ when the tool is unavailable. Doxygen can likewise be supplied with
 ## Project layout
 
 The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`,
-`ct::content`). CMake target names and aliases use the same convention
-(`ct_core`/`ct::core`, `ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`,
-`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`). First-party
-headers live under `include/ct/` and are included as `<ct/...>`. Executables are
+`ct::content`, `ct::content_io`, `ct::campaign`). CMake target names and aliases use the
+same convention (`ct_core`/`ct::core`, `ct_platform_sdl`/`ct::platform_sdl`,
+`ct_sim`/`ct::sim`, `ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`,
+`ct_content_io`/`ct::content_io`, `ct_campaign`/`ct::campaign`). First-party headers
+live under `include/ct/` and are included as `<ct/...>`. Executables are
 `gorgon-ritcher` and `gorgon-ritcher-headless`.
 
 | Path | Responsibility |
 |---|---|
 | `engine/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion and authored-campaign resolution helper; links only `ct::content` |
+| `campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, trace and in-memory snapshot/restore; links only `ct::sim`, no filesystem |
+| `campaigns/` | Independently authored ROM-free demonstration campaign packages (`aurora_expedition` base and Storm Watch variant) |
 | `simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
-| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner linked only to `ct::sim`/`ct::content`/`ct::core`; `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
+| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign launch mode; `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
-| `tests/` | CTest smoke, deterministic-core, M3 content foundation, demo reproducibility tests and dependency-direction/non-goal boundary checks |
+| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, demo reproducibility tests and dependency-direction/non-goal boundary checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
@@ -197,3 +238,10 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   immutable resolved content, provenance, M2 integration, R6-DEC-005–008 milestone-local
   decisions, ROM-free demo and observed verification results are recorded in
   [docs/engineering/M3-content-foundation.md](docs/engineering/M3-content-foundation.md).
+- **M4 — Campaign Lifecycle and ROM-Free Authored Campaign:** typed campaign families,
+  editable `ct-authored-content-v1` representation and ingestion, campaign bootstrap and
+  lifecycle, isolated sessions, state-dependent progression, authored demonstration
+  campaign and composition variant, R6-DEC-009/010 resolutions, exact headless commands,
+  verification results and completion report are recorded in
+  [docs/engineering/M4-campaign-lifecycle.md](docs/engineering/M4-campaign-lifecycle.md)
+  (implementation locally verified; owner acceptance pending).

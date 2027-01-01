@@ -112,6 +112,30 @@ foreach(needle
   endif()
 endforeach()
 
+set(edit_root "${CMAKE_CURRENT_BINARY_DIR}/ct_m4_edited_campaign")
+file(REMOVE_RECURSE "${edit_root}")
+file(MAKE_DIRECTORY "${edit_root}")
+file(COPY "${CT_CAMPAIGN_ROOT}/" DESTINATION "${edit_root}")
+file(READ "${edit_root}/base.ctpkg" edit_text)
+string(REPLACE
+  "effect counter_add aurora.expedition:campaign.counter/supplies 3"
+  "effect counter_add aurora.expedition:campaign.counter/supplies 1"
+  edit_text "${edit_text}")
+file(WRITE "${edit_root}/base.ctpkg" "${edit_text}")
+run_campaign(original_edit_baseline --campaign-root "${CT_CAMPAIGN_ROOT}" --campaign-id "${base_id}"
+             --seed 42 --input gather --input prepare)
+run_campaign(edited_behavior --campaign-root "${edit_root}" --campaign-id "${base_id}"
+             --seed 42 --input gather --input prepare)
+string(FIND "${original_edit_baseline}" "input=prepare result=accepted" baseline_position)
+if(baseline_position EQUAL -1)
+  message(FATAL_ERROR "original campaign did not accept prepare after gather")
+endif()
+string(FIND "${edited_behavior}" "input=prepare result=refused code=campaign.condition_unmet" edited_position)
+if(edited_position EQUAL -1)
+  message(FATAL_ERROR "edited campaign did not refuse prepare after weakened gather: ${edited_behavior}")
+endif()
+file(REMOVE_RECURSE "${edit_root}")
+
 execute_process(
   COMMAND "${CT_HEADLESS}" --campaign-root "${CT_CAMPAIGN_ROOT}" --campaign-id "${base_id}" --ticks 1
   RESULT_VARIABLE incompatible_result

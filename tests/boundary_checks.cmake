@@ -106,6 +106,18 @@ foreach(file IN LISTS first_party_cpp_files)
   endif()
 endforeach()
 
+file(GLOB campaign_content_files
+  "${CT_SOURCE_DIR}/campaigns/*/*.ctpkg"
+)
+foreach(file IN LISTS campaign_content_files)
+  file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
+  file(READ "${file}" content)
+  string(TOLOWER "${content}" lowered)
+  if(lowered MATCHES "${forbidden_tokens}")
+    string(APPEND failures "${relative}: contains a forbidden non-goal token\n")
+  endif()
+endforeach()
+
 file(GLOB build_files "${CT_SOURCE_DIR}/cmake/*.cmake")
 list(APPEND build_files
   "${CT_SOURCE_DIR}/CMakeLists.txt"
