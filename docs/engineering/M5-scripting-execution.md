@@ -139,27 +139,32 @@ new dependency now.
 ### 2.4 Scheduling, waits and calls (`R6-DEC-011`)
 
 - Event contexts execute only inside a registered `simulate`-phase system after
-  M4 campaign progression. Scheduling uses explicit host data only: a monotonically
-  increasing invocation id, a per-tick ready queue sorted by id, a rotating cursor over
-  waiting contexts, and a per-tick resume limit. No pointer, hash iteration, wall clock,
-  thread or frame-rate ordering is used. There is no separate simulation clock.
+  M4 campaign progression. Scheduling uses explicit host data only: monotonically
+  increasing invocation ids, a per-tick ready set ordered by id, a rotating cursor after
+  the last resumed context id, and a per-tick resume limit. No pointer, hash iteration,
+  wall clock, thread or frame-rate ordering is used. There is no separate simulation
+  clock.
 - `submit_event(trigger, actor?)` validates policy/content/lifecycle and queues a
-  context at the current tick; one logical simulation tick is advanced immediately. A
-  waiting context with `deadline <= current tick` becomes ready before newly queued
-  contexts of the same tick (waiting continuation ids first, then queued ids). Each
+  context at the current tick without advancing time; campaign `submit_input`, `advance`
+  or a later tick executes it. At each `simulate` phase the runtime invalidates queued or
+  waiting contexts whose actor is no longer live, collects queued contexts and waiting
+  contexts with `deadline <= current tick` into one id-ordered ready set, and rotates that
+  set to start after `last_resumed_context_id` (round-robin fairness across ticks). Each
   context resumes at most once per tick and at most `max_resumes_per_tick` resumes occur
   per tick; excess ready work is deferred to the next tick without reordering.
 - `host.wait(0)` is immediate and returns without yielding; `host.wait(n)` with
   `n > 0` transitions the context to waiting with host-owned deadline
   `current_tick + n` (checked for overflow and configured maximum), yields the coroutine
   through Luau, and resumes only when the host scheduler observes the deadline during a
-  later `simulate` phase. Negative/non-integral/oversized arguments fail the host call.
-  No wall-clock sleep or engine-thread blocking exists.
+  later `simulate` phase. Negative/non-integral/oversized arguments and waits from a
+  non-yieldable or nested coroutine call fail the host call. No wall-clock sleep or
+  engine-thread blocking exists.
 - Nested `host.emit(trigger, actor?)` queues a new invocation at the current tick with
   nesting depth `caller depth + 1` (bounded by `max_nesting_depth`); the new context is
-  scheduled after already queued work by id and gets its own grants. Cross-session
-  communication is impossible because no session objects or foreign entity authority are
-  exposed. Failure of one context never stops unrelated contexts or the session.
+  appended to the current tick's work list after already ready work and gets its own
+  grants. Cross-session communication is impossible because no session objects or
+  foreign entity authority are exposed. Failure of one context never stops unrelated
+  contexts or the session.
 
 ### 2.5 Luau embedding, sandbox, protected execution (`R6-DEC-021`)
 
@@ -167,36 +172,36 @@ new dependency now.
   `luaL_openlibs`, then unsafe facilities are removed (`os`, `debug`, `print`, `gcinfo`,
   `getfenv`, `setfenv`, `newproxy`, `load`, `loadstring`, `dofile`, `loadfile`, `require`,
   `collectgarbage` if present, `math.random`, `math.randomseed`, `math.noise`), then
-  `luaL_sandbox` makes globals/library tables read-only and `luaL_sandboxthread` gives
-  each context a per-thread global proxy table. The context-specific `host` table is
-  installed in that proxy before execution. Available language baseline: base safe
-  functions, `table`, `string`, `utf8`, `bit32`, `buffer`, `vector`, `math` without
-  random/noise, and `coroutine`; the VM permits no host filesystem, network, process,
-  environment, native-library, raw pointer, unrestricted debug, wall-clock or
-  nondeterministic RNG facilities.
+  `luaL_sandbox` makes globals/library tables read-only. Each context thread gets
+  `luaL_sandboxthread` proxy globals; the context-specific `host` table is installed with
+  `safeenv` temporarily disabled, made read-only, and then `safeenv` re-enabled.
+  Available language baseline: base safe functions, `table`, `string`, `utf8`, `bit32`,
+  `buffer`, `vector`, `math` without random/noise, and `coroutine`; the VM permits no
+  host filesystem, network, process, environment, native-library, raw pointer,
+  unrestricted debug, wall-clock or nondeterministic RNG facilities.
 - Actual Luau facilities are used: `luau_compile` with `optimizationLevel=1`,
   `debugLevel=1` for line mapping, `luau_load`, `lua_resume`, `lua_yield`,
   `lua_pcall`/protected host callbacks on the thread, `lua_ref`/`lua_unref`,
-  `lua_setreadonly`, `lua_setthreaddata`/closure upvalues, custom `lua_Alloc`, and
-  `lua_callbacks(L)->interrupt`.
+  `lua_setreadonly`, `lua_setsafeenv`, `luaL_sandboxthread`, closure upvalues, custom
+  `lua_Alloc`, and `lua_callbacks(L)->interrupt`.
 - Error unwinding: Luau 0.751 is built with C++ exceptions (`LUA_USE_LONGJMP` is zero).
-  Host callbacks catch all C++ exceptions and never let C++ exceptions cross the C ABI;
-  host callbacks return errors through `luaL_error`/Luau error paths. Because longjmp-style
-  unwinding is not used, C++ destructors in the host callback frames run; the runtime
-  still makes no reliance on VM cleanup of host-visible state by avoiding non-trivial
-  RAII across `lua_yield`/longjmp and by explicitly reconciling context state after
-  protected resume returns. A compile-time guard rejects a longjmp Luau build at compile
-  time.
+  Host operations report failures through `luaL_error`/Luau error paths; a compile-time
+  guard rejects a longjmp Luau build. Luau's protected resume/call boundary catches
+  standard C++ exceptions escaping a host callback and converts them to `LUA_ERRRUN`;
+  the runtime reconciles host-owned context state after every protected resume returns
+  and avoids relying on VM cleanup of host-visible state. Host callbacks are not marked
+  `noexcept` and do not call Lua API recursively from GC interrupt notifications.
 
 ### 2.6 Resource accounting and budgets (`R6-DEC-011`, `R6-DEC-021`)
 
 - Execution accounting uses Luau's interrupt callback at VM safepoints (loop back edges,
-  calls/returns, GC safepoints). It counts safepoint callbacks, not exact bytecode
-  instructions, and documents that correspondence as non-exact. Interrupt callbacks with
-  GC work indications (`gc >= 0`) are still counted for liveness only if deterministic;
-  the implementation counts every callback and aborts deterministically once per-resume
-  or cumulative safepoint limits are exceeded or a cancellation/abort flag is set.
-  Wall-clock timing is never semantic scheduling authority.
+  calls/returns and pattern calls; the callback receives `gc < 0`). It counts those
+  safepoint callbacks, not exact bytecode instructions, and documents that
+  correspondence as non-exact. GC interrupt notifications (`gc >= 0`) are ignored so
+  raising a Lua error cannot recurse through GC allocation; the next VM safepoint raises
+  the already-recorded abort. The implementation aborts deterministically once
+  per-resume or cumulative safepoint limits are exceeded or a cancellation/abort flag is
+  set. Wall-clock timing is never semantic scheduling authority.
 - Memory accounting uses a custom `lua_Alloc` over the single session VM heap with
   bytes/peak tracking and an enforced `max_memory_bytes` limit enabled after safe VM
   initialization. Allocations over the limit return null, producing a controlled Luau
@@ -217,7 +222,11 @@ new dependency now.
 ### 2.7 Mutation, failure isolation, snapshot and determinism (`R6-DEC-011`, `R6-DEC-021`)
 
 - Host mutations commit synchronously at the host operation boundary after all
-  validation; subsequent script failure does not roll back committed operations.
+  validation; subsequent script failure does not roll back committed operations. The
+  canonical execution semantic text includes per-context ledger hashes of authorized host
+  operation arguments and results (time, reads, writes, actor ordinal/payload, draws,
+  waits and emissions) so session fingerprints change when script-visible host effects
+  change.
   Precondition/capability/argument/model refusals occur before mutation. A failed script
   context is terminal and never resumes; unrelated contexts/sessions continue. Session
   creation refuses missing source, compile error, invalid entry, unsupported host API and
