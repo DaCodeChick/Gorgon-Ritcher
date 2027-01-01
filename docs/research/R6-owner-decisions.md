@@ -15,6 +15,7 @@
 **M4 acceptance:** accepted 2027-01-01 at `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`
 **M5 authorization:** M5 — Host-Managed Event Execution and Luau Integration authorized 2027-01-01; M6–M13 and R7 remain unauthorized
 **M5 acceptance:** accepted 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`, including its engineering refinement; M6 implementation authorized after source-tree organization and C++23 engineering refinement; M7–M13 and R7 remain unauthorized
+**M6 acceptance:** accepted 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`, including its preimplementation engineering refinement; M7 implementation authorized; M8–M13 and R7 remain unauthorized
 
 ## 1. Owner-review status
 
@@ -226,3 +227,30 @@ standing source-tree and C++23 engineering requirements to be recorded in `AGENT
 and the applicable authoritative engineering conventions. M7–M13 and R7 remain
 unauthorized. No completed research phase is reopened and no unrelated architectural
 redesign is authorized.
+
+## 11. Post-M6 acceptance and M7 authorization
+
+On 2027-01-01 the owner formally accepted **M6 — Native Field, World, Actor and
+Interaction Systems**, including its preimplementation engineering refinement, at revision
+`888385342b8cec7bdd52289292ee2077afdfeaeb`. The acceptance rests on the reported
+verification evidence: Debug, Release, ASan+UBSan and clean pinned offline Release CTest
+32/32; Doxygen zero warnings; clang-format 78/78; research-integrity validator 605/605;
+research-integrity regression tests 121; ROM synthetic tests 34; architectural boundary
+checks; preserved M2–M5 reference-output hashes and the documented M6 reference-output
+hash; and 46/46 first-party translation units sanitizer-instrumented with third-party
+dependencies not instrumented. The documented limitations were accepted, including Apple
+Silicon macOS verification only, third-party sanitizer coverage limitations, disabled leak
+detection in the reported macOS sanitizer run, existing M5 scripting and shared-VM
+resource limitations, the preliminary field-world spatial representation and deferred
+original-game compatibility and fidelity verification. M1–M6 are accepted for their
+verified scope and are not reopened without a demonstrated defect or explicit owner
+authorization.
+
+The same owner decision authorized **M7 — Logical presentation, text, UI and audio
+service integration** as the only newly authorized implementation milestone under the
+frozen baseline and accepted roadmap, including the M7 acceptance criteria, requirements
+`REQ-GR-019`, `REQ-GR-020`, `REQ-GR-021`, `REQ-GR-040`, `REQ-GR-041`, `REQ-GR-042`,
+`REQ-GR-043` and `REQ-GR-044`, accepted ADRs `ADR-R4-007`, `ADR-R4-009`, `ADR-R4-010`
+and `ADR-R5-015`, and deferred decisions `R6-DEC-012`, `R6-DEC-013` and `R6-DEC-014`.
+M8–M13 and R7 remain unauthorized. M7-local decision resolutions are recorded in the M7
+engineering records; no accepted requirement or ADR is changed.

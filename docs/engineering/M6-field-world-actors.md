@@ -1,8 +1,9 @@
 # M6 — Native Field, World, Actor and Interaction Systems Report
 
 **Status:** Implementation and local verification complete; completion report recorded.
-**Owner acceptance:** **pending**. M6 is not declared accepted here. M7–M13 and R7 remain
-unauthorized.
+**Accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`**,
+including the preimplementation engineering refinement. M7 is authorized; M8–M13 and R7
+remain unauthorized.
 **Authorization:** Owner M6 implementation and engineering modernization authorization
 (2027-01-01), following formal acceptance of M5 at
 `afacace256c8ee6aa1818160b219d93413738ed7`.

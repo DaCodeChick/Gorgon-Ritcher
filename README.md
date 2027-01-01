@@ -12,9 +12,10 @@ Campaign accepted by the owner on 2027-01-01 at
 `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`. M5 — Host-Managed Event Execution and Luau
 Integration, including its engineering refinement, accepted by the owner on 2027-01-01 at
 `afacace256c8ee6aa1818160b219d93413738ed7`. M6 — Native Field, World, Actor and Interaction
-Systems is implemented and locally verified after source-tree organization and C++23
-engineering refinement; **M6 owner acceptance is pending** and M7–M13 and R7 remain
-unauthorized. No production
+Systems, including its preimplementation source-tree and C++23 engineering refinement,
+accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`. M7 —
+Logical presentation, text, UI and audio service integration is authorized; **M7 is not yet
+implemented** and M8–M13 and R7 remain unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -359,4 +360,6 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   demonstration, exact headless commands, deterministic reference-output hash, verification
   results, limitations and completion report are recorded in
   [docs/engineering/M6-field-world-actors.md](docs/engineering/M6-field-world-actors.md).
-  **M6 owner acceptance is pending**; M7–M13 and R7 remain unauthorized.
+  Accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`,
+  including its preimplementation engineering refinement. M7 is authorized; M8–M13 and R7
+  remain unauthorized.
