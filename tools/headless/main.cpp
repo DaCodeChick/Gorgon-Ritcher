@@ -1,15 +1,19 @@
+#include <ct/content/package.hpp>
+#include <ct/content/resolved_content.hpp>
+#include <ct/content/resolver.hpp>
 #include <ct/core/status.hpp>
 #include <ct/sim/entity_store.hpp>
-#include <ct/sim/resolved_content.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
 
 #include <charconv>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace
 {
@@ -30,6 +34,7 @@ struct ScenarioResult final
   std::int64_t counter{0};
   std::uint64_t state_fingerprint{0};
   std::uint64_t trace_fingerprint{0};
+  std::string content_revision;
   std::string trace_text;
 };
 
@@ -160,16 +165,69 @@ ct::core::Status register_scenario(ct::sim::Simulation& simulation, std::uint64_
     });
 }
 
+ct::core::Status make_headless_content(std::shared_ptr<const ct::content::ResolvedContent>& out)
+{
+  using ct::core::Status;
+  ct::content::PackageId package_id;
+  Status status = ct::content::parse_package_id("headless_scenario", package_id);
+  if (!status)
+    return status;
+  ct::content::PackageVersion version;
+  status = ct::content::PackageVersion::parse("1.0.0", version);
+  if (!status)
+    return status;
+  ct::content::ContributorId contributor;
+  status = ct::content::parse_contributor_id("headless", contributor);
+  if (!status)
+    return status;
+  ct::content::ContentNamespace name_space;
+  status = ct::content::parse_content_namespace("headless.fixture", name_space);
+  if (!status)
+    return status;
+  ct::content::ContentId trait_id;
+  status = ct::content::ContentId::parse("headless.fixture:synthetic.trait/fixture_trait", trait_id);
+  if (!status)
+    return status;
+  ct::content::ContentId option_id;
+  status = ct::content::ContentId::parse("headless.fixture:synthetic.option/fixture_option", option_id);
+  if (!status)
+    return status;
+  ct::content::ContentFamily trait_family;
+  status = ct::content::parse_content_family("synthetic.trait", trait_family);
+  if (!status)
+    return status;
+
+  ct::content::ContentPackage package;
+  package.id = package_id;
+  package.version = version;
+  package.contributor = contributor;
+  package.owned_namespaces.push_back(name_space);
+  package.definitions.push_back(ct::content::SyntheticTraitDefinition{trait_id, "Headless fixture trait", 10});
+  package.definitions.push_back(ct::content::SyntheticOptionDefinition{
+    option_id, "Headless fixture option", 10, ct::content::ContentReference{trait_family, trait_id}});
+
+  ct::content::PackageCatalog catalog;
+  status = catalog.add(std::move(package));
+  if (!status)
+    return status;
+  ct::content::ContentProfile profile;
+  profile.name = "headless_profile";
+  profile.packages.push_back(package_id);
+  return ct::content::resolve_content(catalog, profile, out);
+}
+
 std::optional<ScenarioResult> run_scenario(std::uint64_t ticks, std::uint64_t seed)
 {
   using ct::core::Status;
-  ct::sim::ResolvedContent content("synthetic-m2-headless-v1", 10);
+  std::shared_ptr<const ct::content::ResolvedContent> content;
+  if (!report_status(make_headless_content(content)))
+    return std::nullopt;
   ct::sim::Simulation simulation;
   if (!report_status(register_scenario(simulation, seed)))
     return std::nullopt;
   if (!report_status(simulation.configure_trace(ct::sim::TraceOptions{true, 1024})))
     return std::nullopt;
-  if (!report_status(simulation.initialize(content)))
+  if (!report_status(simulation.initialize(content, 10)))
     return std::nullopt;
 
   for (std::uint64_t tick = 0; tick < ticks; ++tick)
@@ -184,6 +242,7 @@ std::optional<ScenarioResult> run_scenario(std::uint64_t ticks, std::uint64_t se
   result.counter = simulation.state().counter();
   result.state_fingerprint = simulation.state_fingerprint();
   result.trace_fingerprint = simulation.trace_fingerprint();
+  result.content_revision = simulation.resolved_content()->revision();
   result.trace_text = simulation.trace_text();
   return result;
 }
@@ -240,9 +299,10 @@ int main(int argc, char** argv)
     return 1;
 
   std::cout << "gorgon-ritcher-headless: deterministic core"
-            << " ticks=" << result->ticks << " trace_events=" << result->trace_events
-            << " trace_dropped=" << result->trace_dropped << " entities=" << result->entities
-            << " counter=" << result->counter << " state_fingerprint=" << ct::sim::hex_u64(result->state_fingerprint)
+            << " content_revision=" << result->content_revision << " ticks=" << result->ticks
+            << " trace_events=" << result->trace_events << " trace_dropped=" << result->trace_dropped
+            << " entities=" << result->entities << " counter=" << result->counter
+            << " state_fingerprint=" << ct::sim::hex_u64(result->state_fingerprint)
             << " trace_fingerprint=" << ct::sim::hex_u64(result->trace_fingerprint) << '\n';
   if (options.dump_trace)
     std::cout << result->trace_text;

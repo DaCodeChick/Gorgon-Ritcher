@@ -276,7 +276,8 @@ core::Status Simulation::add_rng_stream(std::string name, std::uint64_t seed)
   return rng_.add_stream(std::move(name), seed);
 }
 
-core::Status Simulation::initialize(const ResolvedContent& content)
+core::Status Simulation::initialize(std::shared_ptr<const content::ResolvedContent> content,
+                                    std::int64_t initial_counter)
 {
   if (executing_tick_)
     return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
@@ -286,12 +287,14 @@ core::Status Simulation::initialize(const ResolvedContent& content)
   if (lifecycle_ != Lifecycle::created)
     return core::Status::error(core::ErrorCategory::refused, "simulation.already_initialized",
                                "Simulation is already initialized");
-  if (content.revision().empty())
+  if (content == nullptr)
+    return core::Status::error(core::ErrorCategory::validation, "content.missing", "Resolved content must not be null");
+  if (content->revision().empty())
     return core::Status::error(core::ErrorCategory::validation, "content.empty_revision",
                                "Resolved content revision must not be empty");
 
-  content_ = content;
-  state_ = SyntheticState(content.initial_counter());
+  content_ = std::move(content);
+  state_ = SyntheticState(initial_counter);
   clock_.restore(0);
   trace_.clear();
   trace_dropped_ = 0;
@@ -454,9 +457,9 @@ Tick Simulation::current_tick() const noexcept
   return clock_.current_tick();
 }
 
-const ResolvedContent* Simulation::resolved_content() const noexcept
+const content::ResolvedContent* Simulation::resolved_content() const noexcept
 {
-  return content_.has_value() ? &content_.value() : nullptr;
+  return content_.get();
 }
 
 const EntityStore& Simulation::entities() const noexcept
@@ -494,7 +497,7 @@ std::uint64_t Simulation::state_fingerprint() const
   std::string canonical;
   canonical += "ct-state-v2\n";
   canonical += "content=";
-  if (content_.has_value())
+  if (content_ != nullptr)
     append_canonical_text(canonical, content_->revision());
   canonical += '\n';
   canonical += "tick=";
@@ -588,7 +591,7 @@ core::Status Simulation::restore(const SimulationSnapshot& snapshot)
   if (lifecycle_ == Lifecycle::stopped)
     return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
                                "Stopped simulation cannot restore a snapshot");
-  if (!content_.has_value() || snapshot.content_revision != content_->revision())
+  if (content_ == nullptr || snapshot.content_revision != content_->revision())
     return core::Status::error(core::ErrorCategory::validation, "snapshot.content_mismatch",
                                "Snapshot content revision does not match this simulation");
 

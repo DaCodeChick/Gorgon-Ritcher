@@ -1,7 +1,8 @@
 #include "test_m2_common.hpp"
+#include "test_m3_support.hpp"
 
+#include <ct/content/resolved_content.hpp>
 #include <ct/sim/logical_time.hpp>
-#include <ct/sim/resolved_content.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
 
@@ -21,7 +22,6 @@ using ct::core::Status;
 using ct::sim::EntityId;
 using ct::sim::EntityPayload;
 using ct::sim::LogicalClock;
-using ct::sim::ResolvedContent;
 using ct::sim::Simulation;
 using ct::sim::SimulationContext;
 using ct::sim::SimulationPhase;
@@ -37,7 +37,7 @@ bool expect_tick_failure(SimulationPhase phase, Simulation::SystemFn system, Err
 {
   Simulation simulation;
   TEST_OK(simulation.register_system(phase, "probe", std::move(system)));
-  TEST_OK(simulation.initialize(ResolvedContent("handover-probe", 0)));
+  TEST_OK(simulation.initialize(test_m3_support::make_fixture_content("handover_probe"), 0));
   const Status status = simulation.advance_tick();
   TEST_ERROR(status, category, code);
   TEST_CHECK(simulation.current_tick() == 0);
@@ -75,16 +75,16 @@ bool test_logical_clock_and_lifecycle()
   TEST_ERROR(simulation.snapshot(snapshot), ErrorCategory::refused, "simulation.not_initialized");
   TEST_ERROR(simulation.restore(snapshot), ErrorCategory::refused, "simulation.not_initialized");
 
-  const ResolvedContent content("lifecycle-rev", 3);
-  TEST_OK(simulation.initialize(content));
+  const auto content = test_m3_support::make_fixture_content("lifecycle_rev");
+  TEST_OK(simulation.initialize(content, 3));
   TEST_CHECK(simulation.is_initialized());
   TEST_CHECK(simulation.is_running());
   TEST_CHECK(simulation.current_tick() == 0);
   TEST_CHECK(simulation.state().counter() == 3);
   TEST_CHECK(simulation.resolved_content() != nullptr);
-  TEST_CHECK(simulation.resolved_content()->revision() == "lifecycle-rev");
+  TEST_CHECK(simulation.resolved_content()->revision() == content->revision());
 
-  TEST_ERROR(simulation.initialize(content), ErrorCategory::refused, "simulation.already_initialized");
+  TEST_ERROR(simulation.initialize(content, 3), ErrorCategory::refused, "simulation.already_initialized");
   TEST_ERROR(
     simulation.register_system(SimulationPhase::prepare, "late", [](SimulationContext&) { return Status::ok(); }),
     ErrorCategory::refused, "simulation.registration_closed");
@@ -116,7 +116,7 @@ bool test_logical_clock_and_lifecycle()
   TEST_ERROR(simulation.resume(), ErrorCategory::refused, "simulation.stopped");
   TEST_ERROR(simulation.snapshot(snapshot), ErrorCategory::refused, "simulation.stopped");
   TEST_ERROR(simulation.restore(snapshot), ErrorCategory::refused, "simulation.stopped");
-  TEST_ERROR(simulation.initialize(content), ErrorCategory::refused, "simulation.stopped");
+  TEST_ERROR(simulation.initialize(content, 3), ErrorCategory::refused, "simulation.stopped");
   return true;
 }
 
@@ -148,7 +148,7 @@ bool test_registration_and_phase_order()
   TEST_CHECK(simulation.registered_system_count() == 4);
 
   TEST_OK(simulation.configure_trace(TraceOptions{true, 0}));
-  TEST_OK(simulation.initialize(ResolvedContent("order-rev", 0)));
+  TEST_OK(simulation.initialize(test_m3_support::make_fixture_content("order_rev"), 0));
   TEST_OK(simulation.advance_tick());
   TEST_CHECK(simulation.current_tick() == 1);
 
@@ -227,7 +227,7 @@ bool test_handover_contract()
                                        context.observe("state_counter", context.state().counter());
                                        return Status::ok();
                                      }));
-  TEST_OK(simulation.initialize(ResolvedContent("handover-rev", 0)));
+  TEST_OK(simulation.initialize(test_m3_support::make_fixture_content("handover_rev"), 0));
   TEST_OK(simulation.advance_tick());
   TEST_OK(simulation.advance_tick());
   TEST_CHECK(simulation.current_tick() == 2);
@@ -322,7 +322,7 @@ bool test_handover_contract()
                                              return consumed;
                                            return context.state().apply_delta(handover.value);
                                          }));
-  TEST_OK(handover_retry.initialize(ResolvedContent("handover-retry-rev", 0)));
+  TEST_OK(handover_retry.initialize(test_m3_support::make_fixture_content("handover_retry_rev"), 0));
   TEST_ERROR(handover_retry.advance_tick(), ErrorCategory::validation, "state.handover_unconsumed");
   TEST_CHECK(handover_retry.current_tick() == 0u);
   skip_consume = false;
@@ -370,7 +370,7 @@ bool test_trace_configuration_and_retention()
   Simulation simulation;
   TEST_OK(configure_trace_scenario(simulation, 42));
   TEST_OK(simulation.configure_trace(TraceOptions{true, 5}));
-  TEST_OK(simulation.initialize(ResolvedContent("trace-rev", 0)));
+  TEST_OK(simulation.initialize(test_m3_support::make_fixture_content("trace_rev"), 0));
 
   // 12 events are attempted per tick; only 5 are retained (drop-new).
   TEST_OK(simulation.advance_tick());
@@ -439,7 +439,7 @@ bool test_trace_configuration_and_retention()
                                         !clear && clear.diagnostics().front().code == "simulation.reentrant";
                                       return Status::ok();
                                     }));
-  TEST_OK(reentrant.initialize(ResolvedContent("trace-reentry-rev", 0)));
+  TEST_OK(reentrant.initialize(test_m3_support::make_fixture_content("trace_reentry_rev"), 0));
   TEST_OK(reentrant.advance_tick());
   TEST_CHECK(configure_refused);
   TEST_CHECK(clear_refused);
@@ -458,7 +458,7 @@ bool test_trace_semantic_equivalence()
     const Status configured = simulation.configure_trace(options);
     if (!configured)
       return configured;
-    const Status initialized = simulation.initialize(ResolvedContent("trace-equivalence", 3));
+    const Status initialized = simulation.initialize(test_m3_support::make_fixture_content("trace_equivalence"), 3);
     if (!initialized)
       return initialized;
     for (int tick = 0; tick < 4; ++tick)
@@ -583,7 +583,7 @@ bool test_failure_contract_and_retry()
     const Status scenario = configure_failure_scenario(simulation, fail_returned, fail_throw);
     if (!scenario)
       return scenario;
-    return simulation.initialize(ResolvedContent("failure-rev", 0));
+    return simulation.initialize(test_m3_support::make_fixture_content("failure_rev"), 0);
   };
 
   bool control_return = false;
@@ -705,7 +705,7 @@ bool test_failure_contract_and_retry()
 bool test_overflow_and_reentrancy()
 {
   Simulation overflow;
-  TEST_OK(overflow.initialize(ResolvedContent("overflow-rev", 0)));
+  TEST_OK(overflow.initialize(test_m3_support::make_fixture_content("overflow_rev"), 0));
   SimulationSnapshot snapshot;
   TEST_OK(overflow.snapshot(snapshot));
   snapshot.completed_ticks = ct::sim::kMaxTick;
@@ -730,7 +730,7 @@ bool test_overflow_and_reentrancy()
                                       attempt = false;
                                       return reentrant.advance_tick();
                                     }));
-  TEST_OK(reentrant.initialize(ResolvedContent("reentrant-rev", 0)));
+  TEST_OK(reentrant.initialize(test_m3_support::make_fixture_content("reentrant_rev"), 0));
   TEST_ERROR(reentrant.advance_tick(), ErrorCategory::refused, "simulation.reentrant");
   TEST_CHECK(reentrant.current_tick() == 0u);
   TEST_CHECK(reentrant.trace().empty());
@@ -748,7 +748,7 @@ bool test_overflow_and_reentrancy()
                                             pause_attempt = false;
                                             return reentrant_pause.pause();
                                           }));
-  TEST_OK(reentrant_pause.initialize(ResolvedContent("reentrant-pause-rev", 0)));
+  TEST_OK(reentrant_pause.initialize(test_m3_support::make_fixture_content("reentrant_pause_rev"), 0));
   TEST_ERROR(reentrant_pause.advance_tick(), ErrorCategory::refused, "simulation.reentrant");
   TEST_CHECK(reentrant_pause.current_tick() == 0u);
   TEST_CHECK(!reentrant_pause.is_paused());

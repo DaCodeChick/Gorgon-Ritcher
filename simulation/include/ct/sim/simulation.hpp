@@ -1,9 +1,9 @@
 #pragma once
 
+#include <ct/content/resolved_content.hpp>
 #include <ct/core/status.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/logical_time.hpp>
-#include <ct/sim/resolved_content.hpp>
 #include <ct/sim/rng.hpp>
 #include <ct/sim/simulation_state.hpp>
 #include <ct/sim/trace.hpp>
@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -158,15 +159,20 @@ public:
   /// registration status (`rng.invalid_name`, `rng.duplicate_stream`).
   [[nodiscard]] core::Status add_rng_stream(std::string name, std::uint64_t seed);
   /// @brief Binds immutable resolved content and starts the running lifecycle.
-  /// @param content Resolved content whose revision must be non-empty; copied as the
-  /// simulation's content binding.
+  /// @param content Shared immutable resolved content. Null is rejected; the simulation
+  /// retains shared ownership, so releasing other owners cannot invalidate the pointer
+  /// returned by `resolved_content()`. `ResolvedContent` guarantees a non-empty revision.
+  /// @param initial_counter Initial value for the synthetic simulation state fixture;
+  /// this is simulation test state, not content or persistence data.
   /// @return Status::ok(); refused/`simulation.reentrant` during a tick;
   /// refused/`simulation.stopped` after shutdown; refused/`simulation.already_initialized`
-  /// when already initialized; validation/`content.empty_revision` for empty revision
-  /// (state unchanged, allowing retry).
-  /// @post On success state is reset from content, the clock is zero, trace and handover
-  /// state are cleared and the lifecycle is running.
-  [[nodiscard]] core::Status initialize(const ResolvedContent& content);
+  /// when already initialized; validation/`content.missing` for null content (state
+  /// unchanged, allowing retry); validation/`content.empty_revision` only if the resolved
+  /// content invariant is violated.
+  /// @post On success state is reset from `initial_counter`, the clock is zero, trace and
+  /// handover state are cleared and the lifecycle is running.
+  [[nodiscard]] core::Status initialize(std::shared_ptr<const content::ResolvedContent> content,
+                                        std::int64_t initial_counter = 0);
   /// @brief Executes one logical tick without an implicit full-state snapshot or rollback.
   ///
   /// Precondition validation errors do not mutate state. A returned system/validation
@@ -219,8 +225,9 @@ public:
   /// @return Completed tick count; during a tick this still reports the prior count,
   /// while `SimulationContext::tick_index()` reports the tick being executed.
   [[nodiscard]] Tick current_tick() const noexcept;
-  /// @return Bound resolved content, or null before successful initialization.
-  [[nodiscard]] const ResolvedContent* resolved_content() const noexcept;
+  /// @return Bound immutable resolved content, or null before successful initialization.
+  /// The pointer remains valid while the simulation owns its shared reference.
+  [[nodiscard]] const content::ResolvedContent* resolved_content() const noexcept;
   /// @return Read-only simulation entity store; references remain owned by the simulation.
   [[nodiscard]] const EntityStore& entities() const noexcept;
   /// @return Read-only RNG service; valid for the simulation lifetime.
@@ -313,7 +320,7 @@ private:
   RngService rng_{};
   EntityStore entities_{};
   SyntheticState state_{};
-  std::optional<ResolvedContent> content_{};
+  std::shared_ptr<const content::ResolvedContent> content_{};
   TraceOptions trace_options_{};
   std::vector<TraceEvent> trace_{};
   std::size_t trace_dropped_{0};

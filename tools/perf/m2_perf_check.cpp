@@ -5,9 +5,11 @@
 // and optional global allocation counting. It makes no production-game
 // performance claims and applies no pass/fail timing thresholds.
 
+#include <ct/content/package.hpp>
+#include <ct/content/resolved_content.hpp>
+#include <ct/content/resolver.hpp>
 #include <ct/core/status.hpp>
 #include <ct/sim/entity_store.hpp>
-#include <ct/sim/resolved_content.hpp>
 #include <ct/sim/rng.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
@@ -18,6 +20,7 @@
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <memory>
 #include <new>
 #include <string_view>
 #include <utility>
@@ -171,7 +174,6 @@ using ct::core::Status;
 using ct::sim::EntityId;
 using ct::sim::EntityPayload;
 using ct::sim::EntityStore;
-using ct::sim::ResolvedContent;
 using ct::sim::RngService;
 using ct::sim::Simulation;
 using ct::sim::SimulationContext;
@@ -206,6 +208,60 @@ bool allocation_counting_enabled() noexcept
 #else
   return false;
 #endif
+}
+
+std::shared_ptr<const ct::content::ResolvedContent> make_perf_content()
+{
+  const auto report = [](const Status& status) -> std::shared_ptr<const ct::content::ResolvedContent>
+  {
+    if (!status)
+    {
+      const auto& diagnostic = status.diagnostics().front();
+      std::cerr << "ct_m2_perf_check: fixture " << diagnostic.code << ": " << diagnostic.message << '\n';
+    }
+    return nullptr;
+  };
+
+  ct::content::PackageId package_id;
+  Status status = ct::content::parse_package_id("perf_fixture", package_id);
+  if (!status)
+    return report(status);
+  ct::content::PackageVersion version;
+  status = ct::content::PackageVersion::parse("1.0.0", version);
+  if (!status)
+    return report(status);
+  ct::content::ContributorId contributor;
+  status = ct::content::parse_contributor_id("perf", contributor);
+  if (!status)
+    return report(status);
+  ct::content::ContentNamespace name_space;
+  status = ct::content::parse_content_namespace("perf.fixture", name_space);
+  if (!status)
+    return report(status);
+  ct::content::ContentId trait_id;
+  status = ct::content::ContentId::parse("perf.fixture:synthetic.trait/fixture", trait_id);
+  if (!status)
+    return report(status);
+
+  ct::content::ContentPackage package;
+  package.id = package_id;
+  package.version = version;
+  package.contributor = contributor;
+  package.owned_namespaces.push_back(name_space);
+  package.definitions.push_back(ct::content::SyntheticTraitDefinition{trait_id, "Perf fixture trait", 0});
+
+  ct::content::PackageCatalog catalog;
+  status = catalog.add(std::move(package));
+  if (!status)
+    return report(status);
+  ct::content::ContentProfile profile;
+  profile.name = "perf_profile";
+  profile.packages.push_back(package_id);
+  std::shared_ptr<const ct::content::ResolvedContent> content;
+  status = ct::content::resolve_content(catalog, profile, content);
+  if (!status)
+    return report(status);
+  return content;
 }
 
 template <typename Fn>
@@ -296,7 +352,8 @@ bool run_empty_ticks(std::uint64_t tick_count, bool trace_enabled, std::size_t t
   Simulation simulation;
   if (!configure_trace_for_perf(simulation, trace_enabled, trace_limit))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-empty", 0)), "empty init"))
+  const auto content = make_perf_content();
+  if (content == nullptr || !report_status(simulation.initialize(content, 0), "empty init"))
     return false;
 
   bool failed = false;
@@ -385,7 +442,8 @@ bool run_repeated_ticks(std::uint64_t tick_count, std::uint64_t entity_count, bo
     return false;
   if (!report_status(add_work_scenario(simulation, entity_count), "work scenario"))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-repeated", 0)), "repeated init"))
+  const auto content = make_perf_content();
+  if (content == nullptr || !report_status(simulation.initialize(content, 0), "repeated init"))
     return false;
 
   // Populate entities before measurement so creation cost is not mixed with
@@ -438,7 +496,8 @@ bool run_entity_scaling(std::uint64_t tick_count, std::uint64_t entity_count)
     });
   if (!report_status(status, "scaling scenario"))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-scaling", 0)), "scaling init"))
+  const auto content = make_perf_content();
+  if (content == nullptr || !report_status(simulation.initialize(content, 0), "scaling init"))
     return false;
   if (!report_status(simulation.advance_tick(), "scaling populate tick"))
     return false;
@@ -547,7 +606,8 @@ bool run_snapshot_restore(std::uint64_t entity_count, std::uint64_t iterations)
     return false;
   if (!report_status(add_work_scenario(simulation, entity_count), "snapshot scenario"))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-snapshot", 0)), "snapshot init"))
+  const auto content = make_perf_content();
+  if (content == nullptr || !report_status(simulation.initialize(content, 0), "snapshot init"))
     return false;
   if (!report_status(simulation.advance_tick(), "snapshot populate tick"))
     return false;

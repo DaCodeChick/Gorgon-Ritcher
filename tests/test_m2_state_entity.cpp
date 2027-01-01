@@ -1,7 +1,8 @@
 #include "test_m2_common.hpp"
+#include "test_m3_support.hpp"
 
+#include <ct/content/resolved_content.hpp>
 #include <ct/sim/entity_store.hpp>
-#include <ct/sim/resolved_content.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/simulation_state.hpp>
 
@@ -24,7 +25,6 @@ using ct::sim::EntityId;
 using ct::sim::EntityPayload;
 using ct::sim::EntityStore;
 using ct::sim::EntityStoreSnapshot;
-using ct::sim::ResolvedContent;
 using ct::sim::Simulation;
 using ct::sim::SimulationContext;
 using ct::sim::SimulationPhase;
@@ -59,23 +59,22 @@ bool test_synthetic_state_and_resolved_content()
   TEST_CHECK(min_state.counter() == std::numeric_limits<std::int64_t>::min());
   TEST_CHECK(min_state.updates() == 0);
 
-  const ResolvedContent content_a("rev-a", 10);
-  const ResolvedContent content_b("rev-b", 10);
-  TEST_CHECK(content_a.revision() == "rev-a");
-  TEST_CHECK(content_a.initial_counter() == 10);
-  TEST_CHECK(!(content_a == content_b));
+  const auto content_a = test_m3_support::make_fixture_content("rev_a");
+  const auto content_b = test_m3_support::make_fixture_content("rev_b");
+  TEST_CHECK(!content_a->revision().empty());
+  TEST_CHECK(content_a->revision() != content_b->revision());
 
   Simulation sim_a;
-  TEST_OK(sim_a.initialize(content_a));
+  TEST_OK(sim_a.initialize(content_a, 10));
   TEST_CHECK(sim_a.state().counter() == 10);
   TEST_CHECK(sim_a.resolved_content() != nullptr);
-  TEST_CHECK(sim_a.resolved_content()->revision() == "rev-a");
+  TEST_CHECK(sim_a.resolved_content()->revision() == content_a->revision());
   TEST_CHECK(!sim_a.trace_options().enabled);
   SimulationSnapshot snapshot_a;
   TEST_OK(sim_a.snapshot(snapshot_a));
 
   Simulation sim_b;
-  TEST_OK(sim_b.initialize(content_b));
+  TEST_OK(sim_b.initialize(content_b, 10));
   TEST_CHECK(sim_b.state().counter() == 10);
   TEST_CHECK(sim_b.state_fingerprint() != sim_a.state_fingerprint());
   const std::uint64_t fingerprint_b = sim_b.state_fingerprint();
@@ -87,12 +86,12 @@ bool test_synthetic_state_and_resolved_content()
   TEST_CHECK(sim_b.trace().empty());
 
   Simulation failed_init;
-  const Status init_status = failed_init.initialize(ResolvedContent("", 1));
-  TEST_ERROR(init_status, ErrorCategory::validation, "content.empty_revision");
+  const Status init_status = failed_init.initialize(nullptr, 1);
+  TEST_ERROR(init_status, ErrorCategory::validation, "content.missing");
   TEST_CHECK(!failed_init.is_initialized());
   TEST_OK(failed_init.register_system(SimulationPhase::prepare, "after-failed-init",
                                       [](SimulationContext&) { return Status::ok(); }));
-  TEST_OK(failed_init.initialize(ResolvedContent("retry-rev", 2)));
+  TEST_OK(failed_init.initialize(test_m3_support::make_fixture_content("retry_rev"), 2));
   TEST_CHECK(failed_init.state().counter() == 2);
   TEST_OK(failed_init.advance_tick());
   TEST_CHECK(failed_init.current_tick() == 1);
@@ -336,8 +335,9 @@ bool test_simulation_isolation()
   Simulation second;
   TEST_OK(make_sim(first, 5, false));
   TEST_OK(make_sim(second, 5, true));
-  TEST_OK(first.initialize(ResolvedContent("isolation-rev", 0)));
-  TEST_OK(second.initialize(ResolvedContent("isolation-rev", 0)));
+  const auto isolation_content = test_m3_support::make_fixture_content("isolation_rev");
+  TEST_OK(first.initialize(isolation_content, 0));
+  TEST_OK(second.initialize(isolation_content, 0));
   TEST_OK(first.advance_tick());
   TEST_OK(second.advance_tick());
   TEST_CHECK(first.current_tick() == 1);

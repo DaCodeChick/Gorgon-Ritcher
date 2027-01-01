@@ -1,7 +1,8 @@
 #include "test_m2_common.hpp"
+#include "test_m3_support.hpp"
 
+#include <ct/content/resolved_content.hpp>
 #include <ct/sim/entity_store.hpp>
-#include <ct/sim/resolved_content.hpp>
 #include <ct/sim/simulation.hpp>
 #include <ct/sim/trace.hpp>
 
@@ -17,7 +18,6 @@ using ct::core::ErrorCategory;
 using ct::core::Status;
 using ct::sim::EntityId;
 using ct::sim::EntityPayload;
-using ct::sim::ResolvedContent;
 using ct::sim::Simulation;
 using ct::sim::SimulationContext;
 using ct::sim::SimulationPhase;
@@ -124,7 +124,7 @@ Status prepare_simulation(Simulation& simulation, std::uint64_t seed,
   const Status status = configure_scenario(simulation, seed);
   if (!status)
     return status;
-  return simulation.initialize(ResolvedContent("synthetic-m2-repro-v1", 10));
+  return simulation.initialize(test_m3_support::make_fixture_content("synthetic_m2_repro_v1"), 10);
 }
 
 Status run_ticks(Simulation& simulation, std::uint64_t ticks)

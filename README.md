@@ -4,13 +4,14 @@ Gorgon Ritcher is a modern, hardware-independent, extensible, PC-class 2D JRPG e
 Chrono Trigger is its initial reference game, fidelity target and supported content
 profile, not its architectural foundation. Preserve the game, not the machine.
 
-**Status:** M1 — Project Foundations accepted. M2 — Deterministic Core provisionally
-accepted at `51346ccd`; the owner-authorized bounded refinement (naming standardization,
-dependency policy amendment and deterministic-core refinement) is implemented locally and
-aims at M2 closure pending owner acceptance. M3–M13 are not authorized; no production
-content, campaign, gameplay, rendering, audio, persistence, converter, editor or Chrono
-Trigger profile systems exist yet. M2 provides only the reusable deterministic simulation
-foundation and synthetic verification fixtures.
+**Status:** M1 — Project Foundations accepted. M2 — Deterministic Core accepted by the
+owner on 2027-01-01 at `a44720059f0ee0ce4c75ad159f2fb781fb772468`. M3 — Content
+Identity, Resolution and Composition is implemented and locally verified pending owner
+acceptance. M4–M13 and R7 remain unauthorized; no production content, campaign, gameplay,
+rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
+yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
+content identity, resolution, composition and immutable resolved-content foundation with
+synthetic verification fixtures.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -72,8 +73,8 @@ graphical window or display. Headless behavior is also the default when no optio
 given; `--headless` is accepted explicitly. An unknown option prints usage to stderr and
 exits with status 2.
 
-Run the deterministic headless simulation runner (links only `ct::sim` and
-`ct::core`; no SDL3, Luau, display, audio device, ROM or converted content):
+Run the deterministic headless simulation runner (links only `ct::sim`, `ct::content`
+and `ct::core`; no SDL3, Luau, display, audio device, ROM or converted content):
 
 ```sh
 ./build/dev-debug/bin/gorgon-ritcher-headless --ticks 8 --seed 42 --dump-trace
@@ -86,6 +87,21 @@ fingerprint and canonical diagnostic trace fingerprint. It enables bounded traci
 (`max_events=1024`) explicitly for this verification scenario; ordinary simulation
 tracing defaults to disabled. `--dump-trace` also prints the canonical per-event trace
 text. Invalid arguments print usage to stderr and exit with status 2.
+
+Run the ROM-free headless M3 content demonstration (synthetic authored content only;
+links only `ct::content`, `ct::content_model` and `ct::core`; no SDL3, Luau, display,
+audio device, network, ROM or converted content):
+
+```sh
+./build/dev-debug/bin/ct_m3_content_demo
+```
+
+The demo resolves three packages from three contributors with explicit dependencies,
+cross-definition references, content addition, replacement and ordered overlays. It
+prints the content revision, semantic/provenance fingerprints, definitions and
+contributor composition history, then demonstrates refusal of malformed identity,
+overlapping composition and unresolved-reference inputs. CTest runs
+`ct_m3_content_demo` and `ct_m3_content_demo_reproducibility`.
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
@@ -133,20 +149,22 @@ when the tool is unavailable. Doxygen can likewise be supplied with
 
 ## Project layout
 
-The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`). CMake
-target names and aliases use the same convention (`ct_core`/`ct::core`,
-`ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`). First-party headers live under
-`include/ct/` and are included as `<ct/...>`. Executables are `gorgon-ritcher` and
-`gorgon-ritcher-headless`.
+The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`,
+`ct::content`). CMake target names and aliases use the same convention
+(`ct_core`/`ct::core`, `ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`,
+`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`). First-party
+headers live under `include/ct/` and are included as `<ct/...>`. Executables are
+`gorgon-ritcher` and `gorgon-ritcher-headless`.
 
 | Path | Responsibility |
 |---|---|
 | `engine/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state and EnTT-backed entity lifecycle; EnTT headers are private |
-| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner linked only to `ct::sim`/`ct::core` |
+| `content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
+| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner linked only to `ct::sim`/`ct::content`/`ct::core`; `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
-| `tests/` | CTest smoke, deterministic-core and reproducibility tests plus dependency-direction/non-goal boundary checks |
+| `tests/` | CTest smoke, deterministic-core, M3 content foundation, demo reproducibility tests and dependency-direction/non-goal boundary checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
@@ -173,3 +191,8 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   ownership/restoration epochs, optional bounded tracing, failure contract), performance
   observations and final verification are recorded in
   [docs/engineering/M2-refinement.md](docs/engineering/M2-refinement.md).
+- **M3 — Content Identity, Resolution and Composition:** identity/definition/reference
+  model, logical package manifests, deterministic resolution, explicit composition,
+  immutable resolved content, provenance, M2 integration, R6-DEC-005–008 milestone-local
+  decisions, ROM-free demo and observed verification results are recorded in
+  [docs/engineering/M3-content-foundation.md](docs/engineering/M3-content-foundation.md).

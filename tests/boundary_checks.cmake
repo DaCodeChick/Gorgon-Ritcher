@@ -24,6 +24,11 @@ file(GLOB_RECURSE simulation_files
   "${CT_SOURCE_DIR}/simulation/*.h"
   "${CT_SOURCE_DIR}/simulation/*.cpp"
 )
+file(GLOB_RECURSE content_files
+  "${CT_SOURCE_DIR}/content/*.hpp"
+  "${CT_SOURCE_DIR}/content/*.h"
+  "${CT_SOURCE_DIR}/content/*.cpp"
+)
 file(GLOB_RECURSE headless_files
   "${CT_SOURCE_DIR}/tools/*.hpp"
   "${CT_SOURCE_DIR}/tools/*.h"
@@ -35,7 +40,7 @@ file(GLOB_RECURSE test_files
   "${CT_SOURCE_DIR}/tests/*.cpp"
 )
 set(first_party_cpp_files ${engine_files} ${platform_files} ${app_files}
-    ${simulation_files} ${headless_files} ${test_files})
+    ${content_files} ${simulation_files} ${headless_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
 set(retired_naming "namespace[ ]+gorgon|gorgon::|#include[ ]*[<\"]gorgon/|gorgon_core|gorgon_platform_sdl|gorgon_sim|gorgon_headless|gorgon_m1_|gorgon_m2_|gorgon_configure_first_party_target|gorgon_acquire_dependency|gorgon_assert|gorgon_enable_sanitizers|gorgon_warnings_as_errors|gorgon_deps_dir|gorgon_source_dir|gorgon_[a-z0-9_]+")
 
@@ -57,8 +62,12 @@ foreach(file IN LISTS first_party_cpp_files)
     string(APPEND failures "${relative}: uses a retired first-party naming convention; use ct/CT naming\n")
   endif()
 
-  if(relative_lowered MATCHES "engine/include/gorgon|platform/include/gorgon|simulation/include/gorgon")
+  if(relative_lowered MATCHES "engine/include/gorgon|platform/include/gorgon|simulation/include/gorgon|content/include/gorgon")
     string(APPEND failures "${relative}: header directory still uses the retired gorgon namespace\n")
+  endif()
+
+  if(relative MATCHES "^content/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>)")
+    string(APPEND failures "${relative}: content foundation must not include platform, third-party or filesystem headers\n")
   endif()
 
   if(relative MATCHES "^engine/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
@@ -70,8 +79,8 @@ foreach(file IN LISTS first_party_cpp_files)
   if(relative MATCHES "^app/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: application must use platform interface, not dependency headers\n")
   endif()
-  if(relative MATCHES "^simulation/" AND lowered MATCHES "#include.*(sdl3/|lua\\.h|lualib\\.h|luacode\\.h)")
-    string(APPEND failures "${relative}: simulation must not include SDL3 or Luau headers\n")
+  if(relative MATCHES "^simulation/" AND lowered MATCHES "#include.*(sdl3/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>|ct/content/(package|composition|resolver)\\.hpp)")
+    string(APPEND failures "${relative}: simulation must not include SDL3, Luau, filesystem or content construction/resolution headers\n")
   endif()
   if(relative MATCHES "^simulation/include/" AND lowered MATCHES "#include.*entt/")
     string(APPEND failures "${relative}: public simulation headers must keep EnTT private\n")
@@ -86,6 +95,7 @@ list(APPEND build_files
   "${CT_SOURCE_DIR}/CMakeLists.txt"
   "${CT_SOURCE_DIR}/CMakePresets.json"
   "${CT_SOURCE_DIR}/tests/headless_runner_check.cmake"
+  "${CT_SOURCE_DIR}/tests/m3_demo_check.cmake"
 )
 foreach(file IN LISTS build_files)
   file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
@@ -100,7 +110,7 @@ foreach(file IN LISTS build_files)
 endforeach()
 
 if(NOT failures STREQUAL "")
-  message(FATAL_ERROR "M1/M2 boundary checks failed:\n${failures}")
+  message(FATAL_ERROR "M1/M2/M3 boundary checks failed:\n${failures}")
 endif()
 
-message(STATUS "M1/M2 boundary checks passed: core/platform/simulation/headless boundaries, dependency allowlist, ct naming and non-goal scan clean")
+message(STATUS "M1/M2/M3 boundary checks passed: core/platform/content/simulation/headless boundaries, dependency allowlist, ct naming and non-goal scan clean")

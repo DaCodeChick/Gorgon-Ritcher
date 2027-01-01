@@ -73,6 +73,44 @@ add_test(NAME ct_m1_boundary_checks
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boundary_checks.cmake"
 )
 
+add_library(ct_content_model STATIC
+  content/src/identity.cpp
+  content/src/definition.cpp
+  content/src/resolved_content.cpp
+)
+add_library(ct::content_model ALIAS ct_content_model)
+target_include_directories(ct_content_model PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/content/include>"
+)
+target_link_libraries(ct_content_model PUBLIC ct::core)
+ct_configure_first_party_target(ct_content_model)
+
+get_target_property(CT_CONTENT_MODEL_LINK_LIBRARIES ct_content_model LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_CONTENT_MODEL_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "ct::core")
+    message(FATAL_ERROR "ct_content_model has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_library(ct_content STATIC
+  content/src/composition.cpp
+  content/src/package.cpp
+  content/src/resolver.cpp
+)
+add_library(ct::content ALIAS ct_content)
+target_include_directories(ct_content PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/content/include>"
+)
+target_link_libraries(ct_content PUBLIC ct::content_model)
+ct_configure_first_party_target(ct_content)
+
+get_target_property(CT_CONTENT_LINK_LIBRARIES ct_content LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_CONTENT_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "ct::content_model")
+    message(FATAL_ERROR "ct_content has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
 add_library(ct_sim STATIC
   simulation/src/entity_store.cpp
   simulation/src/entity_store_access.cpp
@@ -86,12 +124,13 @@ add_library(ct::sim ALIAS ct_sim)
 target_include_directories(ct_sim PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/simulation/include>"
 )
-target_link_libraries(ct_sim PUBLIC ct::core PRIVATE ct_dependency_entt)
+target_link_libraries(ct_sim PUBLIC ct::core ct::content_model PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_sim)
 
 get_target_property(CT_SIM_LINK_LIBRARIES ct_sim LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_SIM_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct_dependency_entt")
+  if(NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
+     AND NOT dependency STREQUAL "ct_dependency_entt")
     message(FATAL_ERROR "ct_sim has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -99,18 +138,19 @@ endforeach()
 add_executable(ct_headless tools/headless/main.cpp)
 set_target_properties(ct_headless PROPERTIES OUTPUT_NAME gorgon-ritcher-headless)
 add_executable(ct::headless ALIAS ct_headless)
-target_link_libraries(ct_headless PRIVATE ct::sim)
+target_link_libraries(ct_headless PRIVATE ct::sim ct::content)
 ct_configure_first_party_target(ct_headless)
 
 get_target_property(CT_HEADLESS_LINK_LIBRARIES ct_headless LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_HEADLESS_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::core")
+  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::content"
+     AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model")
     message(FATAL_ERROR "ct_headless has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
 
 add_executable(ct_m2_test_time_ordering tests/test_m2_time_ordering.cpp)
-target_link_libraries(ct_m2_test_time_ordering PRIVATE ct::sim ct::core)
+target_link_libraries(ct_m2_test_time_ordering PRIVATE ct::sim ct::content ct::core)
 ct_configure_first_party_target(ct_m2_test_time_ordering)
 
 add_executable(ct_m2_test_rng_arithmetic tests/test_m2_rng_arithmetic.cpp)
@@ -118,11 +158,11 @@ target_link_libraries(ct_m2_test_rng_arithmetic PRIVATE ct::sim ct::core)
 ct_configure_first_party_target(ct_m2_test_rng_arithmetic)
 
 add_executable(ct_m2_test_state_entity tests/test_m2_state_entity.cpp)
-target_link_libraries(ct_m2_test_state_entity PRIVATE ct::sim ct::core)
+target_link_libraries(ct_m2_test_state_entity PRIVATE ct::sim ct::content ct::core)
 ct_configure_first_party_target(ct_m2_test_state_entity)
 
 add_executable(ct_m2_test_reproducibility tests/test_m2_reproducibility.cpp)
-target_link_libraries(ct_m2_test_reproducibility PRIVATE ct::sim ct::core)
+target_link_libraries(ct_m2_test_reproducibility PRIVATE ct::sim ct::content ct::core)
 ct_configure_first_party_target(ct_m2_test_reproducibility)
 
 add_test(NAME ct_m2_time_ordering COMMAND ct_m2_test_time_ordering)
@@ -138,10 +178,46 @@ add_test(NAME ct_m2_headless_reproducibility
 )
 
 add_executable(ct_m2_perf_check tools/perf/m2_perf_check.cpp)
-target_link_libraries(ct_m2_perf_check PRIVATE ct::sim ct::core)
+target_link_libraries(ct_m2_perf_check PRIVATE ct::sim ct::content ct::core)
 if(NOT CT_ENABLE_SANITIZERS)
   target_compile_definitions(ct_m2_perf_check PRIVATE CT_PERF_COUNT_ALLOCATIONS=1)
 endif()
 ct_configure_first_party_target(ct_m2_perf_check)
 add_test(NAME ct_m2_perf_smoke COMMAND ct_m2_perf_check --quick)
 set_tests_properties(ct_m2_perf_smoke PROPERTIES PASS_REGULAR_EXPRESSION "summary=ok")
+
+add_executable(ct_m3_test_identity tests/test_m3_identity.cpp)
+target_link_libraries(ct_m3_test_identity PRIVATE ct::content ct::content_model ct::core)
+ct_configure_first_party_target(ct_m3_test_identity)
+
+add_executable(ct_m3_test_resolution tests/test_m3_resolution.cpp)
+target_link_libraries(ct_m3_test_resolution PRIVATE ct::content ct::content_model ct::core)
+ct_configure_first_party_target(ct_m3_test_resolution)
+
+add_executable(ct_m3_test_composition tests/test_m3_composition.cpp)
+target_link_libraries(ct_m3_test_composition PRIVATE ct::content ct::content_model ct::core)
+ct_configure_first_party_target(ct_m3_test_composition)
+
+add_executable(ct_m3_test_resolved_content tests/test_m3_resolved_content.cpp)
+target_link_libraries(ct_m3_test_resolved_content PRIVATE ct::content ct::content_model ct::core)
+ct_configure_first_party_target(ct_m3_test_resolved_content)
+
+add_executable(ct_m3_test_m2_integration tests/test_m3_m2_integration.cpp)
+target_link_libraries(ct_m3_test_m2_integration PRIVATE ct::sim ct::content ct::core)
+ct_configure_first_party_target(ct_m3_test_m2_integration)
+
+add_test(NAME ct_m3_identity COMMAND ct_m3_test_identity)
+add_test(NAME ct_m3_resolution COMMAND ct_m3_test_resolution)
+add_test(NAME ct_m3_composition COMMAND ct_m3_test_composition)
+add_test(NAME ct_m3_resolved_content COMMAND ct_m3_test_resolved_content)
+add_test(NAME ct_m3_m2_integration COMMAND ct_m3_test_m2_integration)
+
+add_executable(ct_m3_content_demo tools/m3_content_demo.cpp)
+target_link_libraries(ct_m3_content_demo PRIVATE ct::content ct::core)
+ct_configure_first_party_target(ct_m3_content_demo)
+add_test(NAME ct_m3_content_demo COMMAND ct_m3_content_demo)
+set_tests_properties(ct_m3_content_demo PROPERTIES PASS_REGULAR_EXPRESSION "m3-content-demo: resolved")
+add_test(NAME ct_m3_content_demo_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_M3_DEMO=$<TARGET_FILE:ct_m3_content_demo>"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m3_demo_check.cmake"
+)
