@@ -1222,6 +1222,621 @@ def check_r5_records(rep: Report) -> None:
               "R5 closure audit records R5 ADRs as proposed only", "no proposed-only statement")
 
 
+# --------------------------------------------------------------------- R6 records
+
+R6_DOCS = {
+    "reconciliation": "R6-reconciliation.md",
+    "baseline": "R6-requirements-baseline.md",
+    "architecture": "R6-logical-architecture.md",
+    "deferred": "R6-deferred-decisions.md",
+    "evidence": "R6-evidence-obligations.md",
+    "roadmap": "R6-implementation-roadmap.md",
+    "verification": "R6-verification-strategy.md",
+    "conventions": "R6-engineering-conventions.md",
+    "owner": "R6-owner-decisions.md",
+    "closure": "R6-closure-audit.md",
+}
+R6_REQ_IDS = {f"REQ-GR-{n:03d}" for n in range(1, 63)}
+R6_SCOPES = {
+    "universal", "ct-profile", "conversion", "ecosystem", "gameplay",
+    "scripting-security", "presentation-audio", "persistence", "authoring",
+    "verification", "optional-future", "excluded-nonrequirement",
+}
+R6_DISPOSITIONS = {"ready", "conditional", "deferred", "blocked"}
+R6_EVIDENCE = {
+    "S1/S2", "E4", "S1/S2+E4", "owner-mandate", "derived-design", "mixed",
+}
+R6_DECISION_CLASSES = {"F1", "F2", "F3", "F4", "F5", "F6"}
+R6_MILESTONE_IDS = {f"M{n}" for n in range(1, 14)}
+R6_MILESTONE_FIELDS = (
+    "Purpose", "Prerequisite milestones", "Requirements covered",
+    "Accepted ADRs exercised", "Decisions requiring resolution", "Deliverables",
+    "Explicit exclusions", "Acceptance criteria", "Verification approach",
+    "Evidence limitations", "Risks", "Exit conditions",
+)
+R6_TRACE = os.path.join(HERE, "R6-traceability.json")
+ALL_ACCEPTED_ADRS = R4_ADR_IDS | R5_ADR_IDS
+
+
+def _r6_package_ids() -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    if not os.path.isdir(PACKAGES):
+        return out
+    for fname in sorted(os.listdir(PACKAGES)):
+        if not fname.endswith(".md"):
+            continue
+        txt = read(os.path.join(PACKAGES, fname))
+        ids = {m[0] for m in REQ_TABLE.findall(txt)} | set(REQ_HEAD.findall(txt))
+        out[fname] = ids
+    return out
+
+
+def _check_r6_baseline(rep: Report) -> dict:
+    text = read(os.path.join(RESEARCH, R6_DOCS["baseline"]))
+    info: dict = {"text": text, "requirements": {}, "scenario_rows": []}
+    rep.check("GR-REQ-BASELINE-01" in text and "not accepted or frozen" in text.lower()
+              and "proposed" in text.lower(),
+              "R6 candidate baseline is explicitly proposed and not accepted or frozen",
+              "baseline status language missing")
+    rep.check("Qualification A" in text and "Qualification B" in text,
+              "R6 baseline preserves Qualifications A and B", "qualification reference missing")
+
+    req_sec = _between(text, "## 3. Consolidated requirements", "## 4.")
+    rows = [c for c in _table_rows(req_sec)
+            if c and re.fullmatch(r"REQ-GR-\d{3}", c[0].strip("* "))]
+    malformed = [c[0] for c in rows if len(c) != 9]
+    rep.check(not malformed, "R6 requirements have all nine required columns",
+              ", ".join(malformed))
+    rows = [c for c in rows if len(c) == 9]
+    ids = [c[0].strip("* ") for c in rows]
+    rep.check(len(rows) == 62, "R6 baseline defines 62 consolidated requirements",
+              f"found {len(rows)}")
+    dupes = sorted({rid for rid in ids if ids.count(rid) > 1})
+    rep.check(not dupes, "R6 consolidated requirement identifiers are unique", ", ".join(dupes))
+    rep.check(set(ids) == R6_REQ_IDS, "R6 requirement identifiers are REQ-GR-001…062",
+              f"missing {sorted(R6_REQ_IDS - set(ids))}, extra {sorted(set(ids) - R6_REQ_IDS)}")
+
+    known_pkg_prefixes = {rid.split("-")[1]
+                          for ids in _r6_package_ids().values() for rid in ids}
+    bad_scope: list[str] = []
+    bad_disp: list[str] = []
+    bad_evidence: list[str] = []
+    bad_adr: list[str] = []
+    bad_source: list[str] = []
+    bad_dep: list[str] = []
+    empty_field: list[str] = []
+    stated: dict[str, str] = {}
+    uses_adr: set[str] = set()
+    deps_map: dict[str, set[str]] = {}
+    for cells in rows:
+        rid, scope, disp, statement, source, adrs, evidence, deps, verify = cells
+        rid = rid.strip("* ")
+        if scope not in R6_SCOPES:
+            bad_scope.append(f"{rid}:{scope}")
+        if disp not in R6_DISPOSITIONS:
+            bad_disp.append(f"{rid}:{disp}")
+        if evidence not in R6_EVIDENCE:
+            bad_evidence.append(f"{rid}:{evidence}")
+        for label, cell in (("statement", statement), ("verification", verify), ("source", source)):
+            if not cell or cell.strip() in ("—", "-"):
+                empty_field.append(f"{rid}:{label}")
+        stated[rid] = disp
+        refs = re.findall(r"ADR-R[45]-\d{3}", adrs)
+        if not refs:
+            bad_adr.append(f"{rid}:none")
+        for ref in refs:
+            if ref not in ALL_ACCEPTED_ADRS:
+                bad_adr.append(f"{rid}:{ref}")
+            else:
+                uses_adr.add(ref)
+        concrete = re.findall(r"REQ-R[45]-\d{3}", source)
+        for ref in concrete:
+            if ref not in (R4_REQ_IDS | R5_REQ_IDS):
+                bad_source.append(f"{rid}:{ref}")
+        wild = re.findall(r"REQ-([A-Z0-9]+)-\*", source)
+        for prefix in wild:
+            if prefix not in known_pkg_prefixes:
+                bad_source.append(f"{rid}:REQ-{prefix}-*")
+        if not concrete and not wild and "mandate" not in source.lower():
+            bad_source.append(f"{rid}:no-source")
+        if deps.strip() in ("—", "-"):
+            deps_map[rid] = set()
+        else:
+            parsed: set[str] = set()
+            for token in deps.split(","):
+                token = token.strip()
+                if not re.fullmatch(r"REQ-GR-\d{3}", token) or token not in R6_REQ_IDS:
+                    bad_dep.append(f"{rid}:{token}")
+                elif token == rid:
+                    bad_dep.append(f"{rid}:self")
+                else:
+                    parsed.add(token)
+            deps_map[rid] = parsed
+    rep.check(not bad_scope, "R6 requirements use the 12 declared scope classes",
+              ", ".join(bad_scope))
+    rep.check(not bad_disp, "R6 requirements use the declared disposition vocabulary",
+              ", ".join(bad_disp))
+    rep.check(not bad_evidence, "R6 requirements use declared evidence classifications",
+              ", ".join(bad_evidence))
+    rep.check(not empty_field, "R6 requirements have normative statements, sources and acceptance criteria",
+              ", ".join(empty_field))
+    rep.check(not bad_source, "R6 requirement source references resolve to historical sources",
+              ", ".join(bad_source))
+    rep.check(not bad_adr, "R6 requirement ADR references resolve to the 30 accepted ADRs",
+              ", ".join(bad_adr))
+    rep.check(not bad_dep, "R6 requirement dependencies resolve to baseline requirements",
+              ", ".join(bad_dep))
+    missing_adr = sorted(ALL_ACCEPTED_ADRS - uses_adr)
+    rep.check(not missing_adr, "R6 baseline requirements reference all 30 accepted ADRs",
+              ", ".join(missing_adr))
+    # dependency cycle check
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    cycle: list[str] = []
+
+    def visit(node: str, stack: list[str]) -> None:
+        if node in visited or node in visiting or cycle:
+            if node in visiting and not cycle:
+                cycle.extend(stack[stack.index(node):] + [node])
+            return
+        visiting.add(node)
+        for nxt in deps_map.get(node, set()):
+            visit(nxt, stack + [node])
+        visiting.remove(node)
+        visited.add(node)
+
+    for node in sorted(deps_map):
+        visit(node, [])
+    rep.check(not cycle, "R6 requirement dependency graph is acyclic", " -> ".join(cycle))
+    # scope and disposition tables
+    scope_sec = _between(text, "## 2. Scope classifications", "## 3.")
+    scope_counts: dict[str, int] = {}
+    for cells in _table_rows(scope_sec):
+        if cells and cells[0] in R6_SCOPES and len(cells) >= 4:
+            try:
+                scope_counts[cells[0]] = int(cells[-1].strip("* "))
+            except ValueError:
+                scope_counts[cells[0]] = -1
+    derived_scope: dict[str, int] = {}
+    for cells in rows:
+        derived_scope[cells[1]] = derived_scope.get(cells[1], 0) + 1
+    rep.check(set(scope_counts) == R6_SCOPES, "R6 baseline lists all 12 scope classifications",
+              f"found {sorted(scope_counts)}")
+    bad_scope_counts = [s for s in sorted(R6_SCOPES)
+                        if scope_counts.get(s) != derived_scope.get(s, 0)]
+    rep.check(not bad_scope_counts, "R6 scope table counts match requirement rows",
+              ", ".join(bad_scope_counts))
+    disp_sec = _between(text, "## 4. Disposition summary", "## 5.")
+    disp_counts: dict[str, int] = {}
+    for cells in _table_rows(disp_sec):
+        if cells and cells[0] in R6_DISPOSITIONS and len(cells) >= 2:
+            try:
+                disp_counts[cells[0]] = int(cells[1].strip("* "))
+            except ValueError:
+                disp_counts[cells[0]] = -1
+    derived_disp: dict[str, int] = {}
+    for d in stated.values():
+        derived_disp[d] = derived_disp.get(d, 0) + 1
+    rep.check(set(disp_counts) == R6_DISPOSITIONS and all(d in derived_disp for d in R6_DISPOSITIONS),
+              "R6 disposition table lists ready/conditional/deferred/blocked",
+              f"found {sorted(disp_counts)}, derived {sorted(derived_disp)}")
+    bad_disp_counts = [d for d in sorted(R6_DISPOSITIONS)
+                       if disp_counts.get(d) != derived_disp.get(d, 0)]
+    rep.check(not bad_disp_counts, "R6 disposition table counts match requirement rows",
+              ", ".join(bad_disp_counts))
+    # scenario table
+    scn_sec = _between(text, "## 5. Capability scenario traceability", "## 6.")
+    scn_rows: list[list[str]] = []
+    for cells in _table_rows(scn_sec):
+        if cells and re.fullmatch(r"(?:S\d+|I\d+)", cells[0]):
+            scn_rows.append(cells)
+    sids = {c[0] for c in scn_rows if c[0].startswith("S")}
+    iids = {c[0] for c in scn_rows if c[0].startswith("I")}
+    rep.check(sids == {f"S{n}" for n in range(1, 15)},
+              "R6 baseline preserves all 14 R5 capability scenarios",
+              f"missing {sorted({f'S{n}' for n in range(1, 15)} - sids)}")
+    rep.check(iids == {f"I{n}" for n in range(1, 11)},
+              "R6 baseline traces all 10 integrated scenarios I1–I10",
+              f"missing {sorted({f'I{n}' for n in range(1, 11)} - iids)}")
+    bad_scn_req: list[str] = []
+    bad_scn_ms: list[str] = []
+    for cells in scn_rows:
+        if len(cells) < 5:
+            bad_scn_req.append(f"{cells[0]}:columns")
+            continue
+        reqs = re.findall(r"REQ-GR-\d{3}", cells[2])
+        if not reqs or any(r not in R6_REQ_IDS for r in reqs):
+            bad_scn_req.append(cells[0])
+        mss = re.findall(r"M\d+", cells[3])
+        if not mss or any(m not in R6_MILESTONE_IDS for m in mss):
+            bad_scn_ms.append(cells[0])
+    rep.check(not bad_scn_req, "R6 scenario rows reference valid consolidated requirements",
+              ", ".join(bad_scn_req))
+    rep.check(not bad_scn_ms, "R6 scenario rows reference valid roadmap milestones",
+              ", ".join(bad_scn_ms))
+    info["requirements"] = {c[0].strip("* "): c for c in rows}
+    info["deps"] = deps_map
+    info["scenario_rows"] = scn_rows
+    return info
+
+
+def _check_r6_traceability(rep: Report) -> None:
+    baseline_ids = R6_REQ_IDS
+    pkg_defs = _r6_package_ids()
+    defined_pkg: set[str] = set().union(*pkg_defs.values()) if pkg_defs else set()
+    defined_all = defined_pkg | R4_REQ_IDS | R5_REQ_IDS
+    found_extra: set[str] = set()
+    if os.path.isdir(RESEARCH):
+        for dp, _dn, fns in os.walk(RESEARCH):
+            for fname in sorted(fns):
+                if not fname.endswith(".md") or fname.startswith("R6-"):
+                    continue
+                txt = read(os.path.join(dp, fname))
+                for tok in re.findall(r"REQ-[A-Z0-9]+-\d+[A-Z]?", txt):
+                    if tok.startswith("REQ-GR-") or tok.startswith("REQ-BASELINE-"):
+                        continue
+                    if tok not in defined_all:
+                        found_extra.add(tok)
+    if not rep.check(os.path.isfile(R6_TRACE), "R6 traceability JSON exists", R6_TRACE):
+        return
+    try:
+        tr = json.loads(read(R6_TRACE))
+    except (ValueError, OSError) as exc:
+        rep.check(False, "R6 traceability JSON parses", str(exc))
+        return
+    rep.check(isinstance(tr, dict), "R6 traceability JSON is an object", type(tr).__name__)
+    if not isinstance(tr, dict):
+        return
+    rep.check(tr.get("baseline") == "GR-REQ-BASELINE-01" and "proposed" in str(tr.get("status", "")),
+              "R6 traceability identifies the proposed candidate baseline",
+              f"baseline={tr.get('baseline')}, status={tr.get('status')}")
+    breakdown = tr.get("source_breakdown", {})
+    rep.check(isinstance(breakdown, dict), "R6 traceability has a source breakdown object", "")
+    if isinstance(breakdown, dict):
+        rep.check(breakdown.get("package_requirements_defined") == len(defined_pkg),
+                  "R6 traceability records the defined package requirement count",
+                  f"JSON {breakdown.get('package_requirements_defined')}, derived {len(defined_pkg)}")
+        rep.check(breakdown.get("r4_requirements") == len(R4_REQ_IDS)
+                  and breakdown.get("r5_requirements") == len(R5_REQ_IDS),
+                  "R6 traceability records 42 R4 and 48 R5 requirements", "mismatch")
+        pkg_docs = len([ids for ids in pkg_defs.values() if ids])
+        rep.check(breakdown.get("package_documents") == pkg_docs,
+                  "R6 traceability records the package document count",
+                  f"JSON {breakdown.get('package_documents')}, derived {pkg_docs}")
+    pkg_targets = tr.get("package_targets", {})
+    req_targets = tr.get("requirement_targets", {})
+    extra_map = tr.get("historical_reference_only", {})
+    rep.check(isinstance(pkg_targets, dict) and isinstance(req_targets, dict)
+              and isinstance(extra_map, dict),
+              "R6 traceability has package, requirement and historical-reference maps", "")
+    if not (isinstance(pkg_targets, dict) and isinstance(req_targets, dict)
+            and isinstance(extra_map, dict)):
+        return
+    prefixes = {rid.split("-")[1] for rid in defined_pkg}
+    rep.check(set(pkg_targets) == prefixes,
+              "R6 package traceability covers every package requirement prefix",
+              f"missing {sorted(prefixes - set(pkg_targets))}, extra {sorted(set(pkg_targets) - prefixes)}")
+    bad_targets: list[str] = []
+    for prefix, targets in pkg_targets.items():
+        if not isinstance(targets, list) or not targets:
+            bad_targets.append(f"{prefix}:empty")
+            continue
+        for target in targets:
+            if target not in baseline_ids:
+                bad_targets.append(f"{prefix}:{target}")
+    for source, targets in req_targets.items():
+        if not isinstance(targets, list) or not targets:
+            bad_targets.append(f"{source}:empty")
+            continue
+        for target in targets:
+            if target not in baseline_ids:
+                bad_targets.append(f"{source}:{target}")
+    for source, entry in extra_map.items():
+        targets = entry.get("targets") if isinstance(entry, dict) else None
+        if not isinstance(targets, list) or not targets:
+            bad_targets.append(f"{source}:empty")
+            continue
+        for target in targets:
+            if target not in baseline_ids:
+                bad_targets.append(f"{source}:{target}")
+    rep.check(not bad_targets, "R6 traceability targets resolve to consolidated requirements",
+              ", ".join(bad_targets))
+    rep.check(set(req_targets) == (R4_REQ_IDS | R5_REQ_IDS),
+              "R6 traceability maps every R4 and R5 requirement individually",
+              f"missing {sorted((R4_REQ_IDS | R5_REQ_IDS) - set(req_targets))}")
+    rep.check(set(extra_map) == found_extra,
+              "R6 traceability accounts for the historical reference-only identifiers",
+              f"JSON {sorted(extra_map)}, derived {sorted(found_extra)}")
+    defined_total = len(defined_all) + len(extra_map)
+    rep.check(tr.get("defined_requirement_count") == len(defined_all),
+              "R6 traceability defined count matches historical definitions",
+              f"JSON {tr.get('defined_requirement_count')}, derived {len(defined_all)}")
+    rep.check(tr.get("historical_identifier_count") == defined_total,
+              "R6 traceability total historical identifier count matches definitions plus references",
+              f"JSON {tr.get('historical_identifier_count')}, derived {defined_total}")
+
+
+def _check_r6_deferred(rep: Report) -> set[str]:
+    text = read(os.path.join(RESEARCH, R6_DOCS["deferred"]))
+    sec = _between(text, "## 2. Deferred decision register", "## 3.")
+    rows = [c for c in _table_rows(sec)
+            if c and re.fullmatch(r"R6-DEC-\d{3}", c[0].strip("* "))]
+    malformed = [c[0] for c in rows if len(c) != 11]
+    rep.check(not malformed, "R6 deferred decisions have all required fields",
+              ", ".join(malformed))
+    rows = [c for c in rows if len(c) == 11]
+    ids = [c[0].strip("* ") for c in rows]
+    expected = {f"R6-DEC-{n:03d}" for n in range(1, 44)}
+    rep.check(len(rows) == 43, "R6 deferred register contains 43 decisions", f"found {len(rows)}")
+    dupes = sorted({d for d in ids if ids.count(d) > 1})
+    rep.check(not dupes, "R6 deferred decision identifiers are unique", ", ".join(dupes))
+    rep.check(set(ids) == expected, "R6 deferred identifiers are R6-DEC-001…043",
+              f"missing {sorted(expected - set(ids))}, extra {sorted(set(ids) - expected)}")
+    bad_class: list[str] = []
+    bad_fields: list[str] = []
+    bad_req: list[str] = []
+    bad_adr: list[str] = []
+    bad_ms: list[str] = []
+    bad_owner: list[str] = []
+    derived: dict[str, int] = {k: 0 for k in R6_DECISION_CLASSES}
+    for cells in rows:
+        did, cls, decision, source, reqs, adrs, why, cons, ms, evidence, owner = cells
+        did = did.strip("* ")
+        if cls not in R6_DECISION_CLASSES:
+            bad_class.append(f"{did}:{cls}")
+        else:
+            derived[cls] += 1
+        for label, cell in (("decision", decision), ("source", source), ("why", why),
+                            ("consequence", cons), ("evidence", evidence)):
+            if not cell or cell.strip() in ("—", "-"):
+                bad_fields.append(f"{did}:{label}")
+        req_refs = re.findall(r"REQ-GR-\d{3}", reqs)
+        if not req_refs or any(r not in R6_REQ_IDS for r in req_refs):
+            bad_req.append(did)
+        adr_refs = re.findall(r"ADR-R[45]-\d{3}", adrs)
+        if not adr_refs or any(a not in ALL_ACCEPTED_ADRS for a in adr_refs):
+            bad_adr.append(did)
+        if cls in ("F1", "F2", "F3", "F4"):
+            if not re.fullmatch(r"M(?:[1-9]|1[0-3])", ms):
+                bad_ms.append(f"{did}:{ms}")
+        elif ms not in ("—", "-") and not re.fullmatch(r"M(?:[1-9]|1[0-3])", ms):
+            bad_ms.append(f"{did}:{ms}")
+        if owner not in ("yes", "no"):
+            bad_owner.append(f"{did}:{owner}")
+    rep.check(not bad_class, "R6 deferred decisions use classes F1–F6", ", ".join(bad_class))
+    rep.check(not bad_fields, "R6 deferred decisions record reason, consequence and evidence fields",
+              ", ".join(bad_fields))
+    rep.check(not bad_req, "R6 deferred decisions reference valid consolidated requirements",
+              ", ".join(bad_req))
+    rep.check(not bad_adr, "R6 deferred decisions reference valid accepted ADRs", ", ".join(bad_adr))
+    rep.check(not bad_ms, "R6 deferred decisions name a valid earliest milestone or —",
+              ", ".join(bad_ms))
+    rep.check(not bad_owner, "R6 deferred decisions record owner-approval requirement as yes/no",
+              ", ".join(bad_owner))
+    rep.check(derived["F1"] == 0 and "No deferred decision is classified F1" in text,
+              "R6 deferred register records no F1 baseline-blocking decision",
+              f"F1 rows {derived['F1']}")
+    rep.check(all(derived[k] > 0 for k in ("F2", "F3", "F4", "F5", "F6")),
+              "R6 deferred register uses F2–F6 classifications", f"counts {derived}")
+    sum_sec = _between(text, "## 3. Classification summary")
+    declared: dict[str, int] = {}
+    total_row = -1
+    for cells in _table_rows(sum_sec):
+        if len(cells) >= 2 and cells[0] in R6_DECISION_CLASSES:
+            try:
+                declared[cells[0]] = int(cells[1].strip("* "))
+            except ValueError:
+                declared[cells[0]] = -1
+        if len(cells) >= 2 and cells[0].strip("* ") == "Total":
+            try:
+                total_row = int(cells[1].strip("* "))
+            except ValueError:
+                total_row = -1
+    rep.check(declared == derived and total_row == len(rows),
+              "R6 deferred classification summary counts match register rows",
+              f"declared {declared}, derived {derived}, total {total_row}")
+    return set(ids)
+
+
+def _check_r6_roadmap(rep: Report, decisions: set[str]) -> None:
+    text = read(os.path.join(RESEARCH, R6_DOCS["roadmap"]))
+    parts = re.split(r"(?m)^### (M\d+) — ([^\n]+)\n", text)
+    ids = parts[1::3]
+    titles = parts[2::3]
+    bodies = parts[3::3]
+    rep.check(len(ids) == 13, "R6 roadmap defines 13 milestones", f"found {len(ids)}")
+    dupes = sorted({mid for mid in ids if ids.count(mid) > 1})
+    rep.check(not dupes, "R6 milestone identifiers are unique", ", ".join(dupes))
+    rep.check(set(ids) == R6_MILESTONE_IDS, "R6 milestone identifiers are M1…M13",
+              f"missing {sorted(R6_MILESTONE_IDS - set(ids))}, extra {sorted(set(ids) - R6_MILESTONE_IDS)}")
+    valid_dec = decisions
+    graph: dict[str, set[str]] = {}
+    covered: set[str] = set()
+    bad_fields: list[str] = []
+    bad_value: list[str] = []
+    bad_req: list[str] = []
+    bad_adr: list[str] = []
+    bad_dec: list[str] = []
+    for mid, title, body in zip(ids, titles, bodies):
+        if not title.strip():
+            bad_value.append(f"{mid}:title")
+        fields: dict[str, str] = {}
+        for m in re.finditer(r"(?m)^-\s*\*\*([^*]+?):\*\*\s*(.*)$", body):
+            fields[m.group(1).strip()] = m.group(2).strip()
+        missing = [f for f in R6_MILESTONE_FIELDS if f not in fields]
+        if missing:
+            bad_fields.append(f"{mid}:{','.join(missing)}")
+            continue
+        for label in ("Purpose", "Deliverables", "Explicit exclusions", "Acceptance criteria",
+                      "Verification approach", "Evidence limitations", "Risks", "Exit conditions"):
+            if not fields[label] or fields[label] in ("—", "-"):
+                bad_value.append(f"{mid}:{label}")
+        pre = fields["Prerequisite milestones"]
+        prereqs = set(re.findall(r"\bM(?:[1-9]|1[0-3])\b", pre))
+        if mid == "M1":
+            if prereqs:
+                bad_value.append(f"{mid}:unexpected-prerequisites")
+        elif not prereqs or pre.strip() in ("—", "-"):
+            bad_value.append(f"{mid}:no-prerequisites")
+        if mid in prereqs:
+            bad_value.append(f"{mid}:self-prerequisite")
+        graph[mid] = prereqs
+        reqs = set(re.findall(r"REQ-GR-\d{3}", fields["Requirements covered"]))
+        if not reqs or any(r not in R6_REQ_IDS for r in reqs):
+            bad_req.append(mid)
+        else:
+            covered |= reqs
+        adrs = set(re.findall(r"ADR-R[45]-\d{3}", fields["Accepted ADRs exercised"]))
+        if not adrs or any(a not in ALL_ACCEPTED_ADRS for a in adrs):
+            bad_adr.append(mid)
+        dec_cell = fields["Decisions requiring resolution"]
+        if dec_cell not in ("—", "-"):
+            decs = set(re.findall(r"R6-DEC-\d{3}", dec_cell))
+            rest = re.sub(r"R6-DEC-\d{3}|[,;\s]+", "", dec_cell)
+            if not decs or any(d not in valid_dec for d in decs) or rest not in ("", "—", "-"):
+                bad_dec.append(mid)
+    rep.check(not bad_fields, "R6 milestones define all required fields", ", ".join(bad_fields))
+    rep.check(not bad_value, "R6 milestone purposes, deliverables, exclusions, criteria, verification, limits and risks are substantive",
+              ", ".join(bad_value))
+    rep.check(not bad_req, "R6 milestone requirement coverage uses valid consolidated requirements",
+              ", ".join(bad_req))
+    rep.check(not bad_adr, "R6 milestones exercise only valid accepted ADRs", ", ".join(bad_adr))
+    rep.check(not bad_dec, "R6 milestone decisions resolve to the deferred register",
+              ", ".join(bad_dec))
+    missing_cov = sorted(R6_REQ_IDS - covered)
+    rep.check(not missing_cov, "R6 roadmap covers every consolidated requirement in at least one milestone",
+              ", ".join(missing_cov))
+    # cycle detection
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    cycle: list[str] = []
+
+    def visit(node: str, stack: list[str]) -> None:
+        if node in visited or cycle:
+            return
+        if node in visiting:
+            cycle.extend(stack[stack.index(node):] + [node])
+            return
+        visiting.add(node)
+        for nxt in sorted(graph.get(node, set())):
+            visit(nxt, stack + [node])
+        visiting.remove(node)
+        visited.add(node)
+
+    for node in sorted(graph):
+        visit(node, [])
+    rep.check(not cycle, "R6 milestone dependency graph is acyclic", " -> ".join(cycle))
+    # verification strategy gates
+    vt = read(os.path.join(RESEARCH, R6_DOCS["verification"]))
+    gates = {int(m.group(1)) for m in re.finditer(r"\bG(\d{1,2})\b", vt)}
+    rep.check({n for n in range(1, 14)} <= gates,
+              "R6 verification strategy defines gates G1–G13",
+              f"missing {sorted({n for n in range(1, 14)} - gates)}")
+
+
+def _check_r6_reconciliation_evidence(rep: Report) -> None:
+    rec = read(os.path.join(RESEARCH, R6_DOCS["reconciliation"]))
+    adr_rows = [c for c in _table_rows(rec)
+                if c and re.fullmatch(r"ADR-R[45]-\d{3}", c[0].strip("* "))]
+    adr_ids = [c[0].strip("* ") for c in adr_rows]
+    rep.check(len(adr_rows) == 30, "R6 reconciliation contains 30 ADR records",
+              f"found {len(adr_rows)}")
+    rep.check(set(adr_ids) == ALL_ACCEPTED_ADRS and len(adr_ids) == len(set(adr_ids)),
+              "R6 reconciliation represents all 30 accepted ADRs once",
+              f"missing {sorted(ALL_ACCEPTED_ADRS - set(adr_ids))}, dupes {sorted({a for a in adr_ids if adr_ids.count(a) > 1})}")
+    malformed = [c[0] for c in adr_rows if len(c) < 9]
+    rep.check(not malformed, "R6 ADR reconciliation rows record direction, requirements, dependencies, qualifications, evidence, consequences, deferred decisions and verification",
+              ", ".join(malformed))
+    rep.check(("Qualification A" in rec and "Qualification B" in rec)
+              or "Qualifications A and B" in rec,
+              "R6 reconciliation records Qualifications A and B as binding", "missing qualification text")
+    ev = read(os.path.join(RESEARCH, R6_DOCS["evidence"]))
+    ev_rows = [c for c in _table_rows(ev)
+               if c and re.fullmatch(r"E-R6-\d{2}", c[0].strip("* "))]
+    ev_ids = [c[0].strip("* ") for c in ev_rows]
+    exp_ev = {f"E-R6-{n:02d}" for n in range(1, 16)}
+    rep.check(set(ev_ids) == exp_ev and len(ev_ids) == len(set(ev_ids)),
+              "R6 evidence obligations are E-R6-01…15 and unique",
+              f"missing {sorted(exp_ev - set(ev_ids))}, dupes {sorted({e for e in ev_ids if ev_ids.count(e) > 1})}")
+    bad_ev_rows: list[str] = []
+    for cells in ev_rows:
+        if len(cells) != 9:
+            bad_ev_rows.append(f"{cells[0]}:columns")
+            continue
+        eid, obligation, refs, reqs, current, advance, blocks, parallel, auth = cells
+        refs_in = re.findall(r"REQ-GR-\d{3}", reqs)
+        if not obligation.strip() or not refs.strip() or not current.strip() \
+                or not blocks.strip() or not parallel.strip() or not auth.strip():
+            bad_ev_rows.append(f"{eid}:empty")
+        if not refs_in or any(r not in R6_REQ_IDS for r in refs_in):
+            bad_ev_rows.append(f"{eid}:req")
+        if not advance.strip():
+            bad_ev_rows.append(f"{eid}:advance")
+    rep.check(not bad_ev_rows, "R6 evidence obligations reference valid requirements and record blocking, parallel work and authorization needs",
+              ", ".join(bad_ev_rows))
+    rep.check("Evidence-boundary statement" in ev and "original-game" in ev,
+              "R6 evidence obligations state the evidence boundary", "boundary statement missing")
+
+
+def _check_r6_owner_closure(rep: Report) -> None:
+    owner = read(os.path.join(RESEARCH, R6_DOCS["owner"]))
+    baseline = read(os.path.join(RESEARCH, R6_DOCS["baseline"]))
+    closure = read(os.path.join(RESEARCH, R6_DOCS["closure"]))
+    rep.check("GR-REQ-BASELINE-01" in owner and "not accepted" in owner
+              and "not frozen" in owner and "proposed" in owner.lower(),
+              "R6 owner decisions keep the candidate baseline proposed and unfrozen",
+              "owner status language missing")
+    rep.check("No baseline-blocking architectural decision remains" in owner,
+              "R6 owner decisions state that no baseline-blocking decision remains", "")
+    rep.check("GR-REQ-BASELINE-01" in baseline and "not accepted or frozen" in baseline.lower(),
+              "R6 baseline and owner decision status agree on proposed candidate status", "")
+    m = re.search(r"Disposition\s*\n+\s*\*\*(PASS|CONDITIONAL PASS|FAIL)\*\*", closure)
+    rep.check(bool(m), "R6 closure audit states PASS, CONDITIONAL PASS or FAIL", "disposition missing")
+    if m and m.group(1) != "FAIL":
+        rep.check("ready for owner review" in closure.lower(),
+                  "R6 closure audit records owner-review readiness", "")
+    rep.check("not accepted" in closure.lower() and "proposed" in closure.lower(),
+              "R6 closure audit preserves candidate-not-frozen status", "")
+    rep.check("F1 = 0" in closure and "30 accepted ADRs" in closure,
+              "R6 closure audit records zero F1 blockers and 30 accepted ADRs", "")
+    doms: set[str] = set()
+    for cells in _table_rows(closure):
+        if cells:
+            dm = re.match(r"^([A-K])\s+—", cells[0])
+            if dm:
+                doms.add(dm.group(1))
+    rep.check(doms == set("ABCDEFGHIJK"), "R6 closure audit domain table covers A–K",
+              f"missing {sorted(set('ABCDEFGHIJK') - doms)}")
+    arch = read(os.path.join(RESEARCH, R6_DOCS["architecture"]))
+    for term in ("Chrono Trigger", "ROM storage structures", "SNES", "nativeshvc",
+                 "editor front end", "central distribution service"):
+        rep.check(term.lower() in arch.lower(),
+                  f"R6 logical architecture records prohibited dependency: {term}", "")
+    conv = read(os.path.join(RESEARCH, R6_DOCS["conventions"]))
+    for term in ("C++23", "SDL3", "Luau", "AGPL-3.0", "upstream"):
+        rep.check(term in conv, f"R6 engineering conventions cover {term}", "")
+    for key, fname in R6_DOCS.items():
+        rep.check(bool(read(os.path.join(RESEARCH, fname)).strip()),
+                  f"R6 deliverable {fname} is non-empty", "empty")
+
+
+def check_r6_records(rep: Report) -> None:
+    """Bounded structural checks for R6 reconciliation and the candidate baseline."""
+    paths = {key: os.path.join(RESEARCH, fname) for key, fname in R6_DOCS.items()}
+    missing = [fname for fname in R6_DOCS.values() if not os.path.isfile(os.path.join(RESEARCH, fname))]
+    if len(missing) == len(R6_DOCS):
+        rep.skip("R6 reconciliation records", "no R6 documents present in this research tree")
+        return
+    if not rep.check(not missing, "all 10 R6 documents exist", ", ".join(missing)):
+        return
+    _check_r6_baseline(rep)
+    _check_r6_traceability(rep)
+    decisions = _check_r6_deferred(rep)
+    _check_r6_roadmap(rep, decisions)
+    _check_r6_reconciliation_evidence(rep)
+    _check_r6_owner_closure(rep)
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -1238,6 +1853,7 @@ def main() -> int:
     check_stale_status(rep)
     check_r4_records(rep)
     check_r5_records(rep)
+    check_r6_records(rep)
 
     print(f"passed         {len(rep.passed)}")
     for x in rep.failed:

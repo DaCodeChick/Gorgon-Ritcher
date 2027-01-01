@@ -1501,5 +1501,394 @@ class TestR5CoverageScenarioClosureDefects(R5Fixture):
         self.assertIn("records R5 ADRs as proposed only", out)
 
 
+# --------------------------------------------------------------------- R6 fixtures
+
+R6_SCOPE_NAMES = [
+    "universal", "ct-profile", "conversion", "ecosystem", "gameplay",
+    "scripting-security", "presentation-audio", "persistence", "authoring",
+    "verification", "optional-future", "excluded-nonrequirement",
+]
+
+
+def build_r6_docs() -> dict[str, str]:
+    req_lines = []
+    scope_counts: dict[str, int] = {}
+    disp_counts: dict[str, int] = {}
+    all_adrs = [f"ADR-R4-{n:03d}" for n in range(1, 15)] + \
+               [f"ADR-R5-{n:03d}" for n in range(1, 17)]
+    for n in range(1, 63):
+        scope = R6_SCOPE_NAMES[(n - 1) % 12]
+        disp = "conditional" if n in (14, 15, 24, 25, 34, 41, 42, 43, 49) else (
+            "deferred" if n in (55, 56, 57) else ("blocked" if n == 23 else "ready"))
+        scope_counts[scope] = scope_counts.get(scope, 0) + 1
+        disp_counts[disp] = disp_counts.get(disp, 0) + 1
+        adr = all_adrs[n - 1] if n <= 30 else "ADR-R4-001"
+        source = f"REQ-R4-{n:03d}" if n <= 42 else f"REQ-R5-{n - 42:03d}"
+        req_lines.append(
+            f"| REQ-GR-{n:03d} | {scope} | {disp} | Requirement {n}. | {source}; owner mandate "
+            f"| {adr} | derived-design | — | Acceptance criterion {n}. |")
+    scope_rows = "\n".join(
+        f"| {s} | Scope {s} | REQ-GR | {scope_counts[s]} |" for s in R6_SCOPE_NAMES)
+    disp_rows = "\n".join(
+        f"| {d} | {disp_counts.get(d, 0)} | Meaning {d}. |"
+        for d in ("ready", "conditional", "deferred", "blocked"))
+    scn_rows = "\n".join(
+        f"| S{n} | Scenario {n} | REQ-GR-001 | M1 | R5 scenario {n}. |"
+        for n in range(1, 15)) + "\n" + "\n".join(
+        f"| I{n} | Integrated scenario {n} | REQ-GR-001 | M1 | Integrated {n}. |"
+        for n in range(1, 11))
+    baseline = f"""# R6 Baseline
+
+**Baseline identifier:** GR-REQ-BASELINE-01
+**Status:** proposed candidate — not accepted or frozen
+
+Qualification A and Qualification B remain binding.
+
+## 2. Scope classifications
+
+| Scope | Classification | Requirements | Count |
+|---|---|---|---:|
+{scope_rows}
+| **Total** | **All** | **All** | **62** |
+
+## 3. Consolidated requirements
+
+| ID | Scope | Disposition | Normative statement | Source / derivation | Accepted ADRs | Evidence | Dependencies | Verification / acceptance criteria |
+|---|---|---|---|---|---|---|---|---|
+""" + "\n".join(req_lines) + f"""
+
+## 4. Disposition summary
+
+| Disposition | Count | Meaning |
+|---|---:|---|
+{disp_rows}
+| **Total** | **62** | **All** |
+
+## 5. Capability scenario traceability
+
+| ID | Scenario | Consolidated requirements | Milestones | Cross-reference / rationale |
+|---|---|---|---|---|
+{scn_rows}
+
+## 6. Historical traceability
+
+Traceability text.
+"""
+
+    dec_lines = []
+    classes: list[str] = ["F2", "F2"] + ["F3"] * 19 + ["F4"] * 9 + ["F5"] * 3 + ["F6"] * 10
+    for idx, cls in enumerate(classes, start=1):
+        earliest = "M1" if cls in ("F2", "F3", "F4") else "—"
+        dec_lines.append(
+            f"| R6-DEC-{idx:03d} | {cls} | Decision {idx}. | Source {idx}. | REQ-GR-001 "
+            f"| ADR-R4-001 | Open reason {idx}. | Consequence {idx}. | {earliest} "
+            f"| Evidence {idx}. | no |")
+    dec_counts = {c: classes.count(c) for c in ("F1", "F2", "F3", "F4", "F5", "F6")}
+    dec_summary = "\n".join(
+        f"| {c} | {dec_counts[c]} | Role {c}. |" for c in ("F1", "F2", "F3", "F4", "F5", "F6"))
+    deferred = f"""# R6 Deferred Decisions
+
+**F1 — Baseline-blocking architectural decision: none.** No deferred decision is classified F1.
+
+## 2. Deferred decision register
+
+| ID | Class | Decision | Source references | Affected requirements | Affected ADRs | Why it remains open | Consequence of deferral | Earliest milestone | Required evidence or investigation | Owner approval required |
+|---|---|---|---|---|---|---|---|---|---|---|
+""" + "\n".join(dec_lines) + f"""
+
+## 3. Classification summary
+
+| Class | Count | Role |
+|---|---:|---|
+{dec_summary}
+| **Total** | **43** | **All** |
+"""
+
+    ms_blocks = []
+    for m in range(1, 14):
+        start = 1 + (m - 1) * 4
+        end = min(63, start + 4) if m < 13 else 63
+        reqs = ", ".join(f"REQ-GR-{n:03d}" for n in range(start, end))
+        pre = "—" if m == 1 else "M1"
+        dec = "R6-DEC-001" if m == 1 else "—"
+        ms_blocks.append(f"""### M{m} — Milestone {m}
+
+- **Purpose:** Purpose for milestone {m}.
+- **Prerequisite milestones:** {pre}
+- **Requirements covered:** {reqs}
+- **Accepted ADRs exercised:** ADR-R4-001
+- **Decisions requiring resolution:** {dec}
+- **Deliverables:** Deliverable {m}.
+- **Explicit exclusions:** Exclusion {m}.
+- **Acceptance criteria:** Acceptance criteria for milestone {m}.
+- **Verification approach:** Verification approach {m}.
+- **Evidence limitations:** Evidence limitation {m}.
+- **Risks:** Risk {m}.
+- **Exit conditions:** Exit conditions for milestone {m}.
+""")
+    roadmap = "# R6 Roadmap\n\n" + "\n".join(ms_blocks)
+
+    verification = "# R6 Verification Strategy\n\n| Gate | Milestone | Evidence | Limit |\n|---|---|---|---|\n" + "\n".join(
+        f"| G{n} | M{n} | Evidence {n}. | Limit {n}. |" for n in range(1, 14)) + "\n"
+
+    adr_rows = "\n".join(
+        f"| {aid} | Direction {aid} | REQ-GR-001 | Dependency {aid} | Qualifications A and B "
+        f"| Evidence {aid} | Consequence {aid} | Deferred {aid} | Verification {aid} |"
+        for aid in all_adrs)
+    reconciliation = f"""# R6 Reconciliation
+
+Qualifications A and B remain binding.
+
+| ADR | Direction | Requirements | Dependencies | Qualifications | Evidence | Consequences | Deferred | Verification |
+|---|---|---|---|---|---|---|---|---|
+{adr_rows}
+"""
+
+    ev_rows = "\n".join(
+        f"| E-R6-{n:02d} | Obligation {n}. | Source {n}. | REQ-GR-001 | Current {n}. "
+        f"| Advance {n}. | Blocks {n}. | Parallel {n}. | no |" for n in range(1, 16))
+    evidence = f"""# R6 Evidence Obligations
+
+Evidence-boundary statement: original-game equivalence is not established.
+
+| ID | Obligation | Source | Requirements | Current | Advance | Blocks | Parallel | Authorization |
+|---|---|---|---|---|---|---|---|---|
+{ev_rows}
+"""
+
+    owner = """# R6 Owner Decisions
+
+GR-REQ-BASELINE-01 is proposed only; not accepted and not frozen.
+No baseline-blocking architectural decision remains.
+"""
+    dom_rows = "\n".join(f"| {d} — Domain {d} | covered | evidence | Covered |"
+                         for d in "ABCDEFGHIJK")
+    closure = f"""# R6 Closure Audit
+
+**Candidate baseline:** GR-REQ-BASELINE-01 — proposed only; not accepted or frozen
+
+## 1. Disposition
+
+**PASS**
+
+F1 = 0; 30 accepted ADRs; ready for owner review.
+
+## 2. Domain coverage
+
+| Domain | Coverage | Deliverable | Result |
+|---|---|---|---|
+{dom_rows}
+"""
+    architecture = ("# R6 Logical Architecture\n\n## Prohibited relationships\n\n"
+                    "Engine core must not depend on Chrono Trigger identifiers, ROM storage "
+                    "structures, SNES registers, nativeshvc, an editor front end or a central "
+                    "distribution service.\n")
+    conventions = ("# R6 Engineering Conventions\n\nC++23, SDL3, Luau, AGPL-3.0; "
+                   "do not copy upstream code.\n")
+    return {
+        "R6-reconciliation.md": reconciliation,
+        "R6-requirements-baseline.md": baseline,
+        "R6-logical-architecture.md": architecture,
+        "R6-deferred-decisions.md": deferred,
+        "R6-evidence-obligations.md": evidence,
+        "R6-implementation-roadmap.md": roadmap,
+        "R6-verification-strategy.md": verification,
+        "R6-engineering-conventions.md": conventions,
+        "R6-owner-decisions.md": owner,
+        "R6-closure-audit.md": closure,
+    }
+
+
+def build_r6_trace() -> dict:
+    return {
+        "baseline": "GR-REQ-BASELINE-01",
+        "status": "proposed-candidate-not-accepted",
+        "historical_identifier_count": 91,
+        "defined_requirement_count": 91,
+        "source_breakdown": {
+            "package_documents": 1,
+            "package_requirements_defined": 1,
+            "r4_requirements": 42,
+            "r5_requirements": 48,
+            "historical_reference_only": 0,
+        },
+        "historical_reference_only": {},
+        "package_targets": {"CONV": ["REQ-GR-001"]},
+        "requirement_targets": {
+            **{f"REQ-R4-{n:03d}": ["REQ-GR-001"] for n in range(1, 43)},
+            **{f"REQ-R5-{n:03d}": ["REQ-GR-001"] for n in range(1, 49)},
+        },
+    }
+
+
+class R6Fixture(Fixture):
+    def setUp(self) -> None:
+        super().setUp()
+        self._orig_trace = V.R6_TRACE
+        self.r6_docs = build_r6_docs()
+        self.trace = build_r6_trace()
+        self.write_r6()
+        V.R6_TRACE = os.path.join(self.tmp, "R6-traceability.json")
+        self.write_trace()
+
+    def tearDown(self) -> None:
+        V.R6_TRACE = self._orig_trace
+        super().tearDown()
+
+    def write_r6(self) -> None:
+        for name, body in self.r6_docs.items():
+            self._write(os.path.join(self.research, name), body)
+
+    def edit_r6(self, name: str, old: str, new: str, count: int = 1) -> None:
+        self.assertIn(old, self.r6_docs[name])
+        self.r6_docs[name] = self.r6_docs[name].replace(old, new, count)
+        self.write_r6()
+
+    def write_trace(self) -> None:
+        with open(V.R6_TRACE, "w", encoding="utf-8") as fh:
+            json.dump(self.trace, fh)
+
+
+class TestR6ValidFixture(R6Fixture):
+    def test_valid_r6_fixture_passes(self) -> None:
+        code, out = self.run_validator()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no R6 documents present", out)
+
+
+class TestR6BaselineDefects(R6Fixture):
+    def test_missing_r6_document_rejected(self) -> None:
+        os.remove(os.path.join(self.research, "R6-closure-audit.md"))
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("all 10 R6 documents exist", out)
+
+    def test_duplicate_requirement_identifier_rejected(self) -> None:
+        self.edit_r6("R6-requirements-baseline.md",
+                     "| REQ-GR-062 |", "| REQ-GR-061 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("identifiers are unique", out)
+
+    def test_invalid_scope_rejected(self) -> None:
+        self.edit_r6("R6-requirements-baseline.md",
+                     "| REQ-GR-001 | universal |",
+                     "| REQ-GR-001 | mystery |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("12 declared scope classes", out)
+
+    def test_invalid_disposition_rejected(self) -> None:
+        self.edit_r6("R6-requirements-baseline.md",
+                     "| REQ-GR-001 | universal | ready |",
+                     "| REQ-GR-001 | universal | maybe |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("disposition vocabulary", out)
+
+    def test_unknown_adr_reference_rejected(self) -> None:
+        self.edit_r6("R6-requirements-baseline.md",
+                     "| ADR-R4-001 | derived-design |",
+                     "| ADR-R4-099 | derived-design |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("ADR-R4-099", out)
+
+    def test_missing_integrated_scenario_rejected(self) -> None:
+        self.edit_r6("R6-requirements-baseline.md",
+                     "| I10 | Integrated scenario 10 | REQ-GR-001 | M1 | Integrated 10. |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("traces all 10 integrated scenarios", out)
+
+    def test_accepted_baseline_status_rejected(self) -> None:
+        self.edit_r6("R6-requirements-baseline.md",
+                     "**Status:** proposed candidate — not accepted or frozen",
+                     "**Status:** accepted and frozen")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("not accepted or frozen", out)
+
+
+class TestR6TraceabilityAndDecisionDefects(R6Fixture):
+    def test_traceability_missing_package_prefix_rejected(self) -> None:
+        del self.trace["package_targets"]["CONV"]
+        self.write_trace()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("covers every package requirement prefix", out)
+
+    def test_traceability_unmapped_requirement_rejected(self) -> None:
+        del self.trace["requirement_targets"]["REQ-R5-048"]
+        self.write_trace()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("maps every R4 and R5 requirement", out)
+
+    def test_traceability_unknown_target_rejected(self) -> None:
+        self.trace["requirement_targets"]["REQ-R4-001"] = ["REQ-GR-999"]
+        self.write_trace()
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("traceability targets resolve", out)
+
+    def test_f1_deferred_decision_rejected(self) -> None:
+        self.edit_r6("R6-deferred-decisions.md",
+                     "| R6-DEC-001 | F2 |", "| R6-DEC-001 | F1 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("no F1 baseline-blocking decision", out)
+
+    def test_invalid_deferred_requirement_rejected(self) -> None:
+        self.edit_r6("R6-deferred-decisions.md",
+                     "| Source 1. | REQ-GR-001 |",
+                     "| Source 1. | REQ-GR-999 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("deferred decisions reference valid consolidated requirements", out)
+
+
+class TestR6RoadmapAndClosureDefects(R6Fixture):
+    def test_milestone_cycle_rejected(self) -> None:
+        self.edit_r6("R6-implementation-roadmap.md",
+                     "- **Prerequisite milestones:** M1\n- **Requirements covered:** REQ-GR-005",
+                     "- **Prerequisite milestones:** M3\n- **Requirements covered:** REQ-GR-005")
+        self.edit_r6("R6-implementation-roadmap.md",
+                     "- **Prerequisite milestones:** M1\n- **Requirements covered:** REQ-GR-009",
+                     "- **Prerequisite milestones:** M2\n- **Requirements covered:** REQ-GR-009")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("milestone dependency graph is acyclic", out)
+
+    def test_milestone_missing_requirement_coverage_rejected(self) -> None:
+        self.edit_r6("R6-implementation-roadmap.md",
+                     ", REQ-GR-062", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("covers every consolidated requirement", out)
+
+    def test_reconciliation_missing_adr_rejected(self) -> None:
+        self.edit_r6("R6-reconciliation.md",
+                     "| ADR-R5-016 | Direction ADR-R5-016 | REQ-GR-001 | Dependency ADR-R5-016 "
+                     "| Qualifications A and B | Evidence ADR-R5-016 | Consequence ADR-R5-016 "
+                     "| Deferred ADR-R5-016 | Verification ADR-R5-016 |\n", "")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("represents all 30 accepted ADRs once", out)
+
+    def test_invalid_evidence_requirement_rejected(self) -> None:
+        self.edit_r6("R6-evidence-obligations.md",
+                     "| Source 1. | REQ-GR-001 |", "| Source 1. | REQ-GR-999 |")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("evidence obligations reference valid requirements", out)
+
+    def test_closure_without_valid_disposition_rejected(self) -> None:
+        self.edit_r6("R6-closure-audit.md", "**PASS**", "**DONE**")
+        code, out = self.run_validator()
+        self.assertNotEqual(code, 0)
+        self.assertIn("states PASS, CONDITIONAL PASS or FAIL", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

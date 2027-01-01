@@ -453,3 +453,26 @@ R5 evidence is derived project-level research; there is no S4 upgrade and no
 original-game equivalence claim. Future modding verification seams
 (ADR-R5-016 / ADR-R4-014) remain conceptual, and independently observed runtime
 evidence remains blocked.
+
+## Reconciliation — R6 final architectural reconciliation
+
+R6 is research consolidation, requirements engineering, architectural
+reconciliation and bounded tooling only. It adds no ROM-backed measurement and
+executes no original game, upstream converter or reference corpus, so no
+verification row is newly resolved, reclassified or upgraded. All S1–S6 evidence
+states, E1–E4 activity classes, VER-001–VER-049 entries and R3/R4 carry-forward
+classifications remain as recorded. R6 confirmed both reference corpora clean at
+the active pins (`CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7`,
+`NSHVC@4bd88999197840fb145c3bacb028a2e7639bbf5d`): neither advanced, so no delta
+audit or corpus sync was needed.
+
+R6 consolidates the outstanding obligations into `E-R6-01`–`E-R6-15` in
+[R6-evidence-obligations.md](R6-evidence-obligations.md). They preserve the
+existing evidence boundaries: static analysis and synthetic fixtures do not
+establish original-game equivalence; JP evidence, original execution, original
+captures, upstream converter/corpus execution and original-save import remain
+blocked or optional/deferred as previously recorded. Fidelity obligations
+constrain specific profile/release claims, not foundational engine work.
+`GR-REQ-BASELINE-01` is proposed only and is not accepted or frozen; R6 tooling
+validates record structure and traceability, not runtime fidelity or semantic
+truth.

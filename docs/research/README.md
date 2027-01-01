@@ -81,8 +81,10 @@ on the original game's behaviour**.
 
 Both corpora are read-only. Research never modifies either, checks out other
 revisions, copies contents into this repository, or builds or executes either.
-R5 inspected both read-only on 2026-12-31: both were clean at the active pins
-(`CT@21d4d3d`, `NSHVC@4bd88999`); no advance and no delta audit was needed.
+R5 inspected both read-only on 2026-12-31 and R6 confirmed them clean on
+2027-01-01 at the active pins (`CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7`,
+`NSHVC@4bd88999197840fb145c3bacb028a2e7639bbf5d`); no advance and no delta audit
+was needed.
 
 ## Finding identifiers
 
@@ -144,11 +146,20 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | R4 | Architecture decision register | [R4-ADR-register.md](R4-ADR-register.md) | all 14 ADRs (ADR-R4-001–014) **accepted as conceptual directions** (D1–D5, 2026-12-31); no ADR pending |
 | R4 | Owner decision review | [R4-owner-decisions.md](R4-owner-decisions.md) | D1–D5 decided — owner decision process complete; all options 1 except D2.1 option 2; conceptual only; no implementation or R5 authorization |
 | R4 | R4 closure audit | [R4-closure-audit.md](R4-closure-audit.md) | **CONDITIONAL PASS — owner decisions D1–D5 recorded; no ADR pending** |
-| R5 | Modding, extensibility and content authoring research | [R5-research.md](R5-research.md) | **CONDITIONAL PASS** — provisionally accepted by owner; qualifications A/B reconciled; domains A–L, 48 requirements, 14 scenarios; D1–D5 decided on 2026-12-31; all 16 R5 ADRs (ADR-R5-001–016) accepted as conceptual directions; owner decision process complete |
+| R5 | Modding, extensibility and content authoring research | [R5-research.md](R5-research.md) | **CONDITIONAL PASS — OWNER DECISION PROCESS COMPLETE** — accepted by owner; qualifications A/B binding; domains A–L, 48 requirements, 14 scenarios; D1–D5 decided on 2026-12-31; all 16 R5 ADRs (ADR-R5-001–016) accepted as conceptual directions |
 | R5 | Architecture decision register | [R5-ADR-register.md](R5-ADR-register.md) | all 16 ADRs (ADR-R5-001–016) **accepted as conceptual directions** (D1–D5, all sub-decisions option 1, 2026-12-31); no ADR pending; ADR-R5-012/015 qualified |
 | R5 | Owner decision review | [R5-owner-decisions.md](R5-owner-decisions.md) | **D1–D5 decided 2026-12-31 — all option 1; owner decision process complete; conceptual only** |
 | R5 | R5 closure audit | [R5-closure-audit.md](R5-closure-audit.md) | **CONDITIONAL PASS — D1–D5 decided; all 16 ADRs accepted as conceptual directions; owner decision process complete; stop here** |
-| R6 | Requirements reconciliation | not started | — |
+| R6 | Historical research and accepted ADR reconciliation | [R6-reconciliation.md](R6-reconciliation.md) | R0–R5 reconciled; all 30 accepted ADRs represented; no unresolved material contradiction; qualifications A/B binding |
+| R6 | **Consolidated requirements baseline (candidate)** | [R6-requirements-baseline.md](R6-requirements-baseline.md) · [R6-traceability.json](../../verification/research-integrity/R6-traceability.json) | **GR-REQ-BASELINE-01 proposed only — not accepted or frozen**; 62 requirements, 12 scope classes; 43 ready, 15 conditional, 3 deferred, 1 blocked; 451 historical identifiers traceable |
+| R6 | Logical architecture and responsibility model | [R6-logical-architecture.md](R6-logical-architecture.md) | 22 responsibility areas, dependency directions and prohibited relationships; no final classes/APIs/formats |
+| R6 | Deferred decision register | [R6-deferred-decisions.md](R6-deferred-decisions.md) | 43 decisions: F1=0, F2=2, F3=19, F4=9, F5=3, F6=10 |
+| R6 | Outstanding evidence and fidelity obligations | [R6-evidence-obligations.md](R6-evidence-obligations.md) | E-R6-01…15; evidence boundaries preserved; no original execution or captures |
+| R6 | Implementation dependency graph and roadmap | [R6-implementation-roadmap.md](R6-implementation-roadmap.md) | M1–M13 acyclic dependency graph, critical path, vertical slices and ROM-free early demonstration plan; illustrative planning only |
+| R6 | Verification and acceptance strategy | [R6-verification-strategy.md](R6-verification-strategy.md) | Layered strategy and gates G1–G13; research-integrity tooling separate from future production verification |
+| R6 | Engineering conventions and project boundaries | [R6-engineering-conventions.md](R6-engineering-conventions.md) | C++23/SDL3/Luau/AGPL-3.0 conventions, dependency ownership, determinism, security, provenance; no scaffolding |
+| R6 | Owner decision preparation | [R6-owner-decisions.md](R6-owner-decisions.md) | Single formal approval item prepared for GR-REQ-BASELINE-01; not presented; no new ADR or decision group; F2 entry prerequisites |
+| R6 | R6 closure audit | [R6-closure-audit.md](R6-closure-audit.md) | **PASS** — candidate baseline ready for owner review; proposed only; no implementation authorized; stop here |
 
 ## Owner disposition identifiers
 

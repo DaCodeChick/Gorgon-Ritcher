@@ -1,0 +1,124 @@
+# R6 — Engineering Conventions and Project Boundaries
+
+**Baseline:** `GR-REQ-BASELINE-01` (proposed candidate — not accepted or frozen)
+**Date:** 2027-01-01
+
+These conventions govern how implementation should be organized once explicitly authorized.
+They are conceptual boundaries, not scaffolding: R6 creates no project files, build targets,
+directories, class hierarchy, final dependency libraries, public APIs, Luau APIs or formats.
+
+## 1. Language and platform conventions
+
+- **C++23** is the implementation language for native engine, providers, tools and tests unless
+  a later accepted decision explicitly replaces a component. Use standard-library facilities
+  and conventional modern C++ ownership/error idioms rather than adopting another ecosystem's
+  source layout or terminology.
+- **SDL3** is the platform/presentation boundary for window, input, filesystem paths where
+  appropriate and platform lifecycle; simulation and content services must not depend on SDL
+  presentation types. Platform services are injected through explicit boundaries so headless
+  execution works without a window, GPU or audio device.
+- **Luau** is embedded only through host-owned contexts and mediated capabilities. Engine core
+  timing, RNG, state, event and content semantics remain host-owned; Luau cannot call native
+  engine internals or bypass capabilities. Final Luau API/IR and embedding details remain F3.
+
+## 2. Conventional C++ project organization
+
+Use conventional C++ organization by responsibility and dependency direction rather than Rust
+crate terminology or the upstream decompilation/source tree. Logical areas from
+`R6-logical-architecture.md` map to coherent source groups with explicit public headers at the
+boundary and implementation details kept internal. Exact directory names, target names and
+module mechanisms are not fixed in R6; R6-DEC-003 resolves them at M1.
+
+- Dependencies point inward and downward only as permitted by the logical architecture.
+- Core services must not include CT assets/identifiers, ROM structures, SNES maps/registers,
+  upstream reconstructed code, nativeshvc, editor front ends or central distribution services.
+- Headers expose minimal ownership/interface contracts; implementation-only libraries and
+  details do not leak through public boundaries.
+- Presentation, editor, authoring-tools and provider code consume core contracts; core never
+  depends on those consumers. Logical boundaries do not require dynamic libraries, processes,
+  services or plugins.
+
+## 3. Dependency ownership and build requirements
+
+- Every third-party dependency must have a documented owner, purpose, licence/provenance,
+  version-support policy, update process and removal path. Prefer the standard library and
+  already-approved stack (C++23, SDL3, Luau) before adding anything else.
+- Dependency provenance must be compatible with AGPL-3.0 and project source-provenance rules;
+  generated or vendored code needs explicit review before use.
+- The build system must be reproducible on supported reference platforms, support headless
+  targets/tests, expose warnings as errors where practical, make deterministic test runs
+  repeatable, and keep presentation/editor dependencies optional for core targets.
+- Build-system choice, target layout and reference platform priorities are implementation-entry
+  prerequisites (R6-DEC-001/002), not selected in R6. Do not create build files or scaffolding
+  to satisfy this document.
+
+## 4. Portability, diagnostics and error propagation
+
+- No undefined behavior, uninitialized state, host overflow or floating-point accident may
+  determine required fixed-width semantics; use explicit checked/wrapping/truncating helpers
+  where recovered behavior requires them. Floating point is permitted where deterministic
+  semantics do not depend on exact binary behavior.
+- Error propagation must distinguish validation errors, unsupported capabilities, resource
+  exhaustion, malformed input, internal defects and expected refusal. Public boundaries return
+  explicit status/diagnostic information; no silent partial activation or hidden fallback.
+- Diagnostics are structured, stable enough for tests, actionable and categorized by subsystem
+  and severity. Security-sensitive errors must not leak private paths/state or bypass policy.
+- Resource ownership and lifetime follow explicit C++ conventions (value semantics, clear
+  ownership handles, deterministic destruction); actor/content identity lifetime is separate
+  from memory ownership and follows semantic state rules.
+
+## 5. Determinism, threading and concurrency boundaries
+
+- The simulation core is deterministic on a logical clock. Thread scheduling, wall time,
+  render frame cadence and audio device timing must not change simulation ordering, RNG
+  consumption or state outcomes.
+- Concurrency is a platform/performance implementation detail; parallel work must not mutate
+  simulation-owned semantic state concurrently without an explicit deterministic join/order
+  contract. Many-core scalability must preserve replay determinism.
+- Presentation, audio, file I/O and tools may use concurrency behind their boundaries; they
+  exchange serializable/owned messages or bounded snapshots with simulation rather than
+  sharing mutable semantic state.
+- Deterministic versus presentation-only operations must be identifiable in code ownership,
+  tests and diagnostics. Wall-clock limits in scripts are diagnostic only; deterministic
+  instruction/memory/object accounting governs simulation.
+
+## 6. Security-sensitive boundaries
+
+- Treat packages, mods, campaigns, converted content, authored data and scripts as untrusted
+  content by default regardless of signing/curation. Mandatory validation, safe extraction,
+  least-privilege capabilities, deterministic budgets, failure isolation and trust-boundary
+  enforcement live in trusted engine/provider code.
+- No content, script, editor, tool or debug path may bypass capabilities or access ambient
+  filesystem, network, OS or private cross-mod state without mediated grants.
+- Security-sensitive serialization/parsing uses bounded, defensive input handling; never rely
+  on unchecked lengths, paths, recursion or host exceptions for security decisions.
+- Optional platform layers (signing, curation, reputation, OS sandboxing) are additive and
+  never a proof of safety or a substitute for mandatory protections.
+
+## 7. Documentation, ADR maintenance and provenance
+
+- Historical research records (R0–R5) remain available and are not rewritten to match new
+  architecture. Accepted ADRs are amended only by explicit owner review; new decisions use
+  bounded owner decision records, not silent edits.
+- Every implementation milestone maintains requirement/ADR references, verification evidence
+  labels, unresolved F4 register entries and decisions in the existing research records or
+  successor engineering docs. Do not introduce a new requirements-management framework.
+- Do not copy reconstructed upstream source, ROM data, extracted copyrighted assets or
+  generated original-game content into the repository. Upstream material is studied and cited,
+  not reproduced; every dependency and artifact follows AGPL-3.0 and OD-R0-04 source-provenance
+  discipline.
+- Tests and fixtures must be independently authored or explicitly licensed; no original ROM,
+  converted copyrighted content or unauthorized runtime capture is committed.
+
+## 8. Implementation-entry decisions for owner review
+
+R6 identifies genuinely necessary entry decisions without manufacturing new ADRs:
+
+1. **R6-DEC-001 (F2):** build-system baseline, conventional C++ target layout, compiler and
+   diagnostic policy baseline, dependency ownership rules and supported reference platform
+   priorities.
+2. **R6-DEC-002 (F2):** explicit owner authorization of the first implementation milestone,
+   its vertical-slice boundary and acceptance evidence.
+
+R6-DEC-003 (internal module/resource/error conventions) is an M1-local design decision within
+the accepted architecture. No additional baseline-blocking architectural decision remains.

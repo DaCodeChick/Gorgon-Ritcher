@@ -2,6 +2,9 @@
 
 Research-support tooling. **Not converter or engine code.**
 
+Current observed baseline: validator **601 passed, 0 failed, 0 skipped, 0 blocked** (503 prior
+checks + 98 R6 checks); regression suite **118 tests**, all passing (including 18 R6 tests).
+
 ## Why this exists
 
 R2 closed carrying a specific, recorded failure mode: **quantitative claims were typed into prose and
@@ -20,9 +23,10 @@ This utility exists so that class of error fails loudly instead of being publish
 | File | Role |
 |---|---|
 | `inventory_rebuild.py` | Derives the authoritative inventory record from the reference corpus by **AST analysis**. Writes `R3-inventory.json`. |
-| `validate_research.py` | Checks the R3 research documents against that record, re-deriving every aggregate independently; also runs narrow consistency checks for the R4 owner-review records and the R5 research/ADR/owner-review records. |
-| `test_validate_research.py` | **100 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4 and R5 checks (32 R5 regression tests). |
+| `validate_research.py` | Checks the R3 research documents against that record, re-deriving every aggregate independently; also runs narrow consistency checks for the R4 owner-review records, the R5 research/ADR/owner-review records and the R6 reconciliation/baseline/traceability records. |
+| `test_validate_research.py` | **118 regression tests.** Proves the validator rejects the defects it exists to catch, including the R4, R5 and R6 checks (32 R5 and 18 R6 regression tests). |
 | `R3-inventory.json` | **The single source of truth for inventory figures.** Generated, never hand-edited. |
+| `R6-traceability.json` | Machine-readable mapping of 451 historical requirement identifiers to the 62 consolidated `GR-REQ-BASELINE-01` requirements; candidate-only status. |
 
 ## The rule this enforces
 
@@ -49,10 +53,18 @@ confirms it.
 | **R5 ADRs** | 16 unique `ADR-R5-001…016` identifiers, headings, required fields, at least one valid `REQ-R5-*` and at least one accepted `ADR-R4-*` dependency per ADR; all `ADR-R5-*` and `ADR-R4-*` references resolve |
 | **R5 decision groups/status** | D1–D5 membership agrees between ADR register, owner status register and ADR status lines; group/sub-decision headings exist; proposed-versus-accepted status matches the recorded owner decision |
 | **R5 coverage/scenarios/closure** | Research coverage table covers domains A–L and all 16 ADRs; scenario table covers S1–S14 with valid requirements, accepted R4 ADRs, proposed R5 ADRs and non-empty evaluation fields; closure audit covers A–L and S1–S14, references all 16 R5 ADRs and states `CONDITIONAL PASS` with proposed-only status |
+| **R6 requirements baseline** | 62 unique `REQ-GR-001…062` definitions with nine columns; 12 declared scope classes; scope and disposition summary counts match rows; valid historical source references; all 30 accepted ADRs referenced; requirement dependency graph acyclic; all 14 R5 scenarios and 10 integrated scenarios traced |
+| **R6 traceability** | `R6-traceability.json` maps every package requirement prefix, every R4/R5 requirement individually and the two historical reference-only identifiers; target IDs resolve; counts consistent with defined source requirements |
+| **R6 deferred decisions** | 43 unique `R6-DEC-001…043` rows with required fields, F1–F6 classes, valid requirements/ADRs/earliest milestones, owner-approval flags, F1 = 0 and summary counts matching rows |
+| **R6 roadmap and verification** | 13 unique milestones M1–M13 with all required fields; valid prerequisite graph and no cycles; every consolidated requirement covered; valid ADR/decision references; verification gates G1–G13 present |
+| **R6 reconciliation/evidence/owner/closure** | 30 accepted ADRs represented once with full fields; 15 evidence obligations E-R6-01…15; Qualifications A/B binding; candidate baseline proposed and unfrozen; closure disposition valid, domain table A–K and candidate-not-frozen status consistent |
 
 R4 checks are skipped with a note when a research tree has no R4 documents,
-and R5 checks are skipped when it has no R5 documents, so older fixtures still
-pass unchanged. They check structure and internal consistency only, not the
+R5 checks are skipped when it has no R5 documents, and R6 checks are skipped
+when it has no R6 documents, so older fixtures still pass unchanged. R6 checks
+validate structure, traceability and consistency only; they do not prove
+architectural soundness, semantic correctness, security or original-game
+fidelity. They check structure and internal consistency only, not the
 truth or quality of the prose.
 
 ## Failure is blocking
