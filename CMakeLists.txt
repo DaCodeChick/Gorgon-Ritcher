@@ -17,11 +17,11 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 enable_testing()
 
 add_library(ct_core STATIC
-  engine/src/status.cpp
+  src/core/status.cpp
 )
 add_library(ct::core ALIAS ct_core)
 target_include_directories(ct_core PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 ct_configure_first_party_target(ct_core)
 
@@ -31,16 +31,16 @@ if(CT_CORE_LINK_LIBRARIES)
 endif()
 
 add_library(ct_platform_sdl STATIC
-  platform/src/sdl_lifecycle.cpp
+  src/platform/sdl_lifecycle.cpp
 )
 add_library(ct::platform_sdl ALIAS ct_platform_sdl)
 target_include_directories(ct_platform_sdl PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/platform/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_platform_sdl PUBLIC ct::core PRIVATE ct_dependency_sdl3)
 ct_configure_first_party_target(ct_platform_sdl)
 
-add_executable(ct_app app/main.cpp)
+add_executable(ct_app src/app/main.cpp)
 set_target_properties(ct_app PROPERTIES OUTPUT_NAME gorgon-ritcher)
 add_executable(ct::app ALIAS ct_app)
 target_link_libraries(ct_app PRIVATE ct::platform_sdl ct::core)
@@ -74,15 +74,15 @@ add_test(NAME ct_m1_boundary_checks
 )
 
 add_library(ct_content_model STATIC
-  content/src/identity.cpp
-  content/src/definition.cpp
-  content/src/campaign_definition.cpp
-  content/src/script_definition.cpp
-  content/src/resolved_content.cpp
+  src/content/identity.cpp
+  src/content/definition.cpp
+  src/content/campaign_definition.cpp
+  src/content/script_definition.cpp
+  src/content/resolved_content.cpp
 )
 add_library(ct::content_model ALIAS ct_content_model)
 target_include_directories(ct_content_model PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/content/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_content_model PUBLIC ct::core)
 ct_configure_first_party_target(ct_content_model)
@@ -95,13 +95,13 @@ foreach(dependency IN LISTS CT_CONTENT_MODEL_LINK_LIBRARIES)
 endforeach()
 
 add_library(ct_content STATIC
-  content/src/composition.cpp
-  content/src/package.cpp
-  content/src/resolver.cpp
+  src/content/composition.cpp
+  src/content/package.cpp
+  src/content/resolver.cpp
 )
 add_library(ct::content ALIAS ct_content)
 target_include_directories(ct_content PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/content/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_content PUBLIC ct::content_model)
 ct_configure_first_party_target(ct_content)
@@ -114,11 +114,11 @@ foreach(dependency IN LISTS CT_CONTENT_LINK_LIBRARIES)
 endforeach()
 
 add_library(ct_content_io STATIC
-  content_io/src/authored_content.cpp
+  src/content_io/authored_content.cpp
 )
 add_library(ct::content_io ALIAS ct_content_io)
 target_include_directories(ct_content_io PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/content_io/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_content_io PUBLIC ct::content)
 ct_configure_first_party_target(ct_content_io)
@@ -131,17 +131,17 @@ foreach(dependency IN LISTS CT_CONTENT_IO_LINK_LIBRARIES)
 endforeach()
 
 add_library(ct_sim STATIC
-  simulation/src/entity_store.cpp
-  simulation/src/entity_store_access.cpp
-  simulation/src/logical_time.cpp
-  simulation/src/rng.cpp
-  simulation/src/simulation.cpp
-  simulation/src/simulation_state.cpp
-  simulation/src/trace.cpp
+  src/simulation/entity_store.cpp
+  src/simulation/entity_store_access.cpp
+  src/simulation/logical_time.cpp
+  src/simulation/rng.cpp
+  src/simulation/simulation.cpp
+  src/simulation/simulation_state.cpp
+  src/simulation/trace.cpp
 )
 add_library(ct::sim ALIAS ct_sim)
 target_include_directories(ct_sim PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/simulation/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_sim PUBLIC ct::core ct::content_model PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_sim)
@@ -155,11 +155,11 @@ foreach(dependency IN LISTS CT_SIM_LINK_LIBRARIES)
 endforeach()
 
 add_library(ct_scripting STATIC
-  scripting/src/event_runtime.cpp
+  src/scripting/event_runtime.cpp
 )
 add_library(ct::scripting ALIAS ct_scripting)
 target_include_directories(ct_scripting PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/scripting/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_scripting PUBLIC ct::sim PRIVATE ct_dependency_luau)
 ct_configure_first_party_target(ct_scripting)
@@ -172,11 +172,11 @@ foreach(dependency IN LISTS CT_SCRIPTING_LINK_LIBRARIES)
 endforeach()
 
 add_library(ct_campaign STATIC
-  campaign/src/campaign_session.cpp
+  src/campaign/campaign_session.cpp
 )
 add_library(ct::campaign ALIAS ct_campaign)
 target_include_directories(ct_campaign PUBLIC
-  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/campaign/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_link_libraries(ct_campaign PUBLIC ct::sim ct::scripting)
 ct_configure_first_party_target(ct_campaign)

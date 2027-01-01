@@ -1,6 +1,5 @@
 # Implementation script for ct_format and ct_format_check.
-# Formatting scope: first-party engine, platform, simulation, content, app, tools and
-# tests C++ sources/headers only. Third-party sources, .deps/, build outputs, generated
+# Formatting scope: first-party public include, src, tools and tests C++ sources/headers only. Third-party sources, .deps/, build outputs, generated
 # files, reference corpora, historical research evidence and non-C++ files are excluded.
 
 if(NOT DEFINED CT_SOURCE_DIR OR NOT DEFINED CT_FORMAT_MODE)
@@ -25,7 +24,7 @@ if(NOT EXISTS "${CT_CLANG_FORMAT}" OR IS_DIRECTORY "${CT_CLANG_FORMAT}")
 endif()
 
 set(ct_format_files "")
-foreach(root IN ITEMS engine platform simulation content content_io scripting campaign app tools tests)
+foreach(root IN ITEMS include src tools tests)
   if(IS_DIRECTORY "${CT_SOURCE_DIR}/${root}")
     foreach(extension IN ITEMS hpp h cpp cc cxx)
       file(GLOB_RECURSE matched

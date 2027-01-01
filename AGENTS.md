@@ -65,7 +65,7 @@ stale handle rejection, deterministic execution and ordering, semantic snapshots
 capability-mediated script access and public API isolation.
 
 Direct registry access is available to internal native systems through
-`ct::sim::detail::EntityStoreAccess` (`simulation/src/entity_store_access.hpp`), which
+`ct::sim::detail::EntityStoreAccess` (`src/simulation/entity_store_access.hpp`), which
 provides the registry and validated handle resolution without exposing EnTT in public
 headers. Callers must preserve `EntityStore` ownership, restoration and deterministic
 live-order invariants. Arbitrary registry iteration order is never semantic authority;

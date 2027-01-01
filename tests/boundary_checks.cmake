@@ -4,45 +4,49 @@ endif()
 
 set(failures "")
 
-file(GLOB_RECURSE engine_files
-  "${CT_SOURCE_DIR}/engine/*.hpp"
-  "${CT_SOURCE_DIR}/engine/*.h"
-  "${CT_SOURCE_DIR}/engine/*.cpp"
+file(GLOB_RECURSE core_files
+  "${CT_SOURCE_DIR}/src/core/*.hpp"
+  "${CT_SOURCE_DIR}/src/core/*.h"
+  "${CT_SOURCE_DIR}/src/core/*.cpp"
 )
 file(GLOB_RECURSE platform_files
-  "${CT_SOURCE_DIR}/platform/*.hpp"
-  "${CT_SOURCE_DIR}/platform/*.h"
-  "${CT_SOURCE_DIR}/platform/*.cpp"
+  "${CT_SOURCE_DIR}/src/platform/*.hpp"
+  "${CT_SOURCE_DIR}/src/platform/*.h"
+  "${CT_SOURCE_DIR}/src/platform/*.cpp"
 )
 file(GLOB_RECURSE app_files
-  "${CT_SOURCE_DIR}/app/*.hpp"
-  "${CT_SOURCE_DIR}/app/*.h"
-  "${CT_SOURCE_DIR}/app/*.cpp"
+  "${CT_SOURCE_DIR}/src/app/*.hpp"
+  "${CT_SOURCE_DIR}/src/app/*.h"
+  "${CT_SOURCE_DIR}/src/app/*.cpp"
 )
 file(GLOB_RECURSE simulation_files
-  "${CT_SOURCE_DIR}/simulation/*.hpp"
-  "${CT_SOURCE_DIR}/simulation/*.h"
-  "${CT_SOURCE_DIR}/simulation/*.cpp"
+  "${CT_SOURCE_DIR}/src/simulation/*.hpp"
+  "${CT_SOURCE_DIR}/src/simulation/*.h"
+  "${CT_SOURCE_DIR}/src/simulation/*.cpp"
 )
 file(GLOB_RECURSE content_files
-  "${CT_SOURCE_DIR}/content/*.hpp"
-  "${CT_SOURCE_DIR}/content/*.h"
-  "${CT_SOURCE_DIR}/content/*.cpp"
+  "${CT_SOURCE_DIR}/src/content/*.hpp"
+  "${CT_SOURCE_DIR}/src/content/*.h"
+  "${CT_SOURCE_DIR}/src/content/*.cpp"
 )
 file(GLOB_RECURSE content_io_files
-  "${CT_SOURCE_DIR}/content_io/*.hpp"
-  "${CT_SOURCE_DIR}/content_io/*.h"
-  "${CT_SOURCE_DIR}/content_io/*.cpp"
+  "${CT_SOURCE_DIR}/src/content_io/*.hpp"
+  "${CT_SOURCE_DIR}/src/content_io/*.h"
+  "${CT_SOURCE_DIR}/src/content_io/*.cpp"
 )
 file(GLOB_RECURSE campaign_files
-  "${CT_SOURCE_DIR}/campaign/*.hpp"
-  "${CT_SOURCE_DIR}/campaign/*.h"
-  "${CT_SOURCE_DIR}/campaign/*.cpp"
+  "${CT_SOURCE_DIR}/src/campaign/*.hpp"
+  "${CT_SOURCE_DIR}/src/campaign/*.h"
+  "${CT_SOURCE_DIR}/src/campaign/*.cpp"
 )
 file(GLOB_RECURSE scripting_files
-  "${CT_SOURCE_DIR}/scripting/*.hpp"
-  "${CT_SOURCE_DIR}/scripting/*.h"
-  "${CT_SOURCE_DIR}/scripting/*.cpp"
+  "${CT_SOURCE_DIR}/src/scripting/*.hpp"
+  "${CT_SOURCE_DIR}/src/scripting/*.h"
+  "${CT_SOURCE_DIR}/src/scripting/*.cpp"
+)
+file(GLOB_RECURSE public_header_files
+  "${CT_SOURCE_DIR}/include/ct/*/*.hpp"
+  "${CT_SOURCE_DIR}/include/ct/*/*.h"
 )
 file(GLOB_RECURSE headless_files
   "${CT_SOURCE_DIR}/tools/*.hpp"
@@ -54,10 +58,25 @@ file(GLOB_RECURSE test_files
   "${CT_SOURCE_DIR}/tests/*.h"
   "${CT_SOURCE_DIR}/tests/*.cpp"
 )
-set(first_party_cpp_files ${engine_files} ${platform_files} ${app_files}
-    ${content_files} ${content_io_files} ${campaign_files} ${scripting_files} ${simulation_files} ${headless_files} ${test_files})
+set(first_party_cpp_files ${core_files} ${platform_files} ${app_files}
+    ${content_files} ${content_io_files} ${campaign_files} ${scripting_files}
+    ${simulation_files} ${public_header_files} ${headless_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
-set(retired_naming "namespace[ ]+gorgon|gorgon::|#include[ ]*[<\"]gorgon/|gorgon_core|gorgon_platform_sdl|gorgon_sim|gorgon_headless|gorgon_m1_|gorgon_m2_|gorgon_configure_first_party_target|gorgon_acquire_dependency|gorgon_assert|gorgon_enable_sanitizers|gorgon_warnings_as_errors|gorgon_deps_dir|gorgon_source_dir|gorgon_[a-z0-9_]+")
+set(retired_naming "namespace[ ]+gorgon|gorgon::|#include[ ]*[<\\\"]gorgon/|gorgon_core|gorgon_platform_sdl|gorgon_sim|gorgon_headless|gorgon_m1_|gorgon_m2_|gorgon_configure_first_party_target|gorgon_acquire_dependency|gorgon_assert|gorgon_enable_sanitizers|gorgon_warnings_as_errors|gorgon_deps_dir|gorgon_source_dir|gorgon_[a-z0-9_]+")
+
+# First-party include-root access policy. The centralized include/ root makes every
+# public header physically reachable; these per-module allowlists retain the logical
+# dependency boundaries enforced by the CMake target graph.
+set(core_include_areas "core")
+set(platform_include_areas "core|platform")
+set(content_include_areas "core|content")
+set(content_io_include_areas "core|content|content_io")
+set(simulation_include_areas "core|content|sim")
+set(scripting_include_areas "core|content|sim|scripting")
+set(campaign_include_areas "core|content|sim|scripting|campaign")
+set(app_include_areas "core|platform")
+set(tool_include_areas "core|platform|content|content_io|sim|scripting|campaign")
+set(test_include_areas "core|platform|content|content_io|sim|scripting|campaign")
 
 foreach(file IN LISTS first_party_cpp_files)
   file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
@@ -77,39 +96,88 @@ foreach(file IN LISTS first_party_cpp_files)
     string(APPEND failures "${relative}: uses a retired first-party naming convention; use ct/CT naming\n")
   endif()
 
-  if(relative_lowered MATCHES "engine/include/gorgon|platform/include/gorgon|simulation/include/gorgon|content/include/gorgon|content_io/include/gorgon|campaign/include/gorgon")
+  if(relative_lowered MATCHES "^include/ct/gorgon/")
     string(APPEND failures "${relative}: header directory still uses the retired gorgon namespace\n")
   endif()
 
-  if(relative MATCHES "^content/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>)")
-    string(APPEND failures "${relative}: content foundation must not include platform, third-party or filesystem headers\n")
-  endif()
-  if(relative MATCHES "^content_io/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|ct/campaign/)")
-    string(APPEND failures "${relative}: content ingestion must not include platform, third-party or campaign headers\n")
-  endif()
-  if(relative MATCHES "^campaign/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>|ct/content_io/|ct/content/(package|composition|resolver)\\.hpp)")
-    string(APPEND failures "${relative}: campaign module must not include platform, third-party, filesystem or content construction headers\n")
-  endif()
-  if(relative MATCHES "^scripting/include/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>)")
-    string(APPEND failures "${relative}: public scripting headers must not expose dependency or filesystem headers\n")
-  endif()
-  if(relative MATCHES "^scripting/" AND lowered MATCHES "#include.*(sdl3/|entt/|<filesystem>)")
-    string(APPEND failures "${relative}: scripting module must not include SDL3, EnTT or filesystem headers\n")
+  set(allowed_include_areas "")
+  if(relative MATCHES "^src/core/")
+    set(allowed_include_areas "${core_include_areas}")
+  elseif(relative MATCHES "^src/platform/")
+    set(allowed_include_areas "${platform_include_areas}")
+  elseif(relative MATCHES "^src/content/")
+    set(allowed_include_areas "${content_include_areas}")
+  elseif(relative MATCHES "^src/content_io/")
+    set(allowed_include_areas "${content_io_include_areas}")
+  elseif(relative MATCHES "^src/simulation/")
+    set(allowed_include_areas "${simulation_include_areas}")
+  elseif(relative MATCHES "^src/scripting/")
+    set(allowed_include_areas "${scripting_include_areas}")
+  elseif(relative MATCHES "^src/campaign/")
+    set(allowed_include_areas "${campaign_include_areas}")
+  elseif(relative MATCHES "^src/app/")
+    set(allowed_include_areas "${app_include_areas}")
+  elseif(relative MATCHES "^include/ct/core/")
+    set(allowed_include_areas "${core_include_areas}")
+  elseif(relative MATCHES "^include/ct/platform/")
+    set(allowed_include_areas "${platform_include_areas}")
+  elseif(relative MATCHES "^include/ct/content/")
+    set(allowed_include_areas "${content_include_areas}")
+  elseif(relative MATCHES "^include/ct/content_io/")
+    set(allowed_include_areas "${content_io_include_areas}")
+  elseif(relative MATCHES "^include/ct/sim/")
+    set(allowed_include_areas "${simulation_include_areas}")
+  elseif(relative MATCHES "^include/ct/scripting/")
+    set(allowed_include_areas "${scripting_include_areas}")
+  elseif(relative MATCHES "^include/ct/campaign/")
+    set(allowed_include_areas "${campaign_include_areas}")
+  elseif(relative MATCHES "^tools/")
+    set(allowed_include_areas "${tool_include_areas}")
+  elseif(relative MATCHES "^tests/")
+    set(allowed_include_areas "${test_include_areas}")
   endif()
 
-  if(relative MATCHES "^engine/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
+  if(allowed_include_areas STREQUAL "")
+    string(APPEND failures "${relative}: is outside the recognized first-party module layout\n")
+  else()
+    string(REGEX MATCHALL "#include[ \t]*[<\"]ct/[a-z_]+/" ct_includes "${lowered}")
+    foreach(ct_include IN LISTS ct_includes)
+      string(REGEX REPLACE "^#include[ \t]*[<\"]ct/([a-z_]+)/$" "\\1" include_area "${ct_include}")
+      if(NOT include_area MATCHES "^(${allowed_include_areas})$")
+        string(APPEND failures
+          "${relative}: unauthorized first-party include area 'ct/${include_area}/' under centralized include root\n")
+      endif()
+    endforeach()
+  endif()
+
+  if(relative MATCHES "^(src/content/|include/ct/content/)" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>)")
+    string(APPEND failures "${relative}: content foundation must not include platform, third-party or filesystem headers\n")
+  endif()
+  if(relative MATCHES "^(src/content_io/|include/ct/content_io/)" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|ct/campaign/)")
+    string(APPEND failures "${relative}: content ingestion must not include platform, third-party or campaign headers\n")
+  endif()
+  if(relative MATCHES "^(src/campaign/|include/ct/campaign/)" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>|ct/content_io/|ct/content/(package|composition|resolver)\\.hpp)")
+    string(APPEND failures "${relative}: campaign module must not include platform, third-party, filesystem or content construction headers\n")
+  endif()
+  if(relative MATCHES "^include/ct/scripting/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>)")
+    string(APPEND failures "${relative}: public scripting headers must not expose dependency or filesystem headers\n")
+  endif()
+  if(relative MATCHES "^(src/scripting/|include/ct/scripting/)" AND lowered MATCHES "#include.*(sdl3/|entt/|<filesystem>)")
+    string(APPEND failures "${relative}: scripting module must not include SDL3, EnTT or filesystem headers\n")
+  endif()
+  if(relative MATCHES "^(src/core/|include/ct/core/)" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: core must not include platform or third-party headers\n")
   endif()
-  if(relative MATCHES "^platform/" AND lowered MATCHES "#include.*(entt/|lua\\.h|lualib\\.h|luacode\\.h)")
+  if(relative MATCHES "^(src/platform/|include/ct/platform/)" AND lowered MATCHES "#include.*(entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: platform boundary must not include EnTT or Luau\n")
   endif()
-  if(relative MATCHES "^app/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
+  if(relative MATCHES "^src/app/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: application must use platform interface, not dependency headers\n")
   endif()
-  if(relative MATCHES "^simulation/" AND lowered MATCHES "#include.*(sdl3/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>|ct/content/(package|composition|resolver)\\.hpp)")
+  if(relative MATCHES "^(src/simulation/|include/ct/sim/)" AND lowered MATCHES "#include.*(sdl3/|lua\\.h|lualib\\.h|luacode\\.h|<filesystem>|ct/content/(package|composition|resolver)\\.hpp)")
     string(APPEND failures "${relative}: simulation must not include SDL3, Luau, filesystem or content construction/resolution headers\n")
   endif()
-  if(relative MATCHES "^simulation/include/" AND lowered MATCHES "#include.*entt/")
+  if(relative MATCHES "^include/ct/sim/" AND lowered MATCHES "#include.*entt/")
     string(APPEND failures "${relative}: public simulation headers must keep EnTT private\n")
   endif()
   if(relative MATCHES "^tools/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
@@ -152,7 +220,7 @@ foreach(file IN LISTS build_files)
 endforeach()
 
 if(NOT failures STREQUAL "")
-  message(FATAL_ERROR "M1/M2/M3 boundary checks failed:\n${failures}")
+  message(FATAL_ERROR "Architectural boundary checks failed:\n${failures}")
 endif()
 
-message(STATUS "M1/M2/M3 boundary checks passed: core/platform/content/simulation/headless boundaries, dependency allowlist, ct naming and non-goal scan clean")
+message(STATUS "Architectural boundary checks passed: centralized include-root access policy, core/platform/content/simulation/headless boundaries, dependency allowlist, ct naming and non-goal scan clean")
