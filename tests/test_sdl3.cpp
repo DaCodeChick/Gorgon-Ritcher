@@ -6,14 +6,14 @@ int main()
 {
   static_assert(SDL_MAJOR_VERSION == 3, "M1 requires SDL3 headers");
 
-  gorgon::platform::SdlLifecycle lifecycle;
-  gorgon::core::Status status = lifecycle.initialize();
+  ct::platform::SdlLifecycle lifecycle;
+  ct::core::Status status = lifecycle.initialize();
   if (!status || !lifecycle.is_initialized())
     return 1;
 
-  const gorgon::core::Status duplicate = lifecycle.initialize();
+  const ct::core::Status duplicate = lifecycle.initialize();
   if (duplicate || duplicate.diagnostics().empty() ||
-      duplicate.diagnostics().front().category != gorgon::core::ErrorCategory::refused)
+      duplicate.diagnostics().front().category != ct::core::ErrorCategory::refused)
     return 2;
 
   lifecycle.shutdown();
