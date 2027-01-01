@@ -51,7 +51,9 @@ CompositionOperationKind operation_kind(const CompositionAction& action) noexcep
       std::holds_alternative<CampaignCounterReplacement>(action) ||
       std::holds_alternative<CampaignFlagReplacement>(action) ||
       std::holds_alternative<CampaignStageReplacement>(action) ||
-      std::holds_alternative<CampaignOutcomeReplacement>(action))
+      std::holds_alternative<CampaignOutcomeReplacement>(action) ||
+      std::holds_alternative<ScriptDefinitionReplacement>(action) ||
+      std::holds_alternative<EventDefinitionReplacement>(action))
     return CompositionOperationKind::replace;
   if (std::holds_alternative<SyntheticTraitOverlay>(action) || std::holds_alternative<SyntheticOptionOverlay>(action) ||
       std::holds_alternative<CampaignStageOverlay>(action) || std::holds_alternative<CampaignOutcomeOverlay>(action))
@@ -133,6 +135,12 @@ core::Status validate_operation_shape(const ContentOperation& operation, const C
     return validate_campaign_stage_payload(stage->label, stage->description, stage->transitions, limits);
   if (const auto* outcome = std::get_if<CampaignOutcomeReplacement>(&operation.action))
     return validate_campaign_outcome_payload(outcome->label, outcome->description, limits);
+  if (const auto* script = std::get_if<ScriptDefinitionReplacement>(&operation.action))
+    return validate_script_definition_payload(script->label, script->description, script->source, script->entry,
+                                              script->host_api_version, script->requested_capabilities, limits);
+  if (const auto* event = std::get_if<EventDefinitionReplacement>(&operation.action))
+    return validate_event_definition_payload(event->label, event->description, event->trigger, event->context,
+                                             event->script, limits);
   if (const auto* stage_overlay = std::get_if<CampaignStageOverlay>(&operation.action))
   {
     if (!stage_overlay->label.has_value() && !stage_overlay->description.has_value() &&

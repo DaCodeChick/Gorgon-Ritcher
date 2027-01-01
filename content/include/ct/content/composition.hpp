@@ -187,6 +187,42 @@ struct CampaignOutcomeOverlay final
   friend bool operator==(const CampaignOutcomeOverlay&, const CampaignOutcomeOverlay&) = default;
 };
 
+/// @brief Explicit full replacement for a script definition payload.
+struct ScriptDefinitionReplacement final
+{
+  /// Replacement display label.
+  std::string label{};
+  /// Replacement description.
+  std::string description{};
+  /// Replacement normalized relative source path.
+  std::string source{};
+  /// Replacement entry function path.
+  std::string entry{};
+  /// Replacement required host API version.
+  std::uint32_t host_api_version{kScriptHostApiVersion};
+  /// Replacement requested capability tokens.
+  std::vector<std::string> requested_capabilities{};
+
+  friend bool operator==(const ScriptDefinitionReplacement&, const ScriptDefinitionReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for an event definition payload.
+struct EventDefinitionReplacement final
+{
+  /// Replacement display label.
+  std::string label{};
+  /// Replacement description.
+  std::string description{};
+  /// Replacement trigger token.
+  std::string trigger{};
+  /// Replacement execution subject scope.
+  EventContextKind context{EventContextKind::campaign};
+  /// Replacement typed script reference.
+  ContentReference script{};
+
+  friend bool operator==(const EventDefinitionReplacement&, const EventDefinitionReplacement&) = default;
+};
+
 /// @brief Explicitly disables a visible target definition.
 ///
 /// A disabled definition is absent from resolved content. References to it fail with
@@ -229,8 +265,9 @@ enum class CompositionOperationKind : std::uint8_t
 using CompositionAction =
   std::variant<SyntheticTraitReplacement, SyntheticOptionReplacement, SyntheticTraitOverlay, SyntheticOptionOverlay,
                CampaignDefinitionReplacement, CampaignBootstrapReplacement, CampaignCounterReplacement,
-               CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement, CampaignStageOverlay,
-               CampaignOutcomeOverlay, DisableOperation, RemoveOperation>;
+               CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement, ScriptDefinitionReplacement,
+               EventDefinitionReplacement, CampaignStageOverlay, CampaignOutcomeOverlay, DisableOperation,
+               RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
 ///

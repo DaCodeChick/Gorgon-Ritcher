@@ -11,6 +11,7 @@
 #include <fstream>
 #include <limits>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -438,6 +439,35 @@ struct OutcomePayload final
   std::string description{};
   bool has_success{false};
   bool success{true};
+};
+
+struct ScriptPayload final
+{
+  bool has_label{false};
+  std::string label{};
+  bool has_description{false};
+  std::string description{};
+  bool has_source{false};
+  std::string source{};
+  bool has_entry{false};
+  std::string entry{};
+  bool has_host_api{false};
+  std::uint32_t host_api{ct::content::kScriptHostApiVersion};
+  std::vector<std::string> capabilities{};
+};
+
+struct EventPayload final
+{
+  bool has_label{false};
+  std::string label{};
+  bool has_description{false};
+  std::string description{};
+  bool has_trigger{false};
+  std::string trigger{};
+  bool has_context{false};
+  ct::content::EventContextKind context{ct::content::EventContextKind::campaign};
+  bool has_script{false};
+  ct::content::ContentReference script{};
 };
 
 using CampaignTransition = ct::content::CampaignTransition;
@@ -1128,6 +1158,188 @@ core::Status parse_campaign_outcome_payload(const ParserContext& ctx, std::size_
   }
 }
 
+core::Status parse_script_definition_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                             ScriptPayload& out)
+{
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "script definition block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    std::string token_error;
+    if (!tokenize_line(line.text, tokens, token_error))
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         token_error);
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      return core::Status::ok();
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected a field keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label" || keyword == "description")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label" ? &out.has_label : &out.has_description;
+      std::string* target = keyword == "label" ? &out.label : &out.description;
+      if (*present)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field '" + keyword + "'");
+      *present = true;
+      *target = tokens[1].text;
+    }
+    else if (keyword == "source")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'source' requires one quoted relative path");
+      if (out.has_source)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'source'");
+      out.has_source = true;
+      out.source = tokens[1].text;
+    }
+    else if (keyword == "entry")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'entry' requires one quoted function path");
+      if (out.has_entry)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'entry'");
+      out.has_entry = true;
+      out.entry = tokens[1].text;
+    }
+    else if (keyword == "host_api")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted || tokens[1].text.empty())
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'host_api' requires an unsigned integer");
+      if (out.has_host_api)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'host_api'");
+      std::uint32_t value = 0;
+      const char* const begin = tokens[1].text.data();
+      const char* const end = begin + tokens[1].text.size();
+      const auto result = std::from_chars(begin, end, value, 10);
+      if (result.ec != std::errc{} || result.ptr != end)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "invalid or out-of-range host API version '" + tokens[1].text + "'");
+      out.has_host_api = true;
+      out.host_api = value;
+    }
+    else if (keyword == "capability")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'capability' requires one unquoted capability token");
+      if (out.capabilities.size() >= ctx.limits->content_limits.max_script_capabilities)
+        return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
+                           line.number, "script exceeds configured capability declaration limit");
+      out.capabilities.push_back(tokens[1].text);
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown script field '" + keyword + "'");
+    }
+    ++index;
+  }
+}
+
+core::Status parse_event_definition_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
+                                            EventPayload& out)
+{
+  while (true)
+  {
+    if (index >= ctx.lines->size())
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
+                         "event definition block is missing terminating 'end'");
+    const Line& line = (*ctx.lines)[index];
+    std::vector<Token> tokens;
+    std::string token_error;
+    if (!tokenize_line(line.text, tokens, token_error))
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         token_error);
+    if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
+    {
+      ++index;
+      return core::Status::ok();
+    }
+    if (tokens.empty() || tokens[0].quoted)
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
+                         "expected a field keyword");
+    const std::string& keyword = tokens[0].text;
+    if (keyword == "label" || keyword == "description")
+    {
+      if (tokens.size() != 2 || !tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label" ? &out.has_label : &out.has_description;
+      std::string* target = keyword == "label" ? &out.label : &out.description;
+      if (*present)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field '" + keyword + "'");
+      *present = true;
+      *target = tokens[1].text;
+    }
+    else if (keyword == "trigger")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'trigger' requires one lowercase trigger token");
+      if (out.has_trigger)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'trigger'");
+      out.has_trigger = true;
+      out.trigger = tokens[1].text;
+    }
+    else if (keyword == "context")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'context' requires 'campaign' or 'actor'");
+      if (out.has_context)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'context'");
+      if (tokens[1].text == "campaign")
+        out.context = ct::content::EventContextKind::campaign;
+      else if (tokens[1].text == "actor")
+        out.context = ct::content::EventContextKind::actor;
+      else
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "context must be 'campaign' or 'actor'");
+      out.has_context = true;
+    }
+    else if (keyword == "script")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'script' requires one script content identity");
+      if (out.has_script)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'script'");
+      core::Status status = reference_from_id(ct::content::kScriptDefinitionFamily, tokens[1].text, out.script,
+                                              std::string(ctx.source), line.number, *ctx.limits);
+      if (!status)
+        return status;
+      out.has_script = true;
+    }
+    else
+    {
+      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
+                         "unknown event field '" + keyword + "'");
+    }
+    ++index;
+  }
+}
+
 core::Status require_present(const ParserContext& ctx, std::size_t line, bool present, std::string_view field)
 {
   if (present)
@@ -1295,6 +1507,61 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     outcome.description = std::move(payload.description);
     outcome.success = payload.success;
     definition = std::move(outcome);
+  }
+  else if (family == ct::content::kScriptDefinitionFamily)
+  {
+    ScriptPayload payload;
+    status = parse_script_definition_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_label, "label");
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_source, "source");
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_entry, "entry");
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_host_api, "host_api");
+    if (!status)
+      return status;
+    ct::content::ScriptDefinition script;
+    script.id = id;
+    script.label = std::move(payload.label);
+    script.description = std::move(payload.description);
+    script.source = std::move(payload.source);
+    script.entry = std::move(payload.entry);
+    script.host_api_version = payload.host_api;
+    script.requested_capabilities = std::move(payload.capabilities);
+    definition = std::move(script);
+  }
+  else if (family == ct::content::kEventDefinitionFamily)
+  {
+    EventPayload payload;
+    status = parse_event_definition_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_label, "label");
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_trigger, "trigger");
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_context, "context");
+    if (!status)
+      return status;
+    status = require_present(ctx, header.number, payload.has_script, "script");
+    if (!status)
+      return status;
+    ct::content::EventDefinition event;
+    event.id = id;
+    event.label = std::move(payload.label);
+    event.description = std::move(payload.description);
+    event.trigger = std::move(payload.trigger);
+    event.context = payload.context;
+    event.script = payload.script;
+    definition = std::move(event);
   }
   else
   {
@@ -1548,6 +1815,51 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
                                                                    std::move(payload.description), payload.success};
       }
     }
+    else if (family == ct::content::kScriptDefinitionFamily && !overlay)
+    {
+      ScriptPayload payload;
+      status = parse_script_definition_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_label, "label");
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_source, "source");
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_entry, "entry");
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_host_api, "host_api");
+      if (!status)
+        return status;
+      operation.action = ct::content::ScriptDefinitionReplacement{
+        std::move(payload.label), std::move(payload.description), std::move(payload.source), std::move(payload.entry),
+        payload.host_api, std::move(payload.capabilities)};
+    }
+    else if (family == ct::content::kEventDefinitionFamily && !overlay)
+    {
+      EventPayload payload;
+      status = parse_event_definition_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_label, "label");
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_trigger, "trigger");
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_context, "context");
+      if (!status)
+        return status;
+      status = require_present(ctx, header.number, payload.has_script, "script");
+      if (!status)
+        return status;
+      operation.action = ct::content::EventDefinitionReplacement{std::move(payload.label),
+                                                                 std::move(payload.description),
+                                                                 std::move(payload.trigger), payload.context,
+                                                                 payload.script};
+    }
     else
     {
       return parse_error(core::ErrorCategory::unsupported, "content_io.unsupported_operation", ctx.source,
@@ -1606,6 +1918,10 @@ void normalize_definition(ct::content::ContentDefinition& definition)
   {
     normalize_transitions(stage->transitions);
   }
+  else if (auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
+  {
+    std::sort(script->requested_capabilities.begin(), script->requested_capabilities.end());
+  }
 }
 
 void normalize_action(ct::content::CompositionAction& action)
@@ -1624,6 +1940,10 @@ void normalize_action(ct::content::CompositionAction& action)
     std::sort(bootstrap->initial_flags.begin(), bootstrap->initial_flags.end(),
               [](const ct::content::CampaignFlagInitial& first, const ct::content::CampaignFlagInitial& second)
               { return first.flag.target < second.flag.target; });
+  }
+  else if (auto* script = std::get_if<ct::content::ScriptDefinitionReplacement>(&action))
+  {
+    std::sort(script->requested_capabilities.begin(), script->requested_capabilities.end());
   }
   else if (auto* stage = std::get_if<ct::content::CampaignStageReplacement>(&action))
   {
@@ -1835,16 +2155,48 @@ core::Status emit_definition_payload(const ct::content::ContentDefinition& defin
   {
     append_stage_fields(stage->label, stage->description, stage->transitions, false, true, out);
   }
-  else
+  else if (const auto* outcome = std::get_if<ct::content::CampaignOutcomeDefinition>(&definition))
   {
-    const auto& outcome = std::get<ct::content::CampaignOutcomeDefinition>(definition);
     out += "  label ";
-    append_quoted(out, outcome.label);
+    append_quoted(out, outcome->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, outcome.description);
+    append_quoted(out, outcome->description);
     out.push_back('\n');
-    out += outcome.success ? "  success true\n" : "  success false\n";
+    out += outcome->success ? "  success true\n" : "  success false\n";
+  }
+  else if (const auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
+  {
+    out += "  label ";
+    append_quoted(out, script->label);
+    out.push_back('\n');
+    out += "  description ";
+    append_quoted(out, script->description);
+    out.push_back('\n');
+    out += "  source ";
+    append_quoted(out, script->source);
+    out.push_back('\n');
+    out += "  entry ";
+    append_quoted(out, script->entry);
+    out.push_back('\n');
+    out += "  host_api " + std::to_string(script->host_api_version) + "\n";
+    std::vector<std::string> capabilities = script->requested_capabilities;
+    std::sort(capabilities.begin(), capabilities.end());
+    for (const std::string& capability : capabilities)
+      out += "  capability " + capability + "\n";
+  }
+  else
+  {
+    const auto& event = std::get<ct::content::EventDefinition>(definition);
+    out += "  label ";
+    append_quoted(out, event.label);
+    out.push_back('\n');
+    out += "  description ";
+    append_quoted(out, event.description);
+    out.push_back('\n');
+    out += "  trigger " + event.trigger + "\n";
+    out += "  context " + std::string(ct::content::to_string(event.context)) + "\n";
+    out += "  script " + event.script.target.canonical() + "\n";
   }
   return core::Status::ok();
 }
@@ -1979,6 +2331,38 @@ core::Status emit_operation_payload(const ct::content::ContentOperation& operati
     out.push_back('\n');
     out += outcome_replacement->success ? "  success true\n" : "  success false\n";
   }
+  else if (const auto* script_replacement = std::get_if<ct::content::ScriptDefinitionReplacement>(&operation.action))
+  {
+    out += "  label ";
+    append_quoted(out, script_replacement->label);
+    out.push_back('\n');
+    out += "  description ";
+    append_quoted(out, script_replacement->description);
+    out.push_back('\n');
+    out += "  source ";
+    append_quoted(out, script_replacement->source);
+    out.push_back('\n');
+    out += "  entry ";
+    append_quoted(out, script_replacement->entry);
+    out.push_back('\n');
+    out += "  host_api " + std::to_string(script_replacement->host_api_version) + "\n";
+    std::vector<std::string> capabilities = script_replacement->requested_capabilities;
+    std::sort(capabilities.begin(), capabilities.end());
+    for (const std::string& capability : capabilities)
+      out += "  capability " + capability + "\n";
+  }
+  else if (const auto* event_replacement = std::get_if<ct::content::EventDefinitionReplacement>(&operation.action))
+  {
+    out += "  label ";
+    append_quoted(out, event_replacement->label);
+    out.push_back('\n');
+    out += "  description ";
+    append_quoted(out, event_replacement->description);
+    out.push_back('\n');
+    out += "  trigger " + event_replacement->trigger + "\n";
+    out += "  context " + std::string(ct::content::to_string(event_replacement->context)) + "\n";
+    out += "  script " + event_replacement->script.target.canonical() + "\n";
+  }
   else
   {
     const auto& outcome_overlay_action = std::get<ct::content::CampaignOutcomeOverlay>(operation.action);
@@ -2112,6 +2496,176 @@ core::Status collect_files(const std::filesystem::path& root, const AuthoredCont
   }
   std::sort(files.begin(), files.end(),
             [](const CollectedFile& first, const CollectedFile& second) { return first.relative < second.relative; });
+  return core::Status::ok();
+}
+
+core::Status validate_source_text(std::string_view text, std::string_view source)
+{
+  std::size_t index = 0;
+  while (index < text.size())
+  {
+    const unsigned char value = static_cast<unsigned char>(text[index]);
+    if (value < 0x80u)
+    {
+      if ((value < 0x20u && value != '\n' && value != '\r' && value != '\t') || value == 0x7Fu)
+      {
+        return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+                                   std::string(source) + ": source contains a disallowed control byte");
+      }
+      ++index;
+      continue;
+    }
+    std::size_t continuation = 0;
+    std::uint32_t codepoint = 0;
+    if (value >= 0xC2u && value <= 0xDFu)
+    {
+      continuation = 1;
+      codepoint = value & 0x1Fu;
+    }
+    else if (value >= 0xE0u && value <= 0xEFu)
+    {
+      continuation = 2;
+      codepoint = value & 0x0Fu;
+    }
+    else if (value >= 0xF0u && value <= 0xF4u)
+    {
+      continuation = 3;
+      codepoint = value & 0x07u;
+    }
+    else
+    {
+      return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+                                 std::string(source) + ": source contains malformed UTF-8");
+    }
+    if (index + continuation >= text.size())
+    {
+      return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+                                 std::string(source) + ": source contains truncated UTF-8");
+    }
+    for (std::size_t offset = 1; offset <= continuation; ++offset)
+    {
+      const unsigned char next = static_cast<unsigned char>(text[index + offset]);
+      if ((next & 0xC0u) != 0x80u)
+      {
+        return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+                                   std::string(source) + ": source contains malformed UTF-8");
+      }
+      codepoint = (codepoint << 6u) | (next & 0x3Fu);
+    }
+    if ((continuation == 2 && codepoint < 0x800u) || (continuation == 3 && codepoint < 0x10000u) ||
+        (codepoint >= 0xD800u && codepoint <= 0xDFFFu) || codepoint > 0x10FFFFu)
+    {
+      return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+                                 std::string(source) + ": source contains invalid UTF-8");
+    }
+    index += continuation + 1u;
+  }
+  return core::Status::ok();
+}
+
+core::Status load_source_file(const std::filesystem::path& root, const std::string& relative,
+                              const AuthoredContentLimits& limits, std::string& out)
+{
+  core::Status status = ct::content::validate_script_source_path(relative, limits.content_limits);
+  if (!status)
+    return status;
+  std::error_code ec;
+  const std::filesystem::path canonical_root = std::filesystem::weakly_canonical(root, ec);
+  if (ec)
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+                               "Cannot resolve campaign content root for source '" + relative +
+                                 "': " + ec.message());
+  }
+  std::filesystem::path current = root;
+  std::size_t start = 0;
+  while (start <= relative.size())
+  {
+    const std::size_t slash = relative.find('/', start);
+    const std::size_t end = slash == std::string::npos ? relative.size() : slash;
+    const std::string component = relative.substr(start, end - start);
+    current /= component;
+    const std::filesystem::file_status component_status = std::filesystem::symlink_status(current, ec);
+    if (ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory)
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content_io.missing_source",
+                                 "Declared script source '" + relative + "' is missing");
+    }
+    if (ec || !std::filesystem::exists(component_status))
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content_io.missing_source",
+                                 "Declared script source '" + relative + "' is missing or unreadable");
+    }
+    if (std::filesystem::is_symlink(component_status))
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content_io.symlink_rejected",
+                                 "Script source path must not contain symbolic links: '" + relative + "'");
+    }
+    if (slash == std::string::npos)
+      break;
+    if (!std::filesystem::is_directory(component_status))
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content_io.missing_source",
+                                 "Declared script source '" + relative + "' is missing");
+    }
+    start = slash + 1u;
+  }
+  const std::filesystem::file_status file_status = std::filesystem::symlink_status(current, ec);
+  if (ec || std::filesystem::is_symlink(file_status) || !std::filesystem::is_regular_file(file_status))
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.invalid_source",
+                               "Declared script source '" + relative + "' is not a regular file");
+  }
+  const std::filesystem::path canonical_file = std::filesystem::weakly_canonical(current, ec);
+  if (ec)
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+                               "Cannot resolve declared script source '" + relative + "': " + ec.message());
+  }
+  const std::filesystem::path contained = std::filesystem::relative(canonical_file, canonical_root, ec);
+  if (ec || contained.empty() || contained.is_absolute() || *contained.begin() == "..")
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.unsafe_path",
+                               "Declared script source '" + relative + "' escapes the campaign content root");
+  }
+  const std::uintmax_t size = std::filesystem::file_size(current, ec);
+  if (ec)
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+                               "Cannot read size of script source '" + relative + "': " + ec.message());
+  }
+  if (size > limits.max_source_bytes)
+  {
+    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
+                               relative + ": script source exceeds " + std::to_string(limits.max_source_bytes) +
+                                 " byte limit");
+  }
+  std::ifstream stream(current, std::ios::binary);
+  if (!stream)
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+                               "Cannot open script source '" + relative + "'");
+  }
+  std::string content;
+  content.resize(limits.max_source_bytes + 1u);
+  stream.read(content.data(), static_cast<std::streamsize>(content.size()));
+  const std::streamsize got = stream.gcount();
+  if (stream.bad() || (!stream.eof() && got <= 0))
+  {
+    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+                               "Cannot read script source '" + relative + "'");
+  }
+  content.resize(static_cast<std::size_t>(got));
+  if (content.size() > limits.max_source_bytes)
+  {
+    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
+                               relative + ": script source exceeds " + std::to_string(limits.max_source_bytes) +
+                                 " byte limit");
+  }
+  status = validate_source_text(content, relative);
+  if (!status)
+    return status;
+  out = std::move(content);
   return core::Status::ok();
 }
 
@@ -2441,6 +2995,35 @@ core::Status ingest_authored_content_directory(const std::filesystem::path& root
   std::sort(result.files.begin(), result.files.end(),
             [](const AuthoredContentFile& first, const AuthoredContentFile& second)
             { return first.relative_path < second.relative_path; });
+  std::set<std::string> declared_sources;
+  for (const AuthoredContentFile& file : result.files)
+  {
+    for (const ct::content::ContentDefinition& definition : file.package.definitions)
+    {
+      if (const auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
+        declared_sources.insert(script->source);
+    }
+    for (const ct::content::ContentOperation& operation : file.package.operations)
+    {
+      if (const auto* replacement = std::get_if<ct::content::ScriptDefinitionReplacement>(&operation.action))
+        declared_sources.insert(replacement->source);
+    }
+  }
+  if (declared_sources.size() > limits.max_source_files)
+  {
+    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
+                               "Campaign content references " + std::to_string(declared_sources.size()) +
+                                 " script sources; limit is " + std::to_string(limits.max_source_files));
+  }
+  for (const std::string& source_path : declared_sources)
+  {
+    ScriptSourceFile source;
+    source.path = source_path;
+    status = load_source_file(root, source_path, limits, source.text);
+    if (!status)
+      return status;
+    result.script_sources.push_back(std::move(source));
+  }
   out = std::move(result);
   return core::Status::ok();
 }

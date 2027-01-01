@@ -73,6 +73,16 @@ struct ContentLimits final
   std::size_t max_conditions_per_transition{32};
   /// Maximum effects in one campaign transition.
   std::size_t max_effects_per_transition{32};
+  /// Maximum byte length of a normalized relative script source path.
+  std::size_t max_script_source_path_length{256};
+  /// Maximum byte length of a script entry function path.
+  std::size_t max_script_entry_length{128};
+  /// Maximum byte length of one capability token.
+  std::size_t max_capability_token_length{64};
+  /// Maximum requested capability declarations per script.
+  std::size_t max_script_capabilities{16};
+  /// Maximum byte length of an event trigger token.
+  std::size_t max_event_trigger_length{64};
 };
 
 /// @brief Dot-separated lowercase ASCII namespace owning content identities.

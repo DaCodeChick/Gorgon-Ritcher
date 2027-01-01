@@ -98,7 +98,11 @@ std::string_view definition_family_name(const ContentDefinition& definition) noe
     return kCampaignFlagFamily;
   if (std::holds_alternative<CampaignStageDefinition>(definition))
     return kCampaignStageFamily;
-  return kCampaignOutcomeFamily;
+  if (std::holds_alternative<CampaignOutcomeDefinition>(definition))
+    return kCampaignOutcomeFamily;
+  if (std::holds_alternative<ScriptDefinition>(definition))
+    return kScriptDefinitionFamily;
+  return kEventDefinitionFamily;
 }
 
 core::Status validate_content_label(std::string_view label, const ContentLimits& limits)
@@ -162,7 +166,11 @@ core::Status validate_new_definition(const ContentDefinition& definition, const 
     return validate_new_campaign_definition(*flag, limits);
   if (const auto* stage = std::get_if<CampaignStageDefinition>(&definition))
     return validate_new_campaign_definition(*stage, limits);
-  return validate_new_campaign_definition(std::get<CampaignOutcomeDefinition>(definition), limits);
+  if (const auto* outcome = std::get_if<CampaignOutcomeDefinition>(&definition))
+    return validate_new_campaign_definition(*outcome, limits);
+  if (const auto* script = std::get_if<ScriptDefinition>(&definition))
+    return validate_new_script_definition(*script, limits);
+  return validate_new_event_definition(std::get<EventDefinition>(definition), limits);
 }
 
 } // namespace ct::content

@@ -34,6 +34,10 @@ struct AuthoredContentLimits final
   std::size_t max_directory_depth{4};
   /// Maximum nested block depth during parsing (definition/operation plus transition).
   std::size_t max_block_depth{4};
+  /// Maximum accepted size of one referenced Luau source file in bytes.
+  std::size_t max_source_bytes{64u * 1024u};
+  /// Maximum number of referenced Luau source files loaded for one ingestion.
+  std::size_t max_source_files{64};
   /// Content-level limits applied to parsed package validation.
   ct::content::ContentLimits content_limits{};
 };
@@ -49,6 +53,17 @@ struct AuthoredContentFile final
   friend bool operator==(const AuthoredContentFile&, const AuthoredContentFile&) = default;
 };
 
+/// @brief One validated Luau source file referenced by a declared script definition.
+struct ScriptSourceFile final
+{
+  /// Safe relative forward-slash source path within the ingested root.
+  std::string path{};
+  /// Validated UTF-8 source text.
+  std::string text{};
+
+  friend bool operator==(const ScriptSourceFile&, const ScriptSourceFile&) = default;
+};
+
 /// @brief Deterministically ingested authored packages and their logical catalog.
 struct AuthoredContentSet final
 {
@@ -56,6 +71,8 @@ struct AuthoredContentSet final
   std::vector<AuthoredContentFile> files{};
   /// Validated logical catalog containing all parsed packages.
   ct::content::PackageCatalog catalog{};
+  /// Validated Luau sources referenced by parsed script definitions, sorted by path.
+  std::vector<ScriptSourceFile> script_sources{};
 };
 
 /// @brief Parses one authored package text as `ct-authored-content-v1`.
@@ -104,8 +121,12 @@ struct AuthoredContentSet final
 /// entries, oversized files, excessive file count/depth/line length and malformed text.
 /// Directory enumeration order is normalized by sorting; files are parsed in sorted
 /// relative-path order. Other regular files without the `.ctpkg` extension are ignored.
-/// The result is published only after every file parses and every package validates and
-/// is inserted into the catalog without duplication.
+/// Referenced `.luau` sources declared by parsed `script.definition` entries are loaded
+/// separately with component-wise symlink rejection, root containment, regular-file,
+/// configured byte/count limits and UTF-8 validation; unreferenced `.luau` files are
+/// never loaded. The result is published only after every package parses and validates,
+/// every declared source loads and validates, and all packages are inserted into the
+/// catalog without duplication.
 ///
 /// @note Checks are not a defense against concurrent filesystem mutation between
 /// validation and reading (TOCTOU). No archive extraction, package installation,
@@ -115,8 +136,9 @@ struct AuthoredContentSet final
 /// @param limits Safety and content validation limits.
 /// @return Status::ok(); validation/`content_io.invalid_root`,
 /// `content_io.symlink_rejected`, `content_io.unsafe_path`, `content_io.io_error`,
-/// `content.duplicate_package`; resource_exhausted/`content_io.limit_exceeded`; parse
-/// statuses from `parse_package_text`.
+/// `content_io.invalid_source`, `content_io.missing_source`, `content.duplicate_package`;
+/// resource_exhausted/`content_io.limit_exceeded`; parse statuses from
+/// `parse_package_text`.
 [[nodiscard]] core::Status ingest_authored_content_directory(const std::filesystem::path& root, AuthoredContentSet& out,
                                                              const AuthoredContentLimits& limits = {});
 

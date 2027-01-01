@@ -77,6 +77,7 @@ add_library(ct_content_model STATIC
   content/src/identity.cpp
   content/src/definition.cpp
   content/src/campaign_definition.cpp
+  content/src/script_definition.cpp
   content/src/resolved_content.cpp
 )
 add_library(ct::content_model ALIAS ct_content_model)

@@ -2,6 +2,7 @@
 
 #include <ct/content/campaign_definition.hpp>
 #include <ct/content/identity.hpp>
+#include <ct/content/script_definition.hpp>
 #include <ct/core/status.hpp>
 
 #include <cstdint>
@@ -74,7 +75,8 @@ using SyntheticDefinition = std::variant<SyntheticTraitDefinition, SyntheticOpti
 /// new family is intentionally added; it is not an untyped property dictionary.
 using ContentDefinition =
   std::variant<SyntheticTraitDefinition, SyntheticOptionDefinition, CampaignDefinition, CampaignBootstrapDefinition,
-               CampaignCounterDefinition, CampaignFlagDefinition, CampaignStageDefinition, CampaignOutcomeDefinition>;
+               CampaignCounterDefinition, CampaignFlagDefinition, CampaignStageDefinition, CampaignOutcomeDefinition,
+               ScriptDefinition, EventDefinition>;
 
 /// @brief Returns the semantic identity of a synthetic definition.
 /// @param definition Definition to inspect.

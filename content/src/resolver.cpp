@@ -325,13 +325,52 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     append_campaign_stage_records(out, id, *stage);
     return;
   }
-  const auto& outcome = std::get<CampaignOutcomeDefinition>(definition);
-  out += " payload=outcome label=";
-  append_canonical_text(out, outcome.label);
+  if (const auto* outcome = std::get_if<CampaignOutcomeDefinition>(&definition))
+  {
+    out += " payload=outcome label=";
+    append_canonical_text(out, outcome->label);
+    out += " description=";
+    append_canonical_text(out, outcome->description);
+    out += " success=";
+    out += outcome->success ? "1" : "0";
+    out += '\n';
+    return;
+  }
+  if (const auto* script = std::get_if<ScriptDefinition>(&definition))
+  {
+    out += " payload=script label=";
+    append_canonical_text(out, script->label);
+    out += " description=";
+    append_canonical_text(out, script->description);
+    out += " source=";
+    append_canonical_text(out, script->source);
+    out += " entry=";
+    append_canonical_text(out, script->entry);
+    out += " host_api=";
+    out += std::to_string(script->host_api_version);
+    std::vector<std::string> capabilities = script->requested_capabilities;
+    std::sort(capabilities.begin(), capabilities.end());
+    out += " capabilities=";
+    for (std::size_t index = 0; index < capabilities.size(); ++index)
+    {
+      if (index != 0u)
+        out += ',';
+      append_canonical_text(out, capabilities[index]);
+    }
+    out += '\n';
+    return;
+  }
+  const auto& event = std::get<EventDefinition>(definition);
+  out += " payload=event label=";
+  append_canonical_text(out, event.label);
   out += " description=";
-  append_canonical_text(out, outcome.description);
-  out += " success=";
-  out += outcome.success ? "1" : "0";
+  append_canonical_text(out, event.description);
+  out += " trigger=";
+  append_canonical_text(out, event.trigger);
+  out += " context=";
+  append_canonical_text(out, to_string(event.context));
+  out += " script=";
+  append_reference(out, event.script);
   out += '\n';
 }
 
@@ -373,6 +412,10 @@ std::string_view action_family_name(const CompositionAction& action) noexcept
   if (std::holds_alternative<CampaignOutcomeReplacement>(action) ||
       std::holds_alternative<CampaignOutcomeOverlay>(action))
     return kCampaignOutcomeFamily;
+  if (std::holds_alternative<ScriptDefinitionReplacement>(action))
+    return kScriptDefinitionFamily;
+  if (std::holds_alternative<EventDefinitionReplacement>(action))
+    return kEventDefinitionFamily;
   return {};
 }
 
@@ -419,6 +462,10 @@ void collect_definition_references(const ContentDefinition& definition, std::vec
   {
     collect_transition_references(stage->transitions, out);
   }
+  else if (const auto* event = std::get_if<EventDefinition>(&definition))
+  {
+    out.push_back(ReferenceSite{&event->script, kScriptDefinitionFamily, false});
+  }
 }
 
 void collect_operation_references(const ContentOperation& operation, std::vector<ReferenceSite>& out)
@@ -453,6 +500,10 @@ void collect_operation_references(const ContentOperation& operation, std::vector
   {
     if (stage_overlay->transitions.has_value())
       collect_transition_references(*stage_overlay->transitions, out);
+  }
+  else if (const auto* event = std::get_if<EventDefinitionReplacement>(&operation.action))
+  {
+    out.push_back(ReferenceSite{&event->script, kScriptDefinitionFamily, false});
   }
 }
 
@@ -1108,6 +1159,35 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
             current->success = *outcome_overlay->success;
         }
       }
+      else if (const auto* script_replacement = std::get_if<ScriptDefinitionReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<ScriptDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = script_replacement->label;
+          current->description = script_replacement->description;
+          current->source = script_replacement->source;
+          current->entry = script_replacement->entry;
+          current->host_api_version = script_replacement->host_api_version;
+          current->requested_capabilities = script_replacement->requested_capabilities;
+        }
+      }
+      else if (const auto* event_replacement = std::get_if<EventDefinitionReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<EventDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = event_replacement->label;
+          current->description = event_replacement->description;
+          current->trigger = event_replacement->trigger;
+          current->context = event_replacement->context;
+          current->script = event_replacement->script;
+        }
+      }
       else if (std::holds_alternative<DisableOperation>(operation->action))
       {
         record.status = DefinitionStatus::disabled;
@@ -1185,6 +1265,23 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
                                    "Bootstrap '" + id.canonical() + "' initial value " + std::to_string(entry.value) +
                                      " is outside the range of counter '" + entry.counter.target.canonical() + "'");
       }
+    }
+  }
+
+  std::map<std::string, ContentId> resolved_triggers;
+  for (const auto& [id, record] : working)
+  {
+    if (record.status != DefinitionStatus::resolved)
+      continue;
+    const auto* event = std::get_if<EventDefinition>(&record.definition);
+    if (event == nullptr)
+      continue;
+    const auto [existing, inserted] = resolved_triggers.emplace(event->trigger, id);
+    if (!inserted)
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content.duplicate_event_trigger",
+                                 "Resolved event definitions '" + existing->second.canonical() + "' and '" +
+                                   id.canonical() + "' share trigger '" + event->trigger + "'");
     }
   }
 
