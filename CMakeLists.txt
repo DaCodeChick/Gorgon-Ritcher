@@ -397,3 +397,17 @@ add_test(NAME ct_m6_headless_reproducibility
           "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/field_slice"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m6_demo_check.cmake"
 )
+
+add_executable(ct_m7_test_presentation tests/test_m7_presentation.cpp)
+target_link_libraries(ct_m7_test_presentation PRIVATE ct::campaign ct::field ct::content_io ct::content
+  ct::scripting ct::presentation ct::core)
+target_compile_definitions(ct_m7_test_presentation PRIVATE
+  CT_M7_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice")
+ct_configure_first_party_target(ct_m7_test_presentation)
+add_test(NAME ct_m7_presentation COMMAND ct_m7_test_presentation)
+set_tests_properties(ct_m7_presentation PROPERTIES PASS_REGULAR_EXPRESSION "m7-presentation: all checks passed")
+add_test(NAME ct_m7_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
+          "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m7_demo_check.cmake"
+)
