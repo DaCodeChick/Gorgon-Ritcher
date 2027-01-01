@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 /// @brief Explicit typed composition operations for synthetic content.
 namespace ct::content
@@ -73,6 +74,119 @@ struct SyntheticOptionOverlay final
   friend bool operator==(const SyntheticOptionOverlay&, const SyntheticOptionOverlay&) = default;
 };
 
+/// @brief Full replacement payload for a campaign definition.
+struct CampaignDefinitionReplacement final
+{
+  /// Replacement label.
+  std::string label{};
+  /// Replacement description.
+  std::string description{};
+  /// Replacement profile name.
+  std::string profile_name{};
+  /// Replacement root package identities.
+  std::vector<PackageId> root_packages{};
+  /// Replacement bootstrap reference.
+  ContentReference bootstrap{};
+
+  friend bool operator==(const CampaignDefinitionReplacement&, const CampaignDefinitionReplacement&) = default;
+};
+
+/// @brief Full replacement payload for a campaign bootstrap definition.
+struct CampaignBootstrapReplacement final
+{
+  /// Replacement label.
+  std::string label{};
+  /// Replacement initial stage reference.
+  ContentReference initial_stage{};
+  /// Replacement initial counter entries.
+  std::vector<CampaignCounterInitial> initial_counters{};
+  /// Replacement initial flag entries.
+  std::vector<CampaignFlagInitial> initial_flags{};
+
+  friend bool operator==(const CampaignBootstrapReplacement&, const CampaignBootstrapReplacement&) = default;
+};
+
+/// @brief Full replacement payload for a campaign counter definition.
+struct CampaignCounterReplacement final
+{
+  /// Replacement label.
+  std::string label{};
+  /// Replacement inclusive minimum.
+  std::int64_t minimum{0};
+  /// Replacement inclusive maximum.
+  std::int64_t maximum{0};
+  /// Replacement default initial value.
+  std::int64_t initial_value{0};
+
+  friend bool operator==(const CampaignCounterReplacement&, const CampaignCounterReplacement&) = default;
+};
+
+/// @brief Full replacement payload for a campaign flag definition.
+struct CampaignFlagReplacement final
+{
+  /// Replacement label.
+  std::string label{};
+
+  friend bool operator==(const CampaignFlagReplacement&, const CampaignFlagReplacement&) = default;
+};
+
+/// @brief Full replacement payload for a campaign stage definition.
+struct CampaignStageReplacement final
+{
+  /// Replacement label.
+  std::string label{};
+  /// Replacement description.
+  std::string description{};
+  /// Replacement transitions.
+  std::vector<CampaignTransition> transitions{};
+
+  friend bool operator==(const CampaignStageReplacement&, const CampaignStageReplacement&) = default;
+};
+
+/// @brief Full replacement payload for a terminal campaign outcome definition.
+struct CampaignOutcomeReplacement final
+{
+  /// Replacement label.
+  std::string label{};
+  /// Replacement description.
+  std::string description{};
+  /// Replacement success flag.
+  bool success{true};
+
+  friend bool operator==(const CampaignOutcomeReplacement&, const CampaignOutcomeReplacement&) = default;
+};
+
+/// @brief Explicit partial overlay for a campaign stage definition.
+///
+/// At least one field must be present. An absent transitions field keeps the current
+/// transitions; a present transitions field replaces the whole transition list.
+struct CampaignStageOverlay final
+{
+  /// When present, replaces the label.
+  std::optional<std::string> label{};
+  /// When present, replaces the description.
+  std::optional<std::string> description{};
+  /// When present, replaces all transitions.
+  std::optional<std::vector<CampaignTransition>> transitions{};
+
+  friend bool operator==(const CampaignStageOverlay&, const CampaignStageOverlay&) = default;
+};
+
+/// @brief Explicit partial overlay for a terminal campaign outcome definition.
+///
+/// At least one field must be present. Absent fields keep their current values.
+struct CampaignOutcomeOverlay final
+{
+  /// When present, replaces the label.
+  std::optional<std::string> label{};
+  /// When present, replaces the description.
+  std::optional<std::string> description{};
+  /// When present, replaces the success flag.
+  std::optional<bool> success{};
+
+  friend bool operator==(const CampaignOutcomeOverlay&, const CampaignOutcomeOverlay&) = default;
+};
+
 /// @brief Explicitly disables a visible target definition.
 ///
 /// A disabled definition is absent from resolved content. References to it fail with
@@ -112,8 +226,11 @@ enum class CompositionOperationKind : std::uint8_t
 [[nodiscard]] const char* to_string(CompositionOperationKind kind) noexcept;
 
 /// @brief Typed composition action variant.
-using CompositionAction = std::variant<SyntheticTraitReplacement, SyntheticOptionReplacement, SyntheticTraitOverlay,
-                                       SyntheticOptionOverlay, DisableOperation, RemoveOperation>;
+using CompositionAction =
+  std::variant<SyntheticTraitReplacement, SyntheticOptionReplacement, SyntheticTraitOverlay, SyntheticOptionOverlay,
+               CampaignDefinitionReplacement, CampaignBootstrapReplacement, CampaignCounterReplacement,
+               CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement, CampaignStageOverlay,
+               CampaignOutcomeOverlay, DisableOperation, RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
 ///

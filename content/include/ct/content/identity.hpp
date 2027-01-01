@@ -37,6 +37,10 @@ struct ContentLimits final
   std::size_t max_version_length{64};
   /// Maximum byte length of a definition label.
   std::size_t max_label_length{128};
+  /// Maximum byte length of a content description.
+  std::size_t max_description_length{512};
+  /// Maximum byte length of a campaign input command token.
+  std::size_t max_input_name_length{32};
   /// Maximum byte length of a source-origin kind token.
   std::size_t max_origin_kind_length{32};
   /// Maximum byte length of a source-origin relative locator.
@@ -59,6 +63,16 @@ struct ContentLimits final
   std::size_t max_total_references{16384};
   /// Maximum composition history entries retained per base content identity.
   std::size_t max_history_entries_per_definition{64};
+  /// Maximum root packages declared by one campaign definition.
+  std::size_t max_campaign_root_packages{128};
+  /// Maximum initial-state entries in one campaign bootstrap definition.
+  std::size_t max_bootstrap_entries{128};
+  /// Maximum transitions declared by one campaign stage.
+  std::size_t max_transitions_per_stage{64};
+  /// Maximum conditions in one campaign transition.
+  std::size_t max_conditions_per_transition{32};
+  /// Maximum effects in one campaign transition.
+  std::size_t max_effects_per_transition{32};
 };
 
 /// @brief Dot-separated lowercase ASCII namespace owning content identities.

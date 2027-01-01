@@ -76,6 +76,7 @@ add_test(NAME ct_m1_boundary_checks
 add_library(ct_content_model STATIC
   content/src/identity.cpp
   content/src/definition.cpp
+  content/src/campaign_definition.cpp
   content/src/resolved_content.cpp
 )
 add_library(ct::content_model ALIAS ct_content_model)
@@ -108,6 +109,23 @@ get_target_property(CT_CONTENT_LINK_LIBRARIES ct_content LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CONTENT_LINK_LIBRARIES)
   if(NOT dependency STREQUAL "ct::content_model")
     message(FATAL_ERROR "ct_content has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_library(ct_content_io STATIC
+  content_io/src/authored_content.cpp
+)
+add_library(ct::content_io ALIAS ct_content_io)
+target_include_directories(ct_content_io PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/content_io/include>"
+)
+target_link_libraries(ct_content_io PUBLIC ct::content)
+ct_configure_first_party_target(ct_content_io)
+
+get_target_property(CT_CONTENT_IO_LINK_LIBRARIES ct_content_io LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_CONTENT_IO_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "ct::content")
+    message(FATAL_ERROR "ct_content_io has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
 

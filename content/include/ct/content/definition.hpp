@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ct/content/campaign_definition.hpp>
 #include <ct/content/identity.hpp>
 #include <ct/core/status.hpp>
 
@@ -9,7 +10,7 @@
 #include <string_view>
 #include <variant>
 
-/// @brief Typed synthetic content definitions used to exercise reference resolution and
+/// @brief Typed synthetic and campaign content definitions used by content resolution and
 /// composition.
 namespace ct::content
 {
@@ -59,22 +60,41 @@ struct SyntheticOptionDefinition final
   friend bool operator==(const SyntheticOptionDefinition&, const SyntheticOptionDefinition&) = default;
 };
 
-/// @brief Closed typed variant of the synthetic content definitions.
+/// @brief Closed typed variant of the synthetic verification definitions.
 ///
-/// This finite variant exists only to exercise the reusable identity, reference,
-/// resolution and composition machinery. It is not a universal property dictionary or a
-/// permanent production schema.
+/// This finite variant exists to exercise the reusable identity, reference, resolution and
+/// composition machinery with bounded synthetic fixtures. It is not a universal property
+/// dictionary or a production schema.
 using SyntheticDefinition = std::variant<SyntheticTraitDefinition, SyntheticOptionDefinition>;
+
+/// @brief Closed typed variant of all content definitions supported by the unified model.
+///
+/// Every family is an explicitly typed schema with its own validation rules, references,
+/// composition payloads and canonical serialization. The variant is extended only when a
+/// new family is intentionally added; it is not an untyped property dictionary.
+using ContentDefinition =
+  std::variant<SyntheticTraitDefinition, SyntheticOptionDefinition, CampaignDefinition, CampaignBootstrapDefinition,
+               CampaignCounterDefinition, CampaignFlagDefinition, CampaignStageDefinition, CampaignOutcomeDefinition>;
 
 /// @brief Returns the semantic identity of a synthetic definition.
 /// @param definition Definition to inspect.
 /// @return Reference owned by the caller's definition value.
 [[nodiscard]] const ContentId& definition_id(const SyntheticDefinition& definition) noexcept;
 
+/// @brief Returns the semantic identity of a content definition.
+/// @param definition Definition to inspect.
+/// @return Reference owned by the caller's definition value.
+[[nodiscard]] const ContentId& definition_id(const ContentDefinition& definition) noexcept;
+
 /// @brief Returns the canonical family name required by a synthetic definition variant.
 /// @param definition Definition to inspect.
 /// @return `synthetic.trait` or `synthetic.option`.
 [[nodiscard]] std::string_view synthetic_family_name(const SyntheticDefinition& definition) noexcept;
+
+/// @brief Returns the canonical family name required by a content definition variant.
+/// @param definition Definition to inspect.
+/// @return Family name such as `synthetic.trait`, `campaign.stage` or `campaign.outcome`.
+[[nodiscard]] std::string_view definition_family_name(const ContentDefinition& definition) noexcept;
 
 /// @brief Validates a definition label.
 /// @param label Candidate label; must be non-empty, at most `max_label_length` bytes and
@@ -91,6 +111,16 @@ using SyntheticDefinition = std::variant<SyntheticTraitDefinition, SyntheticOpti
 /// validation status. Semantic reference existence and visibility are checked during
 /// resolution, not here.
 [[nodiscard]] core::Status validate_new_definition(const SyntheticDefinition& definition,
+                                                   const ContentLimits& limits = {});
+
+/// @brief Validates the structural shape of a brand new typed content definition.
+/// @param definition Definition to validate.
+/// @param limits Structural limits.
+/// @return Status::ok(); validation/`content.definition_family_mismatch` when the
+/// identity family does not match the definition variant, or a payload validation status.
+/// Semantic reference existence, visibility and cross-definition state rules are checked
+/// during resolution, not here.
+[[nodiscard]] core::Status validate_new_definition(const ContentDefinition& definition,
                                                    const ContentLimits& limits = {});
 
 } // namespace ct::content

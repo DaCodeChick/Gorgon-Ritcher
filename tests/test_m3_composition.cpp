@@ -18,6 +18,7 @@ namespace
 {
 
 using ct::content::CompositionHistoryOperation;
+using ct::content::ContentDefinition;
 using ct::content::ContentId;
 using ct::content::ContentOperation;
 using ct::content::ContentPackage;
@@ -30,7 +31,6 @@ using ct::content::PackageDependency;
 using ct::content::RemoveOperation;
 using ct::content::ResolvedContent;
 using ct::content::SourceOrigin;
-using ct::content::SyntheticDefinition;
 using ct::content::SyntheticOptionDefinition;
 using ct::content::SyntheticOptionOverlay;
 using ct::content::SyntheticOptionReplacement;
@@ -61,13 +61,13 @@ bool test_explicit_add_replace_overlay_disable_remove()
 {
   ContentPackage core = make_package("core_pack", "1.0.0", "alice", "demo.core");
   core.definitions = {
-    SyntheticDefinition{make_trait("demo.core", "ember", "Ember", 10)},
-    SyntheticDefinition{make_option("demo.core", "strike", "Strike", 5, make_trait_reference("demo.core", "ember"))},
-    SyntheticDefinition{make_trait("demo.core", "guard", "Guard", 4)}};
+    ContentDefinition{make_trait("demo.core", "ember", "Ember", 10)},
+    ContentDefinition{make_option("demo.core", "strike", "Strike", 5, make_trait_reference("demo.core", "ember"))},
+    ContentDefinition{make_trait("demo.core", "guard", "Guard", 4)}};
 
   ContentPackage mods = make_package("mods_pack", "1.1.0", "bob", "demo.mods");
   mods.dependencies.push_back(PackageDependency{make_package_id("core_pack"), make_constraint(">=1.0.0"), false});
-  mods.definitions = {SyntheticDefinition{make_trait("demo.mods", "added", "Added", 2)}};
+  mods.definitions = {ContentDefinition{make_trait("demo.mods", "added", "Added", 2)}};
   mods.operations = {
     ContentOperation{make_trait_id("demo.core", "ember"), SyntheticTraitOverlay{"Ember Overlay", std::nullopt}},
     ContentOperation{make_option_id("demo.core", "strike"),
@@ -187,7 +187,7 @@ bool test_ordered_modifiers_and_conflict_detection()
 {
   ContentPackage core = make_package("conflict_core", "1.0.0", "alice", "conflict.base");
   const ContentId target_id = make_trait_id("conflict.base", "target");
-  core.definitions = {SyntheticDefinition{make_trait("conflict.base", "target", "Base", 1)}};
+  core.definitions = {ContentDefinition{make_trait("conflict.base", "target", "Base", 1)}};
 
   ContentPackage mod_a = make_package("conflict_a", "1.0.0", "charlie", "conflict.a");
   mod_a.dependencies.push_back(PackageDependency{make_package_id("conflict_core"), make_constraint(">=1.0.0"), false});
@@ -275,10 +275,10 @@ bool test_invalid_composition_refusals()
   const ContentId trait_id = make_trait_id("invalid.core", "trait");
   const ContentId option_id = make_option_id("invalid.core", "option");
   const ContentId other_trait_id = make_trait_id("invalid.core", "other");
-  core.definitions = {SyntheticDefinition{make_trait("invalid.core", "trait", "Trait", 1)},
-                      SyntheticDefinition{make_trait("invalid.core", "other", "Other", 2)},
-                      SyntheticDefinition{make_option("invalid.core", "option", "Option", 3,
-                                                      make_trait_reference("invalid.core", "trait"))}};
+  core.definitions = {ContentDefinition{make_trait("invalid.core", "trait", "Trait", 1)},
+                      ContentDefinition{make_trait("invalid.core", "other", "Other", 2)},
+                      ContentDefinition{make_option("invalid.core", "option", "Option", 3,
+                                                    make_trait_reference("invalid.core", "trait"))}};
 
   PackageCatalog base_catalog;
   TEST_OK(base_catalog.add(core));
@@ -317,7 +317,7 @@ bool test_invalid_composition_refusals()
 
   // A package cannot modify its own implicit addition.
   ContentPackage self_package = make_package("self_package", "1.0.0", "bob", "invalid.self");
-  self_package.definitions = {SyntheticDefinition{make_trait("invalid.self", "own", "Own", 1)}};
+  self_package.definitions = {ContentDefinition{make_trait("invalid.self", "own", "Own", 1)}};
   self_package.operations = {
     ContentOperation{make_trait_id("invalid.self", "own"), SyntheticTraitOverlay{"Changed", std::nullopt}}};
   PackageCatalog self_catalog;
@@ -421,7 +421,7 @@ bool test_provenance_separation_and_shared_contributors()
                   std::optional<SourceOrigin> origin)
   {
     ContentPackage package = make_package(package_name, "1.0.0", contributor_name, "shared.ns");
-    package.definitions = {SyntheticDefinition{make_trait("shared.ns", "common", "Common", 7)}};
+    package.definitions = {ContentDefinition{make_trait("shared.ns", "common", "Common", 7)}};
     package.source_origin = std::move(origin);
     PackageCatalog catalog;
     test_m3_support::require_ok(catalog.add(package), "add provenance package");
@@ -470,7 +470,7 @@ bool test_provenance_separation_and_shared_contributors()
 
   // The same contributor may author multiple packages; every attribution entry is retained.
   ContentPackage base = make_package("shared_base", "1.0.0", "shared_author", "shared.base");
-  base.definitions = {SyntheticDefinition{make_trait("shared.base", "target", "Target", 1)}};
+  base.definitions = {ContentDefinition{make_trait("shared.base", "target", "Target", 1)}};
   ContentPackage addon = make_package("shared_addon", "1.0.0", "shared_author", "shared.addon");
   addon.dependencies.push_back(PackageDependency{make_package_id("shared_base"), make_constraint(">=1.0.0"), false});
   addon.operations = {ContentOperation{make_trait_id("shared.base", "target"), SyntheticTraitOverlay{"Updated", 8}}};

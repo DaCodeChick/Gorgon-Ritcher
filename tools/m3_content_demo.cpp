@@ -21,6 +21,7 @@
 namespace
 {
 
+using ct::content::ContentDefinition;
 using ct::content::ContentFamily;
 using ct::content::ContentId;
 using ct::content::ContentNamespace;
@@ -33,7 +34,6 @@ using ct::content::PackageDependency;
 using ct::content::PackageId;
 using ct::content::PackageVersion;
 using ct::content::ResolvedContent;
-using ct::content::SyntheticDefinition;
 using ct::content::SyntheticOptionDefinition;
 using ct::content::SyntheticTraitDefinition;
 
@@ -147,19 +147,19 @@ ContentProfile profile_with(std::string name, std::initializer_list<std::string_
 bool build_demo_catalog(PackageCatalog& catalog)
 {
   ContentPackage core = make_package("core_campaign", "1.0.0", "core_team", "starlight.core");
-  core.definitions.push_back(SyntheticDefinition{trait("starlight.core:synthetic.trait/ember", "Ember", 10)});
-  core.definitions.push_back(SyntheticDefinition{trait("starlight.core:synthetic.trait/aegis", "Aegis", 4)});
-  core.definitions.push_back(SyntheticDefinition{option("starlight.core:synthetic.option/strike", "Strike", 6,
-                                                        trait_reference("starlight.core:synthetic.trait/ember"))});
+  core.definitions.push_back(ContentDefinition{trait("starlight.core:synthetic.trait/ember", "Ember", 10)});
+  core.definitions.push_back(ContentDefinition{trait("starlight.core:synthetic.trait/aegis", "Aegis", 4)});
+  core.definitions.push_back(ContentDefinition{option("starlight.core:synthetic.option/strike", "Strike", 6,
+                                                      trait_reference("starlight.core:synthetic.trait/ember"))});
 
   ContentPackage expansion = make_package("expansion_pack", "1.2.0", "mod_team", "starlight.expansion");
   expansion.dependencies.push_back(PackageDependency{
     package_id_of("core_campaign"),
     ct::content::VersionConstraint{ct::content::VersionOperator::greater_equal, version_of("1.0.0")}, false});
-  expansion.definitions.push_back(SyntheticDefinition{option("starlight.expansion:synthetic.option/burst", "Burst", 9,
-                                                             trait_reference("starlight.core:synthetic.trait/ember"))});
+  expansion.definitions.push_back(ContentDefinition{option("starlight.expansion:synthetic.option/burst", "Burst", 9,
+                                                           trait_reference("starlight.core:synthetic.trait/ember"))});
   expansion.definitions.push_back(
-    SyntheticDefinition{trait("starlight.expansion:synthetic.trait/resonance", "Resonance", 3)});
+    ContentDefinition{trait("starlight.expansion:synthetic.trait/resonance", "Resonance", 3)});
   expansion.operations.push_back(ct::content::ContentOperation{
     id_of("starlight.core:synthetic.trait/ember"), ct::content::SyntheticTraitOverlay{"Ember II", std::nullopt}});
   expansion.operations.push_back(
@@ -171,8 +171,7 @@ bool build_demo_catalog(PackageCatalog& catalog)
   cosmetic.dependencies.push_back(PackageDependency{
     package_id_of("expansion_pack"),
     ct::content::VersionConstraint{ct::content::VersionOperator::greater_equal, version_of("1.2.0")}, false});
-  cosmetic.definitions.push_back(
-    SyntheticDefinition{trait("starlight.cosmetic:synthetic.trait/glimmer", "Glimmer", 1)});
+  cosmetic.definitions.push_back(ContentDefinition{trait("starlight.cosmetic:synthetic.trait/glimmer", "Glimmer", 1)});
   cosmetic.operations.push_back(ct::content::ContentOperation{id_of("starlight.core:synthetic.trait/ember"),
                                                               ct::content::SyntheticTraitOverlay{std::nullopt, 25}});
 
@@ -206,7 +205,7 @@ void print_resolved(const ResolvedContent& content)
   for (const auto& record : content.definitions())
   {
     std::cout << "definition id=" << ct::content::definition_id(record.definition).canonical()
-              << " family=" << ct::content::synthetic_family_name(record.definition);
+              << " family=" << ct::content::definition_family_name(record.definition);
     if (const auto* trait_value = std::get_if<SyntheticTraitDefinition>(&record.definition))
     {
       std::cout << " label=" << trait_value->label << " magnitude=" << trait_value->magnitude;
@@ -273,8 +272,8 @@ bool show_refusals(PackageCatalog& catalog, std::shared_ptr<const ResolvedConten
   std::cout << "preserved_revision=" << result->revision() << '\n';
 
   ContentPackage broken = make_package("broken_reference", "1.0.0", "reference_author", "starlight.bad");
-  broken.definitions.push_back(SyntheticDefinition{option("starlight.bad:synthetic.option/broken", "Broken", 1,
-                                                          trait_reference("starlight.bad:synthetic.trait/missing"))});
+  broken.definitions.push_back(ContentDefinition{option("starlight.bad:synthetic.option/broken", "Broken", 1,
+                                                        trait_reference("starlight.bad:synthetic.trait/missing"))});
   require_ok(catalog.add(std::move(broken)), "add broken reference package");
 
   std::shared_ptr<const ResolvedContent> broken_result;

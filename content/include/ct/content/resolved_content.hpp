@@ -112,7 +112,7 @@ struct ResolvedPackageRecord final
 struct ResolvedDefinition final
 {
   /// Resolved typed definition payload.
-  SyntheticDefinition definition{};
+  ContentDefinition definition{};
   /// Ordered composition history; first entry is always the base `add`.
   std::vector<CompositionHistoryEntry> history{};
 
@@ -187,7 +187,7 @@ public:
   /// @brief Finds an active resolved definition by semantic identity.
   /// @param id Identity to search.
   /// @return Pointer to the definition owned by this object, or null if absent/disabled/removed.
-  [[nodiscard]] const SyntheticDefinition* find(const ContentId& id) const noexcept;
+  [[nodiscard]] const ContentDefinition* find(const ContentId& id) const noexcept;
   /// @brief Finds an active synthetic trait definition.
   /// @param id Identity to search.
   /// @return Pointer owned by this object, or null when absent or not a trait.

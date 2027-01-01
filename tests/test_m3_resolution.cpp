@@ -16,6 +16,7 @@ namespace
 {
 
 using ct::content::CompositionHistoryOperation;
+using ct::content::ContentDefinition;
 using ct::content::ContentId;
 using ct::content::ContentLimits;
 using ct::content::ContentOperation;
@@ -30,7 +31,6 @@ using ct::content::PackageId;
 using ct::content::RemoveOperation;
 using ct::content::ResolutionOptions;
 using ct::content::ResolvedContent;
-using ct::content::SyntheticDefinition;
 using ct::content::SyntheticOptionDefinition;
 using ct::content::SyntheticOptionOverlay;
 using ct::content::SyntheticOptionReplacement;
@@ -62,16 +62,16 @@ ContentProfile make_profile(std::string name, std::initializer_list<std::string_
 bool test_valid_resolution_and_canonical_trace()
 {
   ContentPackage base = make_package("base_campaign", "1.2.0", "alice", "starlight.core");
-  base.definitions.push_back(SyntheticDefinition{
+  base.definitions.push_back(ContentDefinition{
     make_option("starlight.core", "starter", "Starter", 7, make_trait_reference("starlight.core", "spark"))});
-  base.definitions.push_back(SyntheticDefinition{make_trait("starlight.core", "spark", "Spark", 5)});
+  base.definitions.push_back(ContentDefinition{make_trait("starlight.core", "spark", "Spark", 5)});
 
   ContentPackage expansion = make_package("expansion_pack", "2.0.0", "bob", "starlight.expansion");
   expansion.dependencies.push_back(
     PackageDependency{make_package_id("base_campaign"), make_constraint(">=1.0.0"), false});
-  expansion.definitions.push_back(SyntheticDefinition{
+  expansion.definitions.push_back(ContentDefinition{
     make_option("starlight.expansion", "combo", "Combo", 9, make_trait_reference("starlight.core", "spark"))});
-  expansion.definitions.push_back(SyntheticDefinition{make_trait("starlight.expansion", "echo", "Echo", 3)});
+  expansion.definitions.push_back(ContentDefinition{make_trait("starlight.expansion", "echo", "Echo", 3)});
 
   PackageCatalog catalog;
   TEST_OK(catalog.add(base));
@@ -184,8 +184,8 @@ bool test_reference_diagnostics()
   // Missing target identity.
   {
     ContentPackage package = make_package("alpha_pack", "1.0.0", "alice", "alpha.one");
-    package.definitions.push_back(SyntheticDefinition{
-      make_option("alpha.one", "broken", "Broken", 1, make_trait_reference("alpha.two", "missing"))});
+    package.definitions.push_back(
+      ContentDefinition{make_option("alpha.one", "broken", "Broken", 1, make_trait_reference("alpha.two", "missing"))});
     PackageCatalog catalog;
     TEST_OK(catalog.add(package));
     std::shared_ptr<const ResolvedContent> out;
@@ -201,8 +201,8 @@ bool test_reference_diagnostics()
   // Declared expected family does not match the target identity family.
   {
     ContentPackage package = make_package("family_pack", "1.0.0", "alice", "family.ns");
-    package.definitions.push_back(SyntheticDefinition{make_option("family.ns", "other", "Other", 1)});
-    package.definitions.push_back(SyntheticDefinition{
+    package.definitions.push_back(ContentDefinition{make_option("family.ns", "other", "Other", 1)});
+    package.definitions.push_back(ContentDefinition{
       make_option("family.ns", "subject", "Subject", 2,
                   ContentReference{make_family("synthetic.trait"), make_option_id("family.ns", "other")})});
     PackageCatalog catalog;
@@ -219,8 +219,8 @@ bool test_reference_diagnostics()
   // Synthetic option trait references must declare the synthetic.trait family.
   {
     ContentPackage package = make_package("schema_pack", "1.0.0", "alice", "schema.ns");
-    package.definitions.push_back(SyntheticDefinition{make_option("schema.ns", "other", "Other", 1)});
-    package.definitions.push_back(SyntheticDefinition{
+    package.definitions.push_back(ContentDefinition{make_option("schema.ns", "other", "Other", 1)});
+    package.definitions.push_back(ContentDefinition{
       make_option("schema.ns", "subject", "Subject", 2,
                   ContentReference{make_family("synthetic.option"), make_option_id("schema.ns", "other")})});
     PackageCatalog catalog;
@@ -236,9 +236,9 @@ bool test_reference_diagnostics()
   {
     ContentPackage alpha = make_package("alpha_pack", "1.0.0", "alice", "alpha.one");
     alpha.definitions.push_back(
-      SyntheticDefinition{make_option("alpha.one", "viewer", "Viewer", 1, make_trait_reference("beta.one", "secret"))});
+      ContentDefinition{make_option("alpha.one", "viewer", "Viewer", 1, make_trait_reference("beta.one", "secret"))});
     ContentPackage beta = make_package("beta_pack", "1.0.0", "bob", "beta.one");
-    beta.definitions.push_back(SyntheticDefinition{make_trait("beta.one", "secret", "Secret", 4)});
+    beta.definitions.push_back(ContentDefinition{make_trait("beta.one", "secret", "Secret", 4)});
     PackageCatalog catalog;
     TEST_OK(catalog.add(alpha));
     TEST_OK(catalog.add(beta));
@@ -260,7 +260,7 @@ bool test_reference_diagnostics()
   // Structurally invalid reference values are rejected during package validation.
   {
     ContentPackage package = make_package("shape_pack", "1.0.0", "alice", "shape.ns");
-    package.definitions.push_back(SyntheticDefinition{make_option("shape.ns", "bad", "Bad", 1, ContentReference{})});
+    package.definitions.push_back(ContentDefinition{make_option("shape.ns", "bad", "Bad", 1, ContentReference{})});
     PackageCatalog catalog;
     TEST_ERROR(catalog.add(package), ErrorCategory::validation, "content.invalid_reference");
     TEST_CHECK(catalog.size() == 0u);
@@ -275,9 +275,9 @@ bool test_reference_diagnostics()
   // Disabled target referenced by an active definition.
   {
     ContentPackage base = make_package("core_pack", "1.0.0", "alice", "core.ns");
-    base.definitions.push_back(SyntheticDefinition{make_trait("core.ns", "target", "Target", 1)});
+    base.definitions.push_back(ContentDefinition{make_trait("core.ns", "target", "Target", 1)});
     base.definitions.push_back(
-      SyntheticDefinition{make_option("core.ns", "holder", "Holder", 1, make_trait_reference("core.ns", "target"))});
+      ContentDefinition{make_option("core.ns", "holder", "Holder", 1, make_trait_reference("core.ns", "target"))});
     ContentPackage override_package = make_package("override_pack", "1.0.0", "bob", "override.ns");
     override_package.dependencies.push_back(
       PackageDependency{make_package_id("core_pack"), make_constraint(">=1.0.0"), false});
@@ -315,7 +315,7 @@ bool test_dependencies_cycles_and_deterministic_order()
   {
     ContentPackage root = make_package("root_pkg", "1.0.0", "carol", "root.ns");
     root.dependencies.push_back(PackageDependency{make_package_id("missing_dep"), make_constraint(">=1.0.0"), false});
-    root.definitions.push_back(SyntheticDefinition{make_trait("root.ns", "item", "Item", 1)});
+    root.definitions.push_back(ContentDefinition{make_trait("root.ns", "item", "Item", 1)});
     PackageCatalog catalog;
     TEST_OK(catalog.add(root));
     std::shared_ptr<const ResolvedContent> out;
@@ -332,7 +332,7 @@ bool test_dependencies_cycles_and_deterministic_order()
     ContentPackage root = make_package("optional_root", "1.0.0", "carol", "optional.ns");
     root.dependencies.push_back(
       PackageDependency{make_package_id("optional_absent"), make_constraint(">=1.0.0"), true});
-    root.definitions.push_back(SyntheticDefinition{make_trait("optional.ns", "item", "Item", 1)});
+    root.definitions.push_back(ContentDefinition{make_trait("optional.ns", "item", "Item", 1)});
     PackageCatalog catalog;
     TEST_OK(catalog.add(root));
     std::shared_ptr<const ResolvedContent> out;
@@ -348,7 +348,7 @@ bool test_dependencies_cycles_and_deterministic_order()
   // Required version mismatch and present-but-incompatible optional dependency fail explicitly.
   {
     ContentPackage dependency = make_package("dep_pkg", "1.5.0", "dave", "dep.ns");
-    dependency.definitions.push_back(SyntheticDefinition{make_trait("dep.ns", "thing", "Thing", 1)});
+    dependency.definitions.push_back(ContentDefinition{make_trait("dep.ns", "thing", "Thing", 1)});
     ContentPackage root = make_package("version_root", "1.0.0", "carol", "version.ns");
     root.dependencies.push_back(PackageDependency{make_package_id("dep_pkg"), make_constraint(">=2.0.0"), false});
     PackageCatalog catalog;
@@ -364,7 +364,7 @@ bool test_dependencies_cycles_and_deterministic_order()
     ContentPackage optional_root = root;
     optional_root.id = make_package_id("optional_version_root");
     optional_root.owned_namespaces = {test_m3_support::make_namespace("optional_version.ns")};
-    optional_root.definitions = {SyntheticDefinition{make_trait("optional_version.ns", "item", "Item", 1)}};
+    optional_root.definitions = {ContentDefinition{make_trait("optional_version.ns", "item", "Item", 1)}};
     optional_root.dependencies[0].optional = true;
     TEST_OK(catalog.add(optional_root));
     const auto optional_mismatch =
@@ -376,10 +376,10 @@ bool test_dependencies_cycles_and_deterministic_order()
   // Present optional dependency satisfying its constraint is selected transitively.
   {
     ContentPackage dependency = make_package("optional_dep", "1.5.0", "dave", "optional_dep.ns");
-    dependency.definitions.push_back(SyntheticDefinition{make_trait("optional_dep.ns", "thing", "Thing", 1)});
+    dependency.definitions.push_back(ContentDefinition{make_trait("optional_dep.ns", "thing", "Thing", 1)});
     ContentPackage root = make_package("optional_present", "1.0.0", "carol", "optional_present.ns");
     root.dependencies.push_back(PackageDependency{make_package_id("optional_dep"), make_constraint(">=1.0.0"), true});
-    root.definitions.push_back(SyntheticDefinition{
+    root.definitions.push_back(ContentDefinition{
       make_option("optional_present.ns", "uses", "Uses", 1, make_trait_reference("optional_dep.ns", "thing"))});
     PackageCatalog catalog;
     TEST_OK(catalog.add(dependency));
@@ -424,15 +424,15 @@ bool test_dependencies_cycles_and_deterministic_order()
       ContentPackage leaf = make_package("leaf_pkg", "1.0.0", "leaf_author", "leaf.ns");
       leaf.owned_namespaces = {test_m3_support::make_namespace(reversed ? "leaf.aux" : "leaf.ns"),
                                test_m3_support::make_namespace(reversed ? "leaf.ns" : "leaf.aux")};
-      leaf.definitions = {SyntheticDefinition{make_trait("leaf.ns", "root", "Root", 1)}};
+      leaf.definitions = {ContentDefinition{make_trait("leaf.ns", "root", "Root", 1)}};
 
       ContentPackage base = make_package("base_campaign", "1.2.0", "alice", "base.ns");
       base.owned_namespaces = {test_m3_support::make_namespace(reversed ? "base.aux" : "base.ns"),
                                test_m3_support::make_namespace(reversed ? "base.ns" : "base.aux")};
       base.dependencies.push_back(PackageDependency{make_package_id("leaf_pkg"), make_constraint(">=1.0.0"), false});
-      const SyntheticDefinition starter{
+      const ContentDefinition starter{
         make_option("base.ns", "starter", "Starter", 7, make_trait_reference("base.ns", "spark"))};
-      const SyntheticDefinition spark{make_trait("base.ns", "spark", "Spark", 5)};
+      const ContentDefinition spark{make_trait("base.ns", "spark", "Spark", 5)};
       if (reversed)
         base.definitions = {starter, spark};
       else
@@ -448,14 +448,14 @@ bool test_dependencies_cycles_and_deterministic_order()
       else
         expansion.dependencies = {base_dependency, leaf_dependency};
       expansion.definitions = {
-        SyntheticDefinition{make_option("exp.ns", "combo", "Combo", 9, make_trait_reference("base.ns", "spark"))},
-        SyntheticDefinition{make_trait("exp.ns", "echo", "Echo", 3)}};
+        ContentDefinition{make_option("exp.ns", "combo", "Combo", 9, make_trait_reference("base.ns", "spark"))},
+        ContentDefinition{make_trait("exp.ns", "echo", "Echo", 3)}};
       if (reversed)
         std::swap(expansion.definitions[0], expansion.definitions[1]);
 
       ContentPackage side = make_package("side_pack", "1.0.0", "side_author", "side.ns");
       side.dependencies.push_back(PackageDependency{make_package_id("leaf_pkg"), make_constraint(">=1.0.0"), false});
-      side.definitions = {SyntheticDefinition{make_trait("side.ns", "marker", "Marker", 1)}};
+      side.definitions = {ContentDefinition{make_trait("side.ns", "marker", "Marker", 1)}};
 
       PackageCatalog catalog;
       if (reversed)
@@ -531,7 +531,7 @@ bool test_dependencies_cycles_and_deterministic_order()
 bool test_package_duplicate_name_and_profile_errors()
 {
   ContentPackage package = make_package("dup_pack", "1.0.0", "alice", "dup.ns");
-  package.definitions = {SyntheticDefinition{make_trait("dup.ns", "item", "Item", 1)}};
+  package.definitions = {ContentDefinition{make_trait("dup.ns", "item", "Item", 1)}};
   PackageCatalog catalog;
   TEST_OK(catalog.add(package));
   ContentPackage duplicate = package;
@@ -541,29 +541,29 @@ bool test_package_duplicate_name_and_profile_errors()
   TEST_CHECK(catalog.find(package.id)->version == make_version("1.0.0"));
 
   ContentPackage duplicate_definition = make_package("dup_def_pack", "1.0.0", "alice", "dup_def.ns");
-  const SyntheticDefinition definition{make_trait("dup_def.ns", "item", "Item", 1)};
+  const ContentDefinition definition{make_trait("dup_def.ns", "item", "Item", 1)};
   duplicate_definition.definitions = {definition, definition};
   TEST_ERROR_MESSAGE(catalog.add(duplicate_definition), ErrorCategory::validation, "content.duplicate_definition",
                      "dup_def.ns:synthetic.trait/item");
   TEST_CHECK(catalog.size() == 1u);
 
   ContentPackage not_owned = make_package("owner_pack", "1.0.0", "alice", "owned.ns");
-  not_owned.definitions = {SyntheticDefinition{make_trait("other.ns", "item", "Item", 1)}};
+  not_owned.definitions = {ContentDefinition{make_trait("other.ns", "item", "Item", 1)}};
   TEST_ERROR_MESSAGE(catalog.add(not_owned), ErrorCategory::validation, "content.identity_not_owned", "other.ns");
   TEST_CHECK(catalog.size() == 1u);
 
   ContentPackage wrong_family = make_package("family_def_pack", "1.0.0", "alice", "family_def.ns");
   SyntheticTraitDefinition mismatched = make_trait("family_def.ns", "item", "Item", 1);
   mismatched.id = make_option_id("family_def.ns", "item");
-  wrong_family.definitions = {SyntheticDefinition{mismatched}};
+  wrong_family.definitions = {ContentDefinition{mismatched}};
   TEST_ERROR_MESSAGE(catalog.add(wrong_family), ErrorCategory::validation, "content.definition_family_mismatch",
                      "family_def.ns:synthetic.option/item");
   TEST_CHECK(catalog.size() == 1u);
 
   ContentPackage first_conflict = make_package("conflict_one", "1.0.0", "alice", "shared.ns");
-  first_conflict.definitions = {SyntheticDefinition{make_trait("shared.ns", "one", "One", 1)}};
+  first_conflict.definitions = {ContentDefinition{make_trait("shared.ns", "one", "One", 1)}};
   ContentPackage second_conflict = make_package("conflict_two", "1.0.0", "bob", "shared.ns");
-  second_conflict.definitions = {SyntheticDefinition{make_trait("shared.ns", "two", "Two", 2)}};
+  second_conflict.definitions = {ContentDefinition{make_trait("shared.ns", "two", "Two", 2)}};
   PackageCatalog conflict_catalog;
   TEST_OK(conflict_catalog.add(first_conflict));
   TEST_OK(conflict_catalog.add(second_conflict));
@@ -631,8 +631,8 @@ bool test_limits_and_structural_validation()
     tight.max_definitions_per_package = 1;
     PackageCatalog catalog(tight);
     ContentPackage package = make_package("limit_defs", "1.0.0", "alice", "limit.defs");
-    package.definitions = {SyntheticDefinition{make_trait("limit.defs", "one", "One", 1)},
-                           SyntheticDefinition{make_trait("limit.defs", "two", "Two", 2)}};
+    package.definitions = {ContentDefinition{make_trait("limit.defs", "one", "One", 1)},
+                           ContentDefinition{make_trait("limit.defs", "two", "Two", 2)}};
     TEST_ERROR_MESSAGE(catalog.add(package), ErrorCategory::resource_exhausted, "content.limit_exceeded",
                        "definition limit");
     TEST_CHECK(catalog.size() == 0u);
@@ -667,9 +667,9 @@ bool test_limits_and_structural_validation()
   // Resolution limits.
   {
     ContentPackage first = make_package("first_limit", "1.0.0", "alice", "first.limit");
-    first.definitions = {SyntheticDefinition{make_trait("first.limit", "one", "One", 1)}};
+    first.definitions = {ContentDefinition{make_trait("first.limit", "one", "One", 1)}};
     ContentPackage second = make_package("second_limit", "1.0.0", "bob", "second.limit");
-    second.definitions = {SyntheticDefinition{make_trait("second.limit", "two", "Two", 2)}};
+    second.definitions = {ContentDefinition{make_trait("second.limit", "two", "Two", 2)}};
     PackageCatalog catalog;
     TEST_OK(catalog.add(first));
     TEST_OK(catalog.add(second));
@@ -690,9 +690,9 @@ bool test_limits_and_structural_validation()
     options = ResolutionOptions{};
     options.limits.max_total_references = 0;
     ContentPackage referenced = make_package("reference_limit", "1.0.0", "carol", "reference.limit");
-    referenced.definitions = {SyntheticDefinition{make_trait("reference.limit", "target", "Target", 1)},
-                              SyntheticDefinition{make_option("reference.limit", "holder", "Holder", 1,
-                                                              make_trait_reference("reference.limit", "target"))}};
+    referenced.definitions = {ContentDefinition{make_trait("reference.limit", "target", "Target", 1)},
+                              ContentDefinition{make_option("reference.limit", "holder", "Holder", 1,
+                                                            make_trait_reference("reference.limit", "target"))}};
     PackageCatalog reference_catalog;
     TEST_OK(reference_catalog.add(referenced));
     TEST_ERROR_MESSAGE(ct::content::resolve_content(
@@ -702,7 +702,7 @@ bool test_limits_and_structural_validation()
     options = ResolutionOptions{};
     options.limits.max_history_entries_per_definition = 1;
     ContentPackage base = make_package("history_base", "1.0.0", "alice", "history.ns");
-    base.definitions = {SyntheticDefinition{make_trait("history.ns", "target", "Target", 1)}};
+    base.definitions = {ContentDefinition{make_trait("history.ns", "target", "Target", 1)}};
     ContentPackage modifier = make_package("history_mod", "1.0.0", "bob", "history.mod");
     modifier.dependencies.push_back(PackageDependency{make_package_id("history_base"), make_constraint("any"), false});
     modifier.operations.push_back(
@@ -725,21 +725,21 @@ bool test_limits_and_structural_validation()
   {
     PackageCatalog catalog;
     ContentPackage bad_label = make_package("label_pack", "1.0.0", "alice", "label.ns");
-    bad_label.definitions = {SyntheticDefinition{make_trait("label.ns", "item", "", 1)}};
+    bad_label.definitions = {ContentDefinition{make_trait("label.ns", "item", "", 1)}};
     TEST_ERROR(catalog.add(bad_label), ErrorCategory::validation, "content.invalid_label");
 
     ContentLimits label_limits;
     label_limits.max_label_length = 3;
     PackageCatalog label_catalog(label_limits);
     ContentPackage long_label = make_package("long_label", "1.0.0", "alice", "long.label");
-    long_label.definitions = {SyntheticDefinition{make_trait("long.label", "item", "long", 1)}};
+    long_label.definitions = {ContentDefinition{make_trait("long.label", "item", "long", 1)}};
     TEST_ERROR(label_catalog.add(long_label), ErrorCategory::validation, "content.invalid_label");
 
     ContentPackage control_label = make_package("control_label", "1.0.0", "alice", "control.label");
-    control_label.definitions = {SyntheticDefinition{make_trait("control.label", "item",
-                                                                std::string("bad\x01"
-                                                                            "label"),
-                                                                1)}};
+    control_label.definitions = {ContentDefinition{make_trait("control.label", "item",
+                                                              std::string("bad\x01"
+                                                                          "label"),
+                                                              1)}};
     TEST_ERROR(catalog.add(control_label), ErrorCategory::validation, "content.invalid_label");
 
     ContentPackage invalid_operation = make_package("op_pack", "1.0.0", "alice", "op.ns");

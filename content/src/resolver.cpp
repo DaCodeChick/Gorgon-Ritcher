@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -20,7 +21,7 @@ namespace
 
 struct BaseEntry final
 {
-  const SyntheticDefinition* definition{nullptr};
+  const ContentDefinition* definition{nullptr};
   const ContentPackage* owner{nullptr};
 };
 
@@ -32,9 +33,16 @@ struct Modifier final
 
 struct WorkingRecord final
 {
-  SyntheticDefinition definition{};
+  ContentDefinition definition{};
   DefinitionStatus status{DefinitionStatus::resolved};
   std::vector<CompositionHistoryEntry> history{};
+};
+
+struct ReferenceSite final
+{
+  const ContentReference* reference{nullptr};
+  std::string_view required_family{};
+  bool stage_or_outcome{false};
 };
 
 using BaseMap = std::map<ContentId, BaseEntry>;
@@ -101,7 +109,14 @@ void append_canonical_text(std::string& out, std::string_view text)
   }
 }
 
-void append_definition_line(std::string& out, const SyntheticDefinition& definition)
+void append_reference(std::string& out, const ContentReference& reference)
+{
+  out += reference.expected_family.value();
+  out += '@';
+  out += reference.target.canonical();
+}
+
+void append_synthetic_definition_line(std::string& out, const SyntheticDefinition& definition)
 {
   out += "definition id=";
   out += definition_id(definition).canonical();
@@ -123,16 +138,200 @@ void append_definition_line(std::string& out, const SyntheticDefinition& definit
     out += std::to_string(option.value);
     out += " trait=";
     if (option.trait.has_value())
-    {
-      out += option.trait->expected_family.value();
-      out += '@';
-      out += option.trait->target.canonical();
-    }
+      append_reference(out, *option.trait);
     else
-    {
       out += "none";
+  }
+  out += '\n';
+}
+
+std::vector<CampaignCondition> sorted_conditions(const std::vector<CampaignCondition>& conditions)
+{
+  std::vector<CampaignCondition> sorted = conditions;
+  std::sort(sorted.begin(), sorted.end(),
+            [](const CampaignCondition& first, const CampaignCondition& second)
+            {
+              const std::string_view first_kind = to_string(first.kind);
+              const std::string_view second_kind = to_string(second.kind);
+              return std::tie(first_kind, first.target.target, first.value) <
+                     std::tie(second_kind, second.target.target, second.value);
+            });
+  return sorted;
+}
+
+void append_campaign_stage_records(std::string& out, const ContentId& stage_id, const CampaignStageDefinition& stage)
+{
+  std::vector<CampaignTransition> transitions = stage.transitions;
+  std::sort(transitions.begin(), transitions.end(),
+            [](const CampaignTransition& first, const CampaignTransition& second)
+            { return first.input < second.input; });
+  for (const CampaignTransition& transition : transitions)
+  {
+    out += "stage_transition stage=";
+    append_canonical_text(out, stage_id.canonical());
+    out += " input=";
+    append_canonical_text(out, transition.input);
+    out += " target=";
+    append_reference(out, transition.target);
+    out += " conditions=";
+    out += std::to_string(transition.conditions.size());
+    out += " effects=";
+    out += std::to_string(transition.effects.size());
+    out += '\n';
+    const std::vector<CampaignCondition> conditions = sorted_conditions(transition.conditions);
+    for (std::size_t index = 0; index < conditions.size(); ++index)
+    {
+      out += "stage_condition stage=";
+      append_canonical_text(out, stage_id.canonical());
+      out += " input=";
+      append_canonical_text(out, transition.input);
+      out += " index=";
+      out += std::to_string(index);
+      out += " kind=";
+      out += to_string(conditions[index].kind);
+      out += " target=";
+      append_reference(out, conditions[index].target);
+      out += " value=";
+      out += std::to_string(conditions[index].value);
+      out += '\n';
+    }
+    for (std::size_t index = 0; index < transition.effects.size(); ++index)
+    {
+      out += "stage_effect stage=";
+      append_canonical_text(out, stage_id.canonical());
+      out += " input=";
+      append_canonical_text(out, transition.input);
+      out += " index=";
+      out += std::to_string(index);
+      out += " kind=";
+      out += to_string(transition.effects[index].kind);
+      out += " target=";
+      append_reference(out, transition.effects[index].target);
+      out += " value=";
+      out += std::to_string(transition.effects[index].value);
+      out += '\n';
     }
   }
+}
+
+void append_definition_line(std::string& out, const ContentDefinition& definition)
+{
+  if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
+  {
+    append_synthetic_definition_line(out, SyntheticDefinition{*trait});
+    return;
+  }
+  if (const auto* option = std::get_if<SyntheticOptionDefinition>(&definition))
+  {
+    append_synthetic_definition_line(out, SyntheticDefinition{*option});
+    return;
+  }
+  const ContentId& id = definition_id(definition);
+  out += "definition id=";
+  out += id.canonical();
+  out += " family=";
+  out += definition_family_name(definition);
+  if (const auto* campaign = std::get_if<CampaignDefinition>(&definition))
+  {
+    out += " payload=definition label=";
+    append_canonical_text(out, campaign->label);
+    out += " description=";
+    append_canonical_text(out, campaign->description);
+    out += " profile=";
+    append_canonical_text(out, campaign->profile_name);
+    std::vector<PackageId> roots = campaign->root_packages;
+    std::sort(roots.begin(), roots.end());
+    out += " roots=";
+    for (std::size_t index = 0; index < roots.size(); ++index)
+    {
+      if (index != 0u)
+        out += ',';
+      append_canonical_text(out, roots[index].value());
+    }
+    out += " bootstrap=";
+    append_reference(out, campaign->bootstrap);
+    out += '\n';
+    return;
+  }
+  if (const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&definition))
+  {
+    out += " payload=bootstrap label=";
+    append_canonical_text(out, bootstrap->label);
+    out += " stage=";
+    append_reference(out, bootstrap->initial_stage);
+    std::vector<CampaignCounterInitial> counters = bootstrap->initial_counters;
+    std::sort(counters.begin(), counters.end(),
+              [](const CampaignCounterInitial& first, const CampaignCounterInitial& second)
+              { return first.counter.target < second.counter.target; });
+    std::vector<CampaignFlagInitial> flags = bootstrap->initial_flags;
+    std::sort(flags.begin(), flags.end(), [](const CampaignFlagInitial& first, const CampaignFlagInitial& second)
+              { return first.flag.target < second.flag.target; });
+    out += " counters=";
+    out += std::to_string(counters.size());
+    out += " flags=";
+    out += std::to_string(flags.size());
+    out += '\n';
+    for (const CampaignCounterInitial& entry : counters)
+    {
+      out += "bootstrap_counter bootstrap=";
+      append_canonical_text(out, id.canonical());
+      out += " target=";
+      append_reference(out, entry.counter);
+      out += " value=";
+      out += std::to_string(entry.value);
+      out += '\n';
+    }
+    for (const CampaignFlagInitial& entry : flags)
+    {
+      out += "bootstrap_flag bootstrap=";
+      append_canonical_text(out, id.canonical());
+      out += " target=";
+      append_reference(out, entry.flag);
+      out += " value=";
+      out += entry.value ? "1" : "0";
+      out += '\n';
+    }
+    return;
+  }
+  if (const auto* counter = std::get_if<CampaignCounterDefinition>(&definition))
+  {
+    out += " payload=counter label=";
+    append_canonical_text(out, counter->label);
+    out += " minimum=";
+    out += std::to_string(counter->minimum);
+    out += " maximum=";
+    out += std::to_string(counter->maximum);
+    out += " initial=";
+    out += std::to_string(counter->initial_value);
+    out += '\n';
+    return;
+  }
+  if (const auto* flag = std::get_if<CampaignFlagDefinition>(&definition))
+  {
+    out += " payload=flag label=";
+    append_canonical_text(out, flag->label);
+    out += '\n';
+    return;
+  }
+  if (const auto* stage = std::get_if<CampaignStageDefinition>(&definition))
+  {
+    out += " payload=stage label=";
+    append_canonical_text(out, stage->label);
+    out += " description=";
+    append_canonical_text(out, stage->description);
+    out += " transitions=";
+    out += std::to_string(stage->transitions.size());
+    out += '\n';
+    append_campaign_stage_records(out, id, *stage);
+    return;
+  }
+  const auto& outcome = std::get<CampaignOutcomeDefinition>(definition);
+  out += " payload=outcome label=";
+  append_canonical_text(out, outcome.label);
+  out += " description=";
+  append_canonical_text(out, outcome.description);
+  out += " success=";
+  out += outcome.success ? "1" : "0";
   out += '\n';
 }
 
@@ -161,23 +360,100 @@ std::string_view action_family_name(const CompositionAction& action) noexcept
   if (std::holds_alternative<SyntheticOptionReplacement>(action) ||
       std::holds_alternative<SyntheticOptionOverlay>(action))
     return kSyntheticOptionFamily;
+  if (std::holds_alternative<CampaignDefinitionReplacement>(action))
+    return kCampaignDefinitionFamily;
+  if (std::holds_alternative<CampaignBootstrapReplacement>(action))
+    return kCampaignBootstrapFamily;
+  if (std::holds_alternative<CampaignCounterReplacement>(action))
+    return kCampaignCounterFamily;
+  if (std::holds_alternative<CampaignFlagReplacement>(action))
+    return kCampaignFlagFamily;
+  if (std::holds_alternative<CampaignStageReplacement>(action) || std::holds_alternative<CampaignStageOverlay>(action))
+    return kCampaignStageFamily;
+  if (std::holds_alternative<CampaignOutcomeReplacement>(action) ||
+      std::holds_alternative<CampaignOutcomeOverlay>(action))
+    return kCampaignOutcomeFamily;
   return {};
 }
 
-bool definition_has_reference(const SyntheticDefinition& definition) noexcept
+void collect_transition_references(const std::vector<CampaignTransition>& transitions, std::vector<ReferenceSite>& out)
 {
-  if (const auto* option = std::get_if<SyntheticOptionDefinition>(&definition))
-    return option->trait.has_value();
-  return false;
+  for (const CampaignTransition& transition : transitions)
+  {
+    for (const CampaignCondition& condition : transition.conditions)
+    {
+      const std::string_view required =
+        condition.kind == CampaignConditionKind::flag_equals ? kCampaignFlagFamily : kCampaignCounterFamily;
+      out.push_back(ReferenceSite{&condition.target, required, false});
+    }
+    for (const CampaignEffect& effect : transition.effects)
+    {
+      const std::string_view required =
+        effect.kind == CampaignEffectKind::flag_set ? kCampaignFlagFamily : kCampaignCounterFamily;
+      out.push_back(ReferenceSite{&effect.target, required, false});
+    }
+    out.push_back(ReferenceSite{&transition.target, {}, true});
+  }
 }
 
-bool operation_has_reference(const ContentOperation& operation) noexcept
+void collect_definition_references(const ContentDefinition& definition, std::vector<ReferenceSite>& out)
+{
+  if (const auto* option = std::get_if<SyntheticOptionDefinition>(&definition))
+  {
+    if (option->trait.has_value())
+      out.push_back(ReferenceSite{&(*option->trait), kSyntheticTraitFamily, false});
+  }
+  else if (const auto* campaign = std::get_if<CampaignDefinition>(&definition))
+  {
+    out.push_back(ReferenceSite{&campaign->bootstrap, kCampaignBootstrapFamily, false});
+  }
+  else if (const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&definition))
+  {
+    out.push_back(ReferenceSite{&bootstrap->initial_stage, kCampaignStageFamily, false});
+    for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
+      out.push_back(ReferenceSite{&entry.counter, kCampaignCounterFamily, false});
+    for (const CampaignFlagInitial& entry : bootstrap->initial_flags)
+      out.push_back(ReferenceSite{&entry.flag, kCampaignFlagFamily, false});
+  }
+  else if (const auto* stage = std::get_if<CampaignStageDefinition>(&definition))
+  {
+    collect_transition_references(stage->transitions, out);
+  }
+}
+
+void collect_operation_references(const ContentOperation& operation, std::vector<ReferenceSite>& out)
 {
   if (const auto* replacement = std::get_if<SyntheticOptionReplacement>(&operation.action))
-    return replacement->trait.has_value();
-  if (const auto* overlay = std::get_if<SyntheticOptionOverlay>(&operation.action))
-    return overlay->set_trait.has_value();
-  return false;
+  {
+    if (replacement->trait.has_value())
+      out.push_back(ReferenceSite{&(*replacement->trait), kSyntheticTraitFamily, false});
+  }
+  else if (const auto* option_overlay = std::get_if<SyntheticOptionOverlay>(&operation.action))
+  {
+    if (option_overlay->set_trait.has_value())
+      out.push_back(ReferenceSite{&(*option_overlay->set_trait), kSyntheticTraitFamily, false});
+  }
+  else if (const auto* campaign = std::get_if<CampaignDefinitionReplacement>(&operation.action))
+  {
+    out.push_back(ReferenceSite{&campaign->bootstrap, kCampaignBootstrapFamily, false});
+  }
+  else if (const auto* bootstrap = std::get_if<CampaignBootstrapReplacement>(&operation.action))
+  {
+    out.push_back(ReferenceSite{&bootstrap->initial_stage, kCampaignStageFamily, false});
+    for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
+      out.push_back(ReferenceSite{&entry.counter, kCampaignCounterFamily, false});
+    for (const CampaignFlagInitial& entry : bootstrap->initial_flags)
+      out.push_back(ReferenceSite{&entry.flag, kCampaignFlagFamily, false});
+  }
+  else if (const auto* stage = std::get_if<CampaignStageReplacement>(&operation.action))
+  {
+    collect_transition_references(stage->transitions, out);
+  }
+  else if (const auto* stage_overlay = std::get_if<CampaignStageOverlay>(&operation.action))
+  {
+    if (stage_overlay->transitions.has_value())
+      collect_transition_references(*stage_overlay->transitions, out);
+  }
 }
 
 CompositionHistoryOperation history_operation(CompositionOperationKind kind) noexcept
@@ -205,7 +481,7 @@ bool package_ordered(const ClosureMap& closures, const PackageId& first, const P
   return second_iterator != closures.end() && second_iterator->second.contains(first);
 }
 
-core::Status validate_reference_semantics(const ContentReference& reference, const ContentId& holder,
+core::Status validate_reference_semantics(const ReferenceSite& site, const ContentId& holder,
                                           const ContentPackage& author, bool from_operation, const BaseMap& base_map,
                                           const ClosureMap& closures, const ContentLimits& limits)
 {
@@ -220,6 +496,7 @@ core::Status validate_reference_semantics(const ContentReference& reference, con
            author.contributor.value() + "')";
   };
 
+  const ContentReference& reference = *site.reference;
   if (!reference.expected_family.valid() || reference.expected_family.value().size() > limits.max_family_length ||
       !reference.target.valid())
   {
@@ -233,12 +510,22 @@ core::Status validate_reference_semantics(const ContentReference& reference, con
                                  reference.expected_family.value() + "' but the target identity family is '" +
                                  reference.target.family().value() + "'");
   }
-  if (reference.expected_family.value() != kSyntheticTraitFamily)
+  if (!site.required_family.empty() && reference.expected_family.value() != site.required_family)
   {
-    return core::Status::error(
-      core::ErrorCategory::validation, "content.reference_family_mismatch",
-      subject() + " to '" + reference.target.canonical() + "' uses family '" + reference.expected_family.value() +
-        "' but synthetic option trait references require family '" + std::string(kSyntheticTraitFamily) + "'");
+    return core::Status::error(core::ErrorCategory::validation, "content.reference_family_mismatch",
+                               subject() + " to '" + reference.target.canonical() + "' declares family '" +
+                                 reference.expected_family.value() + "' but references of this field require family '" +
+                                 std::string(site.required_family) + "'");
+  }
+  if (site.stage_or_outcome)
+  {
+    const std::string_view family = reference.expected_family.value();
+    if (family != kCampaignStageFamily && family != kCampaignOutcomeFamily)
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content.reference_family_mismatch",
+                                 subject() + " to '" + reference.target.canonical() +
+                                   "' requires target family 'campaign.stage' or 'campaign.outcome'");
+    }
   }
   const auto target_iterator = base_map.find(reference.target);
   if (target_iterator == base_map.end())
@@ -423,7 +710,7 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
 
   std::vector<BaseEntry> base_entries;
   for (const ContentPackage* package : sorted_packages)
-    for (const SyntheticDefinition& definition : package->definitions)
+    for (const ContentDefinition& definition : package->definitions)
       base_entries.push_back(BaseEntry{&definition, package});
   std::sort(base_entries.begin(), base_entries.end(),
             [](const BaseEntry& first, const BaseEntry& second)
@@ -460,12 +747,13 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
     base_map.emplace(definition_id(*entry.definition), entry);
 
   std::size_t total_references = 0;
-  for (const ContentPackage* package : sorted_packages)
+  std::vector<ReferenceSite> sites;
+  for (const BaseEntry& entry : base_entries)
   {
-    for (const SyntheticDefinition& definition : package->definitions)
+    sites.clear();
+    collect_definition_references(*entry.definition, sites);
+    for (std::size_t reference_count = 0; reference_count < sites.size(); ++reference_count)
     {
-      if (!definition_has_reference(definition))
-        continue;
       if (total_references >= limits.max_total_references)
       {
         return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
@@ -474,17 +762,23 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
       }
       ++total_references;
     }
+  }
+  for (const ContentPackage* package : order)
+  {
     for (const ContentOperation& operation : package->operations)
     {
-      if (!operation_has_reference(operation))
-        continue;
-      if (total_references >= limits.max_total_references)
+      sites.clear();
+      collect_operation_references(operation, sites);
+      for (std::size_t reference_count = 0; reference_count < sites.size(); ++reference_count)
       {
-        return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
-                                   "Resolution exceeds content reference limit of " +
-                                     std::to_string(limits.max_total_references));
+        if (total_references >= limits.max_total_references)
+        {
+          return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
+                                     "Resolution exceeds content reference limit of " +
+                                       std::to_string(limits.max_total_references));
+        }
+        ++total_references;
       }
-      ++total_references;
     }
   }
 
@@ -516,15 +810,14 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
   for (const BaseEntry& entry : base_entries)
   {
     const ContentId& id = definition_id(*entry.definition);
-    if (const auto* option = std::get_if<SyntheticOptionDefinition>(entry.definition))
+    sites.clear();
+    collect_definition_references(*entry.definition, sites);
+    for (const ReferenceSite& site : sites)
     {
-      if (option->trait.has_value())
-      {
-        const core::Status reference_status =
-          validate_reference_semantics(*option->trait, id, *entry.owner, false, base_map, closures, limits);
-        if (!reference_status)
-          return reference_status;
-      }
+      const core::Status reference_status =
+        validate_reference_semantics(site, id, *entry.owner, false, base_map, closures, limits);
+      if (!reference_status)
+        return reference_status;
     }
   }
 
@@ -573,7 +866,7 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
             "' owned by package '" + target.owner->id.value() + "' which is not visible through declared dependencies");
       }
       const std::string_view expected_family = action_family_name(operation->action);
-      const std::string_view target_family = synthetic_family_name(*target.definition);
+      const std::string_view target_family = definition_family_name(*target.definition);
       if (!expected_family.empty() && expected_family != target_family)
       {
         return core::Status::error(
@@ -582,25 +875,14 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
             "' on '" + operation->target.canonical() + "' supplies family '" + std::string(expected_family) +
             "' but the target definition family is '" + std::string(target_family) + "'");
       }
-      if (const auto* replacement = std::get_if<SyntheticOptionReplacement>(&operation->action))
+      sites.clear();
+      collect_operation_references(*operation, sites);
+      for (const ReferenceSite& site : sites)
       {
-        if (replacement->trait.has_value())
-        {
-          const core::Status reference_status = validate_reference_semantics(
-            *replacement->trait, operation->target, *package, true, base_map, closures, limits);
-          if (!reference_status)
-            return reference_status;
-        }
-      }
-      if (const auto* overlay = std::get_if<SyntheticOptionOverlay>(&operation->action))
-      {
-        if (overlay->set_trait.has_value())
-        {
-          const core::Status reference_status = validate_reference_semantics(
-            *overlay->set_trait, operation->target, *package, true, base_map, closures, limits);
-          if (!reference_status)
-            return reference_status;
-        }
+        const core::Status reference_status =
+          validate_reference_semantics(site, operation->target, *package, true, base_map, closures, limits);
+        if (!reference_status)
+          return reference_status;
       }
       modifiers[operation->target].push_back(Modifier{package, operation});
     }
@@ -724,6 +1006,108 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
             current->trait = option_overlay->set_trait;
         }
       }
+      else if (const auto* campaign_replacement = std::get_if<CampaignDefinitionReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = campaign_replacement->label;
+          current->description = campaign_replacement->description;
+          current->profile_name = campaign_replacement->profile_name;
+          current->root_packages = campaign_replacement->root_packages;
+          current->bootstrap = campaign_replacement->bootstrap;
+        }
+      }
+      else if (const auto* bootstrap_replacement = std::get_if<CampaignBootstrapReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignBootstrapDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = bootstrap_replacement->label;
+          current->initial_stage = bootstrap_replacement->initial_stage;
+          current->initial_counters = bootstrap_replacement->initial_counters;
+          current->initial_flags = bootstrap_replacement->initial_flags;
+        }
+      }
+      else if (const auto* counter_replacement = std::get_if<CampaignCounterReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignCounterDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = counter_replacement->label;
+          current->minimum = counter_replacement->minimum;
+          current->maximum = counter_replacement->maximum;
+          current->initial_value = counter_replacement->initial_value;
+        }
+      }
+      else if (const auto* flag_replacement = std::get_if<CampaignFlagReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignFlagDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+          current->label = flag_replacement->label;
+      }
+      else if (const auto* stage_replacement = std::get_if<CampaignStageReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignStageDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = stage_replacement->label;
+          current->description = stage_replacement->description;
+          current->transitions = stage_replacement->transitions;
+        }
+      }
+      else if (const auto* outcome_replacement = std::get_if<CampaignOutcomeReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignOutcomeDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          current->label = outcome_replacement->label;
+          current->description = outcome_replacement->description;
+          current->success = outcome_replacement->success;
+        }
+      }
+      else if (const auto* stage_overlay = std::get_if<CampaignStageOverlay>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignStageDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          if (stage_overlay->label.has_value())
+            current->label = *stage_overlay->label;
+          if (stage_overlay->description.has_value())
+            current->description = *stage_overlay->description;
+          if (stage_overlay->transitions.has_value())
+            current->transitions = *stage_overlay->transitions;
+        }
+      }
+      else if (const auto* outcome_overlay = std::get_if<CampaignOutcomeOverlay>(&operation->action))
+      {
+        auto* current = std::get_if<CampaignOutcomeDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          if (outcome_overlay->label.has_value())
+            current->label = *outcome_overlay->label;
+          if (outcome_overlay->description.has_value())
+            current->description = *outcome_overlay->description;
+          if (outcome_overlay->success.has_value())
+            current->success = *outcome_overlay->success;
+        }
+      }
       else if (std::holds_alternative<DisableOperation>(operation->action))
       {
         record.status = DefinitionStatus::disabled;
@@ -738,7 +1122,7 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
           core::ErrorCategory::validation, "content.operation_family_mismatch",
           "Package '" + package->id.value() + "' operation '" + to_string(operation_kind(operation->action)) +
             "' on '" + operation->target.canonical() + "' does not match the current definition family '" +
-            std::string(synthetic_family_name(record.definition)) + "'");
+            std::string(definition_family_name(record.definition)) + "'");
       }
       record.history.push_back(CompositionHistoryEntry{package->contributor, package->id, package->version,
                                                        history_operation(operation_kind(operation->action))});
@@ -749,27 +1133,58 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
   {
     if (record.status != DefinitionStatus::resolved)
       continue;
-    const auto* option = std::get_if<SyntheticOptionDefinition>(&record.definition);
-    if (option == nullptr || !option->trait.has_value())
+    sites.clear();
+    collect_definition_references(record.definition, sites);
+    for (const ReferenceSite& site : sites)
+    {
+      const ContentId& target_id = site.reference->target;
+      const auto target_iterator = working.find(target_id);
+      if (target_iterator == working.end())
+      {
+        return core::Status::error(core::ErrorCategory::validation, "content.reference_unresolved",
+                                   "Resolved definition '" + id.canonical() + "' references '" + target_id.canonical() +
+                                     "' which is not defined");
+      }
+      if (target_iterator->second.status == DefinitionStatus::disabled)
+      {
+        return core::Status::error(core::ErrorCategory::validation, "content.reference_disabled",
+                                   "Resolved definition '" + id.canonical() + "' references '" + target_id.canonical() +
+                                     "' which was disabled by composition");
+      }
+      if (target_iterator->second.status == DefinitionStatus::removed)
+      {
+        return core::Status::error(core::ErrorCategory::validation, "content.reference_removed",
+                                   "Resolved definition '" + id.canonical() + "' references '" + target_id.canonical() +
+                                     "' which was removed by composition");
+      }
+    }
+  }
+
+  for (const auto& [id, record] : working)
+  {
+    if (record.status != DefinitionStatus::resolved)
       continue;
-    const auto target_iterator = working.find(option->trait->target);
-    if (target_iterator == working.end())
+    const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&record.definition);
+    if (bootstrap == nullptr)
+      continue;
+    for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.reference_unresolved",
-                                 "Resolved definition '" + id.canonical() + "' references '" +
-                                   option->trait->target.canonical() + "' which is not defined");
-    }
-    if (target_iterator->second.status == DefinitionStatus::disabled)
-    {
-      return core::Status::error(core::ErrorCategory::validation, "content.reference_disabled",
-                                 "Resolved definition '" + id.canonical() + "' references '" +
-                                   option->trait->target.canonical() + "' which was disabled by composition");
-    }
-    if (target_iterator->second.status == DefinitionStatus::removed)
-    {
-      return core::Status::error(core::ErrorCategory::validation, "content.reference_removed",
-                                 "Resolved definition '" + id.canonical() + "' references '" +
-                                   option->trait->target.canonical() + "' which was removed by composition");
+      const auto target_iterator = working.find(entry.counter.target);
+      if (target_iterator == working.end())
+        continue;
+      const auto* counter = std::get_if<CampaignCounterDefinition>(&target_iterator->second.definition);
+      if (counter == nullptr)
+      {
+        return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+                                   "Bootstrap '" + id.canonical() + "' initial counter '" +
+                                     entry.counter.target.canonical() + "' does not resolve to a campaign counter");
+      }
+      if (entry.value < counter->minimum || entry.value > counter->maximum)
+      {
+        return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+                                   "Bootstrap '" + id.canonical() + "' initial value " + std::to_string(entry.value) +
+                                     " is outside the range of counter '" + entry.counter.target.canonical() + "'");
+      }
     }
   }
 

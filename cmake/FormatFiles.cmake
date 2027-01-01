@@ -25,7 +25,7 @@ if(NOT EXISTS "${CT_CLANG_FORMAT}" OR IS_DIRECTORY "${CT_CLANG_FORMAT}")
 endif()
 
 set(ct_format_files "")
-foreach(root IN ITEMS engine platform simulation content app tools tests)
+foreach(root IN ITEMS engine platform simulation content content_io campaign app tools tests)
   if(IS_DIRECTORY "${CT_SOURCE_DIR}/${root}")
     foreach(extension IN ITEMS hpp h cpp cc cxx)
       file(GLOB_RECURSE matched

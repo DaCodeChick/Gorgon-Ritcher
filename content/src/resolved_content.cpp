@@ -87,7 +87,7 @@ ResolvedContent::ResolvedContent(std::string profile_name, std::vector<ResolvedP
 {
 }
 
-const SyntheticDefinition* ResolvedContent::find(const ContentId& id) const noexcept
+const ContentDefinition* ResolvedContent::find(const ContentId& id) const noexcept
 {
   if (!id.valid())
     return nullptr;
@@ -101,7 +101,7 @@ const SyntheticDefinition* ResolvedContent::find(const ContentId& id) const noex
 
 const SyntheticTraitDefinition* ResolvedContent::find_trait(const ContentId& id) const noexcept
 {
-  const SyntheticDefinition* definition = find(id);
+  const ContentDefinition* definition = find(id);
   if (definition == nullptr)
     return nullptr;
   return std::get_if<SyntheticTraitDefinition>(definition);
@@ -109,7 +109,7 @@ const SyntheticTraitDefinition* ResolvedContent::find_trait(const ContentId& id)
 
 const SyntheticOptionDefinition* ResolvedContent::find_option(const ContentId& id) const noexcept
 {
-  const SyntheticDefinition* definition = find(id);
+  const ContentDefinition* definition = find(id);
   if (definition == nullptr)
     return nullptr;
   return std::get_if<SyntheticOptionDefinition>(definition);

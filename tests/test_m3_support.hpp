@@ -172,7 +172,7 @@ inline std::shared_ptr<const ct::content::ResolvedContent> make_fixture_content(
 
   ct::content::ContentPackage package = make_package("fixture", "1.0.0", "fixture_author", "fixture.ns");
   package.definitions.push_back(
-    ct::content::SyntheticDefinition{make_trait("fixture.ns", local_name, std::string(marker), 1)});
+    ct::content::ContentDefinition{make_trait("fixture.ns", local_name, std::string(marker), 1)});
 
   ct::content::PackageCatalog catalog;
   require_ok(catalog.add(std::move(package)), "add fixture package");

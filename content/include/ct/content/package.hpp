@@ -51,7 +51,7 @@ struct ContentPackage final
   /// Declared required/optional dependencies.
   std::vector<PackageDependency> dependencies{};
   /// Base definitions added by this package.
-  std::vector<SyntheticDefinition> definitions{};
+  std::vector<ContentDefinition> definitions{};
   /// Explicit operations against definitions visible to this package.
   std::vector<ContentOperation> operations{};
   /// Optional provenance origin; ordinary authored packages leave this empty.
@@ -94,6 +94,9 @@ public:
   /// @param id Package identity.
   /// @return Pointer owned by this catalog, or null when absent.
   [[nodiscard]] const ContentPackage* find(const PackageId& id) const noexcept;
+  /// @brief Returns all stored packages sorted by package identity.
+  /// @return Reference valid until the next non-const catalog operation or destruction.
+  [[nodiscard]] const std::vector<ContentPackage>& packages() const noexcept { return packages_; }
   /// @brief Returns the number of stored packages.
   [[nodiscard]] std::size_t size() const noexcept { return packages_.size(); }
   /// @brief Returns the limits applied to package validation.

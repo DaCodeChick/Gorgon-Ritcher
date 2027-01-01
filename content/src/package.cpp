@@ -131,7 +131,7 @@ core::Status validate_package(const ContentPackage& package, const ContentLimits
 
   for (std::size_t index = 0; index < package.definitions.size(); ++index)
   {
-    const SyntheticDefinition& definition = package.definitions[index];
+    const ContentDefinition& definition = package.definitions[index];
     const core::Status definition_status = validate_new_definition(definition, limits);
     if (!definition_status)
       return contextualize(definition_status, "Package '" + std::string(package_id) + "': ");

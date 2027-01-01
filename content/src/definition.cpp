@@ -70,11 +70,35 @@ const ContentId& definition_id(const SyntheticDefinition& definition) noexcept
   return std::visit([](const auto& value) -> const ContentId& { return value.id; }, definition);
 }
 
+const ContentId& definition_id(const ContentDefinition& definition) noexcept
+{
+  return std::visit([](const auto& value) -> const ContentId& { return value.id; }, definition);
+}
+
 std::string_view synthetic_family_name(const SyntheticDefinition& definition) noexcept
 {
   if (std::holds_alternative<SyntheticTraitDefinition>(definition))
     return kSyntheticTraitFamily;
   return kSyntheticOptionFamily;
+}
+
+std::string_view definition_family_name(const ContentDefinition& definition) noexcept
+{
+  if (std::holds_alternative<SyntheticTraitDefinition>(definition))
+    return kSyntheticTraitFamily;
+  if (std::holds_alternative<SyntheticOptionDefinition>(definition))
+    return kSyntheticOptionFamily;
+  if (std::holds_alternative<CampaignDefinition>(definition))
+    return kCampaignDefinitionFamily;
+  if (std::holds_alternative<CampaignBootstrapDefinition>(definition))
+    return kCampaignBootstrapFamily;
+  if (std::holds_alternative<CampaignCounterDefinition>(definition))
+    return kCampaignCounterFamily;
+  if (std::holds_alternative<CampaignFlagDefinition>(definition))
+    return kCampaignFlagFamily;
+  if (std::holds_alternative<CampaignStageDefinition>(definition))
+    return kCampaignStageFamily;
+  return kCampaignOutcomeFamily;
 }
 
 core::Status validate_content_label(std::string_view label, const ContentLimits& limits)
@@ -120,6 +144,25 @@ core::Status validate_new_definition(const SyntheticDefinition& definition, cons
       return reference_status;
   }
   return core::Status::ok();
+}
+
+core::Status validate_new_definition(const ContentDefinition& definition, const ContentLimits& limits)
+{
+  if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
+    return validate_new_definition(SyntheticDefinition{*trait}, limits);
+  if (const auto* option = std::get_if<SyntheticOptionDefinition>(&definition))
+    return validate_new_definition(SyntheticDefinition{*option}, limits);
+  if (const auto* campaign = std::get_if<CampaignDefinition>(&definition))
+    return validate_new_campaign_definition(*campaign, limits);
+  if (const auto* bootstrap = std::get_if<CampaignBootstrapDefinition>(&definition))
+    return validate_new_campaign_definition(*bootstrap, limits);
+  if (const auto* counter = std::get_if<CampaignCounterDefinition>(&definition))
+    return validate_new_campaign_definition(*counter, limits);
+  if (const auto* flag = std::get_if<CampaignFlagDefinition>(&definition))
+    return validate_new_campaign_definition(*flag, limits);
+  if (const auto* stage = std::get_if<CampaignStageDefinition>(&definition))
+    return validate_new_campaign_definition(*stage, limits);
+  return validate_new_campaign_definition(std::get<CampaignOutcomeDefinition>(definition), limits);
 }
 
 } // namespace ct::content

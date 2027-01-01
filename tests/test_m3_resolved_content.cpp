@@ -17,6 +17,7 @@
 namespace
 {
 
+using ct::content::ContentDefinition;
 using ct::content::ContentId;
 using ct::content::ContentOperation;
 using ct::content::ContentPackage;
@@ -27,7 +28,6 @@ using ct::content::PackageCatalog;
 using ct::content::PackageDependency;
 using ct::content::ResolvedContent;
 using ct::content::ResolvedDefinition;
-using ct::content::SyntheticDefinition;
 using ct::content::SyntheticTraitDefinition;
 using ct::content::SyntheticTraitOverlay;
 using ct::core::ErrorCategory;
@@ -45,7 +45,7 @@ static_assert(!std::is_move_assignable_v<ResolvedContent>);
 static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().definitions()),
                              const std::vector<ResolvedDefinition>&>);
 static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().find(std::declval<const ContentId&>())),
-                             const SyntheticDefinition*>);
+                             const ContentDefinition*>);
 static_assert(
   std::is_same_v<decltype(std::declval<const ResolvedContent&>().find_trait(std::declval<const ContentId&>())),
                  const SyntheticTraitDefinition*>);
@@ -75,7 +75,7 @@ bool test_immutability_and_shared_ownership()
   TEST_CHECK(content.use_count() == 3);
 
   const ContentId fixture_id = make_trait_id("fixture.ns", "fixture_ownership");
-  const SyntheticDefinition* definition_before = content->find(fixture_id);
+  const ContentDefinition* definition_before = content->find(fixture_id);
   TEST_CHECK(definition_before != nullptr);
   TEST_CHECK(content->find(fixture_id) == definition_before);
   const SyntheticTraitDefinition* trait_before = content->find_trait(fixture_id);
@@ -109,7 +109,7 @@ bool test_independent_content_sets_and_stable_lookups()
 {
   ContentPackage core = make_package("independent_core", "1.0.0", "alice", "independent.core");
   const ContentId target_id = make_trait_id("independent.core", "target");
-  core.definitions = {SyntheticDefinition{make_trait("independent.core", "target", "Original", 1)}};
+  core.definitions = {ContentDefinition{make_trait("independent.core", "target", "Original", 1)}};
   ContentPackage modifier = make_package("independent_modifier", "1.0.0", "bob", "independent.modifier");
   modifier.dependencies.push_back(
     PackageDependency{make_package_id("independent_core"), make_constraint(">=1.0.0"), false});
@@ -128,8 +128,8 @@ bool test_independent_content_sets_and_stable_lookups()
   TEST_CHECK(original->revision() != modified->revision());
   TEST_CHECK(original->provenance_fingerprint() != modified->provenance_fingerprint());
 
-  const SyntheticDefinition* original_definition = original->find(target_id);
-  const SyntheticDefinition* modified_definition = modified->find(target_id);
+  const ContentDefinition* original_definition = original->find(target_id);
+  const ContentDefinition* modified_definition = modified->find(target_id);
   const SyntheticTraitDefinition* original_trait = original->find_trait(target_id);
   const SyntheticTraitDefinition* modified_trait = modified->find_trait(target_id);
   TEST_CHECK(original_definition != nullptr);
@@ -155,7 +155,7 @@ bool test_independent_content_sets_and_stable_lookups()
   auto make_separate = [](std::string_view label, std::int64_t magnitude)
   {
     ContentPackage package = make_package("separate_pack", "1.0.0", "author", "separate.ns");
-    package.definitions = {SyntheticDefinition{make_trait("separate.ns", "shared", std::string(label), magnitude)}};
+    package.definitions = {ContentDefinition{make_trait("separate.ns", "shared", std::string(label), magnitude)}};
     PackageCatalog separate_catalog;
     test_m3_support::require_ok(separate_catalog.add(package), "add separate package");
     return std::pair<PackageCatalog, ContentProfile>{std::move(separate_catalog),
@@ -190,7 +190,7 @@ bool test_semantic_provenance_separation_and_equivalence()
                                   std::string_view profile_name, std::string_view version)
   {
     ContentPackage package = make_package(package_name, version, contributor_name, "equivalent.ns");
-    package.definitions = {SyntheticDefinition{make_trait("equivalent.ns", "common", "Common", 7)}};
+    package.definitions = {ContentDefinition{make_trait("equivalent.ns", "common", "Common", 7)}};
     PackageCatalog catalog;
     test_m3_support::require_ok(catalog.add(package), "add equivalent package");
     std::shared_ptr<const ResolvedContent> content;
@@ -240,9 +240,9 @@ bool test_reference_access_and_failed_resolution_publication()
 {
   ContentPackage package = make_package("reference_set", "1.0.0", "alice", "reference.set");
   package.definitions = {
-    SyntheticDefinition{make_trait("reference.set", "target", "Target", 3)},
-    SyntheticDefinition{make_option("reference.set", "holder", "Holder", 4,
-                                    test_m3_support::make_trait_reference("reference.set", "target"))}};
+    ContentDefinition{make_trait("reference.set", "target", "Target", 3)},
+    ContentDefinition{make_option("reference.set", "holder", "Holder", 4,
+                                  test_m3_support::make_trait_reference("reference.set", "target"))}};
   PackageCatalog catalog;
   TEST_OK(catalog.add(package));
   const std::size_t catalog_size = catalog.size();
@@ -287,7 +287,7 @@ bool test_empty_resolved_content_and_availability()
 {
   ContentPackage package = make_package("availability_pack", "1.0.0", "alice", "availability.ns");
   const ContentId target_id = make_trait_id("availability.ns", "target");
-  package.definitions = {SyntheticDefinition{make_trait("availability.ns", "target", "Target", 1)}};
+  package.definitions = {ContentDefinition{make_trait("availability.ns", "target", "Target", 1)}};
   ContentPackage disable_pack = make_package("availability_disable", "1.0.0", "bob", "availability.off");
   disable_pack.dependencies.push_back(
     PackageDependency{make_package_id("availability_pack"), make_constraint(">=1.0.0"), false});
