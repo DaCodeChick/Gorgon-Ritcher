@@ -100,6 +100,8 @@ struct CampaignBootstrapReplacement final
   ContentReference initial_stage{};
   /// Replacement optional field-world reference.
   std::optional<ContentReference> field_world{};
+  /// Replacement optional presentation show reference.
+  std::optional<ContentReference> presentation{};
   /// Replacement initial counter entries.
   std::vector<CampaignCounterInitial> initial_counters{};
   /// Replacement initial flag entries.
@@ -234,6 +236,87 @@ struct FieldWorldReplacement final
   friend bool operator==(const FieldWorldReplacement&, const FieldWorldReplacement&) = default;
 };
 
+/// @brief Explicit full replacement for a presentation visual definition payload.
+struct PresentationVisualReplacement final
+{
+  /// Replacement visual payload.
+  PresentationVisualDefinition visual{};
+
+  friend bool operator==(const PresentationVisualReplacement&, const PresentationVisualReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation animation definition payload.
+struct PresentationAnimationReplacement final
+{
+  /// Replacement animation payload.
+  PresentationAnimationDefinition animation{};
+
+  friend bool operator==(const PresentationAnimationReplacement&, const PresentationAnimationReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation scene definition payload.
+struct PresentationSceneReplacement final
+{
+  /// Replacement scene payload.
+  PresentationSceneDefinition scene{};
+
+  friend bool operator==(const PresentationSceneReplacement&, const PresentationSceneReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation font definition payload.
+struct PresentationFontReplacement final
+{
+  /// Replacement font payload.
+  PresentationFontDefinition font{};
+
+  friend bool operator==(const PresentationFontReplacement&, const PresentationFontReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation text definition payload.
+struct PresentationTextReplacement final
+{
+  /// Replacement text payload.
+  PresentationTextDefinition text{};
+
+  friend bool operator==(const PresentationTextReplacement&, const PresentationTextReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation UI definition payload.
+struct PresentationUiReplacement final
+{
+  /// Replacement UI payload.
+  PresentationUiDefinition ui{};
+
+  friend bool operator==(const PresentationUiReplacement&, const PresentationUiReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation audio definition payload.
+struct PresentationAudioReplacement final
+{
+  /// Replacement audio payload.
+  PresentationAudioDefinition audio{};
+
+  friend bool operator==(const PresentationAudioReplacement&, const PresentationAudioReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation cue definition payload.
+struct PresentationCueReplacement final
+{
+  /// Replacement cue payload.
+  PresentationCueDefinition cue{};
+
+  friend bool operator==(const PresentationCueReplacement&, const PresentationCueReplacement&) = default;
+};
+
+/// @brief Explicit full replacement for a presentation show definition payload.
+struct PresentationShowReplacement final
+{
+  /// Replacement show payload.
+  PresentationShowDefinition show{};
+
+  friend bool operator==(const PresentationShowReplacement&, const PresentationShowReplacement&) = default;
+};
+
 /// @brief Explicitly disables a visible target definition.
 ///
 /// A disabled definition is absent from resolved content. References to it fail with
@@ -278,7 +361,10 @@ using CompositionAction =
                CampaignDefinitionReplacement, CampaignBootstrapReplacement, CampaignCounterReplacement,
                CampaignFlagReplacement, CampaignStageReplacement, CampaignOutcomeReplacement,
                ScriptDefinitionReplacement, EventDefinitionReplacement, FieldWorldReplacement, CampaignStageOverlay,
-               CampaignOutcomeOverlay, DisableOperation, RemoveOperation>;
+               CampaignOutcomeOverlay, PresentationVisualReplacement, PresentationAnimationReplacement,
+               PresentationSceneReplacement, PresentationFontReplacement, PresentationTextReplacement,
+               PresentationUiReplacement, PresentationAudioReplacement, PresentationCueReplacement,
+               PresentationShowReplacement, DisableOperation, RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
 ///

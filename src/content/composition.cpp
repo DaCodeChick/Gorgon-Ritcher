@@ -54,7 +54,16 @@ CompositionOperationKind operation_kind(const CompositionAction& action) noexcep
       std::holds_alternative<CampaignOutcomeReplacement>(action) ||
       std::holds_alternative<ScriptDefinitionReplacement>(action) ||
       std::holds_alternative<EventDefinitionReplacement>(action) ||
-      std::holds_alternative<FieldWorldReplacement>(action))
+      std::holds_alternative<FieldWorldReplacement>(action) ||
+      std::holds_alternative<PresentationVisualReplacement>(action) ||
+      std::holds_alternative<PresentationAnimationReplacement>(action) ||
+      std::holds_alternative<PresentationSceneReplacement>(action) ||
+      std::holds_alternative<PresentationFontReplacement>(action) ||
+      std::holds_alternative<PresentationTextReplacement>(action) ||
+      std::holds_alternative<PresentationUiReplacement>(action) ||
+      std::holds_alternative<PresentationAudioReplacement>(action) ||
+      std::holds_alternative<PresentationCueReplacement>(action) ||
+      std::holds_alternative<PresentationShowReplacement>(action))
     return CompositionOperationKind::replace;
   if (std::holds_alternative<SyntheticTraitOverlay>(action) || std::holds_alternative<SyntheticOptionOverlay>(action) ||
       std::holds_alternative<CampaignStageOverlay>(action) || std::holds_alternative<CampaignOutcomeOverlay>(action))
@@ -123,7 +132,8 @@ core::Status validate_operation_shape(const ContentOperation& operation, const C
   if (const auto* bootstrap = std::get_if<CampaignBootstrapReplacement>(&operation.action))
   {
     return validate_campaign_bootstrap_payload(bootstrap->label, bootstrap->initial_stage, bootstrap->initial_counters,
-                                               bootstrap->initial_flags, limits);
+                                               bootstrap->initial_flags, limits, bootstrap->field_world,
+                                               bootstrap->presentation);
   }
   if (const auto* counter = std::get_if<CampaignCounterReplacement>(&operation.action))
   {
@@ -144,6 +154,24 @@ core::Status validate_operation_shape(const ContentOperation& operation, const C
                                              event->script, limits);
   if (const auto* field_world = std::get_if<FieldWorldReplacement>(&operation.action))
     return validate_field_world_payload(field_world->world, limits);
+  if (const auto* visual = std::get_if<PresentationVisualReplacement>(&operation.action))
+    return validate_presentation_visual_payload(visual->visual, limits);
+  if (const auto* animation = std::get_if<PresentationAnimationReplacement>(&operation.action))
+    return validate_presentation_animation_payload(animation->animation, limits);
+  if (const auto* scene = std::get_if<PresentationSceneReplacement>(&operation.action))
+    return validate_presentation_scene_payload(scene->scene, limits);
+  if (const auto* font = std::get_if<PresentationFontReplacement>(&operation.action))
+    return validate_presentation_font_payload(font->font, limits);
+  if (const auto* text = std::get_if<PresentationTextReplacement>(&operation.action))
+    return validate_presentation_text_payload(text->text, limits);
+  if (const auto* ui = std::get_if<PresentationUiReplacement>(&operation.action))
+    return validate_presentation_ui_payload(ui->ui, limits);
+  if (const auto* audio = std::get_if<PresentationAudioReplacement>(&operation.action))
+    return validate_presentation_audio_payload(audio->audio, limits);
+  if (const auto* cue = std::get_if<PresentationCueReplacement>(&operation.action))
+    return validate_presentation_cue_payload(cue->cue, limits);
+  if (const auto* show = std::get_if<PresentationShowReplacement>(&operation.action))
+    return validate_presentation_show_payload(show->show, limits);
   if (const auto* stage_overlay = std::get_if<CampaignStageOverlay>(&operation.action))
   {
     if (!stage_overlay->label.has_value() && !stage_overlay->description.has_value() &&

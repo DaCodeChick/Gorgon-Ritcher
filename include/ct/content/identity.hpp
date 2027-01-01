@@ -95,6 +95,28 @@ struct ContentLimits final
   std::size_t max_field_height{128};
   /// Maximum cells in one field map.
   std::size_t max_field_cells{8192};
+  /// Maximum capability requirements declared by one presentation definition.
+  std::size_t max_presentation_requirements{16};
+  /// Maximum palette entries in one indexed visual resource.
+  std::size_t max_presentation_palette{64};
+  /// Maximum byte length of one presentation text value.
+  std::size_t max_presentation_text_length{1024};
+  /// Maximum frames declared by one presentation animation.
+  std::size_t max_presentation_animation_frames{64};
+  /// Maximum layers declared by one presentation scene.
+  std::size_t max_presentation_scene_layers{64};
+  /// Maximum glyph coverage ranges declared by one presentation font.
+  std::size_t max_presentation_glyph_ranges{64};
+  /// Maximum additional localized entries declared by one presentation text.
+  std::size_t max_presentation_text_entries{64};
+  /// Maximum elements declared by one presentation UI layout.
+  std::size_t max_presentation_ui_elements{128};
+  /// Maximum steps declared by one sequence-capable presentation audio resource.
+  std::size_t max_presentation_audio_steps{256};
+  /// Maximum entries declared by one presentation audio cue timeline.
+  std::size_t max_presentation_cue_entries{128};
+  /// Maximum text references declared by one presentation show binding.
+  std::size_t max_presentation_show_texts{64};
 };
 
 /// @brief Dot-separated lowercase ASCII namespace owning content identities.

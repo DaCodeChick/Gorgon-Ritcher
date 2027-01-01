@@ -399,6 +399,8 @@ struct BootstrapPayload final
   ct::content::ContentReference stage{};
   bool has_field{false};
   ct::content::ContentReference field{};
+  bool has_presentation{false};
+  ct::content::ContentReference presentation{};
   std::vector<ct::content::CampaignCounterInitial> counters{};
   std::vector<ct::content::CampaignFlagInitial> flags{};
 };
@@ -761,6 +763,20 @@ core::Status parse_campaign_bootstrap_payload(const ParserContext& ctx, std::siz
       if (!status)
         return status;
       out.has_field = true;
+    }
+    else if (keyword == "presentation")
+    {
+      if (tokens.size() != 2 || tokens[1].quoted)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
+                           "field 'presentation' requires one presentation show content identity");
+      if (out.has_presentation)
+        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
+                           "duplicate field 'presentation'");
+      core::Status status = reference_from_id(ct::content::kPresentationShowFamily, tokens[1].text, out.presentation,
+                                              std::string(ctx.source), line.number, *ctx.limits);
+      if (!status)
+        return status;
+      out.has_presentation = true;
     }
     else if (keyword == "initial_counter")
     {
@@ -1969,6 +1985,8 @@ core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& in
   return require_present(ctx, header_line, has_leader, "leader");
 }
 
+#include "presentation_parse.hpp"
+
 core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index, ct::content::ContentPackage& package)
 {
   const Line header = (*ctx.lines)[index];
@@ -2060,6 +2078,8 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     bootstrap.initial_stage = payload.stage;
     if (payload.has_field)
       bootstrap.field_world = payload.field;
+    if (payload.has_presentation)
+      bootstrap.presentation = payload.presentation;
     bootstrap.initial_counters = std::move(payload.counters);
     bootstrap.initial_flags = std::move(payload.flags);
     definition = std::move(bootstrap);
@@ -2194,6 +2214,87 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     if (!status)
       return status;
     definition = std::move(world);
+  }
+  else if (family == ct::content::kPresentationVisualFamily)
+  {
+    ct::content::PresentationVisualDefinition payload;
+    payload.id = id;
+    status = parse_presentation_visual_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationAnimationFamily)
+  {
+    ct::content::PresentationAnimationDefinition payload;
+    payload.id = id;
+    status = parse_presentation_animation_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationSceneFamily)
+  {
+    ct::content::PresentationSceneDefinition payload;
+    payload.id = id;
+    status = parse_presentation_scene_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationFontFamily)
+  {
+    ct::content::PresentationFontDefinition payload;
+    payload.id = id;
+    status = parse_presentation_font_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationTextFamily)
+  {
+    ct::content::PresentationTextDefinition payload;
+    payload.id = id;
+    status = parse_presentation_text_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationUiFamily)
+  {
+    ct::content::PresentationUiDefinition payload;
+    payload.id = id;
+    status = parse_presentation_ui_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationAudioFamily)
+  {
+    ct::content::PresentationAudioDefinition payload;
+    payload.id = id;
+    status = parse_presentation_audio_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationCueFamily)
+  {
+    ct::content::PresentationCueDefinition payload;
+    payload.id = id;
+    status = parse_presentation_cue_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kPresentationShowFamily)
+  {
+    ct::content::PresentationShowDefinition payload;
+    payload.id = id;
+    status = parse_presentation_show_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
   }
   else
   {
@@ -2354,8 +2455,12 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
       std::optional<ct::content::ContentReference> field_world;
       if (payload.has_field)
         field_world = payload.field;
+      std::optional<ct::content::ContentReference> presentation;
+      if (payload.has_presentation)
+        presentation = payload.presentation;
       operation.action = ct::content::CampaignBootstrapReplacement{
-        std::move(payload.label), payload.stage, field_world, std::move(payload.counters), std::move(payload.flags)};
+        std::move(payload.label),    payload.stage,           field_world, presentation,
+        std::move(payload.counters), std::move(payload.flags)};
     }
     else if (family == ct::content::kCampaignCounterFamily && !overlay)
     {
@@ -2503,6 +2608,87 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
         return status;
       operation.action = ct::content::FieldWorldReplacement{std::move(world)};
     }
+    else if (family == ct::content::kPresentationVisualFamily && !overlay)
+    {
+      ct::content::PresentationVisualDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_visual_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationVisualReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationAnimationFamily && !overlay)
+    {
+      ct::content::PresentationAnimationDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_animation_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationAnimationReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationSceneFamily && !overlay)
+    {
+      ct::content::PresentationSceneDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_scene_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationSceneReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationFontFamily && !overlay)
+    {
+      ct::content::PresentationFontDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_font_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationFontReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationTextFamily && !overlay)
+    {
+      ct::content::PresentationTextDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_text_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationTextReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationUiFamily && !overlay)
+    {
+      ct::content::PresentationUiDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_ui_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationUiReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationAudioFamily && !overlay)
+    {
+      ct::content::PresentationAudioDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_audio_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationAudioReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationCueFamily && !overlay)
+    {
+      ct::content::PresentationCueDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_cue_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationCueReplacement{std::move(payload)};
+    }
+    else if (family == ct::content::kPresentationShowFamily && !overlay)
+    {
+      ct::content::PresentationShowDefinition payload;
+      payload.id = operation.target;
+      status = parse_presentation_show_payload(ctx, cursor, header.number, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::PresentationShowReplacement{std::move(payload)};
+    }
     else
     {
       return parse_error(core::ErrorCategory::unsupported, "content_io.unsupported_operation", ctx.source,
@@ -2569,6 +2755,24 @@ void normalize_definition(ct::content::ContentDefinition& definition)
   {
     ct::content::normalize_field_world_definition(*field_world);
   }
+  else if (auto* visual = std::get_if<ct::content::PresentationVisualDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*visual);
+  else if (auto* animation = std::get_if<ct::content::PresentationAnimationDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*animation);
+  else if (auto* scene = std::get_if<ct::content::PresentationSceneDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*scene);
+  else if (auto* font = std::get_if<ct::content::PresentationFontDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*font);
+  else if (auto* text = std::get_if<ct::content::PresentationTextDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*text);
+  else if (auto* ui = std::get_if<ct::content::PresentationUiDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*ui);
+  else if (auto* audio = std::get_if<ct::content::PresentationAudioDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*audio);
+  else if (auto* cue = std::get_if<ct::content::PresentationCueDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*cue);
+  else if (auto* show = std::get_if<ct::content::PresentationShowDefinition>(&definition))
+    ct::content::normalize_presentation_definition(*show);
 }
 
 void normalize_action(ct::content::CompositionAction& action)
@@ -2605,6 +2809,24 @@ void normalize_action(ct::content::CompositionAction& action)
   {
     ct::content::normalize_field_world_definition(field_world->world);
   }
+  else if (auto* visual = std::get_if<ct::content::PresentationVisualReplacement>(&action))
+    ct::content::normalize_presentation_definition(visual->visual);
+  else if (auto* animation = std::get_if<ct::content::PresentationAnimationReplacement>(&action))
+    ct::content::normalize_presentation_definition(animation->animation);
+  else if (auto* scene = std::get_if<ct::content::PresentationSceneReplacement>(&action))
+    ct::content::normalize_presentation_definition(scene->scene);
+  else if (auto* font = std::get_if<ct::content::PresentationFontReplacement>(&action))
+    ct::content::normalize_presentation_definition(font->font);
+  else if (auto* text = std::get_if<ct::content::PresentationTextReplacement>(&action))
+    ct::content::normalize_presentation_definition(text->text);
+  else if (auto* ui = std::get_if<ct::content::PresentationUiReplacement>(&action))
+    ct::content::normalize_presentation_definition(ui->ui);
+  else if (auto* audio = std::get_if<ct::content::PresentationAudioReplacement>(&action))
+    ct::content::normalize_presentation_definition(audio->audio);
+  else if (auto* cue = std::get_if<ct::content::PresentationCueReplacement>(&action))
+    ct::content::normalize_presentation_definition(cue->cue);
+  else if (auto* show = std::get_if<ct::content::PresentationShowReplacement>(&action))
+    ct::content::normalize_presentation_definition(show->show);
 }
 
 void normalize_package(ct::content::ContentPackage& package)
@@ -2824,6 +3046,8 @@ void emit_field_world_payload(const ct::content::FieldWorldDefinition& source, s
   }
 }
 
+#include "presentation_serialize.hpp"
+
 core::Status emit_definition_payload(const ct::content::ContentDefinition& definition, std::string& out)
 {
   if (const auto* trait = std::get_if<ct::content::SyntheticTraitDefinition>(&definition))
@@ -2867,6 +3091,8 @@ core::Status emit_definition_payload(const ct::content::ContentDefinition& defin
     out += "  stage " + bootstrap->initial_stage.target.canonical() + "\n";
     if (bootstrap->field_world.has_value())
       out += "  field " + bootstrap->field_world->target.canonical() + "\n";
+    if (bootstrap->presentation.has_value())
+      out += "  presentation " + bootstrap->presentation->target.canonical() + "\n";
     append_counter_initial_block(bootstrap->initial_counters, out);
     append_flag_initial_block(bootstrap->initial_flags, out);
   }
@@ -2923,6 +3149,24 @@ core::Status emit_definition_payload(const ct::content::ContentDefinition& defin
   {
     emit_field_world_payload(*field_world, out, "  ");
   }
+  else if (const auto* visual = std::get_if<ct::content::PresentationVisualDefinition>(&definition))
+    return emit_presentation_definition_payload(*visual, out);
+  else if (const auto* animation = std::get_if<ct::content::PresentationAnimationDefinition>(&definition))
+    return emit_presentation_definition_payload(*animation, out);
+  else if (const auto* scene = std::get_if<ct::content::PresentationSceneDefinition>(&definition))
+    return emit_presentation_definition_payload(*scene, out);
+  else if (const auto* font = std::get_if<ct::content::PresentationFontDefinition>(&definition))
+    return emit_presentation_definition_payload(*font, out);
+  else if (const auto* text = std::get_if<ct::content::PresentationTextDefinition>(&definition))
+    return emit_presentation_definition_payload(*text, out);
+  else if (const auto* ui = std::get_if<ct::content::PresentationUiDefinition>(&definition))
+    return emit_presentation_definition_payload(*ui, out);
+  else if (const auto* audio = std::get_if<ct::content::PresentationAudioDefinition>(&definition))
+    return emit_presentation_definition_payload(*audio, out);
+  else if (const auto* cue = std::get_if<ct::content::PresentationCueDefinition>(&definition))
+    return emit_presentation_definition_payload(*cue, out);
+  else if (const auto* show = std::get_if<ct::content::PresentationShowDefinition>(&definition))
+    return emit_presentation_definition_payload(*show, out);
   else
   {
     const auto& event = std::get<ct::content::EventDefinition>(definition);
@@ -3014,6 +3258,8 @@ core::Status emit_operation_payload(const ct::content::ContentOperation& operati
     out += "  stage " + bootstrap_replacement->initial_stage.target.canonical() + "\n";
     if (bootstrap_replacement->field_world.has_value())
       out += "  field " + bootstrap_replacement->field_world->target.canonical() + "\n";
+    if (bootstrap_replacement->presentation.has_value())
+      out += "  presentation " + bootstrap_replacement->presentation->target.canonical() + "\n";
     append_counter_initial_block(bootstrap_replacement->initial_counters, out);
     append_flag_initial_block(bootstrap_replacement->initial_flags, out);
   }
@@ -3107,6 +3353,24 @@ core::Status emit_operation_payload(const ct::content::ContentOperation& operati
   {
     emit_field_world_payload(field_replacement->world, out, "  ");
   }
+  else if (const auto* visual = std::get_if<ct::content::PresentationVisualReplacement>(&operation.action))
+    return emit_presentation_definition_payload(visual->visual, out);
+  else if (const auto* animation = std::get_if<ct::content::PresentationAnimationReplacement>(&operation.action))
+    return emit_presentation_definition_payload(animation->animation, out);
+  else if (const auto* scene = std::get_if<ct::content::PresentationSceneReplacement>(&operation.action))
+    return emit_presentation_definition_payload(scene->scene, out);
+  else if (const auto* font = std::get_if<ct::content::PresentationFontReplacement>(&operation.action))
+    return emit_presentation_definition_payload(font->font, out);
+  else if (const auto* text = std::get_if<ct::content::PresentationTextReplacement>(&operation.action))
+    return emit_presentation_definition_payload(text->text, out);
+  else if (const auto* ui = std::get_if<ct::content::PresentationUiReplacement>(&operation.action))
+    return emit_presentation_definition_payload(ui->ui, out);
+  else if (const auto* audio = std::get_if<ct::content::PresentationAudioReplacement>(&operation.action))
+    return emit_presentation_definition_payload(audio->audio, out);
+  else if (const auto* cue = std::get_if<ct::content::PresentationCueReplacement>(&operation.action))
+    return emit_presentation_definition_payload(cue->cue, out);
+  else if (const auto* show = std::get_if<ct::content::PresentationShowReplacement>(&operation.action))
+    return emit_presentation_definition_payload(show->show, out);
   else
   {
     const auto& outcome_overlay_action = std::get<ct::content::CampaignOutcomeOverlay>(operation.action);

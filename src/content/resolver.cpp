@@ -295,6 +295,467 @@ void append_field_world_definition(std::string& out, const ContentId& id, const 
   }
 }
 
+void append_requirement_records(std::string& out, const ContentId& holder, std::string_view record_kind,
+                                std::vector<PresentationCapabilityRequirement> requirements)
+{
+  std::sort(requirements.begin(), requirements.end(),
+            [](const PresentationCapabilityRequirement& first, const PresentationCapabilityRequirement& second)
+            {
+              if (first.capability != second.capability)
+                return first.capability < second.capability;
+              if (first.min_version != second.min_version)
+                return first.min_version < second.min_version;
+              if (first.fallback_capability != second.fallback_capability)
+                return first.fallback_capability < second.fallback_capability;
+              return first.fallback_version < second.fallback_version;
+            });
+  for (const PresentationCapabilityRequirement& requirement : requirements)
+  {
+    out += record_kind;
+    out += " holder=";
+    core::append_canonical_text(out, holder.canonical());
+    out += " capability=";
+    core::append_canonical_text(out, requirement.capability);
+    out += " version=";
+    out += std::to_string(requirement.min_version);
+    out += " fallback=";
+    if (requirement.fallback_capability.empty())
+      out += "none";
+    else
+    {
+      core::append_canonical_text(out, requirement.fallback_capability);
+      out += '@';
+      out += std::to_string(requirement.fallback_version);
+    }
+    out += '\n';
+  }
+}
+
+void append_requirement_summary(std::string& out, const std::vector<PresentationCapabilityRequirement>& requirements)
+{
+  out += " requirements=";
+  out += std::to_string(requirements.size());
+}
+
+void append_presentation_definition(std::string& out, const ContentId& id, const ContentDefinition& definition)
+{
+  if (const auto* visual = std::get_if<PresentationVisualDefinition>(&definition))
+  {
+    PresentationVisualDefinition value = *visual;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_visual label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " kind=";
+    core::append_canonical_text(out, to_string(value.kind));
+    out += " width=";
+    out += std::to_string(value.width);
+    out += " height=";
+    out += std::to_string(value.height);
+    out += " color_mode=";
+    core::append_canonical_text(out, to_string(value.color_mode));
+    out += " palette=";
+    out += std::to_string(value.palette.size());
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (std::size_t index = 0; index < value.palette.size(); ++index)
+    {
+      out += "presentation_palette visual=";
+      core::append_canonical_text(out, id.canonical());
+      out += " index=";
+      out += std::to_string(index);
+      out += " color=";
+      core::append_canonical_text(out, value.palette[index]);
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* animation = std::get_if<PresentationAnimationDefinition>(&definition))
+  {
+    PresentationAnimationDefinition value = *animation;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_animation label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " loop=";
+    out += value.loop ? "1" : "0";
+    out += " frames=";
+    out += std::to_string(value.frames.size());
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (std::size_t index = 0; index < value.frames.size(); ++index)
+    {
+      out += "presentation_animation_frame animation=";
+      core::append_canonical_text(out, id.canonical());
+      out += " index=";
+      out += std::to_string(index);
+      out += " visual=";
+      append_reference(out, value.frames[index].visual);
+      out += " hold=";
+      out += std::to_string(value.frames[index].hold_ticks);
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* scene = std::get_if<PresentationSceneDefinition>(&definition))
+  {
+    PresentationSceneDefinition value = *scene;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_scene label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " backdrop=";
+    core::append_canonical_text(out, value.backdrop_color);
+    out += " camera=";
+    out += std::to_string(value.camera.x);
+    out += ',';
+    out += std::to_string(value.camera.y);
+    out += ',';
+    out += std::to_string(value.camera.zoom);
+    out += ',';
+    out += std::to_string(value.camera.viewport_x);
+    out += ',';
+    out += std::to_string(value.camera.viewport_y);
+    out += ',';
+    out += std::to_string(value.camera.viewport_width);
+    out += ',';
+    out += std::to_string(value.camera.viewport_height);
+    out += " transition=";
+    core::append_canonical_text(out, to_string(value.transition.kind));
+    out += '@';
+    out += std::to_string(value.transition.ticks);
+    out += " layers=";
+    out += std::to_string(value.layers.size());
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (const PresentationLayerDefinition& layer : value.layers)
+    {
+      out += "presentation_layer scene=";
+      core::append_canonical_text(out, id.canonical());
+      out += " name=";
+      core::append_canonical_text(out, layer.name);
+      out += " visual=";
+      if (layer.visual.has_value())
+        append_reference(out, *layer.visual);
+      else
+        out += "none";
+      out += " animation=";
+      if (layer.animation.has_value())
+        append_reference(out, *layer.animation);
+      else
+        out += "none";
+      out += " position=";
+      out += std::to_string(layer.x);
+      out += ',';
+      out += std::to_string(layer.y);
+      out += " order=";
+      out += std::to_string(layer.order);
+      out += " opacity=";
+      out += std::to_string(layer.opacity);
+      out += " parallax=";
+      out += std::to_string(layer.parallax);
+      out += " visible=";
+      out += layer.visible ? "1" : "0";
+      out += " blend=";
+      core::append_canonical_text(out, to_string(layer.blend));
+      out += " effect=";
+      core::append_canonical_text(out, to_string(layer.effect));
+      out += " effect_params=";
+      out += std::to_string(layer.effect_param1);
+      out += ',';
+      out += std::to_string(layer.effect_param2);
+      out += " clip=";
+      if (layer.has_clip)
+      {
+        out += std::to_string(layer.clip_x);
+        out += ',';
+        out += std::to_string(layer.clip_y);
+        out += ',';
+        out += std::to_string(layer.clip_width);
+        out += ',';
+        out += std::to_string(layer.clip_height);
+      }
+      else
+      {
+        out += "none";
+      }
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* font = std::get_if<PresentationFontDefinition>(&definition))
+  {
+    PresentationFontDefinition value = *font;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_font label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " family=";
+    core::append_canonical_text(out, value.family);
+    out += " style=";
+    core::append_canonical_text(out, value.style);
+    out += " proportional=";
+    out += value.proportional ? "1" : "0";
+    out += " ascent=";
+    out += std::to_string(value.ascent);
+    out += " descent=";
+    out += std::to_string(value.descent);
+    out += " ranges=";
+    out += std::to_string(value.glyph_ranges.size());
+    out += " fallback=";
+    if (value.fallback.has_value())
+      append_reference(out, *value.fallback);
+    else
+      out += "none";
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (const PresentationGlyphRange& range : value.glyph_ranges)
+    {
+      out += "presentation_glyph_range font=";
+      core::append_canonical_text(out, id.canonical());
+      out += " first=";
+      out += std::to_string(range.first);
+      out += " last=";
+      out += std::to_string(range.last);
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* text = std::get_if<PresentationTextDefinition>(&definition))
+  {
+    PresentationTextDefinition value = *text;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_text label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " key=";
+    core::append_canonical_text(out, value.key);
+    out += " execution_family=";
+    core::append_canonical_text(out, to_string(value.execution_family));
+    out += " default_locale=";
+    core::append_canonical_text(out, value.default_locale);
+    out += " default_text=";
+    core::append_canonical_text(out, value.default_text);
+    out += " entries=";
+    out += std::to_string(value.entries.size());
+    out += " font=";
+    if (value.font.has_value())
+      append_reference(out, *value.font);
+    else
+      out += "none";
+    out += " fallback_locale=";
+    if (value.fallback_locale.empty())
+      out += "none";
+    else
+      core::append_canonical_text(out, value.fallback_locale);
+    out += " alignment=";
+    core::append_canonical_text(out, value.alignment);
+    out += " max_width=";
+    out += std::to_string(value.max_width);
+    out += " max_lines=";
+    out += std::to_string(value.max_lines);
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (const PresentationTextEntry& entry : value.entries)
+    {
+      out += "presentation_text_entry text=";
+      core::append_canonical_text(out, id.canonical());
+      out += " locale=";
+      core::append_canonical_text(out, entry.locale);
+      out += " value=";
+      core::append_canonical_text(out, entry.text);
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* ui = std::get_if<PresentationUiDefinition>(&definition))
+  {
+    PresentationUiDefinition value = *ui;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_ui label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " initial_focus=";
+    if (value.initial_focus.empty())
+      out += "none";
+    else
+      core::append_canonical_text(out, value.initial_focus);
+    out += " elements=";
+    out += std::to_string(value.elements.size());
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (const PresentationUiElementDefinition& element : value.elements)
+    {
+      out += "presentation_ui_element ui=";
+      core::append_canonical_text(out, id.canonical());
+      out += " name=";
+      core::append_canonical_text(out, element.name);
+      out += " kind=";
+      core::append_canonical_text(out, element.kind);
+      out += " rect=";
+      out += std::to_string(element.x);
+      out += ',';
+      out += std::to_string(element.y);
+      out += ',';
+      out += std::to_string(element.width);
+      out += ',';
+      out += std::to_string(element.height);
+      out += " order=";
+      out += std::to_string(element.order);
+      out += " visible=";
+      out += element.visible ? "1" : "0";
+      out += " focusable=";
+      out += element.focusable ? "1" : "0";
+      out += " action=";
+      if (element.action.empty())
+        out += "none";
+      else
+        core::append_canonical_text(out, element.action);
+      out += " text=";
+      if (element.text.has_value())
+        append_reference(out, *element.text);
+      else
+        out += "none";
+      out += " visual=";
+      if (element.visual.has_value())
+        append_reference(out, *element.visual);
+      else
+        out += "none";
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* audio = std::get_if<PresentationAudioDefinition>(&definition))
+  {
+    PresentationAudioDefinition value = *audio;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_audio label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " kind=";
+    core::append_canonical_text(out, to_string(value.kind));
+    out += " representation=";
+    core::append_canonical_text(out, to_string(value.representation));
+    out += " tempo=";
+    out += std::to_string(value.tempo);
+    out += " loop=";
+    out += value.loop ? "1" : "0";
+    out += " loop_start=";
+    out += std::to_string(value.loop_start);
+    out += " loop_end=";
+    out += std::to_string(value.loop_end);
+    out += " steps=";
+    out += std::to_string(value.steps.size());
+    out += " sample_frames=";
+    out += std::to_string(value.sample_frames);
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (std::size_t index = 0; index < value.steps.size(); ++index)
+    {
+      const PresentationAudioStep& step = value.steps[index];
+      out += "presentation_audio_step audio=";
+      core::append_canonical_text(out, id.canonical());
+      out += " index=";
+      out += std::to_string(index);
+      out += " tick=";
+      out += std::to_string(step.tick);
+      out += " tone=";
+      out += std::to_string(step.tone);
+      out += " duration=";
+      out += std::to_string(step.duration_ticks);
+      out += " gain=";
+      out += std::to_string(step.gain);
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  if (const auto* cue = std::get_if<PresentationCueDefinition>(&definition))
+  {
+    PresentationCueDefinition value = *cue;
+    normalize_presentation_definition(value);
+    out += " payload=presentation_cue label=";
+    core::append_canonical_text(out, value.label);
+    out += " description=";
+    core::append_canonical_text(out, value.description);
+    out += " entries=";
+    out += std::to_string(value.entries.size());
+    append_requirement_summary(out, value.requirements);
+    out += '\n';
+    for (const PresentationCueEntry& entry : value.entries)
+    {
+      out += "presentation_cue_entry cue=";
+      core::append_canonical_text(out, id.canonical());
+      out += " tick=";
+      out += std::to_string(entry.tick);
+      out += " action=";
+      core::append_canonical_text(out, to_string(entry.action));
+      out += " audio=";
+      if (entry.audio.has_value())
+        append_reference(out, *entry.audio);
+      else
+        out += "none";
+      out += " gain=";
+      out += std::to_string(entry.gain);
+      out += " duration=";
+      out += std::to_string(entry.duration_ticks);
+      out += " loop=";
+      out += entry.loop ? "1" : "0";
+      out += '\n';
+    }
+    append_requirement_records(out, id, "presentation_requirement", value.requirements);
+    return;
+  }
+  const auto& show = std::get<PresentationShowDefinition>(definition);
+  PresentationShowDefinition value = show;
+  normalize_presentation_definition(value);
+  out += " payload=presentation_show label=";
+  core::append_canonical_text(out, value.label);
+  out += " description=";
+  core::append_canonical_text(out, value.description);
+  out += " scene=";
+  append_reference(out, value.scene);
+  out += " ui=";
+  append_reference(out, value.ui);
+  out += " cue=";
+  append_reference(out, value.cue);
+  out += " texts=";
+  out += std::to_string(value.texts.size());
+  out += " font=";
+  if (value.font.has_value())
+    append_reference(out, *value.font);
+  else
+    out += "none";
+  out += " default_locale=";
+  core::append_canonical_text(out, value.default_locale);
+  out += " fallback_locale=";
+  core::append_canonical_text(out, value.fallback_locale);
+  append_requirement_summary(out, value.requirements);
+  out += '\n';
+  for (const ContentReference& text : value.texts)
+  {
+    out += "presentation_show_text show=";
+    core::append_canonical_text(out, id.canonical());
+    out += " text=";
+    append_reference(out, text);
+    out += '\n';
+  }
+  append_requirement_records(out, id, "presentation_requirement", value.requirements);
+}
+
 void append_definition_line(std::string& out, const ContentDefinition& definition)
 {
   if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
@@ -380,6 +841,14 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
       append_reference(out, *bootstrap->field_world);
       out += '\n';
     }
+    if (bootstrap->presentation.has_value())
+    {
+      out += "bootstrap_presentation bootstrap=";
+      core::append_canonical_text(out, id.canonical());
+      out += " target=";
+      append_reference(out, *bootstrap->presentation);
+      out += '\n';
+    }
     return;
   }
   if (const auto* counter = std::get_if<CampaignCounterDefinition>(&definition))
@@ -454,6 +923,11 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     append_field_world_definition(out, id, *field_world);
     return;
   }
+  if (!std::holds_alternative<EventDefinition>(definition))
+  {
+    append_presentation_definition(out, id, definition);
+    return;
+  }
   const auto& event = std::get<EventDefinition>(definition);
   out += " payload=event label=";
   core::append_canonical_text(out, event.label);
@@ -495,6 +969,24 @@ std::string_view action_family_name(const CompositionAction& action) noexcept
     return kEventDefinitionFamily;
   if (std::holds_alternative<FieldWorldReplacement>(action))
     return kFieldWorldFamily;
+  if (std::holds_alternative<PresentationVisualReplacement>(action))
+    return kPresentationVisualFamily;
+  if (std::holds_alternative<PresentationAnimationReplacement>(action))
+    return kPresentationAnimationFamily;
+  if (std::holds_alternative<PresentationSceneReplacement>(action))
+    return kPresentationSceneFamily;
+  if (std::holds_alternative<PresentationFontReplacement>(action))
+    return kPresentationFontFamily;
+  if (std::holds_alternative<PresentationTextReplacement>(action))
+    return kPresentationTextFamily;
+  if (std::holds_alternative<PresentationUiReplacement>(action))
+    return kPresentationUiFamily;
+  if (std::holds_alternative<PresentationAudioReplacement>(action))
+    return kPresentationAudioFamily;
+  if (std::holds_alternative<PresentationCueReplacement>(action))
+    return kPresentationCueFamily;
+  if (std::holds_alternative<PresentationShowReplacement>(action))
+    return kPresentationShowFamily;
   return {};
 }
 
@@ -534,6 +1026,8 @@ void collect_definition_references(const ContentDefinition& definition, std::vec
     out.push_back(ReferenceSite{&bootstrap->initial_stage, kCampaignStageFamily, false});
     if (bootstrap->field_world.has_value())
       out.push_back(ReferenceSite{&(*bootstrap->field_world), kFieldWorldFamily, false});
+    if (bootstrap->presentation.has_value())
+      out.push_back(ReferenceSite{&(*bootstrap->presentation), kPresentationShowFamily, false});
     for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
       out.push_back(ReferenceSite{&entry.counter, kCampaignCounterFamily, false});
     for (const CampaignFlagInitial& entry : bootstrap->initial_flags)
@@ -555,6 +1049,57 @@ void collect_definition_references(const ContentDefinition& definition, std::vec
     for (const FieldObjectDefinition& object : field_world->objects)
       if (object.interaction.has_value())
         out.push_back(ReferenceSite{&(*object.interaction), kEventDefinitionFamily, false});
+  }
+  else if (const auto* animation = std::get_if<PresentationAnimationDefinition>(&definition))
+  {
+    for (const PresentationAnimationFrame& frame : animation->frames)
+      out.push_back(ReferenceSite{&frame.visual, kPresentationVisualFamily, false});
+  }
+  else if (const auto* scene = std::get_if<PresentationSceneDefinition>(&definition))
+  {
+    for (const PresentationLayerDefinition& layer : scene->layers)
+    {
+      if (layer.visual.has_value())
+        out.push_back(ReferenceSite{&(*layer.visual), kPresentationVisualFamily, false});
+      if (layer.animation.has_value())
+        out.push_back(ReferenceSite{&(*layer.animation), kPresentationAnimationFamily, false});
+    }
+  }
+  else if (const auto* font = std::get_if<PresentationFontDefinition>(&definition))
+  {
+    if (font->fallback.has_value())
+      out.push_back(ReferenceSite{&(*font->fallback), kPresentationFontFamily, false});
+  }
+  else if (const auto* text = std::get_if<PresentationTextDefinition>(&definition))
+  {
+    if (text->font.has_value())
+      out.push_back(ReferenceSite{&(*text->font), kPresentationFontFamily, false});
+  }
+  else if (const auto* ui = std::get_if<PresentationUiDefinition>(&definition))
+  {
+    for (const PresentationUiElementDefinition& element : ui->elements)
+    {
+      if (element.text.has_value())
+        out.push_back(ReferenceSite{&(*element.text), kPresentationTextFamily, false});
+      if (element.visual.has_value())
+        out.push_back(ReferenceSite{&(*element.visual), kPresentationVisualFamily, false});
+    }
+  }
+  else if (const auto* cue = std::get_if<PresentationCueDefinition>(&definition))
+  {
+    for (const PresentationCueEntry& entry : cue->entries)
+      if (entry.audio.has_value())
+        out.push_back(ReferenceSite{&(*entry.audio), kPresentationAudioFamily, false});
+  }
+  else if (const auto* show = std::get_if<PresentationShowDefinition>(&definition))
+  {
+    out.push_back(ReferenceSite{&show->scene, kPresentationSceneFamily, false});
+    out.push_back(ReferenceSite{&show->ui, kPresentationUiFamily, false});
+    out.push_back(ReferenceSite{&show->cue, kPresentationCueFamily, false});
+    for (const ContentReference& text_ref : show->texts)
+      out.push_back(ReferenceSite{&text_ref, kPresentationTextFamily, false});
+    if (show->font.has_value())
+      out.push_back(ReferenceSite{&(*show->font), kPresentationFontFamily, false});
   }
 }
 
@@ -579,6 +1124,8 @@ void collect_operation_references(const ContentOperation& operation, std::vector
     out.push_back(ReferenceSite{&bootstrap->initial_stage, kCampaignStageFamily, false});
     if (bootstrap->field_world.has_value())
       out.push_back(ReferenceSite{&(*bootstrap->field_world), kFieldWorldFamily, false});
+    if (bootstrap->presentation.has_value())
+      out.push_back(ReferenceSite{&(*bootstrap->presentation), kPresentationShowFamily, false});
     for (const CampaignCounterInitial& entry : bootstrap->initial_counters)
       out.push_back(ReferenceSite{&entry.counter, kCampaignCounterFamily, false});
     for (const CampaignFlagInitial& entry : bootstrap->initial_flags)
@@ -605,6 +1152,57 @@ void collect_operation_references(const ContentOperation& operation, std::vector
     for (const FieldObjectDefinition& object : field_world->world.objects)
       if (object.interaction.has_value())
         out.push_back(ReferenceSite{&(*object.interaction), kEventDefinitionFamily, false});
+  }
+  else if (const auto* animation_replacement = std::get_if<PresentationAnimationReplacement>(&operation.action))
+  {
+    for (const PresentationAnimationFrame& frame : animation_replacement->animation.frames)
+      out.push_back(ReferenceSite{&frame.visual, kPresentationVisualFamily, false});
+  }
+  else if (const auto* scene_replacement = std::get_if<PresentationSceneReplacement>(&operation.action))
+  {
+    for (const PresentationLayerDefinition& layer : scene_replacement->scene.layers)
+    {
+      if (layer.visual.has_value())
+        out.push_back(ReferenceSite{&(*layer.visual), kPresentationVisualFamily, false});
+      if (layer.animation.has_value())
+        out.push_back(ReferenceSite{&(*layer.animation), kPresentationAnimationFamily, false});
+    }
+  }
+  else if (const auto* font_replacement = std::get_if<PresentationFontReplacement>(&operation.action))
+  {
+    if (font_replacement->font.fallback.has_value())
+      out.push_back(ReferenceSite{&(*font_replacement->font.fallback), kPresentationFontFamily, false});
+  }
+  else if (const auto* text_replacement = std::get_if<PresentationTextReplacement>(&operation.action))
+  {
+    if (text_replacement->text.font.has_value())
+      out.push_back(ReferenceSite{&(*text_replacement->text.font), kPresentationFontFamily, false});
+  }
+  else if (const auto* ui_replacement = std::get_if<PresentationUiReplacement>(&operation.action))
+  {
+    for (const PresentationUiElementDefinition& element : ui_replacement->ui.elements)
+    {
+      if (element.text.has_value())
+        out.push_back(ReferenceSite{&(*element.text), kPresentationTextFamily, false});
+      if (element.visual.has_value())
+        out.push_back(ReferenceSite{&(*element.visual), kPresentationVisualFamily, false});
+    }
+  }
+  else if (const auto* cue_replacement = std::get_if<PresentationCueReplacement>(&operation.action))
+  {
+    for (const PresentationCueEntry& entry : cue_replacement->cue.entries)
+      if (entry.audio.has_value())
+        out.push_back(ReferenceSite{&(*entry.audio), kPresentationAudioFamily, false});
+  }
+  else if (const auto* show_replacement = std::get_if<PresentationShowReplacement>(&operation.action))
+  {
+    out.push_back(ReferenceSite{&show_replacement->show.scene, kPresentationSceneFamily, false});
+    out.push_back(ReferenceSite{&show_replacement->show.ui, kPresentationUiFamily, false});
+    out.push_back(ReferenceSite{&show_replacement->show.cue, kPresentationCueFamily, false});
+    for (const ContentReference& text : show_replacement->show.texts)
+      out.push_back(ReferenceSite{&text, kPresentationTextFamily, false});
+    if (show_replacement->show.font.has_value())
+      out.push_back(ReferenceSite{&(*show_replacement->show.font), kPresentationFontFamily, false});
   }
 }
 
@@ -1182,6 +1780,7 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
           current->label = bootstrap_replacement->label;
           current->initial_stage = bootstrap_replacement->initial_stage;
           current->field_world = bootstrap_replacement->field_world;
+          current->presentation = bootstrap_replacement->presentation;
           current->initial_counters = bootstrap_replacement->initial_counters;
           current->initial_flags = bootstrap_replacement->initial_flags;
         }
@@ -1302,6 +1901,114 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
           current->id = id;
         }
       }
+      else if (const auto* visual_replacement = std::get_if<PresentationVisualReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationVisualDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = visual_replacement->visual;
+          current->id = id;
+        }
+      }
+      else if (const auto* animation_replacement = std::get_if<PresentationAnimationReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationAnimationDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = animation_replacement->animation;
+          current->id = id;
+        }
+      }
+      else if (const auto* scene_replacement = std::get_if<PresentationSceneReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationSceneDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = scene_replacement->scene;
+          current->id = id;
+        }
+      }
+      else if (const auto* font_replacement = std::get_if<PresentationFontReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationFontDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = font_replacement->font;
+          current->id = id;
+        }
+      }
+      else if (const auto* text_replacement = std::get_if<PresentationTextReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationTextDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = text_replacement->text;
+          current->id = id;
+        }
+      }
+      else if (const auto* ui_replacement = std::get_if<PresentationUiReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationUiDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = ui_replacement->ui;
+          current->id = id;
+        }
+      }
+      else if (const auto* audio_replacement = std::get_if<PresentationAudioReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationAudioDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = audio_replacement->audio;
+          current->id = id;
+        }
+      }
+      else if (const auto* cue_replacement = std::get_if<PresentationCueReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationCueDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = cue_replacement->cue;
+          current->id = id;
+        }
+      }
+      else if (const auto* show_replacement = std::get_if<PresentationShowReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<PresentationShowDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = show_replacement->show;
+          current->id = id;
+        }
+      }
       else if (std::holds_alternative<DisableOperation>(operation->action))
       {
         record.status = DefinitionStatus::disabled;
@@ -1396,6 +2103,23 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
       return core::Status::error(core::ErrorCategory::validation, "content.duplicate_event_trigger",
                                  "Resolved event definitions '" + existing->second.canonical() + "' and '" +
                                    id.canonical() + "' share trigger '" + event->trigger + "'");
+    }
+  }
+
+  std::map<std::string, ContentId> resolved_text_keys;
+  for (const auto& [id, record] : working)
+  {
+    if (record.status != DefinitionStatus::resolved)
+      continue;
+    const auto* text = std::get_if<PresentationTextDefinition>(&record.definition);
+    if (text == nullptr)
+      continue;
+    const auto [existing, inserted] = resolved_text_keys.emplace(text->key, id);
+    if (!inserted)
+    {
+      return core::Status::error(core::ErrorCategory::validation, "content.duplicate_presentation_text_key",
+                                 "Resolved presentation text definitions '" + existing->second.canonical() + "' and '" +
+                                   id.canonical() + "' share message key '" + text->key + "'");
     }
   }
 

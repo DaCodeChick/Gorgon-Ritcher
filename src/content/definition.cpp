@@ -74,10 +74,28 @@ std::string_view definition_family_name(const ContentDefinition& definition) noe
         return kScriptDefinitionFamily;
       else if constexpr (std::is_same_v<Type, EventDefinition>)
         return kEventDefinitionFamily;
+      else if constexpr (std::is_same_v<Type, FieldWorldDefinition>)
+        return kFieldWorldFamily;
+      else if constexpr (std::is_same_v<Type, PresentationVisualDefinition>)
+        return kPresentationVisualFamily;
+      else if constexpr (std::is_same_v<Type, PresentationAnimationDefinition>)
+        return kPresentationAnimationFamily;
+      else if constexpr (std::is_same_v<Type, PresentationSceneDefinition>)
+        return kPresentationSceneFamily;
+      else if constexpr (std::is_same_v<Type, PresentationFontDefinition>)
+        return kPresentationFontFamily;
+      else if constexpr (std::is_same_v<Type, PresentationTextDefinition>)
+        return kPresentationTextFamily;
+      else if constexpr (std::is_same_v<Type, PresentationUiDefinition>)
+        return kPresentationUiFamily;
+      else if constexpr (std::is_same_v<Type, PresentationAudioDefinition>)
+        return kPresentationAudioFamily;
+      else if constexpr (std::is_same_v<Type, PresentationCueDefinition>)
+        return kPresentationCueFamily;
       else
       {
-        static_assert(std::is_same_v<Type, FieldWorldDefinition>);
-        return kFieldWorldFamily;
+        static_assert(std::is_same_v<Type, PresentationShowDefinition>);
+        return kPresentationShowFamily;
       }
     },
     definition);
@@ -147,11 +165,10 @@ core::Status validate_new_definition(const ContentDefinition& definition, const 
         return validate_new_script_definition(value, limits);
       else if constexpr (std::is_same_v<Type, EventDefinition>)
         return validate_new_event_definition(value, limits);
-      else
-      {
-        static_assert(std::is_same_v<Type, FieldWorldDefinition>);
+      else if constexpr (std::is_same_v<Type, FieldWorldDefinition>)
         return validate_new_field_world_definition(value, limits);
-      }
+      else
+        return validate_new_presentation_definition(value, limits);
     },
     definition);
 }

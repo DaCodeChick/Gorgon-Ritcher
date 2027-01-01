@@ -180,6 +180,8 @@ struct CampaignBootstrapDefinition final
   ContentReference initial_stage{};
   /// Optional typed reference to an active field-world definition.
   std::optional<ContentReference> field_world{};
+  /// Optional typed reference to the campaign presentation show definition.
+  std::optional<ContentReference> presentation{};
   /// Explicit initial counter overrides.
   std::vector<CampaignCounterInitial> initial_counters{};
   /// Explicit initial flag overrides.
@@ -298,11 +300,13 @@ struct CampaignOutcomeDefinition final
 /// @param initial_flags Explicit initial flag entries.
 /// @param limits Structural and count limits.
 /// @param field_world Optional typed reference to a field world definition.
+/// @param presentation Optional typed reference to a presentation show definition.
 /// @return Status::ok() or a validation/resource_exhausted status.
 [[nodiscard]] core::Status validate_campaign_bootstrap_payload(
   std::string_view label, const ContentReference& initial_stage,
   const std::vector<CampaignCounterInitial>& initial_counters, const std::vector<CampaignFlagInitial>& initial_flags,
-  const ContentLimits& limits = {}, const std::optional<ContentReference>& field_world = {});
+  const ContentLimits& limits = {}, const std::optional<ContentReference>& field_world = {},
+  const std::optional<ContentReference>& presentation = {});
 
 /// @brief Validates campaign counter payload fields (excluding identity/family).
 /// @param label Display label.
