@@ -366,3 +366,15 @@ add_test(NAME ct_m5_headless_reproducibility
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m5_demo_check.cmake"
 )
 
+add_executable(ct_m6_test_field tests/test_m6_field.cpp)
+target_link_libraries(ct_m6_test_field PRIVATE ct::campaign ct::field ct::content_io ct::content ct::scripting ct::core)
+target_compile_definitions(ct_m6_test_field PRIVATE
+  CT_M6_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/field_slice")
+ct_configure_first_party_target(ct_m6_test_field)
+add_test(NAME ct_m6_field COMMAND ct_m6_test_field)
+set_tests_properties(ct_m6_field PROPERTIES PASS_REGULAR_EXPRESSION "m6-field: all checks passed")
+add_test(NAME ct_m6_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
+          "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/field_slice"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m6_demo_check.cmake"
+)

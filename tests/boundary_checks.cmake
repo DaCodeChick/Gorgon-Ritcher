@@ -222,6 +222,7 @@ list(APPEND build_files
   "${CT_SOURCE_DIR}/tests/m3_demo_check.cmake"
   "${CT_SOURCE_DIR}/tests/m4_campaign_check.cmake"
   "${CT_SOURCE_DIR}/tests/m5_demo_check.cmake"
+  "${CT_SOURCE_DIR}/tests/m6_demo_check.cmake"
 )
 foreach(file IN LISTS build_files)
   file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
