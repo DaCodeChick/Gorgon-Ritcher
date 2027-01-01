@@ -4,9 +4,11 @@ Gorgon Ritcher is a modern, hardware-independent, extensible, PC-class 2D JRPG e
 Chrono Trigger is its initial reference game, fidelity target and supported content
 profile, not its architectural foundation. Preserve the game, not the machine.
 
-**Status:** M1 — Project Foundations (authorized by `R6-DEC-002`). M2–M13 are not
-authorized and no gameplay, simulation, rendering, audio, content, persistence,
-converter, editor or Chrono Trigger profile systems exist yet.
+**Status:** M1 — Project Foundations accepted. M2 — Deterministic Core implemented and
+locally verified, awaiting owner acceptance. M3–M13 are not authorized; no production
+content, campaign, gameplay, rendering, audio, persistence, converter, editor or Chrono
+Trigger profile systems exist yet. M2 provides only the reusable deterministic simulation
+foundation and synthetic verification fixtures.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -48,6 +50,19 @@ graphical window or display. Headless behavior is also the default when no optio
 given; `--headless` is accepted explicitly. An unknown option prints usage to stderr and
 exits with status 2.
 
+Run the deterministic headless simulation runner (links only `gorgon::sim` and
+`gorgon::core`; no SDL3, Luau, display, audio device, ROM or converted content):
+
+```sh
+./build/dev-debug/bin/gorgon_headless --ticks 8 --seed 42 --dump-trace
+./build/dev-debug/bin/gorgon_headless --help
+```
+
+The runner executes a bounded synthetic scenario and prints tick count, trace-event
+count, alive entity count, synthetic counter, canonical state fingerprint and canonical
+trace fingerprint. `--dump-trace` also prints the canonical per-event trace text. Invalid
+arguments print usage to stderr and exit with status 2.
+
 ### Offline rebuild after acquisition
 
 Configure and build use only `.deps/src/`. After `cmake -P cmake/AcquireDependencies.cmake`
@@ -63,10 +78,12 @@ unchanged.
 
 | Path | Responsibility |
 |---|---|
-| `engine/` | `gorgon::core` target (`ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status and assertions |
+| `engine/` | `gorgon::core` target (`ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `platform/` | `gorgon::platform_sdl` target (`ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
+| `simulation/` | `gorgon::sim` target (`ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state and EnTT-backed entity lifecycle; EnTT headers are private |
+| `tools/` | `gorgon_headless`: deterministic headless simulation runner linked only to `gorgon::sim`/`gorgon::core` |
 | `app/` | `gorgon`: minimal native executable using only the platform interface |
-| `tests/` | CTest smoke tests and dependency-direction/non-goal boundary checks |
+| `tests/` | CTest smoke, deterministic-core and reproducibility tests plus dependency-direction/non-goal boundary checks |
 | `cmake/` | Pin manifest, dependency acquisition and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
@@ -78,8 +95,13 @@ Dependency pins, provenance, licenses and the update process are documented in
 [docs/research/R6-implementation-entry-decisions.md](docs/research/R6-implementation-entry-decisions.md)
 and [docs/research/R6-M1-authorization.md](docs/research/R6-M1-authorization.md).
 
-## M1 verification
+## Verification records
 
-The M1 acceptance report, observed toolchain results, dependency integration results,
-sanitizer and offline rebuild evidence, platform matrix and limitations are recorded in
-[docs/engineering/M1-project-foundations.md](docs/engineering/M1-project-foundations.md).
+- **M1 — Project Foundations:** acceptance report, observed toolchain results,
+  dependency integration results, sanitizer and offline rebuild evidence, platform
+  matrix and limitations are recorded in
+  [docs/engineering/M1-project-foundations.md](docs/engineering/M1-project-foundations.md).
+- **M2 — Deterministic Core:** implementation decisions, logical time/ordering/RNG/state/
+  entity models, headless execution, synthetic reproducibility results, verification
+  results and limitations are recorded in
+  [docs/engineering/M2-deterministic-core.md](docs/engineering/M2-deterministic-core.md).

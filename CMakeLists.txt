@@ -68,3 +68,64 @@ add_test(NAME gorgon_m1_boundary_checks
   COMMAND "${CMAKE_COMMAND}" "-DGORGON_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boundary_checks.cmake"
 )
+
+add_library(gorgon_sim STATIC
+  simulation/src/entity_store.cpp
+  simulation/src/logical_time.cpp
+  simulation/src/rng.cpp
+  simulation/src/simulation.cpp
+  simulation/src/simulation_state.cpp
+  simulation/src/trace.cpp
+)
+add_library(gorgon::sim ALIAS gorgon_sim)
+target_include_directories(gorgon_sim PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/simulation/include>"
+)
+target_link_libraries(gorgon_sim PUBLIC gorgon::core PRIVATE EnTT::EnTT)
+gorgon_configure_first_party_target(gorgon_sim)
+
+get_target_property(GORGON_SIM_LINK_LIBRARIES gorgon_sim LINK_LIBRARIES)
+foreach(dependency IN LISTS GORGON_SIM_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "gorgon::core" AND NOT dependency STREQUAL "EnTT::EnTT")
+    message(FATAL_ERROR "gorgon_sim has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_executable(gorgon_headless tools/headless/main.cpp)
+target_link_libraries(gorgon_headless PRIVATE gorgon::sim)
+gorgon_configure_first_party_target(gorgon_headless)
+
+get_target_property(GORGON_HEADLESS_LINK_LIBRARIES gorgon_headless LINK_LIBRARIES)
+foreach(dependency IN LISTS GORGON_HEADLESS_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "gorgon::sim" AND NOT dependency STREQUAL "gorgon::core")
+    message(FATAL_ERROR "gorgon_headless has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_executable(gorgon_m2_test_time_ordering tests/test_m2_time_ordering.cpp)
+target_link_libraries(gorgon_m2_test_time_ordering PRIVATE gorgon::sim gorgon::core)
+gorgon_configure_first_party_target(gorgon_m2_test_time_ordering)
+
+add_executable(gorgon_m2_test_rng_arithmetic tests/test_m2_rng_arithmetic.cpp)
+target_link_libraries(gorgon_m2_test_rng_arithmetic PRIVATE gorgon::sim gorgon::core)
+gorgon_configure_first_party_target(gorgon_m2_test_rng_arithmetic)
+
+add_executable(gorgon_m2_test_state_entity tests/test_m2_state_entity.cpp)
+target_link_libraries(gorgon_m2_test_state_entity PRIVATE gorgon::sim gorgon::core)
+gorgon_configure_first_party_target(gorgon_m2_test_state_entity)
+
+add_executable(gorgon_m2_test_reproducibility tests/test_m2_reproducibility.cpp)
+target_link_libraries(gorgon_m2_test_reproducibility PRIVATE gorgon::sim gorgon::core)
+gorgon_configure_first_party_target(gorgon_m2_test_reproducibility)
+
+add_test(NAME gorgon_m2_time_ordering COMMAND gorgon_m2_test_time_ordering)
+add_test(NAME gorgon_m2_rng_arithmetic COMMAND gorgon_m2_test_rng_arithmetic)
+add_test(NAME gorgon_m2_state_entity COMMAND gorgon_m2_test_state_entity)
+add_test(NAME gorgon_m2_reproducibility COMMAND gorgon_m2_test_reproducibility)
+add_test(NAME gorgon_m2_headless_runner COMMAND gorgon_headless --ticks 8 --seed 42)
+set_tests_properties(gorgon_m2_headless_runner PROPERTIES
+  PASS_REGULAR_EXPRESSION "gorgon_headless: deterministic core")
+add_test(NAME gorgon_m2_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DGORGON_HEADLESS=$<TARGET_FILE:gorgon_headless>"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/headless_runner_check.cmake"
+)

@@ -19,15 +19,26 @@ file(GLOB_RECURSE app_files
   "${GORGON_SOURCE_DIR}/app/*.h"
   "${GORGON_SOURCE_DIR}/app/*.cpp"
 )
+file(GLOB_RECURSE simulation_files
+  "${GORGON_SOURCE_DIR}/simulation/*.hpp"
+  "${GORGON_SOURCE_DIR}/simulation/*.h"
+  "${GORGON_SOURCE_DIR}/simulation/*.cpp"
+)
+file(GLOB_RECURSE headless_files
+  "${GORGON_SOURCE_DIR}/tools/*.hpp"
+  "${GORGON_SOURCE_DIR}/tools/*.h"
+  "${GORGON_SOURCE_DIR}/tools/*.cpp"
+)
 file(GLOB_RECURSE test_files
   "${GORGON_SOURCE_DIR}/tests/*.hpp"
   "${GORGON_SOURCE_DIR}/tests/*.h"
   "${GORGON_SOURCE_DIR}/tests/*.cpp"
 )
-set(first_party_cpp_files ${engine_files} ${platform_files} ${app_files} ${test_files})
+set(first_party_cpp_files ${engine_files} ${platform_files} ${app_files}
+    ${simulation_files} ${headless_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
 
-foreach(file IN LISTS engine_files platform_files app_files)
+foreach(file IN LISTS first_party_cpp_files)
   file(RELATIVE_PATH relative "${GORGON_SOURCE_DIR}" "${file}")
   file(READ "${file}" content)
   string(TOLOWER "${content}" lowered)
@@ -45,12 +56,16 @@ foreach(file IN LISTS engine_files platform_files app_files)
   if(relative MATCHES "^app/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: application must use platform interface, not dependency headers\n")
   endif()
-endforeach()
+  if(relative MATCHES "^simulation/" AND lowered MATCHES "#include.*(sdl3/|lua\\.h|lualib\\.h|luacode\\.h)")
+    string(APPEND failures "${relative}: simulation must not include SDL3 or Luau headers\n")
+  endif()
+  if(relative MATCHES "^simulation/include/" AND lowered MATCHES "#include.*entt/")
+    string(APPEND failures "${relative}: public simulation headers must keep EnTT private\n")
+  endif()
+  if(relative MATCHES "^tools/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
+    string(APPEND failures "${relative}: headless tools must not include platform or dependency headers\n")
+  endif()
 
-foreach(file IN LISTS first_party_cpp_files)
-  file(RELATIVE_PATH relative "${GORGON_SOURCE_DIR}" "${file}")
-  file(READ "${file}" content)
-  string(TOLOWER "${content}" lowered)
   if(lowered MATCHES "namespace[ ]+gorgon|gorgon::")
     string(APPEND failures "${relative}: uses the retired C++ namespace; use ct\n")
   endif()
@@ -71,7 +86,7 @@ foreach(file IN LISTS build_files)
 endforeach()
 
 if(NOT failures STREQUAL "")
-  message(FATAL_ERROR "M1 boundary checks failed:\n${failures}")
+  message(FATAL_ERROR "M1/M2 boundary checks failed:\n${failures}")
 endif()
 
-message(STATUS "M1 boundary checks passed: core/headless boundary, dependency allowlist and non-goal scan clean")
+message(STATUS "M1/M2 boundary checks passed: core/platform/simulation/headless boundaries, dependency allowlist, namespace and non-goal scan clean")

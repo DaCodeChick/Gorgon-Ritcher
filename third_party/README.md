@@ -1,13 +1,13 @@
 # Third-Party Dependencies
 
-Gorgon Ritcher M1 has three owner-authorized production dependencies. Their source
-archives are acquired by an explicit project-managed step and are not committed to this
-repository.
+Gorgon Ritcher has three owner-authorized production dependencies. Their source archives
+are acquired by an explicit project-managed step and are not committed to this
+repository. M2 resolved no new dependencies and changed no pinned versions.
 
 | Dependency | Version | Pinned revision | Source | License | Purpose |
 |---|---|---|---|---|---|
 | SDL3 | 3.4.22 | `4efb4a0d95e8187a77f2574d197e6843e483c5bf` | <https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22> | zlib | Platform and multimedia lifecycle boundary |
-| EnTT | 4.0.0 | `85c6bba014049b5de8fad49d25424df2f1f6a8c1` | <https://github.com/skypjack/entt/releases/tag/v4.0.0> | MIT | Bounded entity-oriented implementation facility |
+| EnTT | 4.0.0 | `85c6bba014049b5de8fad49d25424df2f1f6a8c1` | <https://github.com/skypjack/entt/releases/tag/v4.0.0> | MIT | Bounded entity-oriented implementation facility; private to the M2 simulation target implementation |
 | Luau | 0.751 | `658989e5a686c2983fc47bbf28c20a4733aef232` | <https://github.com/luau-lang/luau/releases/tag/0.751> | MIT | Sandboxed scripting VM and compiler integration |
 
 ## Pins, acquisition and offline builds
