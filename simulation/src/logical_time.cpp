@@ -1,4 +1,4 @@
-#include <gorgon/sim/logical_time.hpp>
+#include <ct/sim/logical_time.hpp>
 
 namespace ct::sim
 {

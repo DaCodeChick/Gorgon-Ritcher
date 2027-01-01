@@ -13,7 +13,7 @@
       "generator": "Ninja",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "GORGON_WARNINGS_AS_ERRORS": "ON"
+        "CT_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
@@ -38,7 +38,7 @@
       "displayName": "Development ASan/UBSan",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "GORGON_ENABLE_SANITIZERS": "ON"
+        "CT_ENABLE_SANITIZERS": "ON"
       }
     }
   ],

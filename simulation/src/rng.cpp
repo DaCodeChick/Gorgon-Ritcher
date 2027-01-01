@@ -1,4 +1,4 @@
-#include <gorgon/sim/rng.hpp>
+#include <ct/sim/rng.hpp>
 
 #include <algorithm>
 #include <utility>

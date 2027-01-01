@@ -13,16 +13,23 @@ directories, class hierarchy, final dependency libraries, public APIs, Luau APIs
   a later accepted decision explicitly replaces a component. Use standard-library facilities
   and conventional modern C++ ownership/error idioms rather than adopting another ecosystem's
   source layout or terminology.
-- **Owner-authorized C++ namespace convention (post-M1 acceptance):** The canonical C++
-  namespace for Gorgon Ritcher is `ct` (`ct::core`, `ct::platform`, `ct::sim`, and
-  nested namespaces). The M1 implementation initially used `gorgon`; the owner explicitly
-  authorized its rename to `ct` before M2 implementation. `ct` is an implementation
-  naming convention and does not imply that the universal engine is restricted to
-  Chrono Trigger. No compatibility alias for the previous C++ namespace is retained.
-  This changes the C++ namespace only: Gorgon Ritcher remains the project name, the
-  repository and `gorgon` executable names remain unchanged, CMake target names and
-  aliases (including `gorgon::core` and `gorgon::platform_sdl`) remain independent and
-  unchanged, and project macros (including `GORGON_ASSERT`) remain unchanged.
+- **Owner-authorized naming convention (post-M2 acceptance refinement):** The canonical
+  C++ namespace for Gorgon Ritcher is `ct` (`ct::core`, `ct::platform`, `ct::sim`, and
+  nested namespaces). The M1 implementation initially used `gorgon`; the owner first
+  authorized renaming the C++ namespace to `ct` before M2, then extended the convention
+  across all first-party implementation and build infrastructure during the M2 bounded
+  refinement. `ct` is an implementation naming convention and does not imply that the
+  universal engine is restricted to Chrono Trigger. No compatibility alias is retained.
+  The canonical first-party naming is: project name `Gorgon Ritcher`; repository name
+  `Gorgon-Ritcher`; main executable `gorgon-ritcher`; headless verification executable
+  `gorgon-ritcher-headless`; C++ namespaces `ct` / `ct::*`; CMake target aliases `ct::*`;
+  internal library targets, CMake functions/helpers, internal test targets and
+  identifiers, and prefixed first-party source filenames `ct_*`; project CMake variables
+  and options `CT_*`; preprocessor macros and include guards `CT_*`; header directory
+  namespace `include/ct/` and include paths `<ct/...>`. Project branding, repository
+  identity, historical records, requirement/ADR/baseline identifiers, third-party code
+  and third-party CMake targets retain their existing names. First-party headers
+  currently use `#pragma once` instead of include-guard macros.
 - **SDL3** is the platform/presentation boundary for window, input, filesystem paths where
   appropriate and platform lifecycle; simulation and content services must not depend on SDL
   presentation types. Platform services are injected through explicit boundaries so headless
@@ -147,5 +154,8 @@ the accepted architecture. No additional baseline-blocking architectural decisio
 **Post-M1 owner actions (2027-01-01):** M1 — Project Foundations was accepted as PASS at
 commit `8fef7150b9e60acf319b38e1e10c749acce46669`; the canonical C++ namespace was
 renamed from `gorgon` to `ct`; and M2 — Deterministic Core was owner-authorized under the
-frozen baseline and roadmap. M2-local decisions and implementation records are kept in
-the engineering documentation. M3–M13 and R7 remain unauthorized.
+frozen baseline and roadmap. The owner provisionally accepted M2 at commit
+`51346ccdc0c9dbbb1fdf022241237cb8cf26b26a` subject to a bounded naming standardization,
+dependency-policy amendment and deterministic-core refinement; the full first-party
+naming convention above is part of that refinement. M2-local decisions and implementation
+records are kept in the engineering documentation. M3–M13 and R7 remain unauthorized.

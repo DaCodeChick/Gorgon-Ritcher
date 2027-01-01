@@ -1,4 +1,4 @@
-#include <gorgon/platform/sdl_lifecycle.hpp>
+#include <ct/platform/sdl_lifecycle.hpp>
 
 #include <SDL3/SDL.h>
 

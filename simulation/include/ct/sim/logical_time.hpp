@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <limits>
 
-#include <gorgon/core/status.hpp>
+#include <ct/core/status.hpp>
 
 namespace ct::sim
 {

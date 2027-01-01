@@ -2,8 +2,8 @@
 
 #include <cstdint>
 
-#include <gorgon/core/status.hpp>
-#include <gorgon/sim/logical_time.hpp>
+#include <ct/core/status.hpp>
+#include <ct/sim/logical_time.hpp>
 
 namespace ct::sim
 {

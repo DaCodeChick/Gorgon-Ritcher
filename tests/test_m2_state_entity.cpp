@@ -1,9 +1,9 @@
 #include "test_m2_common.hpp"
 
-#include <gorgon/sim/entity_store.hpp>
-#include <gorgon/sim/resolved_content.hpp>
-#include <gorgon/sim/simulation.hpp>
-#include <gorgon/sim/simulation_state.hpp>
+#include <ct/sim/entity_store.hpp>
+#include <ct/sim/resolved_content.hpp>
+#include <ct/sim/simulation.hpp>
+#include <ct/sim/simulation_state.hpp>
 
 #include <cstdint>
 #include <limits>

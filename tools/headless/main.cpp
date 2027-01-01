@@ -1,8 +1,8 @@
-#include <gorgon/core/status.hpp>
-#include <gorgon/sim/entity_store.hpp>
-#include <gorgon/sim/resolved_content.hpp>
-#include <gorgon/sim/simulation.hpp>
-#include <gorgon/sim/trace.hpp>
+#include <ct/core/status.hpp>
+#include <ct/sim/entity_store.hpp>
+#include <ct/sim/resolved_content.hpp>
+#include <ct/sim/simulation.hpp>
+#include <ct/sim/trace.hpp>
 
 #include <charconv>
 #include <cstdint>
@@ -34,7 +34,7 @@ struct ScenarioResult final
 
 void print_usage(std::ostream& out)
 {
-  out << "Usage: gorgon_headless [--ticks N] [--seed N] [--dump-trace] [--help]\n";
+  out << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n";
 }
 
 bool parse_u64(std::string_view text, std::uint64_t& out)
@@ -56,7 +56,7 @@ bool report_status(const ct::core::Status& status)
   if (status)
     return true;
   const auto& diagnostic = status.diagnostics().front();
-  std::cerr << "gorgon_headless: " << diagnostic.code << ": " << diagnostic.message << '\n';
+  std::cerr << "gorgon-ritcher-headless: " << diagnostic.code << ": " << diagnostic.message << '\n';
   return false;
 }
 
@@ -215,7 +215,7 @@ int main(int argc, char** argv)
     {
       if (index + 1 >= argc)
       {
-        std::cerr << "gorgon_headless: missing value for " << argument << '\n';
+        std::cerr << "gorgon-ritcher-headless: missing value for " << argument << '\n';
         print_usage(std::cerr);
         return 2;
       }
@@ -223,7 +223,7 @@ int main(int argc, char** argv)
       std::uint64_t parsed = 0;
       if (!parse_u64(value, parsed))
       {
-        std::cerr << "gorgon_headless: invalid value for " << argument << ": " << value << '\n';
+        std::cerr << "gorgon-ritcher-headless: invalid value for " << argument << ": " << value << '\n';
         print_usage(std::cerr);
         return 2;
       }
@@ -234,7 +234,7 @@ int main(int argc, char** argv)
       continue;
     }
 
-    std::cerr << "gorgon_headless: unknown option: " << argument << '\n';
+    std::cerr << "gorgon-ritcher-headless: unknown option: " << argument << '\n';
     print_usage(std::cerr);
     return 2;
   }
@@ -243,7 +243,7 @@ int main(int argc, char** argv)
   if (!result.has_value())
     return 1;
 
-  std::cout << "gorgon_headless: deterministic core"
+  std::cout << "gorgon-ritcher-headless: deterministic core"
             << " ticks=" << result->ticks
             << " trace_events=" << result->trace_events
             << " entities=" << result->entities

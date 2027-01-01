@@ -1,4 +1,4 @@
-#include <gorgon/sim/entity_store.hpp>
+#include <ct/sim/entity_store.hpp>
 
 #include <limits>
 #include <utility>

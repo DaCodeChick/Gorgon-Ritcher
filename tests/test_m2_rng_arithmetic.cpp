@@ -1,7 +1,7 @@
 #include "test_m2_common.hpp"
 
-#include <gorgon/core/fixed_width.hpp>
-#include <gorgon/sim/rng.hpp>
+#include <ct/core/fixed_width.hpp>
+#include <ct/sim/rng.hpp>
 
 #include <cstdint>
 #include <limits>

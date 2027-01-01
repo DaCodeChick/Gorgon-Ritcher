@@ -4,8 +4,9 @@ Gorgon Ritcher is a modern, hardware-independent, extensible, PC-class 2D JRPG e
 Chrono Trigger is its initial reference game, fidelity target and supported content
 profile, not its architectural foundation. Preserve the game, not the machine.
 
-**Status:** M1 — Project Foundations accepted. M2 — Deterministic Core implemented and
-locally verified, awaiting owner acceptance. M3–M13 are not authorized; no production
+**Status:** M1 — Project Foundations accepted. M2 — Deterministic Core provisionally
+accepted at `51346ccd` and under bounded refinement for naming standardization,
+dependency policy and deterministic-core cleanup. M3–M13 are not authorized; no production
 content, campaign, gameplay, rendering, audio, persistence, converter, editor or Chrono
 Trigger profile systems exist yet. M2 provides only the reusable deterministic simulation
 foundation and synthetic verification fixtures.
@@ -41,8 +42,8 @@ above with either other preset to configure, build and test it.
 Run the minimal foundation executable:
 
 ```sh
-./build/dev-debug/bin/gorgon --headless
-./build/dev-debug/bin/gorgon --help
+./build/dev-debug/bin/gorgon-ritcher --headless
+./build/dev-debug/bin/gorgon-ritcher --help
 ```
 
 The executable initializes and shuts down the SDL3 lifecycle boundary and requires no
@@ -50,12 +51,12 @@ graphical window or display. Headless behavior is also the default when no optio
 given; `--headless` is accepted explicitly. An unknown option prints usage to stderr and
 exits with status 2.
 
-Run the deterministic headless simulation runner (links only `gorgon::sim` and
-`gorgon::core`; no SDL3, Luau, display, audio device, ROM or converted content):
+Run the deterministic headless simulation runner (links only `ct::sim` and
+`ct::core`; no SDL3, Luau, display, audio device, ROM or converted content):
 
 ```sh
-./build/dev-debug/bin/gorgon_headless --ticks 8 --seed 42 --dump-trace
-./build/dev-debug/bin/gorgon_headless --help
+./build/dev-debug/bin/gorgon-ritcher-headless --ticks 8 --seed 42 --dump-trace
+./build/dev-debug/bin/gorgon-ritcher-headless --help
 ```
 
 The runner executes a bounded synthetic scenario and prints tick count, trace-event
@@ -72,17 +73,19 @@ procedure and results.
 
 ## Project layout
 
-The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, ...). CMake target names
-and aliases such as `gorgon::core` are independent of the C++ namespace and remain
-unchanged.
+The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`). CMake
+target names and aliases use the same convention (`ct_core`/`ct::core`,
+`ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`). First-party headers live under
+`include/ct/` and are included as `<ct/...>`. Executables are `gorgon-ritcher` and
+`gorgon-ritcher-headless`.
 
 | Path | Responsibility |
 |---|---|
-| `engine/` | `gorgon::core` target (`ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
-| `platform/` | `gorgon::platform_sdl` target (`ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `simulation/` | `gorgon::sim` target (`ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state and EnTT-backed entity lifecycle; EnTT headers are private |
-| `tools/` | `gorgon_headless`: deterministic headless simulation runner linked only to `gorgon::sim`/`gorgon::core` |
-| `app/` | `gorgon`: minimal native executable using only the platform interface |
+| `engine/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
+| `platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
+| `simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state and EnTT-backed entity lifecycle; EnTT headers are private |
+| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner linked only to `ct::sim`/`ct::core` |
+| `app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
 | `tests/` | CTest smoke, deterministic-core and reproducibility tests plus dependency-direction/non-goal boundary checks |
 | `cmake/` | Pin manifest, dependency acquisition and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |

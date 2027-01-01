@@ -9,13 +9,13 @@
 #include <string_view>
 #include <vector>
 
-#include <gorgon/core/status.hpp>
-#include <gorgon/sim/entity_store.hpp>
-#include <gorgon/sim/logical_time.hpp>
-#include <gorgon/sim/resolved_content.hpp>
-#include <gorgon/sim/rng.hpp>
-#include <gorgon/sim/simulation_state.hpp>
-#include <gorgon/sim/trace.hpp>
+#include <ct/core/status.hpp>
+#include <ct/sim/entity_store.hpp>
+#include <ct/sim/logical_time.hpp>
+#include <ct/sim/resolved_content.hpp>
+#include <ct/sim/rng.hpp>
+#include <ct/sim/simulation_state.hpp>
+#include <ct/sim/trace.hpp>
 
 namespace ct::sim
 {

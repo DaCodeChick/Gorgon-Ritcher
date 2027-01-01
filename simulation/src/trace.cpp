@@ -1,4 +1,4 @@
-#include <gorgon/sim/trace.hpp>
+#include <ct/sim/trace.hpp>
 
 namespace ct::sim
 {

@@ -1,9 +1,9 @@
 #include "test_m2_common.hpp"
 
-#include <gorgon/sim/logical_time.hpp>
-#include <gorgon/sim/resolved_content.hpp>
-#include <gorgon/sim/simulation.hpp>
-#include <gorgon/sim/trace.hpp>
+#include <ct/sim/logical_time.hpp>
+#include <ct/sim/resolved_content.hpp>
+#include <ct/sim/simulation.hpp>
+#include <ct/sim/trace.hpp>
 
 #include <cstdint>
 #include <functional>

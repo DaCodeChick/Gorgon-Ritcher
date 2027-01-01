@@ -1,5 +1,5 @@
-#include <gorgon/core/assert.hpp>
-#include <gorgon/core/status.hpp>
+#include <ct/core/assert.hpp>
+#include <ct/core/status.hpp>
 
 #include <string_view>
 
@@ -24,6 +24,6 @@ int main()
   if (std::string_view(ct::core::to_string(ErrorCategory::refused)) != "refused")
     return 5;
 
-  GORGON_ASSERT(ok.is_ok());
+  CT_ASSERT(ok.is_ok());
   return 0;
 }

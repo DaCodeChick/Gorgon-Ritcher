@@ -1,50 +1,60 @@
-if(NOT DEFINED GORGON_SOURCE_DIR)
-  message(FATAL_ERROR "GORGON_SOURCE_DIR must be set")
+if(NOT DEFINED CT_SOURCE_DIR)
+  message(FATAL_ERROR "CT_SOURCE_DIR must be set")
 endif()
 
 set(failures "")
 
 file(GLOB_RECURSE engine_files
-  "${GORGON_SOURCE_DIR}/engine/*.hpp"
-  "${GORGON_SOURCE_DIR}/engine/*.h"
-  "${GORGON_SOURCE_DIR}/engine/*.cpp"
+  "${CT_SOURCE_DIR}/engine/*.hpp"
+  "${CT_SOURCE_DIR}/engine/*.h"
+  "${CT_SOURCE_DIR}/engine/*.cpp"
 )
 file(GLOB_RECURSE platform_files
-  "${GORGON_SOURCE_DIR}/platform/*.hpp"
-  "${GORGON_SOURCE_DIR}/platform/*.h"
-  "${GORGON_SOURCE_DIR}/platform/*.cpp"
+  "${CT_SOURCE_DIR}/platform/*.hpp"
+  "${CT_SOURCE_DIR}/platform/*.h"
+  "${CT_SOURCE_DIR}/platform/*.cpp"
 )
 file(GLOB_RECURSE app_files
-  "${GORGON_SOURCE_DIR}/app/*.hpp"
-  "${GORGON_SOURCE_DIR}/app/*.h"
-  "${GORGON_SOURCE_DIR}/app/*.cpp"
+  "${CT_SOURCE_DIR}/app/*.hpp"
+  "${CT_SOURCE_DIR}/app/*.h"
+  "${CT_SOURCE_DIR}/app/*.cpp"
 )
 file(GLOB_RECURSE simulation_files
-  "${GORGON_SOURCE_DIR}/simulation/*.hpp"
-  "${GORGON_SOURCE_DIR}/simulation/*.h"
-  "${GORGON_SOURCE_DIR}/simulation/*.cpp"
+  "${CT_SOURCE_DIR}/simulation/*.hpp"
+  "${CT_SOURCE_DIR}/simulation/*.h"
+  "${CT_SOURCE_DIR}/simulation/*.cpp"
 )
 file(GLOB_RECURSE headless_files
-  "${GORGON_SOURCE_DIR}/tools/*.hpp"
-  "${GORGON_SOURCE_DIR}/tools/*.h"
-  "${GORGON_SOURCE_DIR}/tools/*.cpp"
+  "${CT_SOURCE_DIR}/tools/*.hpp"
+  "${CT_SOURCE_DIR}/tools/*.h"
+  "${CT_SOURCE_DIR}/tools/*.cpp"
 )
 file(GLOB_RECURSE test_files
-  "${GORGON_SOURCE_DIR}/tests/*.hpp"
-  "${GORGON_SOURCE_DIR}/tests/*.h"
-  "${GORGON_SOURCE_DIR}/tests/*.cpp"
+  "${CT_SOURCE_DIR}/tests/*.hpp"
+  "${CT_SOURCE_DIR}/tests/*.h"
+  "${CT_SOURCE_DIR}/tests/*.cpp"
 )
 set(first_party_cpp_files ${engine_files} ${platform_files} ${app_files}
     ${simulation_files} ${headless_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
+set(retired_naming "namespace[ ]+gorgon|gorgon::|#include[ ]*[<\"]gorgon/|gorgon_core|gorgon_platform_sdl|gorgon_sim|gorgon_headless|gorgon_m1_|gorgon_m2_|gorgon_configure_first_party_target|gorgon_acquire_dependency|gorgon_assert|gorgon_enable_sanitizers|gorgon_warnings_as_errors|gorgon_deps_dir|gorgon_source_dir|gorgon_[a-z0-9_]+")
 
 foreach(file IN LISTS first_party_cpp_files)
-  file(RELATIVE_PATH relative "${GORGON_SOURCE_DIR}" "${file}")
+  file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
   file(READ "${file}" content)
   string(TOLOWER "${content}" lowered)
+  string(TOLOWER "${relative}" relative_lowered)
 
   if(lowered MATCHES "${forbidden_tokens}")
     string(APPEND failures "${relative}: contains a forbidden non-goal token\n")
+  endif()
+
+  if(lowered MATCHES "${retired_naming}")
+    string(APPEND failures "${relative}: uses a retired first-party naming convention; use ct/CT naming\n")
+  endif()
+
+  if(relative_lowered MATCHES "engine/include/gorgon|platform/include/gorgon|simulation/include/gorgon")
+    string(APPEND failures "${relative}: header directory still uses the retired gorgon namespace\n")
   endif()
 
   if(relative MATCHES "^engine/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
@@ -65,23 +75,23 @@ foreach(file IN LISTS first_party_cpp_files)
   if(relative MATCHES "^tools/" AND lowered MATCHES "#include.*(sdl3/|entt/|lua\\.h|lualib\\.h|luacode\\.h)")
     string(APPEND failures "${relative}: headless tools must not include platform or dependency headers\n")
   endif()
-
-  if(lowered MATCHES "namespace[ ]+gorgon|gorgon::")
-    string(APPEND failures "${relative}: uses the retired C++ namespace; use ct\n")
-  endif()
 endforeach()
 
-file(GLOB build_files "${GORGON_SOURCE_DIR}/cmake/*.cmake")
+file(GLOB build_files "${CT_SOURCE_DIR}/cmake/*.cmake")
 list(APPEND build_files
-  "${GORGON_SOURCE_DIR}/CMakeLists.txt"
-  "${GORGON_SOURCE_DIR}/CMakePresets.json"
+  "${CT_SOURCE_DIR}/CMakeLists.txt"
+  "${CT_SOURCE_DIR}/CMakePresets.json"
+  "${CT_SOURCE_DIR}/tests/headless_runner_check.cmake"
 )
 foreach(file IN LISTS build_files)
-  file(RELATIVE_PATH relative "${GORGON_SOURCE_DIR}" "${file}")
+  file(RELATIVE_PATH relative "${CT_SOURCE_DIR}" "${file}")
   file(READ "${file}" content)
   string(TOLOWER "${content}" lowered)
   if(lowered MATCHES "${forbidden_tokens}")
     string(APPEND failures "${relative}: contains a forbidden non-goal token\n")
+  endif()
+  if(lowered MATCHES "${retired_naming}|add_executable\\(gorgon |target 'gorgon'|/bin/gorgon([^a-z0-9_-]|$)")
+    string(APPEND failures "${relative}: uses a retired first-party naming convention; use ct/CT naming and gorgon-ritcher executables\n")
   endif()
 endforeach()
 
@@ -89,4 +99,4 @@ if(NOT failures STREQUAL "")
   message(FATAL_ERROR "M1/M2 boundary checks failed:\n${failures}")
 endif()
 
-message(STATUS "M1/M2 boundary checks passed: core/platform/simulation/headless boundaries, dependency allowlist, namespace and non-goal scan clean")
+message(STATUS "M1/M2 boundary checks passed: core/platform/simulation/headless boundaries, dependency allowlist, ct naming and non-goal scan clean")
