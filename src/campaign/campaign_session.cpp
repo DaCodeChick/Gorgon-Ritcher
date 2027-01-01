@@ -753,9 +753,169 @@ core::Status CampaignSession::field_command_refusal() const
     return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  if (auto status = battle_handover_refusal(); !status.is_ok())
+    return status;
   if (field_runtime_ == nullptr)
     return refused("campaign.field_runtime_unavailable",
                    "Campaign '" + campaign_id_.canonical() + "' has no active field world");
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::battle_handover_refusal() const
+{
+  if (active_handover_.has_value())
+    return refused("campaign.battle_active", "Campaign '" + campaign_id_.canonical() +
+                                               "' has an active battle handover '" + active_handover_->token + "'");
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::begin_battle_handover(const content::ContentId& provider,
+                                                    const content::ContentId& encounter, std::uint64_t seed,
+                                                    battle::FieldBattleHandover& out)
+{
+  if (lifecycle_ == CampaignLifecycle::paused)
+    return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
+  if (lifecycle_ == CampaignLifecycle::completed)
+    return refused("campaign.completed", "Campaign '" + campaign_id_.canonical() + "' is completed");
+  if (lifecycle_ == CampaignLifecycle::terminated)
+    return refused("campaign.terminated", "Campaign '" + campaign_id_.canonical() + "' is terminated");
+  if (active_handover_.has_value())
+    return refused("campaign.battle_active",
+                   "Campaign '" + campaign_id_.canonical() + "' already has an active battle handover");
+  if (field_runtime_ == nullptr)
+    return refused("campaign.field_runtime_unavailable",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active field world");
+  const content::ContentDefinition* definition = content_->find(provider);
+  const auto* profile = definition == nullptr ? nullptr : std::get_if<content::BattleProfileDefinition>(definition);
+  if (profile == nullptr)
+    return refused("campaign.battle_provider_missing", "Battle provider '" + provider.canonical() + "' is unavailable");
+  bool encounter_found = false;
+  for (const auto& entry : profile->encounters)
+    encounter_found = encounter_found || entry.id == encounter;
+  if (!encounter_found)
+    return refused("campaign.battle_encounter_missing", "Encounter '" + encounter.canonical() +
+                                                          "' is not declared by provider '" + provider.canonical() +
+                                                          "'");
+  field::FieldSnapshot field_snapshot;
+  if (auto status = field_runtime_->capture_snapshot(field_snapshot); !status.is_ok())
+    return status;
+  battle::FieldBattleHandover handover;
+  handover.token = "handover:" + provider.canonical() + ":" + encounter.canonical() + ":" + std::to_string(seed);
+  handover.provider = provider;
+  handover.encounter = encounter;
+  handover.seed = seed;
+  handover.suspended_field_actors = field_snapshot.actors.size() + 1u;
+  handover.field_command_pending = field_runtime_->command_pending();
+  handover.field_interaction_pending = last_field_interaction_.accepted;
+  active_handover_ = handover;
+  out = handover;
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::cancel_battle_handover()
+{
+  if (!active_handover_.has_value())
+    return refused("campaign.no_battle_handover",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active battle handover");
+  active_handover_.reset();
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::apply_battle_outcome(const battle::BattleOutcome& outcome)
+{
+  if (lifecycle_ != CampaignLifecycle::active)
+    return refused("campaign.not_active",
+                   "Campaign '" + campaign_id_.canonical() + "' must be active to apply a battle outcome");
+  for (const std::string& token : battle_state_.applied_outcomes)
+    if (token == outcome.battle_token)
+      return refused("campaign.battle_outcome_applied",
+                     "Battle outcome token '" + outcome.battle_token + "' was already applied");
+  battle::BattleCampaignState candidate = battle_state_;
+  if (auto status = battle::apply_battle_outcome(*content_, outcome, candidate); !status.is_ok())
+    return status;
+  std::vector<CampaignStateCounter> next_counters = counters_;
+  for (const auto& reward : outcome.rewards)
+  {
+    const content::ContentDefinition* definition = content_->find(reward.counter.target);
+    const auto* counter_def =
+      definition == nullptr ? nullptr : std::get_if<content::CampaignCounterDefinition>(definition);
+    if (counter_def == nullptr)
+      return invalid_state("Campaign '" + campaign_id_.canonical() + "' reward references missing counter '" +
+                           reward.counter.target.canonical() + "'");
+    CampaignStateCounter* state = find_counter(next_counters, reward.counter.target);
+    if (state == nullptr)
+      return invalid_state("Campaign '" + campaign_id_.canonical() + "' has no state for counter '" +
+                           reward.counter.target.canonical() + "'");
+    std::int64_t sum = 0;
+    if (!core::checked_add_i64(state->value, reward.amount, sum))
+      return invalid_campaign("campaign.counter_overflow", "Campaign '" + campaign_id_.canonical() + "' counter '" +
+                                                             reward.counter.target.canonical() + "' overflows");
+    if (sum < counter_def->minimum || sum > counter_def->maximum)
+      return invalid_campaign("campaign.counter_out_of_range", "Campaign '" + campaign_id_.canonical() + "' counter '" +
+                                                                 reward.counter.target.canonical() +
+                                                                 "' is outside declared range");
+    state->value = sum;
+  }
+  std::vector<CampaignStateFlag> next_flags = flags_;
+  for (const auto& consequence : outcome.consequences)
+  {
+    const content::ContentDefinition* definition = content_->find(consequence.flag.target);
+    const auto* flag_def = definition == nullptr ? nullptr : std::get_if<content::CampaignFlagDefinition>(definition);
+    if (flag_def == nullptr)
+      return invalid_state("Campaign '" + campaign_id_.canonical() + "' consequence references missing flag '" +
+                           consequence.flag.target.canonical() + "'");
+    CampaignStateFlag* state = find_flag(next_flags, consequence.flag.target);
+    if (state == nullptr)
+      return invalid_state("Campaign '" + campaign_id_.canonical() + "' has no state for flag '" +
+                           consequence.flag.target.canonical() + "'");
+    state->value = consequence.value;
+  }
+  counters_ = std::move(next_counters);
+  flags_ = std::move(next_flags);
+  battle_state_ = std::move(candidate);
+  return core::Status::ok();
+}
+
+core::Status CampaignSession::finish_battle_handover(const battle::BattleOutcome& outcome)
+{
+  if (!active_handover_.has_value())
+    return refused("campaign.no_battle_handover",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active battle handover");
+  if (auto status = apply_battle_outcome(outcome); !status.is_ok())
+    return status;
+  active_handover_.reset();
+  return refresh_presentation();
+}
+
+bool CampaignSession::battle_handover_active() const noexcept
+{
+  return active_handover_.has_value();
+}
+
+const std::optional<battle::FieldBattleHandover>& CampaignSession::battle_handover() const noexcept
+{
+  return active_handover_;
+}
+
+const battle::BattleCampaignState& CampaignSession::battle_campaign_state() const noexcept
+{
+  return battle_state_;
+}
+
+core::Status CampaignSession::evaluate_battle_presentation(const battle::BattleObservation& observation,
+                                                           std::uint64_t logical_tick, std::string scene_key,
+                                                           presentation::PresentationFrame* out)
+{
+  if (presentation_session_ == nullptr)
+    return refused("campaign.presentation_unavailable",
+                   "Campaign '" + campaign_id_.canonical() + "' has no active presentation session");
+  presentation::PresentationFrame frame;
+  auto status = presentation_session_->evaluate(
+    map_battle_presentation_observation(observation, logical_tick, std::move(scene_key)), logical_tick, frame);
+  if (!status.is_ok())
+    return status;
+  if (out != nullptr)
+    *out = std::move(frame);
   return core::Status::ok();
 }
 
@@ -843,6 +1003,8 @@ const field::FieldInteractionOutcome& CampaignSession::last_field_interaction_ou
 
 core::Status CampaignSession::advance()
 {
+  if (auto status = battle_handover_refusal(); !status.is_ok())
+    return status;
   if (lifecycle_ == CampaignLifecycle::paused)
     return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused");
   if (lifecycle_ == CampaignLifecycle::completed)
@@ -945,6 +1107,8 @@ core::Status CampaignSession::terminate()
 
 core::Status CampaignSession::submit_input(std::string_view input)
 {
+  if (auto status = battle_handover_refusal(); !status.is_ok())
+    return status;
   if (lifecycle_ == CampaignLifecycle::paused)
     return refused("campaign.paused", "Campaign '" + campaign_id_.canonical() + "' is paused and refuses input '" +
                                         std::string(input) + "'");
@@ -1108,6 +1272,8 @@ core::Status CampaignSession::submit_input(std::string_view input)
 
 core::Status CampaignSession::snapshot(CampaignSessionSnapshot& out) const
 {
+  if (auto status = battle_handover_refusal(); !status.is_ok())
+    return status;
   if (lifecycle_ == CampaignLifecycle::terminated)
     return refused("campaign.terminated",
                    "Campaign '" + campaign_id_.canonical() + "' is terminated and cannot be snapshotted");
@@ -1139,6 +1305,8 @@ core::Status CampaignSession::snapshot(CampaignSessionSnapshot& out) const
 
 core::Status CampaignSession::restore(const CampaignSessionSnapshot& snapshot)
 {
+  if (auto status = battle_handover_refusal(); !status.is_ok())
+    return status;
   if (lifecycle_ == CampaignLifecycle::completed)
     return refused("campaign.completed",
                    "Campaign '" + campaign_id_.canonical() + "' is completed and cannot restore a snapshot");
@@ -1585,6 +1753,27 @@ core::Status CampaignSession::write_script_flag(const content::ContentId& id, bo
                             "Campaign '" + campaign_id_.canonical() + "' has no flag '" + id.canonical() + "'");
   state->value = value;
   return core::Status::ok();
+}
+
+presentation::PresentationObservation map_battle_presentation_observation(const battle::BattleObservation& observation,
+                                                                          std::uint64_t logical_tick,
+                                                                          std::string scene_key)
+{
+  presentation::PresentationObservation mapped;
+  mapped.logical_tick = logical_tick;
+  mapped.scene_key = std::move(scene_key);
+  if (mapped.scene_key.empty())
+    mapped.scene_key = "battle";
+  mapped.stage = mapped.scene_key;
+  presentation::PresentationEntityObservation entity;
+  entity.id = observation.subject.empty() ? observation.kind : observation.subject;
+  entity.kind = "battle";
+  entity.position = presentation::LogicalPosition{0, 0};
+  entity.state = observation.kind + ":" + observation.key + "=" + std::to_string(observation.value);
+  entity.visible = true;
+  mapped.entities.push_back(std::move(entity));
+  mapped.signals.push_back(observation.kind);
+  return mapped;
 }
 
 } // namespace ct::campaign

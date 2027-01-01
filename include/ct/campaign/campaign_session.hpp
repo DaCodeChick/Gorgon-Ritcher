@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ct/battle/battle_session.hpp>
 #include <ct/content/campaign_definition.hpp>
 #include <ct/content/resolved_content.hpp>
 #include <ct/core/status.hpp>
@@ -347,6 +348,58 @@ public:
   /// and entities unchanged.
   [[nodiscard]] core::Status submit_input(std::string_view input);
 
+  /// @brief Begins an explicit campaign/field-to-battle handover.
+  ///
+  /// While a handover is active the campaign refuses input, field commands, ticks and
+  /// snapshots. Field entities, actor handles, pending scene commands and pending
+  /// interaction observations are retained untouched and suspended for explicit resume.
+  /// @param provider Battle provider profile identity.
+  /// @param encounter Encounter local identity inside that profile.
+  /// @param seed Deterministic battle seed recorded in the handover description.
+  /// @param out Receives the handover description only on success.
+  /// @return Status::ok(); refused/`campaign.battle_active` when a handover is active,
+  /// `campaign.paused`/`campaign.completed`/`campaign.terminated` when not active,
+  /// `campaign.field_runtime_unavailable` without a field world,
+  /// `campaign.battle_provider_missing` for an unknown provider or
+  /// `campaign.battle_encounter_missing` for an undeclared encounter.
+  [[nodiscard]] core::Status begin_battle_handover(const content::ContentId& provider,
+                                                   const content::ContentId& encounter, std::uint64_t seed,
+                                                   battle::FieldBattleHandover& out);
+
+  /// @brief Applies a completed battle outcome and clears an active handover.
+  /// @param outcome Completed battle outcome.
+  /// @return Status::ok(); battle outcome validation statuses; refused/
+  /// `campaign.battle_outcome_applied` for duplicate battle token; campaign lifecycle
+  /// refusals; `campaign.no_battle_handover` without an active handover. No campaign
+  /// state changes when validation fails.
+  [[nodiscard]] core::Status finish_battle_handover(const battle::BattleOutcome& outcome);
+
+  /// @brief Cancels an active handover without applying any battle outcome.
+  /// @return Status::ok(); refused/`campaign.no_battle_handover` when none is active.
+  [[nodiscard]] core::Status cancel_battle_handover();
+
+  /// @brief Applies a battle outcome directly without requiring an active handover.
+  /// @param outcome Completed battle outcome.
+  /// @return Status::ok(); refused/`campaign.battle_outcome_applied` for duplicate token,
+  /// campaign lifecycle refusals; validation for unknown or out-of-bounds references.
+  [[nodiscard]] core::Status apply_battle_outcome(const battle::BattleOutcome& outcome);
+
+  /// @brief Reports whether an explicit battle handover is active.
+  [[nodiscard]] bool battle_handover_active() const noexcept;
+  /// @brief Returns the active handover description, or empty when none is active.
+  [[nodiscard]] const std::optional<battle::FieldBattleHandover>& battle_handover() const noexcept;
+  /// @brief Returns persistent battle-facing roster/counter/outcome state for inspection.
+  [[nodiscard]] const battle::BattleCampaignState& battle_campaign_state() const noexcept;
+  /// @brief Evaluates one mapped battle semantic observation through the owned presentation session.
+  /// @param observation Battle observation to map and evaluate.
+  /// @param logical_tick Authoritative logical tick at observation time.
+  /// @param scene_key Logical presentation scene key.
+  /// @param out Optional receiver for the evaluated presentation frame.
+  /// @return Status::ok(); refused/`campaign.presentation_unavailable`; presentation statuses.
+  [[nodiscard]] core::Status evaluate_battle_presentation(const battle::BattleObservation& observation,
+                                                          std::uint64_t logical_tick, std::string scene_key,
+                                                          presentation::PresentationFrame* out = nullptr);
+
   /// @brief Captures complete in-memory campaign and simulation state.
   /// @param out Receives the snapshot only on success; unchanged on error.
   /// @return Status::ok(); refused/`campaign.terminated` for a terminated session,
@@ -425,6 +478,7 @@ private:
                                                       const content::ContentId& event_id, sim::EntityId target);
   [[nodiscard]] core::Status field_command_refusal() const;
   [[nodiscard]] core::Status refresh_presentation();
+  [[nodiscard]] core::Status battle_handover_refusal() const;
   static core::Status presentation_emit_callback(void* context, std::string_view key);
 
   std::shared_ptr<const content::ResolvedContent> content_{};
@@ -448,6 +502,17 @@ private:
   presentation::PresentationLimits presentation_limits_{};
   std::optional<PendingTransition> pending_{};
   field::FieldInteractionOutcome last_field_interaction_{};
+  std::optional<battle::FieldBattleHandover> active_handover_{};
+  battle::BattleCampaignState battle_state_{};
 };
+
+/// @brief Maps one battle semantic observation onto the logical presentation observation contract.
+/// @param observation Battle observation; carries no runtime handles.
+/// @param logical_tick Authoritative logical tick.
+/// @param scene_key Logical presentation scene key.
+/// @return Caller-owned presentation observation with one semantic entity and bounded signals.
+[[nodiscard]] presentation::PresentationObservation
+map_battle_presentation_observation(const battle::BattleObservation& observation, std::uint64_t logical_tick,
+                                    std::string scene_key);
 
 } // namespace ct::campaign

@@ -1,3 +1,4 @@
+#include <ct/battle/battle_session.hpp>
 #include <ct/campaign/campaign_session.hpp>
 #include <ct/content/package.hpp>
 #include <ct/content/resolved_content.hpp>
@@ -54,6 +55,10 @@ struct Options final
   bool dump_presentation{false};
   std::string campaign_root{};
   std::string campaign_id{};
+  std::string battle_provider{};
+  std::string battle_encounter{};
+  std::uint64_t battle_ticks{200};
+  bool battle_ticks_given{false};
   std::string presentation_locale{};
   std::vector<std::string> presentation_capabilities{};
   std::vector<Action> actions{};
@@ -82,7 +87,10 @@ void print_usage(std::ostream& out)
        "              [--field-move DIR] [--field-handover PLACE X Y] [--field-interact-actor NAME]\n"
        "              [--field-interact-object NAME] [--field-leave-actor NAME] [--field-leave-object NAME]\n"
        "              [--presentation-locale LOCALE] [--presentation-capability TOKEN@VERSION]...\n"
-       "              [--dump-presentation] [--dump-trace]\n";
+       "              [--dump-presentation] [--dump-trace]\n"
+    << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID --battle-provider ID --battle-encounter "
+       "ID\n"
+       "              [--seed N] [--battle-ticks N] [--grant SCRIPT_ID=CAP,...]... [--dump-trace]\n";
 }
 
 bool split_grant(std::string_view text, ct::scripting::CapabilityGrant& out)
@@ -733,6 +741,107 @@ int run_campaign(const Options& options)
 
 } // namespace
 
+int run_battle(const Options& options)
+{
+  ct::content_io::AuthoredContentSet set;
+  if (!report_status(
+        ct::content_io::ingest_authored_content_directory(std::filesystem::path(options.campaign_root), set)))
+    return 1;
+  ct::content::ContentId campaign_id;
+  if (!report_status(ct::content::ContentId::parse(options.campaign_id, campaign_id)))
+    return 1;
+  std::shared_ptr<const ct::content::ResolvedContent> content;
+  if (!report_status(ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content)))
+    return 1;
+  ct::content::ContentId provider_id;
+  ct::content::ContentId encounter_id;
+  if (!report_status(ct::content::ContentId::parse(options.battle_provider, provider_id)))
+    return 1;
+  if (!report_status(ct::content::ContentId::parse(options.battle_encounter, encounter_id)))
+    return 1;
+  ct::battle::BattleOptions battle_options;
+  battle_options.seed = options.seed;
+  battle_options.battle_id = "headless";
+  battle_options.script_sources = set.script_sources;
+  battle_options.script_grants = options.grants;
+  battle_options.enable_trace = options.dump_trace;
+  battle_options.max_trace_events = 4096;
+  battle_options.limits.max_ticks = static_cast<std::size_t>(options.battle_ticks + 1u);
+  std::unique_ptr<ct::battle::BattleSession> session;
+  if (!report_status(ct::battle::BattleSession::create(content, provider_id, encounter_id, battle_options, session)))
+    return 1;
+  std::cout << "battle_provider id=" << session->provider_id().canonical() << " version=" << session->provider_version()
+            << " tag=" << session->provider_tag() << " encounter=" << session->encounter_id().canonical()
+            << " seed=" << options.seed << '\n';
+  for (const auto& participant : session->participants())
+    std::cout << "battle_participant slot=" << participant.slot << " team=" << participant.team
+              << " controller=" << ct::content::to_string(participant.controller)
+              << " character=" << participant.character.canonical() << " x=" << participant.x << " y=" << participant.y
+              << " readiness=" << participant.readiness << '\n';
+  for (const auto& observation : session->observations())
+    std::cout << "battle_observation kind=" << observation.kind << " subject=" << observation.subject
+              << " key=" << observation.key << " value=" << observation.value << '\n';
+  std::size_t printed_observations = session->observations().size();
+  for (std::size_t step = 0; step < options.battle_ticks && session->lifecycle() == ct::battle::BattleLifecycle::active;
+       ++step)
+  {
+    for (const auto& participant : session->participants())
+    {
+      if (!participant.alive || participant.action_pending ||
+          participant.controller != ct::content::BattleController::manual || participant.actions.empty())
+        continue;
+      for (const auto& action_id : participant.actions)
+        if (session->submit_action(participant.handle, action_id))
+          break;
+    }
+    if (!report_status(session->advance_tick()))
+      return 1;
+    std::cout << "battle_tick tick=" << session->tick() << " round=" << session->round()
+              << " lifecycle=" << ct::battle::to_string(session->lifecycle()) << '\n';
+    for (const auto& participant : session->participants())
+    {
+      std::cout << "battle_state slot=" << participant.slot << " alive=" << (participant.alive ? 1 : 0)
+                << " x=" << participant.x << " y=" << participant.y << " readiness=" << participant.readiness
+                << " acted=" << (participant.acted ? 1 : 0);
+      for (const auto& attribute : participant.attributes)
+        std::cout << ' ' << attribute.id.local_name().value() << '=' << attribute.value;
+      for (const auto& status : participant.statuses)
+        std::cout << " status_" << status.id.local_name().value() << '=' << status.remaining;
+      std::cout << '\n';
+    }
+    const auto& observations = session->observations();
+    for (; printed_observations < observations.size(); ++printed_observations)
+    {
+      const auto& observation = observations[printed_observations];
+      std::cout << "battle_observation kind=" << observation.kind << " subject=" << observation.subject
+                << " key=" << observation.key << " value=" << observation.value << '\n';
+    }
+  }
+  const ct::scripting::RuleHookStats stats = session->hook_stats();
+  std::cout << "battle_result lifecycle=" << ct::battle::to_string(session->lifecycle()) << " ticks=" << session->tick()
+            << " round=" << session->round() << " participants=" << session->participant_count()
+            << " hook_calls=" << stats.invocations << " compiled_bytes=" << stats.compiled_bytes
+            << " semantic_fingerprint=" << ct::sim::hex_u64(session->semantic_fingerprint()) << '\n';
+  if (session->outcome().has_value())
+  {
+    const auto& outcome = *session->outcome();
+    std::cout << "battle_outcome token=" << outcome.outcome << " success=" << (outcome.success ? 1 : 0)
+              << " battle_token=" << outcome.battle_token << '\n';
+    for (const auto& reward : outcome.rewards)
+      std::cout << "battle_reward token=" << reward.token << " counter=" << reward.counter.target.canonical()
+                << " amount=" << reward.amount << '\n';
+    for (const auto& consequence : outcome.consequences)
+      std::cout << "battle_consequence token=" << consequence.token << " flag=" << consequence.flag.target.canonical()
+                << " value=" << (consequence.value ? 1 : 0) << '\n';
+    for (const auto& grant : outcome.progression)
+      std::cout << "battle_progression character=" << grant.character.canonical() << " experience=" << grant.experience
+                << '\n';
+  }
+  if (options.dump_trace)
+    std::cout << session->simulation().trace_text();
+  return session->lifecycle() == ct::battle::BattleLifecycle::completed ? 0 : 3;
+}
+
 int main(int argc, char** argv)
 {
   Options options;
@@ -775,7 +884,8 @@ int main(int argc, char** argv)
         argument == "--grant" || argument == "--field-move" || argument == "--field-interact-actor" ||
         argument == "--field-interact-object" || argument == "--field-leave-actor" ||
         argument == "--field-leave-object" || argument == "--presentation-locale" ||
-        argument == "--presentation-capability")
+        argument == "--presentation-capability" || argument == "--battle-provider" ||
+        argument == "--battle-encounter" || argument == "--battle-ticks")
     {
       if (index + 1 >= argc)
       {
@@ -802,6 +912,29 @@ int main(int argc, char** argv)
       if (argument == "--presentation-capability")
       {
         options.presentation_capabilities.emplace_back(value);
+        continue;
+      }
+      if (argument == "--battle-provider")
+      {
+        options.battle_provider.assign(value);
+        continue;
+      }
+      if (argument == "--battle-encounter")
+      {
+        options.battle_encounter.assign(value);
+        continue;
+      }
+      if (argument == "--battle-ticks")
+      {
+        std::uint64_t parsed_ticks = 0;
+        if (!parse_u64(value, parsed_ticks) || parsed_ticks == 0 || parsed_ticks > 100000)
+        {
+          std::cerr << "gorgon-ritcher-headless: invalid value for --battle-ticks: " << value << '\n';
+          print_usage(std::cerr);
+          return 2;
+        }
+        options.battle_ticks = parsed_ticks;
+        options.battle_ticks_given = true;
         continue;
       }
       if (argument == "--input")
@@ -884,6 +1017,25 @@ int main(int argc, char** argv)
     return 2;
   }
 
+  if (!options.battle_provider.empty() || !options.battle_encounter.empty() || options.battle_ticks_given)
+  {
+    if (options.battle_provider.empty() || options.battle_encounter.empty() || options.campaign_root.empty() ||
+        options.campaign_id.empty())
+    {
+      std::cerr << "gorgon-ritcher-headless: --battle-provider, --battle-encounter, --campaign-root and "
+                   "--campaign-id are required together\n";
+      print_usage(std::cerr);
+      return 2;
+    }
+    if (options.ticks_given || !options.actions.empty() || options.dump_presentation ||
+        !options.presentation_locale.empty() || !options.presentation_capabilities.empty())
+    {
+      std::cerr << "gorgon-ritcher-headless: battle options cannot be combined with campaign action options\n";
+      print_usage(std::cerr);
+      return 2;
+    }
+    return run_battle(options);
+  }
   const bool campaign_mode = !options.campaign_root.empty() || !options.campaign_id.empty() ||
                              !options.actions.empty() || !options.grants.empty() ||
                              !options.presentation_locale.empty() || !options.presentation_capabilities.empty() ||
