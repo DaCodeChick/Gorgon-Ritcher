@@ -8,17 +8,38 @@
 
 #include <entt/entt.hpp>
 
+/// @brief Internal simulation implementation details not part of the public API.
 namespace ct::sim::detail
 {
 
+/// @brief Friend-mediated internal access to an `EntityStore`'s EnTT registry.
+///
+/// This internal boundary is for verified native simulation systems that need EnTT
+/// views/storage without leaking EnTT into public headers. It is not part of the public
+/// API, is not stable, and callers must preserve the store's deterministic live-order and
+/// ownership invariants. Not thread-safe.
 class EntityStoreAccess final
 {
 public:
+  /// @brief Returns the mutable EnTT registry of a live store.
+  /// @param store Store whose registry is accessed; must outlive the returned reference
+  /// and must not be a moved-from store.
+  /// @return Mutable reference to the store-owned registry.
+  /// @warning Direct registry mutation bypasses `EntityStore` live-order, owner-token and
+  /// snapshot invariants unless the caller maintains them exactly.
   [[nodiscard]] static entt::registry& registry(EntityStore& store) noexcept;
+  /// @brief Returns the read-only EnTT registry of a live store.
+  /// @param store Store whose registry is accessed; must outlive the returned reference.
+  /// @return Const reference to the store-owned registry.
   [[nodiscard]] static const entt::registry& registry(const EntityStore& store) noexcept;
 
-  // Validates runtime ownership, restoration epoch and EnTT liveness before
-  // returning the underlying EnTT entity. Returns entt::null on failure.
+  /// @brief Validates runtime ownership, restoration epoch and EnTT liveness before
+  /// returning the underlying EnTT entity.
+  /// @param store Store that must own the handle.
+  /// @param id Candidate runtime handle.
+  /// @param out Receives the underlying entity on success, or `entt::null` on failure.
+  /// @return Status::ok(); validation errors `entity.invalid_handle`, `entity.foreign_handle`
+  /// or `entity.stale_handle`; internal_defect/`entity.store_unavailable`.
   [[nodiscard]] static core::Status resolve(const EntityStore& store, EntityId id,
                                             entt::entity& out) noexcept;
 };

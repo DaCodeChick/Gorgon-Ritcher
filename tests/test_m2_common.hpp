@@ -5,9 +5,16 @@
 #include <iostream>
 #include <string_view>
 
+/// @brief Minimal M2 test harness helpers without a third-party test framework.
 namespace test_m2
 {
 
+/// @brief Reports a failed boolean check on standard error.
+/// @param condition Evaluated condition.
+/// @param expression Stringized expression for the failure message.
+/// @param file Source file name.
+/// @param line Source line number.
+/// @return True when the condition holds.
 inline bool check(bool condition, const char* expression, const char* file, int line)
 {
   if (condition)
@@ -16,6 +23,12 @@ inline bool check(bool condition, const char* expression, const char* file, int 
   return false;
 }
 
+/// @brief Reports an unexpected non-ok status on standard error.
+/// @param status Status to inspect.
+/// @param expression Stringized expression for the failure message.
+/// @param file Source file name.
+/// @param line Source line number.
+/// @return True when the status is ok.
 inline bool check_ok(const ct::core::Status& status, const char* expression, const char* file,
                      int line)
 {
@@ -28,6 +41,14 @@ inline bool check_ok(const ct::core::Status& status, const char* expression, con
   return false;
 }
 
+/// @brief Verifies that a status carries an expected category and diagnostic code.
+/// @param status Status to inspect.
+/// @param category Expected diagnostic category.
+/// @param code Expected stable diagnostic code.
+/// @param expression Stringized expression for the failure message.
+/// @param file Source file name.
+/// @param line Source line number.
+/// @return True when the status is an error with the expected category and code.
 inline bool check_error(const ct::core::Status& status, ct::core::ErrorCategory category,
                         std::string_view code, const char* expression, const char* file, int line)
 {

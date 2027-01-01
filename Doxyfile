@@ -1,0 +1,66 @@
+# Doxygen configuration for Gorgon Ritcher first-party C++ documentation.
+# Generate HTML with: cmake --build build/dev-debug --target ct_docs
+# Output is written to build/doxygen/html (git-ignored; never commit generated HTML).
+
+PROJECT_NAME           = "Gorgon Ritcher"
+PROJECT_NUMBER         = 0.1.0
+PROJECT_BRIEF          = "Modern, hardware-independent, extensible native JRPG engine"
+OUTPUT_DIRECTORY       = build/doxygen
+CREATE_SUBDIRS         = NO
+OUTPUT_LANGUAGE        = English
+
+# First-party C++ source and headers only. Third-party sources, dependency caches,
+# build trees, verification scripts and research documents are excluded.
+INPUT                  = engine platform simulation app tools tests
+FILE_PATTERNS          = *.hpp *.h *.cpp *.cc *.cxx
+RECURSIVE              = YES
+EXCLUDE                = third_party .deps build verification docs .git .freebuff
+EXCLUDE_PATTERNS       = */third_party/* */build/* */.deps/* */verification/* */docs/* */.git/* */.freebuff/*
+EXCLUDE_SYMLINKS       = YES
+
+# Extract only documented entities; warn on missing documentation for extracted members
+# and on documentation errors so actionable first-party documentation gaps are visible.
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+EXTRACT_ANON_NSPACES   = NO
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+HIDE_FRIEND_COMPOUNDS  = YES
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+
+INPUT_ENCODING         = UTF-8
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+TAB_SIZE               = 2
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = NO
+
+# Basic HTML only; Graphviz and other generators are not required.
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+GENERATE_RTF           = NO
+GENERATE_MAN           = NO
+GENERATE_XML           = NO
+GENERATE_DOCBOOK       = NO
+GENERATE_AUTOGEN_DEF   = NO
+GENERATE_PERLMOD       = NO
+HAVE_DOT               = NO
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+SOURCE_BROWSER         = NO
+INLINE_SOURCES         = NO
+REFERENCED_BY_RELATION = NO
+REFERENCES_RELATION    = NO
+ALPHABETICAL_INDEX     = YES
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+SKIP_FUNCTION_MACROS   = YES
