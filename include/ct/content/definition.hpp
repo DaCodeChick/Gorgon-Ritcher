@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ct/content/battle_definition.hpp>
 #include <ct/content/campaign_definition.hpp>
 #include <ct/content/field_definition.hpp>
 #include <ct/content/identity.hpp>
@@ -81,7 +82,7 @@ using ContentDefinition =
                ScriptDefinition, EventDefinition, FieldWorldDefinition, PresentationVisualDefinition,
                PresentationAnimationDefinition, PresentationSceneDefinition, PresentationFontDefinition,
                PresentationTextDefinition, PresentationUiDefinition, PresentationAudioDefinition,
-               PresentationCueDefinition, PresentationShowDefinition>;
+               PresentationCueDefinition, PresentationShowDefinition, BattleProfileDefinition>;
 
 /// @brief Returns the semantic identity of a synthetic definition.
 /// @param definition Definition to inspect.

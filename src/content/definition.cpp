@@ -92,10 +92,12 @@ std::string_view definition_family_name(const ContentDefinition& definition) noe
         return kPresentationAudioFamily;
       else if constexpr (std::is_same_v<Type, PresentationCueDefinition>)
         return kPresentationCueFamily;
+      else if constexpr (std::is_same_v<Type, PresentationShowDefinition>)
+        return kPresentationShowFamily;
       else
       {
-        static_assert(std::is_same_v<Type, PresentationShowDefinition>);
-        return kPresentationShowFamily;
+        static_assert(std::is_same_v<Type, BattleProfileDefinition>);
+        return kBattleProfileFamily;
       }
     },
     definition);
@@ -167,6 +169,8 @@ core::Status validate_new_definition(const ContentDefinition& definition, const 
         return validate_new_event_definition(value, limits);
       else if constexpr (std::is_same_v<Type, FieldWorldDefinition>)
         return validate_new_field_world_definition(value, limits);
+      else if constexpr (std::is_same_v<Type, BattleProfileDefinition>)
+        return validate_battle_profile(value, limits);
       else
         return validate_new_presentation_definition(value, limits);
     },

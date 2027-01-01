@@ -1985,6 +1985,7 @@ core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& in
   return require_present(ctx, header_line, has_leader, "leader");
 }
 
+#include "battle_parse.hpp"
 #include "presentation_parse.hpp"
 
 core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index, ct::content::ContentPackage& package)
@@ -2292,6 +2293,14 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     ct::content::PresentationShowDefinition payload;
     payload.id = id;
     status = parse_presentation_show_payload(ctx, cursor, header.number, payload);
+    if (!status)
+      return status;
+    definition = std::move(payload);
+  }
+  else if (family == ct::content::kBattleProfileFamily)
+  {
+    ct::content::BattleProfileDefinition payload;
+    status = parse_battle_profile_payload(ctx, cursor, header.number, id, payload);
     if (!status)
       return status;
     definition = std::move(payload);
@@ -2680,6 +2689,14 @@ core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index,
         return status;
       operation.action = ct::content::PresentationCueReplacement{std::move(payload)};
     }
+    else if (family == ct::content::kBattleProfileFamily && !overlay)
+    {
+      ct::content::BattleProfileDefinition payload;
+      status = parse_battle_profile_payload(ctx, cursor, header.number, operation.target, payload);
+      if (!status)
+        return status;
+      operation.action = ct::content::BattleProfileReplacement{std::move(payload)};
+    }
     else if (family == ct::content::kPresentationShowFamily && !overlay)
     {
       ct::content::PresentationShowDefinition payload;
@@ -2773,6 +2790,8 @@ void normalize_definition(ct::content::ContentDefinition& definition)
     ct::content::normalize_presentation_definition(*cue);
   else if (auto* show = std::get_if<ct::content::PresentationShowDefinition>(&definition))
     ct::content::normalize_presentation_definition(*show);
+  else if (auto* battle = std::get_if<ct::content::BattleProfileDefinition>(&definition))
+    ct::content::normalize_battle_profile(*battle);
 }
 
 void normalize_action(ct::content::CompositionAction& action)
@@ -2827,6 +2846,8 @@ void normalize_action(ct::content::CompositionAction& action)
     ct::content::normalize_presentation_definition(cue->cue);
   else if (auto* show = std::get_if<ct::content::PresentationShowReplacement>(&action))
     ct::content::normalize_presentation_definition(show->show);
+  else if (auto* battle = std::get_if<ct::content::BattleProfileReplacement>(&action))
+    ct::content::normalize_battle_profile(battle->profile);
 }
 
 void normalize_package(ct::content::ContentPackage& package)
@@ -3046,6 +3067,7 @@ void emit_field_world_payload(const ct::content::FieldWorldDefinition& source, s
   }
 }
 
+#include "battle_serialize.hpp"
 #include "presentation_serialize.hpp"
 
 core::Status emit_definition_payload(const ct::content::ContentDefinition& definition, std::string& out)
@@ -3167,6 +3189,8 @@ core::Status emit_definition_payload(const ct::content::ContentDefinition& defin
     return emit_presentation_definition_payload(*cue, out);
   else if (const auto* show = std::get_if<ct::content::PresentationShowDefinition>(&definition))
     return emit_presentation_definition_payload(*show, out);
+  else if (const auto* battle = std::get_if<ct::content::BattleProfileDefinition>(&definition))
+    return emit_battle_profile_payload(*battle, out);
   else
   {
     const auto& event = std::get<ct::content::EventDefinition>(definition);
@@ -3371,6 +3395,8 @@ core::Status emit_operation_payload(const ct::content::ContentOperation& operati
     return emit_presentation_definition_payload(cue->cue, out);
   else if (const auto* show = std::get_if<ct::content::PresentationShowReplacement>(&operation.action))
     return emit_presentation_definition_payload(show->show, out);
+  else if (const auto* battle = std::get_if<ct::content::BattleProfileReplacement>(&operation.action))
+    return emit_battle_profile_payload(battle->profile, out);
   else
   {
     const auto& outcome_overlay_action = std::get<ct::content::CampaignOutcomeOverlay>(operation.action);

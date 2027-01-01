@@ -63,7 +63,8 @@ CompositionOperationKind operation_kind(const CompositionAction& action) noexcep
       std::holds_alternative<PresentationUiReplacement>(action) ||
       std::holds_alternative<PresentationAudioReplacement>(action) ||
       std::holds_alternative<PresentationCueReplacement>(action) ||
-      std::holds_alternative<PresentationShowReplacement>(action))
+      std::holds_alternative<PresentationShowReplacement>(action) ||
+      std::holds_alternative<BattleProfileReplacement>(action))
     return CompositionOperationKind::replace;
   if (std::holds_alternative<SyntheticTraitOverlay>(action) || std::holds_alternative<SyntheticOptionOverlay>(action) ||
       std::holds_alternative<CampaignStageOverlay>(action) || std::holds_alternative<CampaignOutcomeOverlay>(action))
@@ -79,6 +80,13 @@ core::Status validate_operation_shape(const ContentOperation& operation, const C
   {
     return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
                                "Composition operation has an invalid target identity");
+  }
+  if (const auto* battle = std::get_if<BattleProfileReplacement>(&operation.action))
+  {
+    if (battle->profile.id != operation.target)
+      return core::Status::error(core::ErrorCategory::validation, "content.invalid_operation",
+                                 "Battle profile replacement payload identity must match operation target");
+    return validate_battle_profile(battle->profile, limits);
   }
   if (const auto* trait = std::get_if<SyntheticTraitReplacement>(&operation.action))
     return validate_content_label(trait->label, limits);

@@ -317,6 +317,14 @@ struct PresentationShowReplacement final
   friend bool operator==(const PresentationShowReplacement&, const PresentationShowReplacement&) = default;
 };
 
+/// @brief Explicit full replacement for a battle profile definition payload.
+struct BattleProfileReplacement final
+{
+  /// Replacement profile payload; identity is preserved from the target.
+  BattleProfileDefinition profile{};
+  friend bool operator==(const BattleProfileReplacement&, const BattleProfileReplacement&) = default;
+};
+
 /// @brief Explicitly disables a visible target definition.
 ///
 /// A disabled definition is absent from resolved content. References to it fail with
@@ -364,7 +372,7 @@ using CompositionAction =
                CampaignOutcomeOverlay, PresentationVisualReplacement, PresentationAnimationReplacement,
                PresentationSceneReplacement, PresentationFontReplacement, PresentationTextReplacement,
                PresentationUiReplacement, PresentationAudioReplacement, PresentationCueReplacement,
-               PresentationShowReplacement, DisableOperation, RemoveOperation>;
+               PresentationShowReplacement, BattleProfileReplacement, DisableOperation, RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
 ///

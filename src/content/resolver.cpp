@@ -756,6 +756,124 @@ void append_presentation_definition(std::string& out, const ContentId& id, const
   append_requirement_records(out, id, "presentation_requirement", value.requirements);
 }
 
+void append_battle_delta_list(std::string& out, const std::vector<BattleDelta>& deltas)
+{
+  out += std::to_string(deltas.size());
+  for (const BattleDelta& delta : deltas)
+  {
+    out += ':';
+    out += delta.attribute.canonical();
+    out += '=';
+    out += std::to_string(delta.amount);
+  }
+}
+
+void append_battle_definition(std::string& out, const ContentId& id, const BattleProfileDefinition& value)
+{
+  out += " payload=battle_profile id=";
+  core::append_canonical_text(out, id.canonical());
+  out += " label=";
+  core::append_canonical_text(out, value.label);
+  out += " description=";
+  core::append_canonical_text(out, value.description);
+  out += " version=" + std::to_string(value.provider_version);
+  out += " script=";
+  append_reference(out, value.script);
+  out += " provider=" + value.provider_tag;
+  out += " player_team=" + value.player_team;
+  out += " scheduling=" + std::string(to_string(value.scheduling));
+  out += " threshold=" + std::to_string(value.ready_threshold);
+  out += " reset=" + std::to_string(value.ready_reset);
+  out += " initial=" + std::to_string(value.initial_readiness);
+  out += " party_max=" + std::to_string(value.party_max_active);
+  out += " progression=" + std::to_string(value.progression_xp_per_level);
+  out += " progression_attr=" + value.progression_attribute.canonical();
+  out += " hooks=" + std::to_string(value.hooks.size());
+  for (const BattleHookBinding& hook : value.hooks)
+    out += ":" + hook.hook + "=" + hook.function;
+  out += " outcomes=" + std::to_string(value.outcomes.size());
+  for (const BattleOutcomeDefinition& outcome : value.outcomes)
+    out += ":" + outcome.token + "=" + (outcome.success ? "1" : "0");
+  out += " attributes=" + std::to_string(value.attributes.size());
+  for (const BattleAttributeDefinition& attribute : value.attributes)
+  {
+    out += ':' + attribute.id.canonical() + '=';
+    core::append_canonical_text(out, attribute.label);
+    out += ":" + std::to_string(attribute.minimum) + "/" + std::to_string(attribute.maximum) + "/" +
+           std::to_string(attribute.initial) + (attribute.defeat_at_minimum ? "/d" : "");
+  }
+  out += " statuses=" + std::to_string(value.statuses.size());
+  for (const BattleStatusDefinition& status : value.statuses)
+  {
+    out += ':' + status.id.canonical() + "=" + std::to_string(status.duration) + "/" +
+           std::string(to_string(status.stacking)) + (status.prevents_action ? "/p" : "");
+    append_battle_delta_list(out, status.modifiers);
+    append_battle_delta_list(out, status.periodic);
+  }
+  out += " actions=" + std::to_string(value.actions.size());
+  for (const BattleActionDefinition& action : value.actions)
+  {
+    out += ':' + action.id.canonical() + "=";
+    core::append_canonical_text(out, action.label);
+    out += ":" + std::string(to_string(action.target_mode));
+    append_battle_delta_list(out, action.costs);
+    append_battle_delta_list(out, action.base_deltas);
+    out += action.applies_status.has_value() ? "/" + action.applies_status->canonical() : "/none";
+    out += ":" + std::to_string(action.status_turns) + ":" + std::to_string(action.move_dx) + "," +
+           std::to_string(action.move_dy) + ":" + std::to_string(action.roll_bound);
+  }
+  out += " equipment=" + std::to_string(value.equipment.size());
+  for (const BattleEquipmentDefinition& equipment : value.equipment)
+  {
+    out += ':' + equipment.id.canonical() + '=';
+    core::append_canonical_text(out, equipment.label);
+    out += ':' + equipment.slot;
+    append_battle_delta_list(out, equipment.bonuses);
+  }
+  out += " characters=" + std::to_string(value.characters.size());
+  for (const BattleCharacterDefinition& character : value.characters)
+  {
+    out += ':' + character.id.canonical() + '=';
+    core::append_canonical_text(out, character.label);
+    append_battle_delta_list(out, character.attributes);
+    for (const ContentId& action : character.actions)
+      out += "/a=" + action.canonical();
+    for (const ContentId& equipment : character.equipment)
+      out += "/e=" + equipment.canonical();
+    for (const std::string& slot : character.equipment_slots)
+      out += "/s=" + slot;
+    for (const std::string& tag : character.tags)
+      out += "/t=" + tag;
+  }
+  out += " encounters=" + std::to_string(value.encounters.size());
+  for (const BattleEncounterDefinition& encounter : value.encounters)
+  {
+    out += ':' + encounter.id.canonical() + '=';
+    core::append_canonical_text(out, encounter.label);
+    for (const BattleEncounterParticipant& participant : encounter.participants)
+    {
+      out += "/p=" + participant.slot + ":" + participant.character.canonical() + ':' + participant.team + ':' +
+             std::string(to_string(participant.controller)) + ":" + std::to_string(participant.x) + "," +
+             std::to_string(participant.y);
+      for (const ContentId& equipment : participant.equipment)
+        out += "/e=" + equipment.canonical();
+    }
+    for (const BattleRewardDefinition& reward : encounter.rewards)
+    {
+      out += "/r=" + reward.token;
+      append_reference(out, reward.counter);
+      out += ":" + std::to_string(reward.base) + (reward.progression ? ":progress" : "");
+    }
+    for (const BattleConsequenceDefinition& consequence : encounter.consequences)
+    {
+      out += "/c=" + consequence.token;
+      append_reference(out, consequence.flag);
+      out += consequence.value ? ":1" : ":0";
+    }
+  }
+  out += '\n';
+}
+
 void append_definition_line(std::string& out, const ContentDefinition& definition)
 {
   if (const auto* trait = std::get_if<SyntheticTraitDefinition>(&definition))
@@ -923,6 +1041,11 @@ void append_definition_line(std::string& out, const ContentDefinition& definitio
     append_field_world_definition(out, id, *field_world);
     return;
   }
+  if (const auto* battle = std::get_if<BattleProfileDefinition>(&definition))
+  {
+    append_battle_definition(out, id, *battle);
+    return;
+  }
   if (!std::holds_alternative<EventDefinition>(definition))
   {
     append_presentation_definition(out, id, definition);
@@ -987,6 +1110,8 @@ std::string_view action_family_name(const CompositionAction& action) noexcept
     return kPresentationCueFamily;
   if (std::holds_alternative<PresentationShowReplacement>(action))
     return kPresentationShowFamily;
+  if (std::holds_alternative<BattleProfileReplacement>(action))
+    return kBattleProfileFamily;
   return {};
 }
 
@@ -1091,6 +1216,17 @@ void collect_definition_references(const ContentDefinition& definition, std::vec
       if (entry.audio.has_value())
         out.push_back(ReferenceSite{&(*entry.audio), kPresentationAudioFamily, false});
   }
+  else if (const auto* battle = std::get_if<BattleProfileDefinition>(&definition))
+  {
+    out.push_back(ReferenceSite{&battle->script, kScriptDefinitionFamily, false});
+    for (const BattleEncounterDefinition& encounter : battle->encounters)
+    {
+      for (const BattleRewardDefinition& reward : encounter.rewards)
+        out.push_back(ReferenceSite{&reward.counter, kCampaignCounterFamily, false});
+      for (const BattleConsequenceDefinition& consequence : encounter.consequences)
+        out.push_back(ReferenceSite{&consequence.flag, kCampaignFlagFamily, false});
+    }
+  }
   else if (const auto* show = std::get_if<PresentationShowDefinition>(&definition))
   {
     out.push_back(ReferenceSite{&show->scene, kPresentationSceneFamily, false});
@@ -1193,6 +1329,17 @@ void collect_operation_references(const ContentOperation& operation, std::vector
     for (const PresentationCueEntry& entry : cue_replacement->cue.entries)
       if (entry.audio.has_value())
         out.push_back(ReferenceSite{&(*entry.audio), kPresentationAudioFamily, false});
+  }
+  else if (const auto* battle_replacement = std::get_if<BattleProfileReplacement>(&operation.action))
+  {
+    out.push_back(ReferenceSite{&battle_replacement->profile.script, kScriptDefinitionFamily, false});
+    for (const BattleEncounterDefinition& encounter : battle_replacement->profile.encounters)
+    {
+      for (const BattleRewardDefinition& reward : encounter.rewards)
+        out.push_back(ReferenceSite{&reward.counter, kCampaignCounterFamily, false});
+      for (const BattleConsequenceDefinition& consequence : encounter.consequences)
+        out.push_back(ReferenceSite{&consequence.flag, kCampaignFlagFamily, false});
+    }
   }
   else if (const auto* show_replacement = std::get_if<PresentationShowReplacement>(&operation.action))
   {
@@ -2006,6 +2153,18 @@ core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile
         {
           const ContentId id = current->id;
           *current = show_replacement->show;
+          current->id = id;
+        }
+      }
+      else if (const auto* battle_replacement = std::get_if<BattleProfileReplacement>(&operation->action))
+      {
+        auto* current = std::get_if<BattleProfileDefinition>(&record.definition);
+        if (current == nullptr)
+          compatible = false;
+        else
+        {
+          const ContentId id = current->id;
+          *current = battle_replacement->profile;
           current->id = id;
         }
       }
