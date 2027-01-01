@@ -3,22 +3,22 @@
 | Field | Value |
 |---|---|
 | Phase | R5 — Modding, extensibility and content authoring research |
-| Scope audited | [R5-research.md](R5-research.md), [R5-ADR-register.md](R5-ADR-register.md), [R5-owner-decisions.md](R5-owner-decisions.md), index/verification-record updates, narrow R5 validator checks and regression tests; owner R5 conditional acceptance, targeted qualifications A/B, D1–D4 owner decisions and D5 presentation |
+| Scope audited | [R5-research.md](R5-research.md), [R5-ADR-register.md](R5-ADR-register.md), [R5-owner-decisions.md](R5-owner-decisions.md), index/verification-record updates, narrow R5 validator checks and regression tests; owner R5 conditional acceptance, targeted qualifications A/B and D1–D5 owner decisions |
 | Evidence baseline | Accepted R4 architecture ADR-R4-001–014 and R0–R4 records; active pins `CT@21d4d3d294a559fdac7b7f01661db0d1b462fdd7` (v1.5) and `NSHVC@4bd88999197840fb145c3bacb028a2e7639bbf5d` (6.43.1); prior static US ROM findings only; no runtime/original-game evidence |
-| Disposition | **CONDITIONAL PASS — R5 research provisionally accepted; D1–D4 accepted (all options 1); D5 presented; awaiting owner decision** |
+| Disposition | **CONDITIONAL PASS — R5 research provisionally accepted; D1–D5 decided (all sub-decisions option 1); owner decision process complete** |
 
 This audit records the authorized R5 research scope, the owner's subsequent
 provisional CONDITIONAL PASS acceptance, targeted qualifications A/B and R5
-owner decision review authorization, and the D1, D2, D3 and D4 owner decisions
-(all 2026-12-31). It does not itself accept any R5 ADR or authorize
-implementation, converter construction, editor development, backend, shader,
-audio-engine or prototype selection, final APIs/schemas/formats/mod package
-formats, security subsystem implementation, captures or R6 work. Owner
-qualifications A/B are reconciled in the research, ADR register and
-owner-decision records. Decision Groups D1, D2, D3 and D4 were decided on
-2026-12-31 (all options 1); ADR-R5-001–015 are accepted as conceptual
-directions only. Decision Group D5 was presented on 2026-12-31 and awaits the
-owner response. Only ADR-R5-016 remains proposed.
+owner decision review authorization, and the D1, D2, D3, D4 and D5 owner
+decisions (all 2026-12-31). This audit does not itself accept any R5 ADR or
+authorize implementation, converter construction, editor development, backend,
+shader, audio-engine or prototype selection, final APIs/schemas/formats/mod
+package formats, security subsystem implementation, test harness or captures or
+R6 work. Owner qualifications A/B are reconciled in the research, ADR register
+and owner-decision records. Decision Groups D1, D2, D3, D4 and D5 were decided
+on 2026-12-31 (all sub-decisions option 1); all 16 ADRs (ADR-R5-001–016) are
+accepted as conceptual directions only. No R5 ADR remains proposed and the
+owner decision process is complete.
 
 **Boundary note.** Both corpora were inspected read-only before R5 research and
 match the recorded pins (clean trees; no advance), so no delta audit was needed.
@@ -46,13 +46,13 @@ and create no new requirement or ADR identifiers.
 | 3 | Traceable R5 requirements derived without duplicating existing IDs | R5-research §3; validator R5 requirement checks | **PASS** | 48 unique `REQ-R5-001…048` requirements with ESS/BND/ADV classes and explicit basis/traceability; each references accepted R4 inputs, project goals or derived needs; no duplicate definitions across research documents. REQ-R5-021–024 and REQ-R5-037–040 are updated for qualifications A/B; 48 IDs/classes preserved; no new requirement IDs. |
 | 4 | Candidate architectural approaches compared | Candidate tables in R5-research §§5–16 | **PASS** | Every domain compares at least two viable approaches (most compare 3–5) with advantages/disadvantages and explains the provisional recommendation; Domain J compares a rejected lowest-common-denominator candidate; qualification reconciliation adds no ADR/requirement ID and selects no final format/io/API/backend. |
 | 5 | Cross-domain capability scenarios evaluated | R5-research §17; closure §3 | **PASS** | All 14 required hypothetical scenarios evaluate required capabilities/REQs, accepted R4 ADRs, proposed R5 ADRs, mechanisms, ownership/dependency boundaries, validation, compatibility/security, remaining gaps and owner decisions. Owner qualifications A/B are applied to S2, S4, S5, S7, S11 and S12. Conceptual only. |
-| 6 | ADRs complete, grouped and status-consistent | R5-ADR-register; R5-owner-decisions §2; validator checks | **PASS** | 16 ADRs (ADR-R5-001–016) with decision subject, status, requirements/evidence, accepted-R4 dependencies, alternatives, provisional recommendation, advantages/disadvantages, original-fidelity, authored/total-conversion, security/determinism, verification, assumptions, deferred implementation decisions and owner status. Grouped D1–D5 with 16 separate sub-decisions. D1–D4 decided 2026-12-31 (all options 1); ADR-R5-001–015 accepted as conceptual directions; ADR-R5-016 remains proposed/pending; D5 presented 2026-12-31 and awaiting owner response. |
+| 6 | ADRs complete, grouped and status-consistent | R5-ADR-register; R5-owner-decisions §2; validator checks | **PASS** | 16 ADRs (ADR-R5-001–016) with decision subject, status, requirements/evidence, accepted-R4 dependencies, alternatives, provisional recommendation, advantages/disadvantages, original-fidelity, authored/total-conversion, security/determinism, verification, assumptions, deferred implementation decisions and owner status. Grouped D1–D5 with 16 separate sub-decisions. D1–D5 decided 2026-12-31 (all sub-decisions option 1); all 16 ADRs (ADR-R5-001–016) accepted as conceptual directions; no ADR remains proposed/pending; owner decision process complete. |
 | 7 | Dependencies/interactions with accepted R4 decisions explicit | R5-research §4 and per-ADR dependencies; R5-owner-decisions briefs | **PASS** | Each R5 ADR references accepted R4 ADRs; no accepted R4 decision reopened or contradicted; R4 gaps for campaigns/rules/authoring are flagged explicitly as new R5 proposals. Qualifications A/B are recorded as R5 owner qualifications that reinforce ADR-R4-008/009/010/011/013, with no material conflict and no silent R4 revision. |
 | 8 | Security, compatibility and determinism considered | R5-research §§15, 18; ADR-R5-007/009/014/015/016; scenarios S2, S8–S13 | **PASS** | Untrusted-by-default boundary, safe ingestion, capabilities, budgets, isolation, mediated cross-mod interaction, signing-not-safety, no silent state loss, deterministic resolution/execution/migration; engine protections separated from platform policy. Qualification A.3 retains determinism/security for extensible rules; Qualification B adds deterministic capability negotiation, permitted fallback or diagnosis/refusal and forbids silent degradation as a universal default. No security subsystem implemented. |
 | 9 | Evidence and requirements discipline maintained | R5-research §1, §3, §19; ADR evidence/basis; closure §4 | **PASS** | Recovered/static evidence, accepted owner decisions, derived requirements, recommendations, assumptions, unresolved questions and blocked verification kept distinct; no new capability claimed as recovered CT functionality; no original-equivalence claim from synthetic/static methods. Qualifications A/B are owner direction, not recovered behavior or runtime evidence; evidence classifications unchanged. |
-| 10 | Research integrity and provenance checks pass | Commands in closure §5; validator; tests | **PASS** | 34/34 ROM tests, 100/100 research-integrity tests (68 prior + 32 R5 tests), 502/502 validator checks (277 prior + 225 narrow R5 checks) rerun after D4 recording; R5 checks validate structure/internal consistency only. No validator/tests changed. |
+| 10 | Research integrity and provenance checks pass | Commands in closure §5; validator; tests | **PASS** | 34/34 ROM tests, 100/100 research-integrity tests (68 prior + 32 R5 tests), 503/503 validator checks (277 prior + 226 narrow R5 checks) rerun after D5 recording; R5 checks validate structure/internal consistency only. No validator/tests changed. |
 | 11 | No unauthorized implementation, corpus change or scope expansion | Changed-file scope: R5 docs, index/verification updates only for this decision recording | **PASS** | No engine/converter/editor/backend code, scaffolding, prototypes, final APIs/schemas/formats/mod package formats or security subsystem; no validator/tooling development; corpora unmodified; local commit only; not pushed. |
-| 12 | Closure disposition, owner decision state and stop condition consistent | R5-owner-decisions header/§2; this audit §6; closure checks | **PASS** | Owner provisionally accepted R5 as CONDITIONAL PASS and authorized the owner decision process; qualifications A/B are reconciled; D1–D4 decided 2026-12-31 (all options 1; ADR-R5-001–015 accepted as conceptual directions); D5 presented 2026-12-31 awaiting owner response; 1 ADR (ADR-R5-016) remains proposed; stops for explicit owner D5 selection. |
+| 12 | Closure disposition, owner decision state and stop condition consistent | R5-owner-decisions header/§2; this audit §6; closure checks | **PASS** | Owner provisionally accepted R5 as CONDITIONAL PASS and authorized the owner decision process; qualifications A/B are reconciled; D1–D5 decided 2026-12-31 (all sub-decisions option 1; all 16 ADRs accepted as conceptual directions); owner decision process complete; no ADR remains proposed; stops after completion report and before R6, implementation or expanded scope. |
 
 ## 2. Domain coverage audit
 
@@ -113,15 +113,15 @@ execution, no JP ROM evidence and no new ROM measurement occurred.**
 
 ## 5. Checks observed
 
-Run after the D4 owner decision recording (2026-12-31):
+Run after the D5 owner decision recording (2026-12-31):
 
 | Check | Command | Result |
 |---|---|---|
 | Reference corpus status | Read-only `git status`/`rev-parse`/`describe` for both corpora | **Previously recorded: clean; both at recorded pins** (`CT@21d4d3d`, `NSHVC@4bd88999`); no corpus work or advance in this reconciliation |
 | ROM synthetic tests | `python3 -m unittest discover -s verification/rom -p 'test_*.py'` | **34 tests, OK** (exit 0) |
 | Research-integrity tests | `python3 -m unittest discover -s verification/research-integrity -p 'test_*.py'` | **100 tests, OK** (exit 0; 68 prior + 32 R5 regression tests) |
-| Research validator | `python3 verification/research-integrity/validate_research.py` | **502 passed, 0 failed, 0 skipped, 0 blocked** (exit 0; 277 prior + 225 narrow R5 checks; informational notes only) |
-| D1–D4 decision and qualification records | R5 docs/validator rerun and diff review | **48 requirements, 16 ADRs, 12 domains, 14 scenarios preserved; REQ-R5-021–024 and REQ-R5-037–040 qualified; ADR-R5-001–015 accepted (D1.1–D1.4, D2.1–D2.3, D3.1–D3.4 and D4.1–D4.4 option 1); D5 presented; no validator/tests changed** |
+| Research validator | `python3 verification/research-integrity/validate_research.py` | **503 passed, 0 failed, 0 skipped, 0 blocked** (exit 0; 277 prior + 226 narrow R5 checks; informational notes only) |
+| D1–D5 decision and qualification records | R5 docs/validator rerun and diff review | **48 requirements, 16 ADRs, 12 domains, 14 scenarios preserved; REQ-R5-021–024 and REQ-R5-037–040 qualified; all 16 ADRs (ADR-R5-001–016) accepted (D1.1–D1.4, D2.1–D2.3, D3.1–D3.4, D4.1–D4.4 and D5.1 option 1); owner decision process complete; no validator/tests changed** |
 | Whitespace check | `git diff --check` | **clean** (exit 0) |
 | Analyzer determinism / ROM identity | Prior R4 runs unchanged; no new R5 analyzer/ROM work | **not rerun** (no R5-related change to R4 analyzer or ROM) |
 
@@ -163,19 +163,17 @@ permitted fallback or diagnostics/refusal and no lowest-common-denominator
 restriction. Affected requirements, scenarios, assumptions/questions, owner
 briefs and coverage records are updated; no requirement or ADR identifier was
 added; accepted R4 dependencies are preserved with no material conflict.
-Decision Groups D1, D2, D3 and D4 were decided on 2026-12-31 (all options 1);
-ADR-R5-001–015 are accepted as conceptual directions only. Decision Group D5
-was presented on 2026-12-31 and awaits the owner response. No accepted ADR
-authorizes implementation, and only ADR-R5-016 remains proposed. No unauthorized
-implementation, editor, converter, backend/shader/audio-engine/prototype
-selection, final format/API, security subsystem, corpus change, push or R6 work
-occurred.
+Decision Groups D1, D2, D3, D4 and D5 were decided on 2026-12-31 (all
+sub-decisions option 1); all 16 ADRs (ADR-R5-001–016) are accepted as
+conceptual directions only. No R5 ADR remains proposed and the owner decision
+process is complete. Acceptance does not authorize implementation. No
+unauthorized implementation, editor, converter, backend/shader/audio-engine/
+prototype selection, final format/API, security subsystem, test harness, corpus
+change, push or R6 work occurred.
 
 It is **conditional**, not unconditional, because:
 
-1. Undecided R5 ADRs remain proposed until explicit owner acceptance. Only
-   ADR-R5-016 remains proposed. Decision Group D5 awaits the owner response.
-   D1–D4 acceptance is conceptual only.
+1. All 16 R5 ADRs are accepted as conceptual directions only. None remain proposed. Acceptance is conceptual and does not authorize implementation, final formats or scope expansion.
 2. Deferred decisions remain open, including D1's ID/namespace/visibility/alias
    rules, provenance schema, composition/patch vocabulary and resolved-graph
    format; D2's manifest/archive/profile formats, version/constraint syntax,
@@ -189,24 +187,28 @@ It is **conditional**, not unconditional, because:
    vocabulary/declaration syntax and final fallback policy, layout/effect/font/
    cue schemas, SDL_Renderer versus SDL_GPU, final rendering backend, shader
    language/interface, effects architecture, audio engine, original-music
-   playback representation/fidelity and visual/audio resource formats;
-   Qualification A's native-versus-Luau rules boundary, provider contracts and
-   capacity/resource-budget policy; Qualification B's capability declaration
-   syntax, final fallback policy and backend/shader/effects/audio-engine/format
-   choices; campaign bootstrap/selection/profile registry; editable family
-   content models; authoring-core/preview boundaries; and formats/schemas/APIs/
-   editor UX.
+   playback representation/fidelity and visual/audio resource formats; D5's
+   validation rule catalogs, fixture provenance format, test harness design,
+   capability/security negative suites, cross-version matrix, migration fixture
+   rules and runtime/differential capture authorization; Qualification A's
+   native-versus-Luau rules boundary, provider contracts and capacity/resource-
+   budget policy; Qualification B's capability declaration syntax, final
+   fallback policy and backend/shader/effects/audio-engine/format choices;
+   campaign bootstrap/selection/profile registry; editable family content
+   models; authoring-core/preview boundaries; and formats/schemas/APIs/editor
+   UX.
 3. Original-game execution, upstream converter/corpus execution, JP ROM use,
    original visual/audio capture, rendering/audio backend prototypes and
    original-fidelity evidence remain blocked/unauthorized.
 4. R5 adds no new runtime/ROM evidence; synthetic/static/modeled verification
    cannot establish original-game equivalence.
 
-**Stop point.** Decision Group D5 is presented and awaits the owner response.
-Do not automatically accept ADR-R5-016, proceed to R6, start implementation,
-engine scaffolding, converter construction, editor development, backend/runtime
-prototypes, final APIs/schemas/serialization/mod package formats, security
-implementation, test harness or captures without explicit owner authorization.
-Await the owner's D5 selection or explicit owner direction. All owner decision
-groups are in [R5-owner-decisions.md](R5-owner-decisions.md); D1–D4 are decided
-and D5 is presented.
+**Stop point.** The R5 owner decision process is complete: D1–D5 were decided
+on 2026-12-31 (all sub-decisions option 1) and all 16 ADRs are accepted as
+conceptual directions only. The process stops here with the completion report.
+Do not proceed to R6, implementation, engine scaffolding, converter
+construction, editor development, backend/runtime or test-harness prototypes,
+final APIs/schemas/serialization/mod package formats, security implementation or
+captures without explicit owner authorization. All owner decision records are
+in [R5-owner-decisions.md](R5-owner-decisions.md); D1–D5 are decided and no ADR
+remains proposed.

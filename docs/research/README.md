@@ -144,10 +144,10 @@ Deferred to R1. R0 records only which evidence bodies exist in the corpus
 | R4 | Architecture decision register | [R4-ADR-register.md](R4-ADR-register.md) | all 14 ADRs (ADR-R4-001–014) **accepted as conceptual directions** (D1–D5, 2026-12-31); no ADR pending |
 | R4 | Owner decision review | [R4-owner-decisions.md](R4-owner-decisions.md) | D1–D5 decided — owner decision process complete; all options 1 except D2.1 option 2; conceptual only; no implementation or R5 authorization |
 | R4 | R4 closure audit | [R4-closure-audit.md](R4-closure-audit.md) | **CONDITIONAL PASS — owner decisions D1–D5 recorded; no ADR pending** |
-| R5 | Modding, extensibility and content authoring research | [R5-research.md](R5-research.md) | **CONDITIONAL PASS** — provisionally accepted by owner; qualifications A/B reconciled; domains A–L, 48 requirements, 14 scenarios; D1–D4 decided (ADR-R5-001–015 accepted as conceptual directions); 1 R5 ADR remains proposed |
-| R5 | Architecture decision register | [R5-ADR-register.md](R5-ADR-register.md) | ADR-R5-001–015 **accepted as conceptual directions** (D1.1–D1.4, D2.1–D2.3, D3.1–D3.4 and D4.1–D4.4 option 1); ADR-R5-016 **proposed — pending owner authorization**; 1 pending; ADR-R5-012/015 qualified |
-| R5 | Owner decision review | [R5-owner-decisions.md](R5-owner-decisions.md) | **D1–D4 decided 2026-12-31 — options 1; D5 presented — awaiting owner response** |
-| R5 | R5 closure audit | [R5-closure-audit.md](R5-closure-audit.md) | **CONDITIONAL PASS — D1–D4 accepted as conceptual directions; D5 presented; awaiting owner decision; stop here** |
+| R5 | Modding, extensibility and content authoring research | [R5-research.md](R5-research.md) | **CONDITIONAL PASS** — provisionally accepted by owner; qualifications A/B reconciled; domains A–L, 48 requirements, 14 scenarios; D1–D5 decided on 2026-12-31; all 16 R5 ADRs (ADR-R5-001–016) accepted as conceptual directions; owner decision process complete |
+| R5 | Architecture decision register | [R5-ADR-register.md](R5-ADR-register.md) | all 16 ADRs (ADR-R5-001–016) **accepted as conceptual directions** (D1–D5, all sub-decisions option 1, 2026-12-31); no ADR pending; ADR-R5-012/015 qualified |
+| R5 | Owner decision review | [R5-owner-decisions.md](R5-owner-decisions.md) | **D1–D5 decided 2026-12-31 — all option 1; owner decision process complete; conceptual only** |
+| R5 | R5 closure audit | [R5-closure-audit.md](R5-closure-audit.md) | **CONDITIONAL PASS — D1–D5 decided; all 16 ADRs accepted as conceptual directions; owner decision process complete; stop here** |
 | R6 | Requirements reconciliation | not started | — |
 
 ## Owner disposition identifiers

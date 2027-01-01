@@ -2,24 +2,20 @@
 
 | Field | Value |
 |---|---|
-| Status | **Owner decision process open for D5.** Decision Groups D1–D4 were decided on 2026-12-31 (all options 1); ADR-R5-001–015 are accepted as conceptual directions. Decision Group D5 was presented on 2026-12-31 and awaits the owner response. No implementation or final format/API is authorized. |
-| ADR status | 15 ADRs accepted as conceptual directions (ADR-R5-001–015, Groups D1–D4); 1 ADR (ADR-R5-016) remains **proposed — pending owner authorization**. No R5 ADR authorizes implementation, final format/API, prototype or expanded scope. |
-| Presentation state | **D1–D4 decided (all options 1); D5 presented — awaiting owner response.** No group remains unpresented. |
-| Basis | R5 authorization, provisional CONDITIONAL PASS acceptance, targeted qualifications A/B, R5 owner decision review authorization and D1–D4 owner decisions (owner, 2026-12-31); [R5-research.md](R5-research.md), [R5-ADR-register.md](R5-ADR-register.md), accepted R4 architecture ADR-R4-001–014, R0–R4 records |
+| Status | **Owner decision process complete.** Decision Groups D1–D5 were decided on 2026-12-31 (all sub-decisions option 1); ADR-R5-001–016 are accepted as conceptual directions. All deferred decisions, qualifications and standing restrictions remain in force. No implementation or final format/API is authorized. |
+| ADR status | 16 ADRs accepted as conceptual directions (ADR-R5-001–016, Groups D1–D5); 0 ADRs remain pending. No R5 ADR authorizes implementation, final format/API, prototype or expanded scope. |
+| Presentation state | **D1–D5 decided (all sub-decisions option 1); owner decision process complete.** |
+| Basis | R5 authorization, provisional CONDITIONAL PASS acceptance, targeted qualifications A/B, R5 owner decision review authorization and D1–D5 owner decisions (owner, 2026-12-31); [R5-research.md](R5-research.md), [R5-ADR-register.md](R5-ADR-register.md), accepted R4 architecture ADR-R4-001–014, R0–R4 records |
 
 This record holds five owner decision groups for R5. The owner provisionally
 accepted R5 research as CONDITIONAL PASS and authorized the R5 owner decision
-process on 2026-12-31. **Decision Group D1 was decided on 2026-12-31 (D1.1–D1.4
-option 1), Decision Group D2 was decided on 2026-12-31 (D2.1–D2.3 option 1),
-Decision Group D3 was decided on 2026-12-31 (D3.1–D3.4 option 1) and Decision
-Group D4 was decided on 2026-12-31 (D4.1–D4.4 option 1), all with no additional
-owner qualifications. ADR-R5-001–015 are accepted as conceptual directions.
-Decision Group D5 was presented and awaits the owner response; only
-ADR-R5-016 remains proposed.** The owner may respond to D5 concisely with an
-option number (for example, "D5.1 option 1") plus any qualifications.
-Acceptance of one conceptual direction must never automatically accept another
-group or sub-decision, and must never authorize implementation, final APIs/
-schemas/formats/package formats, editor development, prototypes, captures,
+process on 2026-12-31. **All five decision groups were decided on 2026-12-31:
+D1.1–D1.4, D2.1–D2.3, D3.1–D3.4, D4.1–D4.4 and D5.1 option 1, with no
+additional owner qualifications. ADR-R5-001–016 are accepted as conceptual
+directions; no R5 ADR remains proposed.** The R5 owner decision process is
+complete. Acceptance of a conceptual direction must never automatically accept
+another group or sub-decision, and must never authorize implementation, final
+APIs/schemas/formats/package formats, editor development, prototypes, captures,
 converter work or R6. All accepted R5 decisions retain their deferred
 implementation decisions and evidence boundaries.
 
@@ -92,8 +88,8 @@ The validator preserves all prior checks and adds narrow R5 checks for the 48
 identifiers/required fields/requirement references/accepted-R4-ADR references,
 D1–D5 group membership and headings/sub-decisions, proposed-versus-accepted
 status consistency, A–L domain coverage, S1–S14 capability-scenario coverage
-and closure disposition consistency. The validator now runs 502 checks (277
-prior R3/R4 checks + 225 narrow R5 checks); the research-integrity suite has
+and closure disposition consistency. The validator now runs 503 checks (277
+prior R3/R4 checks + 226 narrow R5 checks); the research-integrity suite has
 100 tests (68 prior + 32 new R5 regression tests), all passing. The R5
 closure audit records the exact observed results.
 
@@ -105,25 +101,26 @@ review remains required for:** semantic quality, correctness of derived
 requirements, sufficiency of alternatives/risks/consequences, evidence labels,
 and whether any recommendation implies unauthorized scope.
 
-### 1.5 Owner review procedure (D1–D4 decided; D5 open)
+### 1.5 Owner review procedure (complete — D1–D5 decided)
 
-Decision Groups D1, D2, D3 and D4 were decided on 2026-12-31. Decision Group D5
-was presented on 2026-12-31 and awaits the owner response. For each group: the
-owner may accept a recommendation, select another
-candidate, qualify, request a bounded investigation, supply a custom decision
-or defer. After any owner response, record the exact decision, preserve
-qualifications, update ADR status, reconcile requirements/dependencies, run
-applicable validation checks, commit locally and only then present the next
-group. Acceptance of a conceptual direction does not authorize implementation,
-final interfaces, schemas, formats, prototypes or expanded scope. Every R5 ADR
-remains proposed/pending until explicitly accepted.
+Decision Groups D1–D5 were decided on 2026-12-31 (all sub-decisions option 1).
+All 16 R5 ADRs are accepted as conceptual directions only. No group remains
+open and no R5 ADR remains proposed. For each decision group, the owner
+received the affected ADR, requirements, accepted R4 dependencies,
+alternatives, recommendation and rationale, risks, fidelity and authored-content
+implications, security and determinism, verification, assumptions and deferred
+decisions. Each decision was recorded with its exact qualifications, status,
+checks and local commit before the next group was presented. Acceptance of a
+conceptual direction does not authorize implementation, final interfaces,
+schemas, formats, prototypes or expanded scope. The process stops after the
+completion report.
 
 ## 2. Decision status register
 
-`pending owner review` here means the ADR remains proposed and no owner
-decision is recorded. D1–D4 rows record the 2026-12-31 owner decisions;
-D5 rows await the owner response. Accepted rows record the exact authorized
-decision and match the ADR status.
+`pending owner review` here would mean an ADR remains proposed and has no
+owner decision. D1–D5 rows record the 2026-12-31 owner decisions; no R5 ADR
+remains pending. Accepted rows record the exact authorized decision and match
+the ADR status.
 
 | ADR | Group | Status | Owner decision |
 |---|---|---|---|
@@ -142,7 +139,7 @@ decision and match the ADR status.
 | ADR-R5-013 | D4 | accepted — option 1 | 2026-12-31 owner accepted D4.2 option 1 (original campaigns and total conversions); conceptual direction only; deferred decisions and evidence boundaries retained; no implementation or format authorization. |
 | ADR-R5-014 | D4 | accepted — option 1 | 2026-12-31 owner accepted D4.3 option 1 (mod-aware persistence and migration); conceptual direction only; deferred decisions and evidence boundaries retained; no implementation or format authorization. |
 | ADR-R5-015 | D4 | accepted — option 1 | 2026-12-31 owner accepted D4.4 option 1 (presentation, audio and localization extensibility, with qualification B); conceptual direction only; deferred decisions and evidence boundaries retained; no implementation or format authorization. |
-| ADR-R5-016 | D5 | pending owner review | — |
+| ADR-R5-016 | D5 | accepted — option 1 | 2026-12-31 owner accepted D5.1 option 1 (modding verification and validation); conceptual direction only; deferred decisions and evidence boundaries retained; no implementation, harness or format authorization. |
 
 ## D1 — Content identity, provenance and composition
 
@@ -744,7 +741,7 @@ engine, format or prototype selection, captures, R6 or any expansion of scope.
 
 ## D5 — Modding verification and validation
 
-**Presentation status:** Presented 2026-12-31 — awaiting owner response. No ADR is accepted for D5 and no decision is recorded here. Owner may respond with the D5.1 option number and any qualifications.
+**Presentation status:** Decided 2026-12-31 — D5.1 option 1 accepted as a conceptual architecture direction. No additional owner qualifications were supplied. All deferred decisions and evidence boundaries are retained; no implementation, final schema/format/API, converter, editor, test harness, runtime prototype or R6 work is authorized.
 
 **Scope:** One direction D5.1: layered modding verification/compatibility testing building on ADR-R4-014, with explicit evidence-class separation and future runtime evidence blocked.
 
@@ -755,6 +752,8 @@ engine, format or prototype selection, captures, R6 or any expansion of scope.
 **Accepted R4 inputs and constraints:** ADR-R4-002, R4-003, R4-011–014. No production test harness or runtime prototype is authorized in R5; synthetic/static analysis cannot claim original-game equivalence; original execution/JP/captures remain unauthorized.
 
 ### D5.1 — Modding verification and compatibility testing (ADR-R5-016)
+
+**Decision status:** Accepted 2026-12-31 — option 1 (conceptual direction only).
 
 **What accepting commits the project to:** a layered verification approach for mods/campaigns/content: structural validation, semantic validation, deterministic synthetic execution, compatibility/security suites and future independently observed runtime evidence seams, all built on ADR-R4-014 with provenance-tagged evidence classes.
 
@@ -794,4 +793,22 @@ engine, format or prototype selection, captures, R6 or any expansion of scope.
 
 **Decisions deferred after acceptance:** validation rule catalogs, fixture provenance format, test harness design, capability/security negative suites, cross-version matrix, migration fixtures, runtime/differential capture authorization, implementation, R6.
 
-**Stop point.** Decision Groups D1–D4 were decided on 2026-12-31 (all options 1); Decision Group D5 was presented on 2026-12-31 and awaits the owner response. Only ADR-R5-016 remains proposed. Do not accept it without an explicit owner decision, and do not treat its acceptance as authorization for implementation, a test harness, runtime prototypes, captures, R6 or any expansion of scope. Further action requires the owner's D5 response or explicit owner direction.
+### D5 owner decision (2026-12-31)
+
+The owner selected **option 1 for D5.1**. No additional owner qualifications were
+supplied. ADR-R5-016 is accepted as a conceptual architecture direction only.
+All 16 R5 ADRs are now accepted as conceptual architecture directions; none
+remains proposed. The R5 owner decision process is complete. All deferred
+implementation decisions, evidence boundaries and standing restrictions remain
+in force. Acceptance does not authorize implementation, final
+APIs/schemas/formats/package formats, a production test harness, runtime
+prototypes, captures, R6 or any expansion of scope.
+
+**Stop point.** The R5 owner decision process is complete: D1–D5 were decided on
+2026-12-31 (all sub-decisions option 1) and all 16 ADRs are accepted as
+conceptual directions only. Do not proceed to R6, implementation, engine
+scaffolding, converter construction, editor development, test-harness or
+runtime prototypes, final APIs/schemas/serialization/mod package formats,
+security implementation, backend/shader/audio-engine selection or captures
+without explicit owner authorization. The process stops here with the R5 owner
+decision completion report.
