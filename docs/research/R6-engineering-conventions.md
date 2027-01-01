@@ -60,6 +60,18 @@ module mechanisms are not fixed in R6; R6-DEC-003 resolves them at M1.
 - Presentation, editor, authoring-tools and provider code consume core contracts; core never
   depends on those consumers. Logical boundaries do not require dynamic libraries, processes,
   services or plugins.
+- **Centralized source-tree organization (owner authorization, 2027-01-01):** first-party
+  engine and application sources live under repository-root `include/` and `src/`. Public
+  first-party headers are placed under `include/ct/<area>/` and preserve canonical
+  `<ct/...>` include paths; private implementation headers sit beside their implementations
+  under `src/<module>/` or an appropriate private subdirectory. Do not introduce a second
+  public include hierarchy or expose private headers to simplify includes. Tool- and
+  test-specific implementation details remain in `tools/` and `tests/`. Centralization must
+  preserve existing CMake targets and aliases, module responsibilities, dependency direction,
+  public/private visibility, headless operation, third-party isolation, namespaces,
+  executable names, public API contracts and content/campaign organization. Per-module
+  first-party include allowlists and link/boundary checks remain effective despite the common
+  public include root.
 
 ## 3. Dependency ownership and build requirements
 
@@ -259,3 +271,68 @@ terminology. This convention applies to every first-party C++ source and header 
 Project management, architectural traceability and historical implementation information
 remains in engineering documentation, research documentation, requirements and
 traceability registers, architecture decision records and change-control records.
+
+## 9. Standing C++23 engineering practices (owner authorization, 2027-01-01)
+
+The following requirements apply to all first-party C++, including engine, providers,
+simulation, content, scripting, campaign, platform, application, tools and first-party tests.
+
+- **Constant evaluation:** use `constexpr` for functions, constructors, predicates,
+  operators and constants whose contracts naturally allow constant evaluation. `constexpr`
+  is implicitly inline; do not keep redundant `inline`. Use `consteval` only when
+  compile-time evaluation is required by the intended contract and `constinit` only for
+  concrete static-initialization guarantees. Do not force runtime-dependent operations into
+  `constexpr` abstractions. Add meaningful compile-time tests (`static_assert`) for suitable
+  utilities, including boundary and invalid-input cases, while preserving runtime tests.
+- **Standard-library first:** prefer standard-library facilities with equivalent or stronger
+  contracts across `<algorithm>`, `<ranges>`, `<numeric>`, `<bit>`, `<charconv>`, `<cctype>`,
+  `<limits>`, `<utility>`, `<type_traits>`, `<concepts>`, `<span>`, `<string_view>`,
+  `<optional>`, `<variant>`, `<expected>`, `<memory>`, `<functional>`, `<array>`, `<chrono>`
+  and related C++23 headers. Use algorithms/ranges where they improve clarity, correctness or
+  maintainability without mechanically replacing clear loops. Do not introduce C++26-only
+  facilities or unnecessary compatibility shims. Preserve the established structured
+  `Status`/`Diagnostic` architecture; do not replace it with `std::expected` without
+  demonstrated necessity and owner authorization.
+- **Deterministic character classification:** do not use locale-sensitive `<cctype>`
+  classification where it would change accepted input, add locale dependence or weaken an
+  explicit deterministic ASCII grammar. Use reusable locale-independent `constexpr`
+  predicates from `include/ct/core/ascii.hpp` for ASCII content grammars; any `<cctype>` use
+  must satisfy the `unsigned char`/`EOF` argument requirements. Byte classification is not
+  Unicode-aware processing. Preserve ASCII grammar, UTF-8 validation, identifier, token,
+  diagnostic-escaping, canonical serialization, path-validation and security-restriction
+  contracts while sharing genuinely equivalent primitives.
+- **Function and type contracts:** apply `const` correctness, `noexcept` (only where valid,
+  never on operations that may propagate allocation failure), `[[nodiscard]]`, explicit
+  constructors/conversions, scoped enumerations, strongly typed identities, defaulted special
+  members, rule-of-zero ownership, concepts/constrained templates, value semantics and
+  comparison operators where justified by the contract. Avoid blanket attributes, gratuitous
+  templates or abstraction.
+- **Ownership, lifetime and resources:** review RAII, ownership, borrowed views, invalidation,
+  callback captures, move/copy behavior, exception safety, destruction order, teardown,
+  avoidable allocation/copies and redundant shared ownership. Prefer value semantics and
+  explicit ownership; use `std::span`/`std::string_view` only with safe lifetime contracts; do
+  not introduce dangling views, references or callbacks. Preserve accepted runtime teardown
+  and scripting resource boundaries.
+- **Numeric correctness:** review signed/unsigned arithmetic, conversions, overflow/underflow,
+  narrowing, shifts, masks, parsing and range checking. Prefer `<limits>`, `std::in_range`,
+  safe integer comparisons, `<bit>` and `<charconv>`; reuse checked-arithmetic utilities where
+  no equivalent standard contract exists. Preserve deterministic RNG, fingerprints,
+  serialization and semantic arithmetic behavior; do not change numerical behavior merely for
+  a different implementation.
+- **Include hygiene:** public headers must be self-contained under documented dependency
+  contracts with direct includes for what they use; remove unused or incidental transitive
+  includes; avoid excessive coupling, unnecessary implementation exposure, third-party header
+  leakage in public headers and circular dependencies. Do not add PImpl or forward-declaration
+  layers without concrete benefit.
+- **Approved dependency reuse:** reuse SDL3, EnTT and Luau within established architectural
+  boundaries. Do not reimplement EnTT storage, queries, views, component management or
+  lifecycle, reimplement Luau language/VM/compiler facilities, or introduce SDL3 into
+  platform-independent simulation/content code. Retain engine-owned policy and mediation for
+  determinism, security, ownership and semantic contracts.
+- **Performance and abstraction discipline:** inspect avoidable allocations, copies, redundant
+  work and unsuitable containers; prefer straightforward implementations with measurable or
+  clearly justified benefits. Do not introduce forced inlining, unjustified compiler
+  intrinsics, speculative SIMD, unnecessary metaprogramming, custom allocators without
+  demonstrated need, speculative frameworks, unnecessary wrappers or premature caching.
+  Support material performance claims with measurements; avoid unrelated optimization
+  campaigns.

@@ -30,13 +30,70 @@ Follow the conventions in `docs/research/R6-engineering-conventions.md` and
 - Project `Gorgon Ritcher`, repository `Gorgon-Ritcher`; executables
   `gorgon-ritcher` and `gorgon-ritcher-headless`.
 - C++ namespaces `ct` and nested `ct::*`; public headers under `include/ct/<area>/`
-  included as `<ct/...>`; first-party filenames and internal targets/test identifiers
-  use `ct_*`; CMake variables/options and preprocessor macros use `CT_*`.
+  included as `<ct/...>`; private implementation headers beside their implementations
+  under `src/<module>/` (or an appropriate private subdirectory); first-party filenames
+  and internal targets/test identifiers use `ct_*`; CMake variables/options and
+  preprocessor macros use `CT_*`.
+- Do not create a second public include hierarchy, and do not expose private
+  implementation headers to simplify include configuration. Tool- and test-specific
+  implementation details stay in `tools/` and `tests/`.
 - CMake aliases `ct::*`; use first-party target helper
   `ct_configure_first_party_target`. Use `#pragma once` in headers.
-- Keep module responsibilities and dependency direction aligned with
-  `docs/research/R6-logical-architecture.md`. Keep implementation details out of public
-  headers.
+- Keep existing CMake targets and aliases, module responsibilities, dependency
+  direction, public/private visibility, headless operation, third-party isolation,
+  namespaces, executable names, public API contracts and content/campaign organization
+  aligned with `docs/research/R6-logical-architecture.md`. Centralizing public headers
+  under `include/` does not collapse logical module boundaries; keep per-module
+  first-party include allowlists and link/boundary checks effective in
+  `tests/boundary_checks.cmake` and `verification/`.
+
+## C++23 engineering practices
+
+The following are standing requirements for all first-party code, including tools and
+first-party tests:
+
+- **Constant evaluation:** mark functions, constructors, predicates, operators and
+  constants `constexpr` when their contracts naturally permit constant evaluation.
+  `constexpr` is implicitly inline; remove redundant `inline`. Use `consteval` only when
+  compile-time evaluation is required by the contract and `constinit` only for concrete
+  static-initialization guarantees. Add meaningful `static_assert` tests for suitable
+  utilities, including boundary and invalid-input cases; keep runtime tests. Do not
+  claim `constexpr` implies runtime performance.
+- **Standard-library first:** prefer equivalent or stronger C++23 standard facilities
+  (`<algorithm>`, `<ranges>`, `<numeric>`, `<bit>`, `<charconv>`, `<limits>`,
+  `<variant>`, `<span>`, `<string_view>`, `<optional>`, etc.) supported by the portable
+  toolchain contract. Do not mechanically replace clear loops or introduce C++26
+  facilities or compatibility shims. Preserve the structured `Status`/`Diagnostic`
+  architecture; do not replace it with `std::expected` without owner authorization.
+- **Deterministic text:** deterministic ASCII grammars use the locale-independent
+  `constexpr` predicates in `include/ct/core/ascii.hpp`; retain domain-specific token,
+  UTF-8, escaping, path and diagnostic-escaping policies. `<cctype>` classification is
+  permitted only with `unsigned char`/`EOF` arguments and never in place of an explicit
+  deterministic ASCII grammar.
+- **Contracts and ownership:** apply `const`, `noexcept` (only when valid; never on
+  operations that may propagate allocation failure), `[[nodiscard]]`, explicit
+  constructors/conversions, scoped enumerations, strongly typed identities, rule-of-zero
+  value semantics and constrained templates only where justified. Keep ownership,
+  lifetime, invalidation and teardown contracts accurate; prefer `std::span` and
+  `std::string_view` for safe non-owning access and avoid dangling views, references or
+  callbacks and unnecessary copies or allocations.
+- **Numeric correctness:** use `<limits>`, `std::in_range`, safe integer comparisons,
+  `<bit>` operations and `<charconv>` where suitable; reuse checked-arithmetic helpers
+  when the standard library lacks the required contract. Preserve deterministic RNG,
+  fingerprint, serialization and semantic arithmetic behavior.
+- **Include hygiene:** public headers must be self-contained under their dependency
+  contracts and must not leak private implementation or third-party headers. Include
+  directly what each file uses; remove unused or incidental transitive dependencies;
+  avoid new PImpl or forward-declaration layers without concrete benefit.
+- **Approved dependency reuse:** do not reimplement SDL3 platform facilities, EnTT
+  storage/queries/views/lifecycle or Luau VM/compiler facilities. Keep engine-owned
+  policy and mediation for determinism, security, ownership and semantic contracts, and
+  keep SDL3 out of platform-independent simulation and content code.
+- **Evidence-based optimization:** avoid avoidable allocations, copies, redundant work,
+  poor container choices and unnecessary indirection where clearly justified or
+  measured. Do not add forced inlining, speculative SIMD, unjustified compiler
+  intrinsics, custom allocators, premature caching, unnecessary wrappers or speculative
+  frameworks. Support material performance claims with measurements.
 
 ## Code reuse and DRY
 
