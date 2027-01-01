@@ -50,11 +50,13 @@ IncludeBlocks: Regroup
 IncludeCategories:
   - Regex: "^['\"]"
     Priority: 1  # project-local quoted includes (" or ') first
+  - Regex: '^<ct/'
+    Priority: 2  # first-party public headers (<ct/...>)
   - Regex: '^<(SDL[^.]*\.h|SDL3/)'
-    Priority: 2
+    Priority: 3  # SDL3 headers
   - Regex: '^<(luau|lauxlib)\.h$'
-    Priority: 3
-  - Regex: '^<[a-z_]+\.h>?$'
+    Priority: 4  # Luau headers
+  - Regex: '^<[^>]+>$'
     Priority: 10  # system headers (cstdint, vector, ...)
 SortUsingDeclarations: true
 SpaceAfterCStyleCast: false

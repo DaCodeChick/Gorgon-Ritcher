@@ -97,6 +97,37 @@ locally), `CT_DEPENDENCY_MODE=PINNED -DCT_ALLOW_DEPENDENCY_DOWNLOAD=OFF` or
 a clean build directory does not need `.deps/archives/` when verified sources are
 present. `SYSTEM` and `OFFLINE` never invoke download paths.
 
+## Documentation and formatting
+
+Optional Doxygen HTML documentation is generated into the git-ignored `build/doxygen/html`
+directory using the repository-root `Doxyfile`. Doxygen is discovered with
+`find_package(Doxygen)` and is not required for ordinary builds; Graphviz is not needed
+and generated HTML is never committed. Third-party sources, `.deps/`, build outputs,
+reference corpora, original-game material and research artifacts are excluded.
+
+```sh
+cmake --build build/dev-debug --target ct_docs
+```
+
+All first-party C++ source and header files follow the repository-owned `.clang-format`
+configuration (LLVM-based, 2-space indentation, Allman braces, 120-column limit, project
+include grouping and naming preserved). The configuration uses `RemoveBracesLLVM`, so it
+requires clang-format 17 or newer; the configuration was verified with clang-format
+23.1.8. Formatting covers engine, platform, simulation, content, application, headless
+tools, tests and first-party performance tools; third-party, generated, build and
+research files are excluded.
+
+```sh
+cmake --build build/dev-debug --target ct_format         # modifies first-party C++ files
+cmake --build build/dev-debug --target ct_format_check   # non-mutating conformance check
+```
+
+clang-format is discovered from the system or supplied explicitly with
+`-DCT_CLANG_FORMAT=/path/to/clang-format`; it is never downloaded or installed, ordinary
+builds do not require it, and an explicit format request fails with a clear diagnostic
+when the tool is unavailable. Doxygen can likewise be supplied with
+`-DDOXYGEN_EXECUTABLE=/path/to/doxygen`.
+
 ## Project layout
 
 The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`). CMake
