@@ -12,8 +12,9 @@ Campaign accepted by the owner on 2027-01-01 at
 `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`. M5 — Host-Managed Event Execution and Luau
 Integration, including its engineering refinement, accepted by the owner on 2027-01-01 at
 `afacace256c8ee6aa1818160b219d93413738ed7`. M6 — Native Field, World, Actor and Interaction
-Systems is authorized after source-tree organization and C++23 engineering refinement;
-**M6 owner acceptance is pending** and M7–M13 and R7 remain unauthorized. No production
+Systems is implemented and locally verified after source-tree organization and C++23
+engineering refinement; **M6 owner acceptance is pending** and M7–M13 and R7 remain
+unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -21,7 +22,10 @@ synthetic verification fixtures; M4 adds typed campaign content, editable ROM-fr
 authored content ingestion, campaign bootstrap/lifecycle/progression and an independently
 authored demonstration campaign; M5 adds host-managed Luau event execution with
 deterministic scheduling, continuations, capability grants, sandboxing, resource budgets,
-diagnostics and a scripted demonstration campaign.
+diagnostics and a scripted demonstration campaign; M6 adds generic authored field/world
+content and an EnTT-backed native field runtime with traversal, collision, actor/object
+lifecycle, deterministic field interactions, scene handover and an independently authored
+field slice campaign.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -181,6 +185,46 @@ not OS process isolation or production security certification. Full contracts, d
 evidence and limitations are in the
 [M5 engineering report](docs/engineering/M5-scripting-execution.md).
 
+Run the ROM-free independently authored field slice demonstration
+(`campaigns/field_slice/`, editable `.ctpkg` spatial content and external `.luau` field
+interaction scripts; links `ct::field`, `ct::campaign`, `ct::scripting`, `ct::content_io`,
+`ct::sim`, `ct::content` and `ct::core`; EnTT headers remain private to `ct::field`):
+
+```sh
+./build/dev-debug/bin/gorgon-ritcher-headless \
+  --campaign-root campaigns/field_slice \
+  --campaign-id 'field.slice:campaign.definition/expedition' \
+  --seed 42 \
+  --grant 'field.slice:script.definition/guide_talk=field.read,state.read,state.write,actor.inspect,time.read,wait.request' \
+  --grant 'field.slice:script.definition/barrier_toggle=field.read,field.write,state.write,actor.inspect' \
+  --grant 'field.slice:script.definition/crate_toggle=field.read,field.write' \
+  --grant 'field.slice:script.definition/keeper_talk=field.read,state.write,time.read,wait.request' \
+  --grant 'field.slice:script.definition/bell_ring=field.read,state.write,time.read,wait.request' \
+  --field-move east --field-interact-object crate \
+  --field-move east --field-move east --field-move north --field-move west \
+  --field-move south --field-move south --field-move east --field-move east \
+  --field-interact-object barrier --field-interact-actor guide \
+  --advance 1 --advance 1 --field-interact-actor guide \
+  --field-leave-actor guide \
+  --field-move east --field-move east --field-move east \
+  --field-move north --field-move north --field-interact-actor keeper \
+  --advance 1 --field-interact-object bell --field-leave-object bell \
+  --field-handover camp 1 1 --field-move east \
+  --field-handover shrine 3 1 --field-handover shrine -1 1 \
+  --field-handover shrine 1 1 --dump-trace
+```
+
+The demo exercises two connected authored places, tile and actor/object collision,
+state-dependent object interactions, a yielding/resuming field interaction, actor and
+object leave-play with continuation invalidation, explicit handover, retained persistent
+state and deterministic field/event traces. Authored spatial and script edits change
+behavior without recompiling the executable (verified by CTest `ct_m6_field` and
+`ct_m6_headless_reproducibility`). Full contracts, decisions, verification evidence and
+limitations are in the
+[M6 field/world/actor report](docs/engineering/M6-field-world-actors.md); the preceding
+source-tree and C++23 refinement is recorded in the
+[M6 preimplementation refinement report](docs/engineering/M6-preimplementation-refinement.md).
+
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
 smoke check as `ct_m2_perf_smoke`. Ordinary simulation ticks perform no full-state
@@ -211,7 +255,7 @@ configuration (LLVM-based, 2-space indentation, Allman braces, 120-column limit,
 include grouping and naming preserved). The configuration uses `RemoveBracesLLVM`, so it
 requires clang-format 17 or newer; the configuration was verified with clang-format
 23.1.8. Formatting covers engine, platform, simulation, content, content ingestion, campaign,
-scripting, application, headless tools, tests and first-party performance tools;
+scripting, field, application, headless tools, tests and first-party performance tools;
 third-party, generated, build and research files are excluded.
 
 ```sh
@@ -228,33 +272,35 @@ when the tool is unavailable. Doxygen can likewise be supplied with
 ## Project layout
 
 The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`,
-`ct::content`, `ct::content_io`, `ct::campaign`, `ct::scripting`). CMake target names and
-aliases use the same convention (`ct_core`/`ct::core`,
+`ct::content`, `ct::content_io`, `ct::campaign`, `ct::scripting`, `ct::field`). CMake
+target names and aliases use the same convention (`ct_core`/`ct::core`,
 `ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`,
 `ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`,
 `ct_content_io`/`ct::content_io`, `ct_campaign`/`ct::campaign`,
-`ct_scripting`/`ct::scripting`). First-party headers live under `include/ct/` and are
+`ct_scripting`/`ct::scripting`, `ct_field`/`ct::field`). First-party headers live
+under `include/ct/` and are
 included as `<ct/...>`. Executables are `gorgon-ritcher` and
 `gorgon-ritcher-headless`.
 
 | Path | Responsibility |
 |---|---|
-| `include/ct/` | Public first-party headers in area hierarchies (`core`, `platform`, `content`, `content_io`, `sim`, `scripting`, `campaign`) included as `<ct/...>`; implementation details stay private under `src/` |
+| `include/ct/` | Public first-party headers in area hierarchies (`core`, `platform`, `content`, `content_io`, `sim`, `scripting`, `campaign`, `field`) included as `<ct/...>`; implementation details stay private under `src/` |
 | `src/core/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `src/platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script and event families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script, event and field.world families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
 | `src/content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion including referenced `.luau` source loading and authored-campaign resolution helper; links only `ct::content` |
 | `src/scripting/` | `ct::scripting` target (`ct_scripting`, `ct::scripting` C++ namespace): session-scoped Luau runtime, host API capability checks, sandbox, deterministic scheduling, continuations, resource accounting, diagnostics and trace integration; links `ct::sim` publicly and Luau privately; no filesystem or SDL3/EnTT headers |
-| `src/campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim` and `ct::scripting`, no filesystem |
-| `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts) |
+| `src/campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, field runtime and event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim`, `ct::scripting` and `ct::field`, no filesystem |
+| `src/field/` | `ct::field` target (`ct_field`, `ct::field` C++ namespace): native EnTT-backed field world runtime with typed components/views, typed field identities, traversal, collision, actor/object lifecycle, deterministic interactions and scene handover, field snapshot validation and semantic fingerprinting; links `ct::sim` publicly and EnTT privately; no filesystem, SDL3 or Luau headers |
+| `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts; `field_slice` spatial world plus external `.luau` field interactions) |
 | `src/simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
-| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign and scripted-event modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
+| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign, scripted-event and field-slice modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--field-move`, `--field-handover`, `--field-interact-actor`, `--field-interact-object`, `--field-leave-actor`, `--field-leave-object`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `src/app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
-| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
+| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M5 engineering reports, M5 refinement report and implementation evidence |
+| `docs/engineering/` | M1–M6 engineering reports, M5/M6 refinement reports and implementation evidence |
 | `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
 | `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
 
@@ -299,8 +345,18 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   independent scripted campaign demonstration, R6-DEC-011/021 M5-local resolutions,
   verification results, limitations and completion report are recorded in
   [docs/engineering/M5-scripting-execution.md](docs/engineering/M5-scripting-execution.md).
-  Accepted by the owner on 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`,
-  including its engineering refinement. M6–M13/R7 remain unauthorized. The bounded
+  Accepted by the owner on 2027-01-01 at   `afacace256c8ee6aa1818160b219d93413738ed7`,
+  including its engineering refinement. M6–M13/R7 remain unauthorized at that revision. The bounded
   engineering refinement (standing agent instructions, shared-utility consolidation,
   runtime review, tick-failure reconciliation and verification) is recorded in
   [docs/engineering/M5-engineering-refinement.md](docs/engineering/M5-engineering-refinement.md).
+- **M6 — Native Field, World, Actor and Interaction Systems:** source-tree organization,
+  C++23 engineering review, standing conventions and verification gate are recorded in
+  [docs/engineering/M6-preimplementation-refinement.md](docs/engineering/M6-preimplementation-refinement.md).
+  Authored `field.world` content, EnTT-backed field runtime, traversal/collision,
+  actor/object lifecycle, field interactions and waits, scene handover, host API version 2
+  field operations, snapshot validation, the independently authored `field_slice`
+  demonstration, exact headless commands, deterministic reference-output hash, verification
+  results, limitations and completion report are recorded in
+  [docs/engineering/M6-field-world-actors.md](docs/engineering/M6-field-world-actors.md).
+  **M6 owner acceptance is pending**; M7–M13 and R7 remain unauthorized.
