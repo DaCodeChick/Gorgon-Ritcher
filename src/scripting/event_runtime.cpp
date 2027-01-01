@@ -100,6 +100,7 @@ constexpr CapabilityName kCapabilityNames[] = {
   {Capability::rng_draw, "rng.draw"},       {Capability::wait_request, "wait.request"},
   {Capability::event_emit, "event.emit"},   {Capability::field_read, "field.read"},
   {Capability::field_write, "field.write"}, {Capability::presentation_emit, "presentation.emit"},
+  {Capability::rules_hook, "rules.hook"},
 };
 
 core::Status script_error(std::string code, std::string message)
@@ -1907,6 +1908,9 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
         return script_error("script.invalid_content",
                             "Script '" + script_id.canonical() +
                               "' requests a presentation capability below host API version 3");
+      if (script->host_api_version < 4u && *capability == Capability::rules_hook)
+        return script_error("script.invalid_content", "Script '" + script_id.canonical() +
+                                                        "' requests a rules capability below host API version 4");
       requested_mask |= capability_bit(*capability);
     }
 

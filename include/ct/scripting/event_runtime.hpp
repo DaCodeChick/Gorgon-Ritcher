@@ -45,6 +45,8 @@ enum class Capability : std::uint8_t
   field_write,
   /// Emit presentation-only logical signal tokens through the host presentation boundary.
   presentation_emit,
+  /// Execute declared pure gameplay rule hooks through a rule runtime.
+  rules_hook,
 };
 
 /// @brief Bitmask of effective capabilities held by one execution context.
@@ -76,7 +78,8 @@ using CapabilityMask = std::uint32_t;
          capability_bit(Capability::state_write) | capability_bit(Capability::actor_inspect) |
          capability_bit(Capability::rng_draw) | capability_bit(Capability::wait_request) |
          capability_bit(Capability::event_emit) | capability_bit(Capability::field_read) |
-         capability_bit(Capability::field_write) | capability_bit(Capability::presentation_emit);
+         capability_bit(Capability::field_write) | capability_bit(Capability::presentation_emit) |
+         capability_bit(Capability::rules_hook);
 }
 
 /// @brief Configurable resource and execution limits for one event runtime.
