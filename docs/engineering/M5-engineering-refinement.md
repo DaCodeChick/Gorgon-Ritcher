@@ -1,7 +1,8 @@
 # M5 — Engineering Refinement Report
 
-**Status:** Bounded engineering refinement complete and locally verified. **M5 owner
-acceptance remains pending.** M6–M13 and R7 remain unauthorized.
+**Status:** Bounded engineering refinement complete, locally verified and accepted with
+M5 by the owner on 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`. M7–M13 and
+R7 remain unauthorized.
 **Starting revision:** `4a06dc6a531c78e60af0dca1239ac55a8fef0c4d`.
 **Accepted baseline:** `GR-REQ-BASELINE-01` — ACCEPTED — FROZEN.
 **Scope:** Standing agent instructions, bounded first-party DRY consolidation, EnTT-first
@@ -330,7 +331,9 @@ Local commits on `main` (no push, force-push, amend or history rewrite):
 
 ## 20. Final revision and working-tree status
 
-The final revision is this report commit, whose parent is
-`c24a841fecd1e12d968de9520e751ab8eae7117f`. The working tree is verified clean after
-this commit. Formal M5 acceptance and M6–M13/R7 authorization remain owner decisions;
-work stopped after this refinement report.
+The final revision of this refinement is this report commit, whose parent is
+`c24a841fecd1e12d968de9520e751ab8eae7117f`. The working tree was verified clean after
+this commit. Formal M5 acceptance was granted subsequently at
+`afacace256c8ee6aa1818160b219d93413738ed7`; see the owner decision record for the
+subsequent engineering modernization and M6 authorization. At the time of this report,
+work stopped here.

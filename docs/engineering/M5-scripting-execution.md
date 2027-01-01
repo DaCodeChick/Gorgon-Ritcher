@@ -1,7 +1,8 @@
 # M5 — Host-Managed Event Execution and Luau Integration Report
 
 **Status:** Implementation and local verification complete; completion report recorded.
-**M5 owner acceptance is pending.** M6–M13 and R7 remain unauthorized.
+**Accepted by the owner on 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`**,
+including the engineering refinement. M7–M13 and R7 remain unauthorized.
 **Authorization:** Owner M5 implementation authorization (2027-01-01), following formal
 owner acceptance of M4 at `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`.
 **Accepted baseline:** `GR-REQ-BASELINE-01` — ACCEPTED — FROZEN.

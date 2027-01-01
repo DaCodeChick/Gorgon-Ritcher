@@ -14,6 +14,7 @@
 **M4 authorization:** M4 — Campaign Lifecycle and ROM-Free Authored Campaign authorized 2027-01-01; M5–M13 and R7 remain unauthorized
 **M4 acceptance:** accepted 2027-01-01 at `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`
 **M5 authorization:** M5 — Host-Managed Event Execution and Luau Integration authorized 2027-01-01; M6–M13 and R7 remain unauthorized
+**M5 acceptance:** accepted 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`, including its engineering refinement; M6 implementation authorized after source-tree organization and C++23 engineering refinement; M7–M13 and R7 remain unauthorized
 
 ## 1. Owner-review status
 
@@ -198,3 +199,30 @@ ADRs, deferred decisions `R6-DEC-011`/`R6-DEC-021` and evidence obligations in t
 accepted research records. M6–M13 and R7 remain unauthorized. M5-local decisions are
 recorded in `docs/engineering/M5-scripting-execution.md`; no accepted requirement or ADR
 is changed.
+
+## 10. Post-M5 acceptance, engineering modernization and M6 authorization
+
+On 2027-01-01 the owner formally accepted **M5 — Host-Managed Event Execution and Luau
+Integration**, including its engineering refinement, at revision
+`afacace256c8ee6aa1818160b219d93413738ed7`. The acceptance rests on the reported
+verification evidence: Debug, Release, ASan+UBSan and clean pinned offline Release CTest
+30/30; Doxygen zero warnings; clang-format 72/72; research-integrity validator 605/605;
+research-integrity regression tests 121; ROM synthetic tests 34; architectural boundary
+checks; preserved M2–M5 reference-output hashes; and 43/43 first-party translation units
+sanitizer-instrumented with third-party dependencies not instrumented. The documented
+limitations and deferred responsibilities were accepted, including shared-session VM heap
+isolation, empirical budget calibration, third-party sanitizer coverage and
+cross-platform verification. M1–M5 are accepted for their verified scope and are not
+reopened without a demonstrated defect or explicit owner authorization.
+
+The same owner decision authorized, in order: (1) source-tree organization refinement
+consolidating first-party engine and application code into repository-root `include/` and
+`src/` hierarchies while preserving logical module boundaries; (2) comprehensive
+first-party C++23 engineering and code-quality refinement; (3) verification of those
+refinements; (4) M6 implementation — Native field, world, actor and interaction systems
+— under requirements `REQ-GR-014` and `REQ-GR-015` and the accepted ADRs identified in
+the roadmap; and (5) complete M6 verification and reporting. The owner also established
+standing source-tree and C++23 engineering requirements to be recorded in `AGENTS.md`
+and the applicable authoritative engineering conventions. M7–M13 and R7 remain
+unauthorized. No completed research phase is reopened and no unrelated architectural
+redesign is authorized.

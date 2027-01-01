@@ -10,8 +10,10 @@ Identity, Resolution and Composition accepted by the owner on 2027-01-01 at
 `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`. M4 — Campaign Lifecycle and ROM-Free Authored
 Campaign accepted by the owner on 2027-01-01 at
 `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`. M5 — Host-Managed Event Execution and Luau
-Integration is implemented and locally verified on Apple Silicon macOS; **M5 owner
-acceptance is pending**. M6–M13 and R7 remain unauthorized; no production gameplay,
+Integration, including its engineering refinement, accepted by the owner on 2027-01-01 at
+`afacace256c8ee6aa1818160b219d93413738ed7`. M6 — Native Field, World, Actor and Interaction
+Systems is authorized after source-tree organization and C++23 engineering refinement;
+**M6 owner acceptance is pending** and M7–M13 and R7 remain unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -296,8 +298,8 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   independent scripted campaign demonstration, R6-DEC-011/021 M5-local resolutions,
   verification results, limitations and completion report are recorded in
   [docs/engineering/M5-scripting-execution.md](docs/engineering/M5-scripting-execution.md).
-  Implementation and local verification are complete; **M5 owner acceptance is pending**
-  and M6–M13/R7 remain unauthorized. The bounded engineering refinement (standing agent
-  instructions, shared-utility consolidation, runtime review, tick-failure
-  reconciliation and verification) is recorded in
+  Accepted by the owner on 2027-01-01 at `afacace256c8ee6aa1818160b219d93413738ed7`,
+  including its engineering refinement. M6–M13/R7 remain unauthorized. The bounded
+  engineering refinement (standing agent instructions, shared-utility consolidation,
+  runtime review, tick-failure reconciliation and verification) is recorded in
   [docs/engineering/M5-engineering-refinement.md](docs/engineering/M5-engineering-refinement.md).
