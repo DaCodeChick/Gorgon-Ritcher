@@ -14,8 +14,9 @@ Integration, including its engineering refinement, accepted by the owner on 2027
 `afacace256c8ee6aa1818160b219d93413738ed7`. M6 — Native Field, World, Actor and Interaction
 Systems, including its preimplementation source-tree and C++23 engineering refinement,
 accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`. M7 —
-Logical presentation, text, UI and audio service integration is authorized; **M7 is not yet
-implemented** and M8–M13 and R7 remain unauthorized. No production
+Logical presentation, text, UI and audio service integration implementation and local
+verification are complete; **M7 owner acceptance is pending** and M8–M13 and R7 remain
+unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -26,7 +27,9 @@ deterministic scheduling, continuations, capability grants, sandboxing, resource
 diagnostics and a scripted demonstration campaign; M6 adds generic authored field/world
 content and an EnTT-backed native field runtime with traversal, collision, actor/object
 lifecycle, deterministic field interactions, scene handover and an independently authored
-field slice campaign.
+field slice campaign; M7 adds backend-neutral logical presentation content and services,
+deterministic capability negotiation, logical text/UI/audio timelines and a replaceable
+headless provider seam for the independently authored presentation slice campaign.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -226,6 +229,38 @@ limitations are in the
 source-tree and C++23 refinement is recorded in the
 [M6 preimplementation refinement report](docs/engineering/M6-preimplementation-refinement.md).
 
+Run the independently authored logical presentation slice demonstration
+(`campaigns/presentation_slice/`, editable `.ctpkg` presentation content and host API v3
+script; links `ct::presentation`, `ct::campaign`, `ct::field`, `ct::scripting`,
+`ct::content_io`, `ct::sim`, `ct::content` and `ct::core`):
+
+```sh
+./build/dev-debug/bin/gorgon-ritcher-headless \
+  --campaign-root campaigns/presentation_slice \
+  --campaign-id 'presentation.slice:campaign.definition/night_show' \
+  --seed 42 --presentation-locale en \
+  --grant 'presentation.slice:script.definition/presenter=presentation.emit,time.read' \
+  --event present_scene --input begin_show \
+  --field-move east --field-move east --field-move east --field-move east \
+  --field-handover camp 1 1 --input finish_show --dump-presentation
+```
+
+Without `--presentation-capability` options the headless runner uses the
+`headless_full` provider, which declares all core, standardized and modern capabilities
+plus `studio.parallax_boost`. Repeatable `--presentation-capability <token>@<version>`
+options select a custom provider for explicit fallback and refusal verification;
+`--presentation-locale` selects the requested locale. The demo exercises multi-layer
+logical composition, parallax, animation and effects, localization with font fallback,
+UI focus state, a sequence-capable audio cue timeline, explicit capability requirements,
+declared fallback, required-capability refusal and field handover retirement. Authored
+presentation edits change observable output without recompiling the executable (verified
+by CTest `ct_m7_presentation` and `ct_m7_headless_reproducibility`). Full contracts,
+decisions, verification evidence and limitations are in the
+[M7 logical presentation report](docs/engineering/M7-logical-presentation.md), with
+M7-local resolutions in
+[M7 deferred decisions](docs/engineering/M7-deferred-decisions.md). No final rendering or
+audio backend, original assets or original music playback is selected or implemented.
+
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
 smoke check as `ct_m2_perf_smoke`. Ordinary simulation ticks perform no full-state
@@ -288,20 +323,21 @@ included as `<ct/...>`. Executables are `gorgon-ritcher` and
 | `include/ct/` | Public first-party headers in area hierarchies (`core`, `platform`, `content`, `content_io`, `sim`, `scripting`, `campaign`, `field`) included as `<ct/...>`; implementation details stay private under `src/` |
 | `src/core/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
 | `src/platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script, event and field.world families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script, event, field.world and presentation families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
 | `src/content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion including referenced `.luau` source loading and authored-campaign resolution helper; links only `ct::content` |
 | `src/scripting/` | `ct::scripting` target (`ct_scripting`, `ct::scripting` C++ namespace): session-scoped Luau runtime, host API capability checks, sandbox, deterministic scheduling, continuations, resource accounting, diagnostics and trace integration; links `ct::sim` publicly and Luau privately; no filesystem or SDL3/EnTT headers |
-| `src/campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, field runtime and event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim`, `ct::scripting` and `ct::field`, no filesystem |
+| `src/campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, field runtime and event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim`, `ct::scripting`, `ct::field` and `ct::presentation`, no filesystem |
 | `src/field/` | `ct::field` target (`ct_field`, `ct::field` C++ namespace): native EnTT-backed field world runtime with typed components/views, typed field identities, traversal, collision, actor/object lifecycle, deterministic interactions and scene handover, field snapshot validation and semantic fingerprinting; links `ct::sim` publicly and EnTT privately; no filesystem, SDL3 or Luau headers |
-| `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts; `field_slice` spatial world plus external `.luau` field interactions) |
+| `src/presentation/` | `ct::presentation` target (`ct_presentation`, `ct::presentation` C++ namespace): backend-neutral logical presentation capability catalog/negotiation, display-list/text/UI/audio evaluation, deterministic fingerprints, `PresentationSession` and replaceable `PresentationProvider`/`HeadlessRecordingProvider` seam; links only `ct::content_model`; no filesystem, platform, third-party, campaign, scripting or field headers |
+| `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts; `field_slice` spatial world plus external `.luau` field interactions; `presentation_slice` logical presentation show plus external `.luau` presentation signal script) |
 | `src/simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
-| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign, scripted-event and field-slice modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--field-move`, `--field-handover`, `--field-interact-actor`, `--field-interact-object`, `--field-leave-actor`, `--field-leave-object`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
+| `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign, scripted-event and field-slice modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--field-move`, `--field-handover`, `--field-interact-actor`, `--field-interact-object`, `--field-leave-actor`, `--field-leave-object`, `--presentation-locale`, repeatable `--presentation-capability`, `--dump-presentation`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `src/app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
-| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
+| `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, M7 logical presentation/headless/reproducibility tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M6 engineering reports, M5/M6 refinement reports and implementation evidence |
+| `docs/engineering/` | M1–M7 engineering reports, M5/M6 refinement reports, M7 deferred-decision record and implementation evidence |
 | `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
 | `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
 
@@ -363,3 +399,15 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   Accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`,
   including its preimplementation engineering refinement. M7 is authorized; M8–M13 and R7
   remain unauthorized.
+- **M7 — Logical Presentation, Text, UI and Audio Service Integration:** backend-neutral
+  presentation content families, logical resource/scene/layer/camera/animation/effect/
+  text/font/UI/audio/cue/show contracts, explicit capability categories and deterministic
+  negotiation with declared fallback/refusal, replaceable headless provider seam, host API
+  v3 presentation signals, campaign/field observation and handover retirement, the
+  independently authored `presentation_slice` demonstration, exact headless commands,
+  deterministic reference-output hash, verification results, limitations and completion
+  report are recorded in
+  [docs/engineering/M7-logical-presentation.md](docs/engineering/M7-logical-presentation.md).
+  M7-local resolutions of R6-DEC-012/013/014 are in
+  [docs/engineering/M7-deferred-decisions.md](docs/engineering/M7-deferred-decisions.md).
+  **M7 owner acceptance is pending**; M8–M13 and R7 remain unauthorized.
