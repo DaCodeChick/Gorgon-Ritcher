@@ -12,6 +12,8 @@
 **M3 authorization:** M3 — Content Identity, Resolution and Composition authorized 2027-01-01
 **M3 acceptance:** accepted 2027-01-01 at `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`
 **M4 authorization:** M4 — Campaign Lifecycle and ROM-Free Authored Campaign authorized 2027-01-01; M5–M13 and R7 remain unauthorized
+**M4 acceptance:** accepted 2027-01-01 at `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`
+**M5 authorization:** M5 — Host-Managed Event Execution and Luau Integration authorized 2027-01-01; M6–M13 and R7 remain unauthorized
 
 ## 1. Owner-review status
 
@@ -167,4 +169,32 @@ baseline and accepted roadmap, including the M4 acceptance criteria, requirement
 ADRs, deferred decisions `R6-DEC-009`/`R6-DEC-010` and evidence obligations in the
 accepted research records. M5–M13 and R7 remain unauthorized. M4-local decisions are
 recorded in `docs/engineering/M4-campaign-lifecycle.md`; no accepted requirement or ADR
+is changed.
+
+## 9. Post-M4 acceptance and M5 authorization
+
+On 2027-01-01 the owner formally accepted **M4 — Campaign Lifecycle and ROM-Free Authored
+Campaign** as complete at revision `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`, including
+the accepted implementation commits `c6cf036ad2ec40a79e4db1ac21d2921ea9018b33`,
+`1933de1de0ae252dcefa1b171f661044d2b4340d`, `3c2edf4438cb92ea9aee09a72d54259baa00b54e`,
+`4faf8a0439503e300561bec519dca0f18766ad38`, `8e7f56be3ab9d026a0ea0050414a13cf9388a66c`
+and `a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`. The reported verification results
+(Debug, Release, ASan+UBSan and clean pinned offline CTest 24/24; research-integrity
+validator 605/605; research-integrity regression tests 121; ROM synthetic tests 34;
+clang-format conformance 61/61; Doxygen zero first-party warnings; cross-configuration
+deterministic execution, authored-content changes without recompilation, independent
+campaign sessions and content composition affecting campaign behavior) were accepted for
+the verified primary development platform, actual implementation and Apple Silicon macOS
+scope. The documented M4 limitations (bounded campaign progression, in-memory snapshots,
+single-threaded execution, non-cryptographic fingerprints and the documented filesystem
+trust model) were accepted. Acceptance establishes that the current editable content
+representation satisfies M4; it does not mandate that representation for every future
+production content family. M4 is not reopened.
+
+The same owner decision authorized **M5 — Host-Managed Event Execution and Luau
+Integration** as the only newly authorized implementation milestone under the frozen
+baseline and accepted roadmap, including the M5 acceptance criteria, requirements,
+ADRs, deferred decisions `R6-DEC-011`/`R6-DEC-021` and evidence obligations in the
+accepted research records. M6–M13 and R7 remain unauthorized. M5-local decisions are
+recorded in `docs/engineering/M5-scripting-execution.md`; no accepted requirement or ADR
 is changed.

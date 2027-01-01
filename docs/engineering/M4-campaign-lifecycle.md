@@ -1,8 +1,9 @@
 # M4 — Campaign Lifecycle and ROM-Free Authored Campaign Report
 
-**Status:** Implemented and locally verified — milestone-local disposition **PASS** for the
-verified primary-platform scope; **owner acceptance pending** (not declared on the owner's
-behalf). **M5–M13 and R7 remain unauthorized.**
+**Status:** Accepted by the owner on 2027-01-01 at
+`a170f6dfd48313eb6db3a79f6174f5f34e04a4b1`, limited to the actual implementation and
+verified Apple Silicon macOS scope. M5 was separately authorized; M6–M13 and R7 remain
+unauthorized (see `R6-owner-decisions.md` §9).
 **Authorization:** Owner M4 implementation authorization (2027-01-01), following formal
 owner acceptance of M3 at `2f570ecbd6e7c3ae2ab5172a9989b79e3a758dde`.
 **Accepted baseline:** `GR-REQ-BASELINE-01` — ACCEPTED — FROZEN.
