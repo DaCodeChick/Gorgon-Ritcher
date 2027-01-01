@@ -1832,9 +1832,9 @@ def _check_r6_owner_closure(rep: Report, frozen: bool) -> None:
                   "R6 owner decisions state that no baseline-blocking decision remains", "")
         rep.check("GR-REQ-BASELINE-01" in baseline and "ACCEPTED — FROZEN" in baseline,
                   "R6 baseline and owner decision status agree on accepted-frozen status", "")
-        rep.check("R6-DEC-001" in owner and "R6-DEC-002" in owner
+        rep.check("R6-DEC-001 accepted" in owner and "R6-DEC-002" in owner
                   and "unaccepted" in owner.lower(),
-                  "R6 owner decisions keep R6-DEC-001 and R6-DEC-002 unaccepted", "")
+                  "R6 owner decisions record R6-DEC-001 accepted and keep R6-DEC-002 unaccepted", "")
     else:
         rep.check("GR-REQ-BASELINE-01" in owner and "not accepted" in owner
                   and "not frozen" in owner and "proposed" in owner.lower(),

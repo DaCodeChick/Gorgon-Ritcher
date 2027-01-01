@@ -118,7 +118,8 @@ R6 identifies genuinely necessary entry decisions without manufacturing new ADRs
    D1.1–D1.6 covering build system, conventional project organization, compiler and
    diagnostic baseline, dependency ownership/acquisition, reference platforms and
    foundational verification/build acceptance. The numbered option brief is
-   `R6-implementation-entry-decisions.md`; selections remain unaccepted.
+   `R6-implementation-entry-decisions.md`; the owner accepted Option 1 for all six
+   sub-decisions on 2027-01-01 (see `R6-owner-decisions.md`).
 2. **R6-DEC-002 (F2):** explicit owner authorization of M1 Project Foundations, its
    bounded scope and acceptance evidence. The prospective brief is
    `R6-M1-authorization.md`; it remains unaccepted and M1 is unauthorized.

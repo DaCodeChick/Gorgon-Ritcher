@@ -3,6 +3,7 @@
 ## M1 Project Foundations
 
 **Status:** PREPARED — UNAUTHORIZED AND UNEXECUTED
+**Prerequisite decisions:** R6-DEC-001 accepted 2027-01-01 (all D1.1–D1.6 Option 1); R6-DEC-002 unaccepted
 **Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
 **Decision class:** F2 implementation-entry prerequisite
@@ -10,9 +11,9 @@
 
 This brief is preparatory only. **R6-DEC-002 is not accepted and M1 is not
 authorized.** No project scaffolding, source file, build file, dependency acquisition
-or implementation activity is performed by this document. M1 starts only after the
-owner records the selected `R6-DEC-001` options (D1.1–D1.6) and explicitly accepts this
-authorization.
+or implementation activity is performed by this document. The owner recorded the
+`R6-DEC-001` selections (D1.1–D1.6, all Option 1) on 2027-01-01. M1 starts only after
+explicit acceptance of this `R6-DEC-002` authorization.
 
 ## 1. M1 purpose
 
@@ -23,16 +24,16 @@ an early implementation of the logical architecture and not a playable engine sl
 
 ## 2. Prerequisite engineering decisions
 
-Before M1 execution, all of the following must be recorded by the owner:
+M1 execution requires these recorded prerequisites:
 
 - `GR-REQ-BASELINE-01` accepted and frozen (completed 2027-01-01).
-- `R6-DEC-001` D1.1 build system selected.
-- `R6-DEC-001` D1.2 repository/target organization principles selected.
-- `R6-DEC-001` D1.3 compiler/diagnostic baseline selected.
-- `R6-DEC-001` D1.4 dependency ownership/acquisition method selected.
-- `R6-DEC-001` D1.5 reference platform and portability policy selected.
-- `R6-DEC-001` D1.6 foundational verification policy selected.
-- `R6-DEC-002` (this authorization) explicitly accepted for the scope below.
+- `R6-DEC-001` D1.1 build system selected: Option 1, CMake with CMakePresets and CTest (accepted 2027-01-01).
+- `R6-DEC-001` D1.2 project organization selected: Option 1, coarse architecture-aligned targets with internal logical modules (accepted 2027-01-01).
+- `R6-DEC-001` D1.3 compiler/diagnostic baseline selected: Option 1, validated portable C++23 subset with strict first-party diagnostics (accepted 2027-01-01).
+- `R6-DEC-001` D1.4 dependency ownership selected: Option 1, project-managed pinned acquisition (accepted 2027-01-01).
+- `R6-DEC-001` D1.5 reference platforms selected: Option 1, staged three-platform policy with Apple Silicon macOS primary (accepted 2027-01-01).
+- `R6-DEC-001` D1.6 foundational verification selected: Option 1, minimal layered CMake/CTest foundation gate (accepted 2027-01-01).
+- `R6-DEC-002` (this authorization) explicitly accepted for the scope below — **not yet accepted**.
 
 Milestone-local decisions needed to implement M1 (for example exact target names,
 preset names, pin versions or small directory details) remain M1-local and must stay

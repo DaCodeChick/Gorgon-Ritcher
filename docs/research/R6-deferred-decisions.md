@@ -3,9 +3,11 @@
 **Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Date:** 2027-01-01
 
-The register is carried forward unchanged under the frozen baseline. F2 decisions R6-DEC-001
-and R6-DEC-002 are prepared in `R6-implementation-entry-decisions.md` and
-`R6-M1-authorization.md`; both remain unaccepted pending owner authorization.
+The register is carried forward unchanged under the frozen baseline. F2 decision
+R6-DEC-001 is accepted: the owner selected Option 1 for D1.1–D1.6 on 2027-01-01
+(see `R6-owner-decisions.md` and `R6-implementation-entry-decisions.md`). F2 decision
+R6-DEC-002 remains prepared in `R6-M1-authorization.md` and unaccepted pending explicit
+M1 authorization.
 
 This register consolidates outstanding decisions from R0–R5 into stable `R6-DEC-NNN`
 identifiers and classifies each as F1–F6. Existing accepted ADR identifiers are preserved;

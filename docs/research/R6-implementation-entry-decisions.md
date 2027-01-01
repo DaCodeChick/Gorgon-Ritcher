@@ -2,23 +2,34 @@
 
 ## Foundational Engineering Conventions
 
-**Status:** PREPARED — AWAITING OWNER SELECTION (unaccepted)
+**Status:** ACCEPTED — OWNER SELECTIONS RECORDED (2027-01-01)
+**Owner decision:** R6-DEC-001 accepted 2027-01-01 — Option 1 for D1.1–D1.6
 **Baseline:** `GR-REQ-BASELINE-01` — **ACCEPTED — FROZEN** (2027-01-01)
 **Source candidate revision:** `65a0d1dea9bd5d20eaf228df77d4151c41dd12c2`
 **Decision class:** F2 implementation-entry prerequisite
 **Date:** 2027-01-01
 
-This brief presents six independently consequential engineering choices for owner
-selection. **No option is selected or accepted by this document.** Recommendations are
-proposals only. Respond with concise option numbers, for example
-`D1.1: 1; D1.2: 1; D1.3: 1; D1.4: 1; D1.5: 1; D1.6: 1`. If a sub-decision is delegated
-or combined, state the scope of that delegation explicitly.
+This brief presented six independently consequential engineering choices for owner
+selection. On 2027-01-01 the owner selected Option 1 for each sub-decision. The accepted
+selections are recorded below and in `R6-owner-decisions.md`. Recommendations in the
+analysis were proposals only and became effective only through that recorded decision.
 
-These choices establish conventions needed to begin M1. They do not change the frozen
+These choices establish conventions needed for M1. They do not change the frozen
 requirements baseline or any of the 30 accepted ADRs. Concrete directory names, target
 names, exact dependency pins and test-framework choices may be refined during M1 within
 the selected principles. No project scaffolding, build files or dependency acquisition
-are created by this brief.
+are created by this brief. R6-DEC-002 remains unaccepted and M1 is not authorized.
+
+## Owner decision record (accepted 2027-01-01)
+
+| Sub-decision | Selected option | Selected direction |
+|---|---|---|
+| D1.1 — Build System | **Option 1 — ACCEPTED** | CMake with CMakePresets and CTest |
+| D1.2 — Project Organization | **Option 1 — ACCEPTED** | Coarse architecture-aligned targets with internal logical modules and deliberate interfaces |
+| D1.3 — Compiler and Diagnostic Baseline | **Option 1 — ACCEPTED** | Validated portable C++23 subset with current reference toolchains and strict first-party diagnostics |
+| D1.4 — Dependency Ownership and Acquisition | **Option 1 — ACCEPTED** | Project-managed pinned acquisition with provenance and offline rebuild after acquisition |
+| D1.5 — Reference Platforms | **Option 1 — ACCEPTED** | Staged three-platform policy with Apple Silicon macOS as primary development platform |
+| D1.6 — Foundational Verification | **Option 1 — ACCEPTED** | Minimal layered CMake/CTest foundation gate |
 
 Upstream facts used below were checked against current upstream documentation on
 2027-01-01: SDL3 uses CMake with `find_package(SDL3)` / `SDL3::SDL3` targets and supports
@@ -613,16 +624,17 @@ These belong to later milestones and the accepted verification strategy.
 
 ---
 
-## Summary of proposed selections
+## Summary of recorded selections
 
-| Sub-decision | Recommended option | Topic |
-|---|---|---|
-| D1.1 | 1 | CMake with CMakePresets and CTest |
-| D1.2 | 1 | Coarse architecture-aligned targets with internal logical modules |
-| D1.3 | 1 | Validated portable C++23 subset with current reference toolchains and strict first-party diagnostics |
-| D1.4 | 1 | Project-managed pinned dependency acquisition with provenance and offline rebuild after acquisition |
-| D1.5 | 1 | Staged three-platform policy with Apple Silicon macOS as primary development platform |
-| D1.6 | 1 | Minimal layered CMake/CTest foundation gate |
+| Sub-decision | Recommended option | Owner decision | Topic |
+|---|---|---|---|
+| D1.1 | 1 | **Option 1 — ACCEPTED** | CMake with CMakePresets and CTest |
+| D1.2 | 1 | **Option 1 — ACCEPTED** | Coarse architecture-aligned targets with internal logical modules |
+| D1.3 | 1 | **Option 1 — ACCEPTED** | Validated portable C++23 subset with current reference toolchains and strict first-party diagnostics |
+| D1.4 | 1 | **Option 1 — ACCEPTED** | Project-managed pinned dependency acquisition with provenance and offline rebuild after acquisition |
+| D1.5 | 1 | **Option 1 — ACCEPTED** | Staged three-platform policy with Apple Silicon macOS as primary development platform |
+| D1.6 | 1 | **Option 1 — ACCEPTED** | Minimal layered CMake/CTest foundation gate |
 
-No selection takes effect until the owner records it. M1 remains unauthorized until
-`R6-DEC-002` is separately accepted. See [R6-M1-authorization.md](R6-M1-authorization.md).
+The owner selections are recorded and accepted. R6-DEC-002 remains unaccepted; M1 is
+unauthorized until `R6-DEC-002` is separately accepted. See
+[R6-M1-authorization.md](R6-M1-authorization.md).

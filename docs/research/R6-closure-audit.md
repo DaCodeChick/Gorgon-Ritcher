@@ -65,9 +65,9 @@ R6-DEC-001 and explicit authorization of the first milestone (R6-DEC-002). The f
   engine or Chrono Trigger profile implementation.
 - JP-specific compatibility is explicitly blocked (REQ-GR-023) pending separately authorized
   JP evidence.
-- `GR-REQ-BASELINE-01` is accepted and frozen; implementation remains unauthorized until
-  R6-DEC-001 selections are recorded and R6-DEC-002 is accepted. R6-DEC-001 and R6-DEC-002
-  remain unaccepted in this phase.
+- `GR-REQ-BASELINE-01` is accepted and frozen; implementation remains unauthorized. At R6
+  closure both F2 decisions were unaccepted. Post-closure on 2027-01-01 the owner accepted
+  R6-DEC-001 (Option 1 for D1.1–D1.6). R6-DEC-002 remains unaccepted and M1 is not authorized.
 - R6 performed no implementation, scaffolding, converter/editor construction, production
   harness, original-game/upstream execution, JP ROM use, captures, pushes or history rewriting.
 
@@ -114,6 +114,7 @@ freeze commit are:
 These checks validate record structure, traceability and consistency only; they do not
 establish architectural soundness, semantic correctness, security or original-game fidelity.
 
-R6 stops here. `GR-REQ-BASELINE-01` is accepted and frozen 2027-01-01; the F2 implementation
-entry decisions are presented for owner selection, R6-DEC-002 remains prepared and
-unaccepted, implementation is not authorized, and no further research phase is initiated.
+R6 stops here. `GR-REQ-BASELINE-01` is accepted and frozen 2027-01-01. Post-closure the
+owner recorded R6-DEC-001 selections (all D1.1–D1.6 Option 1 on 2027-01-01); R6-DEC-002
+remains prepared and unaccepted, implementation is not authorized, and no further research
+phase is initiated.

@@ -20,7 +20,7 @@
 | Verification and acceptance strategy | [R6-verification-strategy.md](R6-verification-strategy.md): 14 R5 scenarios S1–S14, 10 integrated scenarios I1–I10, gates G1–G13 |
 | Requirements baseline | [R6-requirements-baseline.md](R6-requirements-baseline.md) |
 | Machine traceability | `verification/research-integrity/R6-traceability.json` |
-| Remaining implementation-entry prerequisites | F2 only: `R6-DEC-001` (D1.1–D1.6 owner selections) and `R6-DEC-002` (explicit M1 authorization). Both are prepared and unaccepted. |
+| Remaining implementation-entry prerequisites | F2 only. At freeze: `R6-DEC-001` (D1.1–D1.6 owner selections) and `R6-DEC-002` (explicit M1 authorization) were prepared and unaccepted. Post-freeze on 2027-01-01 the owner accepted `R6-DEC-001` with Option 1 for D1.1–D1.6; `R6-DEC-002` remains prepared and unaccepted. |
 
 The 62 accepted requirements have dispositions: 43 ready, 15 conditional, 3 deferred and
 1 blocked. Their scope classes are 13 universal, 10 ct-profile, 3 conversion, 5 ecosystem,
@@ -31,6 +31,8 @@ This freeze establishes the authoritative prospective engineering requirements. 
 not imply that any requirement has been implemented, every assumption verified, or any
 original-game fidelity claim established. It does not authorize M1 or any other
 implementation work. Accepted ADRs and Qualifications A/B are preserved without amendment.
+The post-freeze acceptance of R6-DEC-001 records foundational engineering conventions
+within the frozen baseline and does not change the baseline, ADRs or freeze status.
 
 ## 2. Bounded final baseline review
 
