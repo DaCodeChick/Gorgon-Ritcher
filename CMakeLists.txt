@@ -257,3 +257,33 @@ add_test(NAME ct_m3_content_demo_reproducibility
   COMMAND "${CMAKE_COMMAND}" "-DCT_M3_DEMO=$<TARGET_FILE:ct_m3_content_demo>"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m3_demo_check.cmake"
 )
+
+add_executable(ct_m4_test_authored_content tests/test_m4_authored_content.cpp)
+target_link_libraries(ct_m4_test_authored_content PRIVATE ct::content_io ct::campaign ct::content ct::core)
+target_compile_definitions(ct_m4_test_authored_content PRIVATE
+  CT_M4_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition")
+ct_configure_first_party_target(ct_m4_test_authored_content)
+
+add_executable(ct_m4_test_campaign tests/test_m4_campaign.cpp)
+target_link_libraries(ct_m4_test_campaign PRIVATE ct::campaign ct::content_io ct::content ct::core)
+target_compile_definitions(ct_m4_test_campaign PRIVATE
+  CT_M4_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition")
+ct_configure_first_party_target(ct_m4_test_campaign)
+
+add_test(NAME ct_m4_authored_content COMMAND ct_m4_test_authored_content)
+set_tests_properties(ct_m4_authored_content PROPERTIES
+  PASS_REGULAR_EXPRESSION "m4-authored-content: all checks passed")
+add_test(NAME ct_m4_campaign COMMAND ct_m4_test_campaign)
+set_tests_properties(ct_m4_campaign PROPERTIES
+  PASS_REGULAR_EXPRESSION "m4-campaign: all checks passed")
+add_test(NAME ct_m4_headless_campaign
+  COMMAND ct_headless --campaign-root "${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition"
+          --campaign-id aurora.expedition:campaign.definition/aurora_expedition --seed 42
+          --input scout_tide --input gather --input prepare --input climb --input raise_beacon)
+set_tests_properties(ct_m4_headless_campaign PROPERTIES
+  PASS_REGULAR_EXPRESSION "outcome=aurora.expedition:campaign.outcome/dawn_discovery")
+add_test(NAME ct_m4_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
+          "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m4_campaign_check.cmake"
+)

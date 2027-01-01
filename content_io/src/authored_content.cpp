@@ -127,7 +127,8 @@ core::Status validate_text(std::string_view text, std::string_view source, const
       ++index;
       continue;
     }
-    if (value < 0x20u || value == 0x7Fu || (value == '\r' && (index + 1u >= text.size() || text[index + 1u] != '\n')))
+    if ((value < 0x20u && value != '\r') || value == 0x7Fu ||
+        (value == '\r' && (index + 1u >= text.size() || text[index + 1u] != '\n')))
       return invalid();
     if (value < 0x80u)
     {
