@@ -5,10 +5,7 @@
 namespace ct::sim
 {
 
-SyntheticState::SyntheticState(std::int64_t initial_counter) noexcept
-    : counter_(initial_counter)
-{
-}
+SyntheticState::SyntheticState(std::int64_t initial_counter) noexcept : counter_(initial_counter) {}
 
 std::int64_t SyntheticState::counter() const noexcept
 {
@@ -24,8 +21,7 @@ core::Status SyntheticState::apply_delta(std::int64_t delta)
 {
   constexpr std::int64_t minimum = std::numeric_limits<std::int64_t>::min();
   constexpr std::int64_t maximum = std::numeric_limits<std::int64_t>::max();
-  if ((delta > 0 && counter_ > maximum - delta) ||
-      (delta < 0 && counter_ < minimum - delta))
+  if ((delta > 0 && counter_ > maximum - delta) || (delta < 0 && counter_ < minimum - delta))
   {
     return core::Status::error(core::ErrorCategory::validation, "state.overflow",
                                "synthetic state delta would overflow int64");
@@ -47,4 +43,4 @@ void SyntheticState::restore(const SyntheticStateSnapshot& snapshot) noexcept
   updates_ = snapshot.updates;
 }
 
-}  // namespace ct::sim
+} // namespace ct::sim

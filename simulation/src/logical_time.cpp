@@ -36,4 +36,4 @@ void LogicalClock::restore(Tick tick) noexcept
   tick_ = tick;
 }
 
-}  // namespace ct::sim
+} // namespace ct::sim

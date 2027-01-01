@@ -1,9 +1,8 @@
-#include <luacode.h>
-#include <lua.h>
-#include <lualib.h>
-
 #include <cstdlib>
 #include <cstring>
+#include <lua.h>
+#include <luacode.h>
+#include <lualib.h>
 
 int main()
 {

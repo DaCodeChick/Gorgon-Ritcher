@@ -55,4 +55,4 @@ const std::vector<Diagnostic>& Status::diagnostics() const noexcept
   return diagnostics_;
 }
 
-}  // namespace ct::core
+} // namespace ct::core

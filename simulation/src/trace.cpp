@@ -45,7 +45,7 @@ void append_escaped(std::string& out, std::string_view text)
   }
 }
 
-}  // namespace
+} // namespace
 
 const char* to_string(TraceEventKind kind) noexcept
 {
@@ -123,4 +123,4 @@ std::string hex_u64(std::uint64_t value)
   return result;
 }
 
-}  // namespace ct::sim
+} // namespace ct::sim

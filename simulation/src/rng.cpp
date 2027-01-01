@@ -13,11 +13,9 @@ constexpr std::uint64_t kSplitMixIncrement = 0x9E3779B97F4A7C15ULL;
 constexpr std::uint64_t kSplitMixMultiplier1 = 0xBF58476D1CE4E5B9ULL;
 constexpr std::uint64_t kSplitMixMultiplier2 = 0x94D049BB133111EBULL;
 
-}  // namespace
+} // namespace
 
-RandomStream::RandomStream(std::uint64_t seed) noexcept : state_(seed)
-{
-}
+RandomStream::RandomStream(std::uint64_t seed) noexcept : state_(seed) {}
 
 std::uint64_t RandomStream::next_u64() noexcept
 {
@@ -31,8 +29,7 @@ std::uint64_t RandomStream::next_u64() noexcept
 core::Status RandomStream::next_bounded(std::uint64_t bound, std::uint64_t& out)
 {
   if (bound == 0)
-    return core::Status::error(core::ErrorCategory::validation, "rng.invalid_bound",
-                               "RNG bound must be at least one");
+    return core::Status::error(core::ErrorCategory::validation, "rng.invalid_bound", "RNG bound must be at least one");
   if (bound == 1)
   {
     out = 0;
@@ -88,8 +85,7 @@ core::Status RngService::next_u64(std::string_view name, std::uint64_t& out)
   return core::Status::ok();
 }
 
-core::Status RngService::next_bounded(std::string_view name, std::uint64_t bound,
-                                      std::uint64_t& out)
+core::Status RngService::next_bounded(std::string_view name, std::uint64_t bound, std::uint64_t& out)
 {
   Stream* stream = find(name);
   if (stream == nullptr)
@@ -126,8 +122,7 @@ std::vector<RngStreamSnapshot> RngService::capture() const
     snapshot.push_back(RngStreamSnapshot{stream.name, stream.seed, stream.random.state()});
 
   std::sort(snapshot.begin(), snapshot.end(),
-            [](const RngStreamSnapshot& lhs, const RngStreamSnapshot& rhs)
-            { return lhs.name < rhs.name; });
+            [](const RngStreamSnapshot& lhs, const RngStreamSnapshot& rhs) { return lhs.name < rhs.name; });
   return snapshot;
 }
 
@@ -142,8 +137,7 @@ core::Status RngService::validate_snapshot(const std::vector<RngStreamSnapshot>&
     if (index > 0 && !(snapshot[index - 1].name < snapshot[index].name))
       return core::Status::error(core::ErrorCategory::validation, "rng.snapshot_mismatch",
                                  "RNG snapshot streams are not in canonical order");
-    if (snapshot[index].name != current[index].name ||
-        snapshot[index].seed != current[index].seed)
+    if (snapshot[index].name != current[index].name || snapshot[index].seed != current[index].seed)
       return core::Status::error(core::ErrorCategory::validation, "rng.snapshot_mismatch",
                                  "RNG snapshot streams or seeds do not match this simulation");
   }
@@ -175,21 +169,17 @@ std::size_t RngService::stream_count() const noexcept
 const RngService::Stream* RngService::find(std::string_view name) const noexcept
 {
   for (const Stream& stream : streams_)
-  {
     if (stream.name == name)
       return &stream;
-  }
   return nullptr;
 }
 
 RngService::Stream* RngService::find(std::string_view name) noexcept
 {
   for (Stream& stream : streams_)
-  {
     if (stream.name == name)
       return &stream;
-  }
   return nullptr;
 }
 
-}  // namespace ct::sim
+} // namespace ct::sim

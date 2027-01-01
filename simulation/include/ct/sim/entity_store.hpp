@@ -1,13 +1,13 @@
 #pragma once
 
+#include <ct/core/status.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <vector>
-
-#include <ct/core/status.hpp>
 
 /// @brief Deterministic simulation services for Gorgon Ritcher.
 namespace ct::sim
@@ -18,7 +18,7 @@ namespace detail
 {
 class EntityStoreAccess;
 struct EntityStoreState;
-}  // namespace detail
+} // namespace detail
 
 /// @brief Mask selecting the 20-bit EnTT entity index (`0xFFFFF` = 1,048,575 indices).
 ///
@@ -58,16 +58,10 @@ public:
   /// @brief Reports whether this handle has an owner token and non-sentinel entity bits.
   /// @return True for any handle issued by a store, including handles later invalidated
   /// by destruction or restoration; only the owning store can decide liveness.
-  [[nodiscard]] bool valid() const noexcept
-  {
-    return owner_token_ != 0 && entity_bits_ != kInvalidEntityBits;
-  }
+  [[nodiscard]] bool valid() const noexcept { return owner_token_ != 0 && entity_bits_ != kInvalidEntityBits; }
   /// @brief Returns the 20-bit EnTT index component of this handle.
   /// @return Index in `[0, kEntityIndexMask]`; not meaningful for an invalid handle.
-  [[nodiscard]] std::uint32_t index() const noexcept
-  {
-    return entity_bits_ & kEntityIndexMask;
-  }
+  [[nodiscard]] std::uint32_t index() const noexcept { return entity_bits_ & kEntityIndexMask; }
   /// @brief Returns the 12-bit EnTT generation component of this handle.
   /// @return Generation in `[0, kEntityVersionMask]`; wraps after the finite period.
   [[nodiscard]] std::uint32_t generation() const noexcept
@@ -80,8 +74,7 @@ public:
 private:
   static constexpr std::uint32_t kInvalidEntityBits = 0xFFFFFFFFu;
 
-  EntityId(std::uint64_t owner_token, std::uint64_t restore_epoch,
-           std::uint32_t entity_bits) noexcept
+  EntityId(std::uint64_t owner_token, std::uint64_t restore_epoch, std::uint32_t entity_bits) noexcept
       : owner_token_(owner_token), restore_epoch_(restore_epoch), entity_bits_(entity_bits)
   {
   }
@@ -223,4 +216,4 @@ private:
   friend class detail::EntityStoreAccess;
 };
 
-}  // namespace ct::sim
+} // namespace ct::sim

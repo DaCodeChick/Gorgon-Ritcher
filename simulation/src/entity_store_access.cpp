@@ -15,8 +15,7 @@ const entt::registry& EntityStoreAccess::registry(const EntityStore& store) noex
   return store.impl_->registry;
 }
 
-core::Status EntityStoreAccess::resolve(const EntityStore& store, EntityId id,
-                                        entt::entity& out) noexcept
+core::Status EntityStoreAccess::resolve(const EntityStore& store, EntityId id, entt::entity& out) noexcept
 {
   out = entt::null;
   const core::Status status = store.validate_handle(id);
@@ -26,4 +25,4 @@ core::Status EntityStoreAccess::resolve(const EntityStore& store, EntityId id,
   return core::Status::ok();
 }
 
-}  // namespace ct::sim::detail
+} // namespace ct::sim::detail

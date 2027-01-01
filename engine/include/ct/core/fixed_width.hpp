@@ -1,9 +1,9 @@
 #pragma once
 
+#include <ct/core/status.hpp>
+
 #include <cstdint>
 #include <limits>
-
-#include <ct/core/status.hpp>
 
 /// @brief Dependency-free core primitives shared by every first-party subsystem.
 namespace ct::core
@@ -91,7 +91,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
 [[nodiscard]] constexpr std::uint32_t wrap_mul_u24(std::uint32_t a, std::uint32_t b) noexcept
 {
   return static_cast<std::uint32_t>(
-      (static_cast<std::uint64_t>(a & kMask24) * static_cast<std::uint64_t>(b & kMask24)) & kMask24);
+    (static_cast<std::uint64_t>(a & kMask24) * static_cast<std::uint64_t>(b & kMask24)) & kMask24);
 }
 
 /// @brief Adds two unsigned 32-bit values modulo 2^32.
@@ -154,8 +154,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
 /// @param high Inclusive upper bound; must not be less than `low`.
 /// @param out Receives the clamped value; unchanged on error.
 /// @return Status::ok() on success, or validation/`arithmetic.invalid_range` when `low > high`.
-[[nodiscard]] inline Status clamp_u32(std::uint32_t value, std::uint32_t low, std::uint32_t high,
-                                      std::uint32_t& out)
+[[nodiscard]] inline Status clamp_u32(std::uint32_t value, std::uint32_t low, std::uint32_t high, std::uint32_t& out)
 {
   if (low > high)
     return Status::error(ErrorCategory::validation, "arithmetic.invalid_range",
@@ -170,8 +169,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
 /// @param high Inclusive upper bound; must not be less than `low`.
 /// @param out Receives the clamped value; unchanged on error.
 /// @return Status::ok() on success, or validation/`arithmetic.invalid_range` when `low > high`.
-[[nodiscard]] inline Status clamp_i32(std::int32_t value, std::int32_t low, std::int32_t high,
-                                      std::int32_t& out)
+[[nodiscard]] inline Status clamp_i32(std::int32_t value, std::int32_t low, std::int32_t high, std::int32_t& out)
 {
   if (low > high)
     return Status::error(ErrorCategory::validation, "arithmetic.invalid_range",
@@ -187,17 +185,14 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
 /// @return Status::ok() on success, validation/`arithmetic.division_by_zero` for a zero divisor,
 /// or validation/`arithmetic.result_out_of_range` for `INT32_MIN / -1`.
 /// @note The result is computed in 64-bit arithmetic before range validation.
-[[nodiscard]] inline Status trunc_div_i32(std::int32_t numerator, std::int32_t denominator,
-                                          std::int32_t& out)
+[[nodiscard]] inline Status trunc_div_i32(std::int32_t numerator, std::int32_t denominator, std::int32_t& out)
 {
   if (denominator == 0)
-    return Status::error(ErrorCategory::validation, "arithmetic.division_by_zero",
-                         "integer division by zero");
+    return Status::error(ErrorCategory::validation, "arithmetic.division_by_zero", "integer division by zero");
   if (numerator == std::numeric_limits<std::int32_t>::min() && denominator == -1)
     return Status::error(ErrorCategory::validation, "arithmetic.result_out_of_range",
                          "truncating division result does not fit int32");
-  const std::int64_t result =
-      static_cast<std::int64_t>(numerator) / static_cast<std::int64_t>(denominator);
+  const std::int64_t result = static_cast<std::int64_t>(numerator) / static_cast<std::int64_t>(denominator);
   out = static_cast<std::int32_t>(result);
   return Status::ok();
 }
@@ -209,12 +204,10 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
 /// @return Status::ok() on success, validation/`arithmetic.division_by_zero` for a zero divisor,
 /// or validation/`arithmetic.result_out_of_range` when the rounded result does not fit `int32`.
 /// @note Ties such as `5 / 2` and `-5 / 2` round away from zero to `3` and `-3`.
-[[nodiscard]] inline Status round_half_away_div_i32(std::int32_t numerator, std::int32_t denominator,
-                                                     std::int32_t& out)
+[[nodiscard]] inline Status round_half_away_div_i32(std::int32_t numerator, std::int32_t denominator, std::int32_t& out)
 {
   if (denominator == 0)
-    return Status::error(ErrorCategory::validation, "arithmetic.division_by_zero",
-                         "integer division by zero");
+    return Status::error(ErrorCategory::validation, "arithmetic.division_by_zero", "integer division by zero");
 
   const std::int64_t n = numerator;
   const std::int64_t d = denominator;
@@ -228,8 +221,7 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
       quotient += ((n < 0) != (d < 0)) ? -1 : 1;
   }
 
-  if (quotient < std::numeric_limits<std::int32_t>::min() ||
-      quotient > std::numeric_limits<std::int32_t>::max())
+  if (quotient < std::numeric_limits<std::int32_t>::min() || quotient > std::numeric_limits<std::int32_t>::max())
     return Status::error(ErrorCategory::validation, "arithmetic.result_out_of_range",
                          "rounded division result does not fit int32");
 
@@ -237,4 +229,4 @@ constexpr std::uint32_t kMask24 = 0x00FFFFFFu;
   return Status::ok();
 }
 
-}  // namespace ct::core
+} // namespace ct::core

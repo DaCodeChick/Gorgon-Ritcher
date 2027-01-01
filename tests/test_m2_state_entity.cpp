@@ -13,8 +13,7 @@
 static_assert(ct::sim::kEntityIndexMask == 0xFFFFFu, "EnTT usable index mask must be 20 bits");
 static_assert(ct::sim::kEntityVersionMask == 0xFFFu, "EnTT version mask must be 12 bits");
 static_assert(ct::sim::kEntityVersionShift == 20u, "EnTT version shift must be 20 bits");
-static_assert(ct::sim::kEntityCapacity == 1048575u,
-              "usable EnTT entity index capacity must be 0xFFFFF");
+static_assert(ct::sim::kEntityCapacity == 1048575u, "usable EnTT entity index capacity must be 0xFFFFF");
 
 namespace
 {
@@ -132,10 +131,8 @@ bool test_entity_lifecycle_and_limits()
   const EntityId invalid;
   TEST_CHECK(!invalid.valid());
   TEST_ERROR(store.destroy(invalid), ErrorCategory::validation, "entity.invalid_handle");
-  TEST_ERROR(store.get_payload(invalid, payload), ErrorCategory::validation,
-             "entity.invalid_handle");
-  TEST_ERROR(store.set_payload(invalid, EntityPayload{1, 1}), ErrorCategory::validation,
-             "entity.invalid_handle");
+  TEST_ERROR(store.get_payload(invalid, payload), ErrorCategory::validation, "entity.invalid_handle");
+  TEST_ERROR(store.set_payload(invalid, EntityPayload{1, 1}), ErrorCategory::validation, "entity.invalid_handle");
   TEST_CHECK(!store.is_alive(invalid));
   TEST_CHECK(!store.has_payload(invalid));
 
@@ -144,8 +141,7 @@ bool test_entity_lifecycle_and_limits()
   TEST_CHECK(store.alive_count() == 0);
   TEST_ERROR(store.destroy(id0), ErrorCategory::validation, "entity.stale_handle");
   TEST_ERROR(store.get_payload(id0, payload), ErrorCategory::validation, "entity.stale_handle");
-  TEST_ERROR(store.set_payload(id0, EntityPayload{1, 1}), ErrorCategory::validation,
-             "entity.stale_handle");
+  TEST_ERROR(store.set_payload(id0, EntityPayload{1, 1}), ErrorCategory::validation, "entity.stale_handle");
   TEST_ERROR(store.remove_payload(id0), ErrorCategory::validation, "entity.stale_handle");
 
   EntityId id1;
@@ -249,10 +245,8 @@ bool test_entity_ordering_snapshot_and_ownership()
   TEST_CHECK(first.is_alive(a0));
   TEST_CHECK(!second.is_alive(a0));
   TEST_ERROR(second.destroy(a0), ErrorCategory::validation, "entity.foreign_handle");
-  TEST_ERROR(second.get_payload(a0, payload), ErrorCategory::validation,
-             "entity.foreign_handle");
-  TEST_ERROR(second.set_payload(a0, EntityPayload{99, 99}), ErrorCategory::validation,
-             "entity.foreign_handle");
+  TEST_ERROR(second.get_payload(a0, payload), ErrorCategory::validation, "entity.foreign_handle");
+  TEST_ERROR(second.set_payload(a0, EntityPayload{99, 99}), ErrorCategory::validation, "entity.foreign_handle");
   TEST_ERROR(second.remove_payload(a0), ErrorCategory::validation, "entity.foreign_handle");
   TEST_CHECK(second.alive_count() == 4);
   TEST_CHECK(second.capture() == snapshot);
@@ -281,8 +275,7 @@ bool test_entity_ordering_snapshot_and_ownership()
   TEST_CHECK(first.capture() == snapshot);
   TEST_CHECK(!first.is_alive(live_before_restore));
   TEST_CHECK(!first.is_alive(future_handle));
-  TEST_ERROR(first.destroy(live_before_restore), ErrorCategory::validation,
-             "entity.stale_handle");
+  TEST_ERROR(first.destroy(live_before_restore), ErrorCategory::validation, "entity.stale_handle");
   TEST_ERROR(first.destroy(future_handle), ErrorCategory::validation, "entity.stale_handle");
   TEST_ERROR(first.destroy(a0), ErrorCategory::validation, "entity.stale_handle");
   TEST_CHECK(first.alive_count() == 4);
@@ -305,39 +298,37 @@ bool test_entity_ordering_snapshot_and_ownership()
 
 bool test_simulation_isolation()
 {
-  auto make_sim = [](Simulation& simulation, std::uint64_t seed, bool create_two_entities)
-      -> Status
+  auto make_sim = [](Simulation& simulation, std::uint64_t seed, bool create_two_entities) -> Status
   {
     Status status = simulation.add_rng_stream("isolated", seed);
     if (!status)
       return status;
-    status = simulation.register_system(
-        SimulationPhase::prepare, "prepare",
-        [create_two_entities](SimulationContext& context) -> Status
-        {
-          std::uint64_t draw = 0;
-          Status step = context.draw_u64("isolated", draw);
-          if (!step)
-            return step;
-          EntityId first;
-          step = context.entities().create(first);
-          if (!step)
-            return step;
-          step = context.entities().set_payload(first, EntityPayload{1, 1});
-          if (!step)
-            return step;
-          if (create_two_entities)
-          {
-            EntityId second;
-            step = context.entities().create(second);
-            if (!step)
-              return step;
-            step = context.entities().set_payload(second, EntityPayload{2, 2});
-            if (!step)
-              return step;
-          }
-          return context.state().apply_delta(create_two_entities ? 2 : 1);
-        });
+    status = simulation.register_system(SimulationPhase::prepare, "prepare",
+                                        [create_two_entities](SimulationContext& context) -> Status
+                                        {
+                                          std::uint64_t draw = 0;
+                                          Status step = context.draw_u64("isolated", draw);
+                                          if (!step)
+                                            return step;
+                                          EntityId first;
+                                          step = context.entities().create(first);
+                                          if (!step)
+                                            return step;
+                                          step = context.entities().set_payload(first, EntityPayload{1, 1});
+                                          if (!step)
+                                            return step;
+                                          if (create_two_entities)
+                                          {
+                                            EntityId second;
+                                            step = context.entities().create(second);
+                                            if (!step)
+                                              return step;
+                                            step = context.entities().set_payload(second, EntityPayload{2, 2});
+                                            if (!step)
+                                              return step;
+                                          }
+                                          return context.state().apply_delta(create_two_entities ? 2 : 1);
+                                        });
     return status;
   };
 
@@ -374,7 +365,7 @@ bool test_simulation_isolation()
   return true;
 }
 
-}  // namespace
+} // namespace
 
 int main()
 {

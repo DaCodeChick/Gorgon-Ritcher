@@ -1,11 +1,11 @@
 #pragma once
 
+#include <ct/sim/logical_time.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
-
-#include <ct/sim/logical_time.hpp>
 
 /// @brief Deterministic simulation services for Gorgon Ritcher.
 namespace ct::sim
@@ -85,4 +85,4 @@ struct TraceEvent final
 /// @return 16-character string using digits `0-9` and `A-F`.
 [[nodiscard]] std::string hex_u64(std::uint64_t value);
 
-}  // namespace ct::sim
+} // namespace ct::sim

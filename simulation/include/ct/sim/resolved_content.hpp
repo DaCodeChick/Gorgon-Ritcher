@@ -37,4 +37,4 @@ private:
   std::int64_t initial_counter_{0};
 };
 
-}  // namespace ct::sim
+} // namespace ct::sim

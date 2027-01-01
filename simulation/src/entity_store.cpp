@@ -1,12 +1,11 @@
-#include <ct/sim/entity_store.hpp>
-
 #include "entity_store_internal.hpp"
 
-#include <entt/entt.hpp>
+#include <ct/sim/entity_store.hpp>
 
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <entt/entt.hpp>
 #include <memory>
 #include <utility>
 
@@ -17,12 +16,10 @@ static_assert(sizeof(entt::entity) == 4u, "EnTT entity representation must remai
 static_assert(std::popcount(kEntityIndexMask) == kEntityVersionShift);
 static_assert(entt::entt_traits<entt::entity>::entity_mask == kEntityIndexMask);
 static_assert(entt::entt_traits<entt::entity>::version_mask == kEntityVersionMask);
-static_assert(static_cast<std::uint32_t>(entt::entt_traits<entt::entity>::to_integral(
-                  static_cast<entt::entity>(entt::null))) == 0xFFFFFFFFu);
+static_assert(static_cast<std::uint32_t>(
+                entt::entt_traits<entt::entity>::to_integral(static_cast<entt::entity>(entt::null))) == 0xFFFFFFFFu);
 
-EntityStore::EntityStore() : impl_(std::make_unique<detail::EntityStoreState>())
-{
-}
+EntityStore::EntityStore() : impl_(std::make_unique<detail::EntityStoreState>()) {}
 
 EntityStore::~EntityStore() = default;
 EntityStore::EntityStore(EntityStore&&) noexcept = default;
@@ -34,8 +31,7 @@ core::Status EntityStore::validate_handle(EntityId id) const noexcept
     return core::Status::error(core::ErrorCategory::internal_defect, "entity.store_unavailable",
                                "Entity store is not available");
   if (!id.valid())
-    return core::Status::error(core::ErrorCategory::validation, "entity.invalid_handle",
-                               "Entity handle is invalid");
+    return core::Status::error(core::ErrorCategory::validation, "entity.invalid_handle", "Entity handle is invalid");
   if (id.owner_token_ != impl_->owner_token)
     return core::Status::error(core::ErrorCategory::validation, "entity.foreign_handle",
                                "Entity handle belongs to a different entity store");
@@ -55,13 +51,11 @@ core::Status EntityStore::create(EntityId& out)
     return core::Status::error(core::ErrorCategory::internal_defect, "entity.store_unavailable",
                                "Entity store is not available");
   if (impl_->ordered_live.size() >= kEntityCapacity)
-    return core::Status::error(core::ErrorCategory::resource_exhausted,
-                               "entity.capacity_exhausted",
+    return core::Status::error(core::ErrorCategory::resource_exhausted, "entity.capacity_exhausted",
                                "EnTT entity index capacity is exhausted");
 
   const entt::entity entity = impl_->registry.create();
-  const EntityId id{impl_->owner_token, impl_->restore_epoch,
-                    static_cast<std::uint32_t>(entt::to_integral(entity))};
+  const EntityId id{impl_->owner_token, impl_->restore_epoch, static_cast<std::uint32_t>(entt::to_integral(entity))};
   const std::size_t position = impl_->ordered_live.size();
   impl_->registry.emplace<detail::LivePosition>(entity, detail::LivePosition{position});
   impl_->ordered_live.push_back(id);
@@ -78,8 +72,7 @@ core::Status EntityStore::destroy(EntityId id)
   const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
   const std::size_t position = impl_->registry.get<detail::LivePosition>(entity).index;
   if (position >= impl_->ordered_live.size() || !(impl_->ordered_live[position] == id))
-    return core::Status::error(core::ErrorCategory::internal_defect,
-                               "entity.internal_inconsistency",
+    return core::Status::error(core::ErrorCategory::internal_defect, "entity.internal_inconsistency",
                                "Entity live-order invariant is inconsistent");
 
   const std::size_t last = impl_->ordered_live.size() - 1u;
@@ -97,8 +90,7 @@ core::Status EntityStore::destroy(EntityId id)
 
 bool EntityStore::is_alive(EntityId id) const noexcept
 {
-  if (!impl_ || !id.valid() || id.owner_token_ != impl_->owner_token ||
-      id.restore_epoch_ != impl_->restore_epoch)
+  if (!impl_ || !id.valid() || id.owner_token_ != impl_->owner_token || id.restore_epoch_ != impl_->restore_epoch)
     return false;
   const entt::entity entity = static_cast<entt::entity>(id.entity_bits_);
   return impl_->registry.valid(entity);
@@ -207,8 +199,7 @@ core::Status EntityStore::restore(const EntityStoreSnapshot& snapshot)
   for (const EntitySnapshotRecord& record : snapshot.records)
   {
     const entt::entity entity = impl_->registry.create();
-    const EntityId id{impl_->owner_token, impl_->restore_epoch,
-                      static_cast<std::uint32_t>(entt::to_integral(entity))};
+    const EntityId id{impl_->owner_token, impl_->restore_epoch, static_cast<std::uint32_t>(entt::to_integral(entity))};
     const std::size_t position = impl_->ordered_live.size();
     impl_->registry.emplace<detail::LivePosition>(entity, detail::LivePosition{position});
     if (record.payload.has_value())
@@ -218,4 +209,4 @@ core::Status EntityStore::restore(const EntityStoreSnapshot& snapshot)
   return core::Status::ok();
 }
 
-}  // namespace ct::sim
+} // namespace ct::sim

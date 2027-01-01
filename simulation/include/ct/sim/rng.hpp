@@ -1,12 +1,12 @@
 #pragma once
 
+#include <ct/core/status.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include <ct/core/status.hpp>
 
 /// @brief Deterministic simulation services for Gorgon Ritcher.
 namespace ct::sim
@@ -87,8 +87,7 @@ public:
   /// @param out Receives the value; unchanged on error.
   /// @return Status::ok(), validation/`rng.unknown_stream`, or
   /// validation/`rng.invalid_bound` (state unchanged for invalid bounds).
-  [[nodiscard]] core::Status next_bounded(std::string_view name, std::uint64_t bound,
-                                           std::uint64_t& out);
+  [[nodiscard]] core::Status next_bounded(std::string_view name, std::uint64_t bound, std::uint64_t& out);
 
   /// @brief Reads the current state of a named stream.
   /// @param name Stream to inspect.
@@ -110,8 +109,7 @@ public:
   /// @param snapshot Candidate snapshot.
   /// @return Status::ok(); validation/`rng.snapshot_mismatch` for a stream count/name/seed
   /// mismatch or non-canonical ordering.
-  [[nodiscard]] core::Status validate_snapshot(
-      const std::vector<RngStreamSnapshot>& snapshot) const;
+  [[nodiscard]] core::Status validate_snapshot(const std::vector<RngStreamSnapshot>& snapshot) const;
 
   /// @brief Restores generator states from a validated snapshot.
   /// @param snapshot Snapshot previously validated with `validate_snapshot()`.
@@ -137,4 +135,4 @@ private:
   std::vector<Stream> streams_;
 };
 
-}  // namespace ct::sim
+} // namespace ct::sim

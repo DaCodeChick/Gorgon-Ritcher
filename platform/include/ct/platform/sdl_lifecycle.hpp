@@ -45,4 +45,4 @@ private:
   bool initialized_{false};
 };
 
-}  // namespace ct::platform
+} // namespace ct::platform

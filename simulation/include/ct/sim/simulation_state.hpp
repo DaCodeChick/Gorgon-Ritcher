@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cstdint>
-
 #include <ct/core/status.hpp>
 #include <ct/sim/logical_time.hpp>
+
+#include <cstdint>
 
 /// @brief Deterministic simulation services for Gorgon Ritcher.
 namespace ct::sim
@@ -69,4 +69,4 @@ private:
   std::uint64_t updates_{0};
 };
 
-}  // namespace ct::sim
+} // namespace ct::sim

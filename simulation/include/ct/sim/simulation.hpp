@@ -1,5 +1,13 @@
 #pragma once
 
+#include <ct/core/status.hpp>
+#include <ct/sim/entity_store.hpp>
+#include <ct/sim/logical_time.hpp>
+#include <ct/sim/resolved_content.hpp>
+#include <ct/sim/rng.hpp>
+#include <ct/sim/simulation_state.hpp>
+#include <ct/sim/trace.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -8,14 +16,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include <ct/core/status.hpp>
-#include <ct/sim/entity_store.hpp>
-#include <ct/sim/logical_time.hpp>
-#include <ct/sim/resolved_content.hpp>
-#include <ct/sim/rng.hpp>
-#include <ct/sim/simulation_state.hpp>
-#include <ct/sim/trace.hpp>
 
 /// @brief Deterministic simulation services for Gorgon Ritcher.
 namespace ct::sim
@@ -59,8 +59,7 @@ public:
   /// @param bound Exclusive upper bound; must be at least one.
   /// @param out Receives the value; unchanged on error.
   /// @return RNG status; records a diagnostic trace event only when tracing is enabled.
-  [[nodiscard]] core::Status draw_bounded(std::string_view stream, std::uint64_t bound,
-                                           std::uint64_t& out);
+  [[nodiscard]] core::Status draw_bounded(std::string_view stream, std::uint64_t bound, std::uint64_t& out);
   /// @brief Stages a handover for consumption later in the same tick.
   /// @param handover Must have `from_tick == tick_index()` and nonzero `sequence`.
   /// @return Status::ok(); refused/`state.handover_phase` outside `prepare`;
@@ -148,8 +147,7 @@ public:
   /// refused/`simulation.registration_closed` after initialization;
   /// validation/`simulation.invalid_system` for empty name/callable;
   /// validation/`simulation.duplicate_system` for a duplicate name.
-  [[nodiscard]] core::Status register_system(SimulationPhase phase, std::string name,
-                                             SystemFn system);
+  [[nodiscard]] core::Status register_system(SimulationPhase phase, std::string name, SystemFn system);
   /// @brief Returns the total number of registered systems across all phases.
   [[nodiscard]] std::size_t registered_system_count() const noexcept;
   /// @brief Registers a named RNG stream before initialization.
@@ -301,14 +299,12 @@ private:
   };
 
   [[nodiscard]] bool trace_append_allowed() noexcept;
-  void push_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase,
-                        std::string label, std::int64_t value);
-  void append_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase,
-                          std::string_view label, std::int64_t value);
-  void append_trace_rng_draw(SimulationPhase phase, std::string_view stream,
-                             std::optional<std::uint64_t> bound);
-  void append_trace_handover(TraceEventKind kind, SimulationPhase phase,
-                             const SyntheticHandover& handover);
+  void push_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string label,
+                        std::int64_t value);
+  void append_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string_view label,
+                          std::int64_t value);
+  void append_trace_rng_draw(SimulationPhase phase, std::string_view stream, std::optional<std::uint64_t> bound);
+  void append_trace_handover(TraceEventKind kind, SimulationPhase phase, const SyntheticHandover& handover);
 
   std::array<std::vector<SystemEntry>, kSimulationPhaseCount> systems_{};
   std::size_t system_count_{0};
@@ -328,4 +324,4 @@ private:
   friend class SimulationContext;
 };
 
-}  // namespace ct::sim
+} // namespace ct::sim

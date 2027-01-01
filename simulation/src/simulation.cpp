@@ -69,10 +69,9 @@ const char* lifecycle_name(bool created, bool stopped, bool paused) noexcept
   return "running";
 }
 
-}  // namespace
+} // namespace
 
-SimulationContext::SimulationContext(Simulation& simulation, Tick tick_index,
-                                     SimulationPhase phase) noexcept
+SimulationContext::SimulationContext(Simulation& simulation, Tick tick_index, SimulationPhase phase) noexcept
     : simulation_(simulation), tick_index_(tick_index), phase_(phase)
 {
 }
@@ -116,8 +115,7 @@ core::Status SimulationContext::draw_u64(std::string_view stream, std::uint64_t&
   return core::Status::ok();
 }
 
-core::Status SimulationContext::draw_bounded(std::string_view stream, std::uint64_t bound,
-                                             std::uint64_t& out)
+core::Status SimulationContext::draw_bounded(std::string_view stream, std::uint64_t bound, std::uint64_t& out)
 {
   const core::Status status = simulation_.rng_.next_bounded(stream, bound, out);
   if (!status)
@@ -186,8 +184,8 @@ bool Simulation::trace_append_allowed() noexcept
   return true;
 }
 
-void Simulation::push_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase,
-                                  std::string label, std::int64_t value)
+void Simulation::push_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string label,
+                                  std::int64_t value)
 {
   TraceEvent event;
   event.sequence = next_trace_sequence_;
@@ -200,8 +198,8 @@ void Simulation::push_trace_event(TraceEventKind kind, std::optional<SimulationP
   trace_.push_back(std::move(event));
 }
 
-void Simulation::append_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase,
-                                    std::string_view label, std::int64_t value)
+void Simulation::append_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string_view label,
+                                    std::int64_t value)
 {
   if (!trace_append_allowed())
     return;
@@ -227,8 +225,7 @@ void Simulation::append_trace_rng_draw(SimulationPhase phase, std::string_view s
   push_trace_event(TraceEventKind::rng_draw, phase, std::move(label), 0);
 }
 
-void Simulation::append_trace_handover(TraceEventKind kind, SimulationPhase phase,
-                                       const SyntheticHandover& handover)
+void Simulation::append_trace_handover(TraceEventKind kind, SimulationPhase phase, const SyntheticHandover& handover)
 {
   if (!trace_append_allowed())
     return;
@@ -253,11 +250,9 @@ core::Status Simulation::register_system(SimulationPhase phase, std::string name
   for (const auto& phase_systems : systems_)
   {
     for (const SystemEntry& entry : phase_systems)
-    {
       if (entry.name == name)
         return core::Status::error(core::ErrorCategory::validation, "simulation.duplicate_system",
                                    "A system with this name is already registered: " + name);
-    }
   }
 
   systems_[phase_index(phase)].push_back(SystemEntry{phase, std::move(name), std::move(system)});
@@ -287,8 +282,7 @@ core::Status Simulation::initialize(const ResolvedContent& content)
     return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
                                "Simulation cannot be initialized during a tick");
   if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
-                               "Simulation has been stopped");
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Simulation has been stopped");
   if (lifecycle_ != Lifecycle::created)
     return core::Status::error(core::ErrorCategory::refused, "simulation.already_initialized",
                                "Simulation is already initialized");
@@ -334,8 +328,7 @@ core::Status Simulation::advance_tick()
   const Tick tick_index = clock_.current_tick();
   append_trace_event(TraceEventKind::tick_started, std::nullopt, "tick", 0);
 
-  constexpr SimulationPhase phases[] = {SimulationPhase::prepare, SimulationPhase::simulate,
-                                        SimulationPhase::finalize};
+  constexpr SimulationPhase phases[] = {SimulationPhase::prepare, SimulationPhase::simulate, SimulationPhase::finalize};
   for (const SimulationPhase phase : phases)
   {
     append_trace_event(TraceEventKind::phase_started, phase, to_string(phase), 0);
@@ -366,8 +359,7 @@ core::Status Simulation::pause()
     return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
                                "Simulation must be initialized before pausing");
   if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
-                               "Stopped simulation cannot pause");
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Stopped simulation cannot pause");
   if (lifecycle_ == Lifecycle::paused)
     return core::Status::error(core::ErrorCategory::refused, "simulation.already_paused",
                                "Simulation is already paused");
@@ -384,11 +376,9 @@ core::Status Simulation::resume()
     return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
                                "Simulation must be initialized before resuming");
   if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
-                               "Stopped simulation cannot resume");
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Stopped simulation cannot resume");
   if (lifecycle_ != Lifecycle::paused)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_paused",
-                               "Simulation is not paused");
+    return core::Status::error(core::ErrorCategory::refused, "simulation.not_paused", "Simulation is not paused");
   lifecycle_ = Lifecycle::running;
   return core::Status::ok();
 }
@@ -402,8 +392,7 @@ core::Status Simulation::shutdown()
     return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
                                "Simulation must be initialized before shutdown");
   if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
-                               "Simulation is already stopped");
+    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Simulation is already stopped");
   pending_handover_.reset();
   lifecycle_ = Lifecycle::stopped;
   return core::Status::ok();
@@ -512,8 +501,8 @@ std::uint64_t Simulation::state_fingerprint() const
   canonical += std::to_string(clock_.current_tick());
   canonical += '\n';
   canonical += "mode=";
-  canonical += lifecycle_name(lifecycle_ == Lifecycle::created, lifecycle_ == Lifecycle::stopped,
-                              lifecycle_ == Lifecycle::paused);
+  canonical +=
+    lifecycle_name(lifecycle_ == Lifecycle::created, lifecycle_ == Lifecycle::stopped, lifecycle_ == Lifecycle::paused);
   canonical += '\n';
 
   const std::vector<RngStreamSnapshot> rng_snapshot = rng_.capture();
@@ -631,4 +620,4 @@ core::Status Simulation::restore(const SimulationSnapshot& snapshot)
   return core::Status::ok();
 }
 
-}  // namespace ct::sim
+} // namespace ct::sim

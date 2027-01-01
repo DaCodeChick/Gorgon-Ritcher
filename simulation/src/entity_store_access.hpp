@@ -40,8 +40,7 @@ public:
   /// @param out Receives the underlying entity on success, or `entt::null` on failure.
   /// @return Status::ok(); validation errors `entity.invalid_handle`, `entity.foreign_handle`
   /// or `entity.stale_handle`; internal_defect/`entity.store_unavailable`.
-  [[nodiscard]] static core::Status resolve(const EntityStore& store, EntityId id,
-                                            entt::entity& out) noexcept;
+  [[nodiscard]] static core::Status resolve(const EntityStore& store, EntityId id, entt::entity& out) noexcept;
 };
 
-}  // namespace ct::sim::detail
+} // namespace ct::sim::detail

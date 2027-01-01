@@ -2,11 +2,10 @@
 
 #include <ct/sim/entity_store.hpp>
 
-#include <entt/entt.hpp>
-
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <entt/entt.hpp>
 #include <vector>
 
 /// @brief Internal simulation implementation details not part of the public API.
@@ -61,4 +60,4 @@ struct EntityStoreState final
   }
 };
 
-}  // namespace ct::sim::detail
+} // namespace ct::sim::detail

@@ -1,10 +1,10 @@
 #pragma once
 
+#include <ct/core/status.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-
-#include <ct/core/status.hpp>
 
 /// @brief Deterministic simulation services for Gorgon Ritcher.
 namespace ct::sim
@@ -71,4 +71,4 @@ private:
   Tick tick_{0};
 };
 
-}  // namespace ct::sim
+} // namespace ct::sim

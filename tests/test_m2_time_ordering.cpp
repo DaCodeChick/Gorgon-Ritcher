@@ -32,8 +32,8 @@ using ct::sim::TraceEvent;
 using ct::sim::TraceEventKind;
 using ct::sim::TraceOptions;
 
-bool expect_tick_failure(SimulationPhase phase, Simulation::SystemFn system,
-                         ErrorCategory category, std::string_view code)
+bool expect_tick_failure(SimulationPhase phase, Simulation::SystemFn system, ErrorCategory category,
+                         std::string_view code)
 {
   Simulation simulation;
   TEST_OK(simulation.register_system(phase, "probe", std::move(system)));
@@ -84,13 +84,11 @@ bool test_logical_clock_and_lifecycle()
   TEST_CHECK(simulation.resolved_content() != nullptr);
   TEST_CHECK(simulation.resolved_content()->revision() == "lifecycle-rev");
 
-  TEST_ERROR(simulation.initialize(content), ErrorCategory::refused,
-             "simulation.already_initialized");
-  TEST_ERROR(simulation.register_system(SimulationPhase::prepare, "late",
-                                        [](SimulationContext&) { return Status::ok(); }),
-             ErrorCategory::refused, "simulation.registration_closed");
-  TEST_ERROR(simulation.add_rng_stream("late", 1), ErrorCategory::refused,
-             "simulation.registration_closed");
+  TEST_ERROR(simulation.initialize(content), ErrorCategory::refused, "simulation.already_initialized");
+  TEST_ERROR(
+    simulation.register_system(SimulationPhase::prepare, "late", [](SimulationContext&) { return Status::ok(); }),
+    ErrorCategory::refused, "simulation.registration_closed");
+  TEST_ERROR(simulation.add_rng_stream("late", 1), ErrorCategory::refused, "simulation.registration_closed");
   TEST_ERROR(simulation.resume(), ErrorCategory::refused, "simulation.not_paused");
 
   TEST_OK(simulation.advance_tick());
@@ -125,23 +123,20 @@ bool test_logical_clock_and_lifecycle()
 bool test_registration_and_phase_order()
 {
   Simulation simulation;
-  TEST_ERROR(simulation.register_system(SimulationPhase::prepare, "",
-                                        [](SimulationContext&) { return Status::ok(); }),
+  TEST_ERROR(simulation.register_system(SimulationPhase::prepare, "", [](SimulationContext&) { return Status::ok(); }),
              ErrorCategory::validation, "simulation.invalid_system");
   TEST_ERROR(simulation.register_system(SimulationPhase::prepare, "empty", Simulation::SystemFn{}),
              ErrorCategory::validation, "simulation.invalid_system");
   TEST_CHECK(simulation.registered_system_count() == 0);
 
-  auto add = [&simulation](SimulationPhase phase, std::string name,
-                           std::int64_t value) -> Status
+  auto add = [&simulation](SimulationPhase phase, std::string name, std::int64_t value) -> Status
   {
-    return simulation.register_system(
-        phase, std::move(name),
-        [value](SimulationContext& context)
-        {
-          context.observe("order", value);
-          return Status::ok();
-        });
+    return simulation.register_system(phase, std::move(name),
+                                      [value](SimulationContext& context)
+                                      {
+                                        context.observe("order", value);
+                                        return Status::ok();
+                                      });
   };
 
   TEST_OK(add(SimulationPhase::finalize, "finalize-a", 4));
@@ -149,8 +144,7 @@ bool test_registration_and_phase_order()
   TEST_OK(add(SimulationPhase::simulate, "simulate-a", 3));
   TEST_OK(add(SimulationPhase::prepare, "prepare-b", 2));
   TEST_CHECK(simulation.registered_system_count() == 4);
-  TEST_ERROR(add(SimulationPhase::simulate, "prepare-a", 9), ErrorCategory::validation,
-             "simulation.duplicate_system");
+  TEST_ERROR(add(SimulationPhase::simulate, "prepare-a", 9), ErrorCategory::validation, "simulation.duplicate_system");
   TEST_CHECK(simulation.registered_system_count() == 4);
 
   TEST_OK(simulation.configure_trace(TraceOptions{true, 0}));
@@ -207,35 +201,32 @@ bool test_handover_contract()
   Simulation simulation;
   TEST_OK(simulation.configure_trace(TraceOptions{true, 0}));
   TEST_OK(simulation.add_rng_stream("unused", 1));
-  TEST_OK(simulation.register_system(
-      SimulationPhase::prepare, "stage",
-      [](SimulationContext& context) -> Status
-      {
-        const Tick tick = context.tick_index();
-        const Status staged = context.stage_handover(
-            SyntheticHandover{tick, tick + 1, static_cast<std::int64_t>(tick * 10u + 7u)});
-        if (!staged)
-          return staged;
-        return context.state().apply_delta(100);
-      }));
-  TEST_OK(simulation.register_system(
-      SimulationPhase::simulate, "consume",
-      [](SimulationContext& context) -> Status
-      {
-        SyntheticHandover handover;
-        const Status consumed = context.consume_handover(handover);
-        if (!consumed)
-          return consumed;
-        context.observe("handover", handover.value);
-        return context.state().apply_delta(handover.value);
-      }));
-  TEST_OK(simulation.register_system(
-      SimulationPhase::finalize, "observe",
-      [](SimulationContext& context)
-      {
-        context.observe("state_counter", context.state().counter());
-        return Status::ok();
-      }));
+  TEST_OK(simulation.register_system(SimulationPhase::prepare, "stage",
+                                     [](SimulationContext& context) -> Status
+                                     {
+                                       const Tick tick = context.tick_index();
+                                       const Status staged = context.stage_handover(
+                                         SyntheticHandover{tick, tick + 1, static_cast<std::int64_t>(tick * 10u + 7u)});
+                                       if (!staged)
+                                         return staged;
+                                       return context.state().apply_delta(100);
+                                     }));
+  TEST_OK(simulation.register_system(SimulationPhase::simulate, "consume",
+                                     [](SimulationContext& context) -> Status
+                                     {
+                                       SyntheticHandover handover;
+                                       const Status consumed = context.consume_handover(handover);
+                                       if (!consumed)
+                                         return consumed;
+                                       context.observe("handover", handover.value);
+                                       return context.state().apply_delta(handover.value);
+                                     }));
+  TEST_OK(simulation.register_system(SimulationPhase::finalize, "observe",
+                                     [](SimulationContext& context)
+                                     {
+                                       context.observe("state_counter", context.state().counter());
+                                       return Status::ok();
+                                     }));
   TEST_OK(simulation.initialize(ResolvedContent("handover-rev", 0)));
   TEST_OK(simulation.advance_tick());
   TEST_OK(simulation.advance_tick());
@@ -251,13 +242,11 @@ bool test_handover_contract()
   {
     if (event.kind == TraceEventKind::handover_staged && event.label == "0:1" && event.value == 7)
       saw_stage_zero = true;
-    if (event.kind == TraceEventKind::handover_consumed && event.label == "0:1" &&
-        event.value == 7)
+    if (event.kind == TraceEventKind::handover_consumed && event.label == "0:1" && event.value == 7)
       saw_consume_zero = true;
     if (event.kind == TraceEventKind::handover_staged && event.label == "1:2" && event.value == 17)
       saw_stage_one = true;
-    if (event.kind == TraceEventKind::handover_consumed && event.label == "1:2" &&
-        event.value == 17)
+    if (event.kind == TraceEventKind::handover_consumed && event.label == "1:2" && event.value == 17)
       saw_consume_one = true;
   }
   TEST_CHECK(saw_stage_zero);
@@ -266,93 +255,75 @@ bool test_handover_contract()
   TEST_CHECK(saw_consume_one);
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::simulate,
-      [](SimulationContext& context) -> Status
-      {
-        return context.stage_handover(SyntheticHandover{context.tick_index(), 1, 5});
-      },
-      ErrorCategory::refused, "state.handover_phase"));
+    SimulationPhase::simulate, [](SimulationContext& context) -> Status
+    { return context.stage_handover(SyntheticHandover{context.tick_index(), 1, 5}); }, ErrorCategory::refused,
+    "state.handover_phase"));
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::prepare,
-      [](SimulationContext& context) -> Status
-      {
-        return context.stage_handover(SyntheticHandover{context.tick_index() + 1, 1, 5});
-      },
-      ErrorCategory::validation, "state.handover_tick_mismatch"));
+    SimulationPhase::prepare, [](SimulationContext& context) -> Status
+    { return context.stage_handover(SyntheticHandover{context.tick_index() + 1, 1, 5}); }, ErrorCategory::validation,
+    "state.handover_tick_mismatch"));
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::prepare,
-      [](SimulationContext& context) -> Status
-      {
-        return context.stage_handover(SyntheticHandover{context.tick_index(), 0, 5});
-      },
-      ErrorCategory::validation, "state.handover_invalid"));
+    SimulationPhase::prepare, [](SimulationContext& context) -> Status
+    { return context.stage_handover(SyntheticHandover{context.tick_index(), 0, 5}); }, ErrorCategory::validation,
+    "state.handover_invalid"));
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::prepare,
-      [](SimulationContext& context) -> Status
-      {
-        const SyntheticHandover handover{context.tick_index(), 1, 5};
-        const Status first = context.stage_handover(handover);
-        if (!first)
-          return first;
-        return context.stage_handover(SyntheticHandover{context.tick_index(), 2, 6});
-      },
-      ErrorCategory::refused, "state.handover_pending"));
+    SimulationPhase::prepare,
+    [](SimulationContext& context) -> Status
+    {
+      const SyntheticHandover handover{context.tick_index(), 1, 5};
+      const Status first = context.stage_handover(handover);
+      if (!first)
+        return first;
+      return context.stage_handover(SyntheticHandover{context.tick_index(), 2, 6});
+    },
+    ErrorCategory::refused, "state.handover_pending"));
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::prepare,
-      [](SimulationContext& context) -> Status
-      {
-        SyntheticHandover handover;
-        return context.consume_handover(handover);
-      },
-      ErrorCategory::refused, "state.handover_phase"));
+    SimulationPhase::prepare,
+    [](SimulationContext& context) -> Status
+    {
+      SyntheticHandover handover;
+      return context.consume_handover(handover);
+    },
+    ErrorCategory::refused, "state.handover_phase"));
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::simulate,
-      [](SimulationContext& context) -> Status
-      {
-        SyntheticHandover handover;
-        return context.consume_handover(handover);
-      },
-      ErrorCategory::validation, "state.no_handover"));
+    SimulationPhase::simulate,
+    [](SimulationContext& context) -> Status
+    {
+      SyntheticHandover handover;
+      return context.consume_handover(handover);
+    },
+    ErrorCategory::validation, "state.no_handover"));
 
   TEST_CHECK(expect_tick_failure(
-      SimulationPhase::prepare,
-      [](SimulationContext& context) -> Status
-      {
-        return context.stage_handover(SyntheticHandover{context.tick_index(), 1, 5});
-      },
-      ErrorCategory::validation, "state.handover_unconsumed"));
+    SimulationPhase::prepare, [](SimulationContext& context) -> Status
+    { return context.stage_handover(SyntheticHandover{context.tick_index(), 1, 5}); }, ErrorCategory::validation,
+    "state.handover_unconsumed"));
 
   // The RAII guard clears a pending handover on failure so a retry can stage
   // and consume a new handover normally.
   bool skip_consume = true;
   Simulation handover_retry;
   TEST_OK(handover_retry.register_system(
-      SimulationPhase::prepare, "stage",
-      [](SimulationContext& context) -> Status
-      {
-        return context.stage_handover(
-            SyntheticHandover{context.tick_index(), context.tick_index() + 1u, 3});
-      }));
-  TEST_OK(handover_retry.register_system(
-      SimulationPhase::simulate, "consume",
-      [&skip_consume](SimulationContext& context) -> Status
-      {
-        if (skip_consume)
-          return Status::ok();
-        SyntheticHandover handover;
-        const Status consumed = context.consume_handover(handover);
-        if (!consumed)
-          return consumed;
-        return context.state().apply_delta(handover.value);
-      }));
+    SimulationPhase::prepare, "stage", [](SimulationContext& context) -> Status
+    { return context.stage_handover(SyntheticHandover{context.tick_index(), context.tick_index() + 1u, 3}); }));
+  TEST_OK(handover_retry.register_system(SimulationPhase::simulate, "consume",
+                                         [&skip_consume](SimulationContext& context) -> Status
+                                         {
+                                           if (skip_consume)
+                                             return Status::ok();
+                                           SyntheticHandover handover;
+                                           const Status consumed = context.consume_handover(handover);
+                                           if (!consumed)
+                                             return consumed;
+                                           return context.state().apply_delta(handover.value);
+                                         }));
   TEST_OK(handover_retry.initialize(ResolvedContent("handover-retry-rev", 0)));
-  TEST_ERROR(handover_retry.advance_tick(), ErrorCategory::validation,
-             "state.handover_unconsumed");
+  TEST_ERROR(handover_retry.advance_tick(), ErrorCategory::validation, "state.handover_unconsumed");
   TEST_CHECK(handover_retry.current_tick() == 0u);
   skip_consume = false;
   TEST_OK(handover_retry.advance_tick());
@@ -366,35 +337,32 @@ Status configure_trace_scenario(Simulation& simulation, std::uint64_t seed)
   Status status = simulation.add_rng_stream("trace-stream", seed);
   if (!status)
     return status;
-  status = simulation.register_system(
-      SimulationPhase::prepare, "observe-prepare",
-      [](SimulationContext& context)
-      {
-        context.observe("prepare", static_cast<std::int64_t>(context.tick_index()));
-        return Status::ok();
-      });
+  status = simulation.register_system(SimulationPhase::prepare, "observe-prepare",
+                                      [](SimulationContext& context)
+                                      {
+                                        context.observe("prepare", static_cast<std::int64_t>(context.tick_index()));
+                                        return Status::ok();
+                                      });
   if (!status)
     return status;
-  status = simulation.register_system(
-      SimulationPhase::simulate, "draw",
-      [](SimulationContext& context) -> Status
-      {
-        std::uint64_t draw = 0;
-        Status step = context.draw_bounded("trace-stream", 6, draw);
-        if (!step)
-          return step;
-        context.observe("draw", static_cast<std::int64_t>(draw));
-        return context.state().apply_delta(static_cast<std::int64_t>(draw));
-      });
+  status = simulation.register_system(SimulationPhase::simulate, "draw",
+                                      [](SimulationContext& context) -> Status
+                                      {
+                                        std::uint64_t draw = 0;
+                                        Status step = context.draw_bounded("trace-stream", 6, draw);
+                                        if (!step)
+                                          return step;
+                                        context.observe("draw", static_cast<std::int64_t>(draw));
+                                        return context.state().apply_delta(static_cast<std::int64_t>(draw));
+                                      });
   if (!status)
     return status;
-  return simulation.register_system(
-      SimulationPhase::finalize, "observe-finalize",
-      [](SimulationContext& context)
-      {
-        context.observe("counter", context.state().counter());
-        return Status::ok();
-      });
+  return simulation.register_system(SimulationPhase::finalize, "observe-finalize",
+                                    [](SimulationContext& context)
+                                    {
+                                      context.observe("counter", context.state().counter());
+                                      return Status::ok();
+                                    });
 }
 
 bool test_trace_configuration_and_retention()
@@ -460,17 +428,17 @@ bool test_trace_configuration_and_retention()
   Simulation reentrant;
   bool configure_refused = false;
   bool clear_refused = false;
-  TEST_OK(reentrant.register_system(
-      SimulationPhase::simulate, "trace-reentry",
-      [&reentrant, &configure_refused, &clear_refused](SimulationContext&) -> Status
-      {
-        const Status configure = reentrant.configure_trace(TraceOptions{false, 0});
-        configure_refused = !configure &&
-                            configure.diagnostics().front().code == "simulation.reentrant";
-        const Status clear = reentrant.clear_trace();
-        clear_refused = !clear && clear.diagnostics().front().code == "simulation.reentrant";
-        return Status::ok();
-      }));
+  TEST_OK(reentrant.register_system(SimulationPhase::simulate, "trace-reentry",
+                                    [&reentrant, &configure_refused, &clear_refused](SimulationContext&) -> Status
+                                    {
+                                      const Status configure = reentrant.configure_trace(TraceOptions{false, 0});
+                                      configure_refused =
+                                        !configure && configure.diagnostics().front().code == "simulation.reentrant";
+                                      const Status clear = reentrant.clear_trace();
+                                      clear_refused =
+                                        !clear && clear.diagnostics().front().code == "simulation.reentrant";
+                                      return Status::ok();
+                                    }));
   TEST_OK(reentrant.initialize(ResolvedContent("trace-reentry-rev", 0)));
   TEST_OK(reentrant.advance_tick());
   TEST_CHECK(configure_refused);
@@ -552,59 +520,56 @@ Status configure_failure_scenario(Simulation& simulation, bool& fail_returned, b
   if (!status)
     return status;
 
-  status = simulation.register_system(
-      SimulationPhase::prepare, "prepare",
-      [](SimulationContext& context) -> Status
-      {
-        const Tick tick = context.tick_index();
-        Status step = context.stage_handover(SyntheticHandover{tick, tick + 1, 7});
-        if (!step)
-          return step;
-        EntityId entity;
-        step = context.entities().create(entity);
-        if (!step)
-          return step;
-        step = context.entities().set_payload(entity, EntityPayload{11, 22});
-        if (!step)
-          return step;
-        return context.state().apply_delta(5);
-      });
+  status = simulation.register_system(SimulationPhase::prepare, "prepare",
+                                      [](SimulationContext& context) -> Status
+                                      {
+                                        const Tick tick = context.tick_index();
+                                        Status step = context.stage_handover(SyntheticHandover{tick, tick + 1, 7});
+                                        if (!step)
+                                          return step;
+                                        EntityId entity;
+                                        step = context.entities().create(entity);
+                                        if (!step)
+                                          return step;
+                                        step = context.entities().set_payload(entity, EntityPayload{11, 22});
+                                        if (!step)
+                                          return step;
+                                        return context.state().apply_delta(5);
+                                      });
   if (!status)
     return status;
 
-  status = simulation.register_system(
-      SimulationPhase::simulate, "simulate",
-      [&fail_returned, &fail_throw](SimulationContext& context) -> Status
-      {
-        SyntheticHandover handover;
-        Status step = context.consume_handover(handover);
-        if (!step)
-          return step;
-        step = context.state().apply_delta(handover.value);
-        if (!step)
-          return step;
-        std::uint64_t draw = 0;
-        step = context.draw_u64("failure-stream", draw);
-        if (!step)
-          return step;
-        context.observe("counter", context.state().counter());
-        if (fail_throw)
-          throw std::runtime_error("injected exception after mutation");
-        if (fail_returned)
-          return Status::error(ErrorCategory::validation, "test.injected_failure",
-                               "Injected failure after mutation");
-        return Status::ok();
-      });
+  status = simulation.register_system(SimulationPhase::simulate, "simulate",
+                                      [&fail_returned, &fail_throw](SimulationContext& context) -> Status
+                                      {
+                                        SyntheticHandover handover;
+                                        Status step = context.consume_handover(handover);
+                                        if (!step)
+                                          return step;
+                                        step = context.state().apply_delta(handover.value);
+                                        if (!step)
+                                          return step;
+                                        std::uint64_t draw = 0;
+                                        step = context.draw_u64("failure-stream", draw);
+                                        if (!step)
+                                          return step;
+                                        context.observe("counter", context.state().counter());
+                                        if (fail_throw)
+                                          throw std::runtime_error("injected exception after mutation");
+                                        if (fail_returned)
+                                          return Status::error(ErrorCategory::validation, "test.injected_failure",
+                                                               "Injected failure after mutation");
+                                        return Status::ok();
+                                      });
   if (!status)
     return status;
 
-  return simulation.register_system(
-      SimulationPhase::finalize, "observe-final",
-      [](SimulationContext& context)
-      {
-        context.observe("final_counter", context.state().counter());
-        return Status::ok();
-      });
+  return simulation.register_system(SimulationPhase::finalize, "observe-final",
+                                    [](SimulationContext& context)
+                                    {
+                                      context.observe("final_counter", context.state().counter());
+                                      return Status::ok();
+                                    });
 }
 
 bool test_failure_contract_and_retry()
@@ -645,8 +610,7 @@ bool test_failure_contract_and_retry()
   TEST_OK(prepare(returned_failure, fail_returned, fail_throw));
   SimulationSnapshot before_failure;
   TEST_OK(returned_failure.snapshot(before_failure));
-  TEST_ERROR(returned_failure.advance_tick(), ErrorCategory::validation,
-             "test.injected_failure");
+  TEST_ERROR(returned_failure.advance_tick(), ErrorCategory::validation, "test.injected_failure");
   TEST_CHECK(returned_failure.current_tick() == 0u);
   TEST_CHECK(returned_failure.is_running());
   TEST_CHECK(returned_failure.state().counter() == 12);
@@ -731,8 +695,7 @@ bool test_failure_contract_and_retry()
   const EntityId live_handle = control.entities().alive_entities().front();
   const std::uint64_t before_invalid_fingerprint = control.state_fingerprint();
   const std::vector<TraceEvent> before_invalid_trace = control.trace();
-  TEST_ERROR(control.restore(invalid_control), ErrorCategory::validation,
-             "entity.invalid_snapshot");
+  TEST_ERROR(control.restore(invalid_control), ErrorCategory::validation, "entity.invalid_snapshot");
   TEST_CHECK(control.state_fingerprint() == before_invalid_fingerprint);
   TEST_CHECK(control.trace() == before_invalid_trace);
   TEST_CHECK(control.entities().is_alive(live_handle));
@@ -759,15 +722,14 @@ bool test_overflow_and_reentrancy()
 
   bool attempt = true;
   Simulation reentrant;
-  TEST_OK(reentrant.register_system(
-      SimulationPhase::prepare, "nested",
-      [&reentrant, &attempt](SimulationContext&) -> Status
-      {
-        if (!attempt)
-          return Status::ok();
-        attempt = false;
-        return reentrant.advance_tick();
-      }));
+  TEST_OK(reentrant.register_system(SimulationPhase::prepare, "nested",
+                                    [&reentrant, &attempt](SimulationContext&) -> Status
+                                    {
+                                      if (!attempt)
+                                        return Status::ok();
+                                      attempt = false;
+                                      return reentrant.advance_tick();
+                                    }));
   TEST_OK(reentrant.initialize(ResolvedContent("reentrant-rev", 0)));
   TEST_ERROR(reentrant.advance_tick(), ErrorCategory::refused, "simulation.reentrant");
   TEST_CHECK(reentrant.current_tick() == 0u);
@@ -778,15 +740,14 @@ bool test_overflow_and_reentrancy()
 
   bool pause_attempt = true;
   Simulation reentrant_pause;
-  TEST_OK(reentrant_pause.register_system(
-      SimulationPhase::simulate, "nested-pause",
-      [&reentrant_pause, &pause_attempt](SimulationContext&) -> Status
-      {
-        if (!pause_attempt)
-          return Status::ok();
-        pause_attempt = false;
-        return reentrant_pause.pause();
-      }));
+  TEST_OK(reentrant_pause.register_system(SimulationPhase::simulate, "nested-pause",
+                                          [&reentrant_pause, &pause_attempt](SimulationContext&) -> Status
+                                          {
+                                            if (!pause_attempt)
+                                              return Status::ok();
+                                            pause_attempt = false;
+                                            return reentrant_pause.pause();
+                                          }));
   TEST_OK(reentrant_pause.initialize(ResolvedContent("reentrant-pause-rev", 0)));
   TEST_ERROR(reentrant_pause.advance_tick(), ErrorCategory::refused, "simulation.reentrant");
   TEST_CHECK(reentrant_pause.current_tick() == 0u);
@@ -799,7 +760,7 @@ bool test_overflow_and_reentrancy()
   return true;
 }
 
-}  // namespace
+} // namespace
 
 int main()
 {

@@ -36,86 +36,83 @@ Status configure_scenario(Simulation& simulation, std::uint64_t seed)
   if (!status)
     return status;
 
-  status = simulation.register_system(
-      SimulationPhase::prepare, "stage",
-      [](SimulationContext& context) -> Status
-      {
-        const std::uint64_t tick = context.tick_index();
-        const std::int64_t delta =
-            (tick % 3u == 0u) ? 4 : ((tick % 3u == 1u) ? -1 : 2);
-        return context.stage_handover(SyntheticHandover{tick, tick + 1u, delta});
-      });
+  status = simulation.register_system(SimulationPhase::prepare, "stage",
+                                      [](SimulationContext& context) -> Status
+                                      {
+                                        const std::uint64_t tick = context.tick_index();
+                                        const std::int64_t delta = (tick % 3u == 0u) ? 4 : ((tick % 3u == 1u) ? -1 : 2);
+                                        return context.stage_handover(SyntheticHandover{tick, tick + 1u, delta});
+                                      });
   if (!status)
     return status;
 
   status = simulation.register_system(
-      SimulationPhase::simulate, "apply",
-      [](SimulationContext& context) -> Status
+    SimulationPhase::simulate, "apply",
+    [](SimulationContext& context) -> Status
+    {
+      SyntheticHandover handover;
+      Status step = context.consume_handover(handover);
+      if (!step)
+        return step;
+      step = context.state().apply_delta(handover.value);
+      if (!step)
+        return step;
+
+      std::uint64_t field_draw = 0;
+      step = context.draw_bounded("field", 6, field_draw);
+      if (!step)
+        return step;
+      std::uint64_t battle_draw = 0;
+      step = context.draw_bounded("battle", 4, battle_draw);
+      if (!step)
+        return step;
+      step =
+        context.state().apply_delta(static_cast<std::int64_t>(field_draw) - static_cast<std::int64_t>(battle_draw));
+      if (!step)
+        return step;
+
+      const std::uint64_t tick = context.tick_index();
+      if (tick % 3u == 2u)
       {
-        SyntheticHandover handover;
-        Status step = context.consume_handover(handover);
-        if (!step)
-          return step;
-        step = context.state().apply_delta(handover.value);
-        if (!step)
-          return step;
-
-        std::uint64_t field_draw = 0;
-        step = context.draw_bounded("field", 6, field_draw);
-        if (!step)
-          return step;
-        std::uint64_t battle_draw = 0;
-        step = context.draw_bounded("battle", 4, battle_draw);
-        if (!step)
-          return step;
-        step = context.state().apply_delta(static_cast<std::int64_t>(field_draw) -
-                                           static_cast<std::int64_t>(battle_draw));
-        if (!step)
-          return step;
-
-        const std::uint64_t tick = context.tick_index();
-        if (tick % 3u == 2u)
+        const auto alive = context.entities().alive_entities();
+        if (!alive.empty())
         {
-          const auto alive = context.entities().alive_entities();
-          if (!alive.empty())
-          {
-            step = context.entities().destroy(alive.back());
-            if (!step)
-              return step;
-          }
-        }
-        else
-        {
-          EntityId created;
-          step = context.entities().create(created);
-          if (!step)
-            return step;
-          const EntityPayload payload{
-              handover.sequence,
-              static_cast<std::int64_t>(field_draw) * 10 + static_cast<std::int64_t>(battle_draw)};
-          step = context.entities().set_payload(created, payload);
+          step = context.entities().destroy(alive.back());
           if (!step)
             return step;
         }
+      }
+      else
+      {
+        EntityId created;
+        step = context.entities().create(created);
+        if (!step)
+          return step;
+        const EntityPayload payload{handover.sequence, static_cast<std::int64_t>(field_draw) * 10 +
+                                                         static_cast<std::int64_t>(battle_draw)};
+        step = context.entities().set_payload(created, payload);
+        if (!step)
+          return step;
+      }
 
-        context.observe("counter", context.state().counter());
-        context.observe("alive", static_cast<std::int64_t>(context.entities().alive_count()));
-        context.observe("field_draw", static_cast<std::int64_t>(field_draw));
-        context.observe("battle_draw", static_cast<std::int64_t>(battle_draw));
-        return Status::ok();
-      });
+      context.observe("counter", context.state().counter());
+      context.observe("alive", static_cast<std::int64_t>(context.entities().alive_count()));
+      context.observe("field_draw", static_cast<std::int64_t>(field_draw));
+      context.observe("battle_draw", static_cast<std::int64_t>(battle_draw));
+      return Status::ok();
+    });
   if (!status)
     return status;
 
   return simulation.register_system(
-      SimulationPhase::finalize, "observe",
-      [](SimulationContext& context) -> Status
-      {
-        context.observe("state_counter", context.state().counter());
-        context.observe("state_updates", static_cast<std::int64_t>(context.state().updates()));
-        context.observe("entity_count", static_cast<std::int64_t>(context.entities().alive_count()));
-        return Status::ok();
-      });
+    SimulationPhase::finalize, "observe",
+    [](SimulationContext& context) -> Status
+    {
+      context.observe("state_counter", context.state().counter());
+      context.observe("state_updates", static_cast<std::int64_t>(context.state().updates()));
+      context.observe("entity_count", static_cast<std::int64_t>(context.entities().alive_count()));
+      return Status::ok();
+    });
 }
 
 Status prepare_simulation(Simulation& simulation, std::uint64_t seed,
@@ -244,10 +241,8 @@ bool test_snapshot_replay_and_restore_boundaries()
   TEST_OK(simulation.snapshot(snapshot_at_five));
   std::vector<TraceEvent> continuation;
   for (const TraceEvent& event : simulation.trace())
-  {
     if (event.sequence >= next_sequence)
       continuation.push_back(event);
-  }
   TEST_CHECK(!continuation.empty());
   TEST_CHECK(simulation.state_fingerprint() != fingerprint_at_three);
   const EntityId future_handle = simulation.entities().alive_entities().back();
@@ -384,13 +379,12 @@ bool test_trace_enabled_disabled_semantic_equivalence()
   TEST_CHECK(enabled_snapshot.rng_streams == bounded_snapshot.rng_streams);
   TEST_CHECK(enabled_snapshot.state == bounded_snapshot.state);
   TEST_CHECK(disabled_snapshot.next_trace_sequence == 0u);
-  TEST_CHECK(enabled_snapshot.next_trace_sequence ==
-             static_cast<std::uint64_t>(enabled.trace().size()));
+  TEST_CHECK(enabled_snapshot.next_trace_sequence == static_cast<std::uint64_t>(enabled.trace().size()));
   TEST_CHECK(bounded_snapshot.next_trace_sequence == 2u);
   return true;
 }
 
-}  // namespace
+} // namespace
 
 int main()
 {

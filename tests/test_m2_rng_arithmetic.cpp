@@ -44,8 +44,7 @@ bool test_fixed_width()
   TEST_OK(clamp_u32(15u, 10u, 20u, u32_out));
   TEST_CHECK(u32_out == 15u);
   u32_out = 77u;
-  TEST_ERROR(clamp_u32(15u, 20u, 10u, u32_out), ErrorCategory::validation,
-             "arithmetic.invalid_range");
+  TEST_ERROR(clamp_u32(15u, 20u, 10u, u32_out), ErrorCategory::validation, "arithmetic.invalid_range");
   TEST_CHECK(u32_out == 77u);
 
   std::int32_t i32_out = 55;
@@ -54,8 +53,7 @@ bool test_fixed_width()
   TEST_OK(clamp_i32(20, -10, 10, i32_out));
   TEST_CHECK(i32_out == 10);
   i32_out = 55;
-  TEST_ERROR(clamp_i32(0, 10, -10, i32_out), ErrorCategory::validation,
-             "arithmetic.invalid_range");
+  TEST_ERROR(clamp_i32(0, 10, -10, i32_out), ErrorCategory::validation, "arithmetic.invalid_range");
   TEST_CHECK(i32_out == 55);
 
   TEST_OK(trunc_div_i32(7, 3, i32_out));
@@ -70,11 +68,10 @@ bool test_fixed_width()
   TEST_CHECK(i32_out == 0);
 
   i32_out = 66;
-  TEST_ERROR(trunc_div_i32(7, 0, i32_out), ErrorCategory::validation,
-             "arithmetic.division_by_zero");
+  TEST_ERROR(trunc_div_i32(7, 0, i32_out), ErrorCategory::validation, "arithmetic.division_by_zero");
   TEST_CHECK(i32_out == 66);
-  TEST_ERROR(trunc_div_i32(std::numeric_limits<std::int32_t>::min(), -1, i32_out),
-             ErrorCategory::validation, "arithmetic.result_out_of_range");
+  TEST_ERROR(trunc_div_i32(std::numeric_limits<std::int32_t>::min(), -1, i32_out), ErrorCategory::validation,
+             "arithmetic.result_out_of_range");
   TEST_CHECK(i32_out == 66);
 
   TEST_OK(round_half_away_div_i32(5, 2, i32_out));
@@ -93,11 +90,10 @@ bool test_fixed_width()
   TEST_CHECK(i32_out == -3);
 
   i32_out = 88;
-  TEST_ERROR(round_half_away_div_i32(1, 0, i32_out), ErrorCategory::validation,
-             "arithmetic.division_by_zero");
+  TEST_ERROR(round_half_away_div_i32(1, 0, i32_out), ErrorCategory::validation, "arithmetic.division_by_zero");
   TEST_CHECK(i32_out == 88);
-  TEST_ERROR(round_half_away_div_i32(std::numeric_limits<std::int32_t>::min(), -1, i32_out),
-             ErrorCategory::validation, "arithmetic.result_out_of_range");
+  TEST_ERROR(round_half_away_div_i32(std::numeric_limits<std::int32_t>::min(), -1, i32_out), ErrorCategory::validation,
+             "arithmetic.result_out_of_range");
   TEST_CHECK(i32_out == 88);
   return true;
 }
@@ -109,11 +105,7 @@ bool test_random_stream()
 
   RandomStream zero(0);
   const std::uint64_t expected_zero[] = {
-      0xE220A8397B1DCDAFULL,
-      0x6E789E6AA1B965F4ULL,
-      0x06C45D188009454FULL,
-      0xF88BB8A8724C81ECULL,
-      0x1B39896A51A8749BULL,
+    0xE220A8397B1DCDAFULL, 0x6E789E6AA1B965F4ULL, 0x06C45D188009454FULL, 0xF88BB8A8724C81ECULL, 0x1B39896A51A8749BULL,
   };
   for (const std::uint64_t expected : expected_zero)
     TEST_CHECK(zero.next_u64() == expected);
@@ -216,8 +208,7 @@ bool test_rng_service()
 
   std::vector<RngStreamSnapshot> tampered = snapshot;
   tampered[1].seed ^= 1u;
-  TEST_ERROR(service.validate_snapshot(tampered), ErrorCategory::validation,
-             "rng.snapshot_mismatch");
+  TEST_ERROR(service.validate_snapshot(tampered), ErrorCategory::validation, "rng.snapshot_mismatch");
   TEST_ERROR(service.restore(tampered), ErrorCategory::validation, "rng.snapshot_mismatch");
 
   TEST_OK(service.restore_state("battle", 200));
@@ -246,7 +237,7 @@ bool test_rng_service()
   return true;
 }
 
-}  // namespace
+} // namespace
 
 int main()
 {

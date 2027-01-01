@@ -82,4 +82,4 @@ private:
   std::vector<Diagnostic> diagnostics_{};
 };
 
-}  // namespace ct::core
+} // namespace ct::core

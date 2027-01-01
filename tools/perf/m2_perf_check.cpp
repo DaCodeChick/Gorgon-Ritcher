@@ -24,7 +24,7 @@
 #include <vector>
 
 #if defined(_MSC_VER)
-#include <malloc.h>
+#  include <malloc.h>
 #endif
 
 #ifdef CT_PERF_COUNT_ALLOCATIONS
@@ -87,13 +87,13 @@ void operator delete[](void* pointer, std::size_t) noexcept
 void* allocate_aligned(std::size_t size, std::size_t alignment)
 {
   const std::size_t requested = size == 0u ? alignment : size;
-#if defined(_MSC_VER)
+#  if defined(_MSC_VER)
   void* pointer = _aligned_malloc(requested, alignment);
-#else
+#  else
   void* pointer = nullptr;
   if (posix_memalign(&pointer, alignment, requested) != 0)
     pointer = nullptr;
-#endif
+#  endif
   if (pointer == nullptr)
     throw std::bad_alloc();
   ++g_perf_allocations;
@@ -102,11 +102,11 @@ void* allocate_aligned(std::size_t size, std::size_t alignment)
 
 void free_aligned(void* pointer) noexcept
 {
-#if defined(_MSC_VER)
+#  if defined(_MSC_VER)
   _aligned_free(pointer);
-#else
+#  else
   std::free(pointer);
-#endif
+#  endif
 }
 
 void* operator new(std::size_t size, std::align_val_t alignment)
@@ -208,7 +208,8 @@ bool allocation_counting_enabled() noexcept
 #endif
 }
 
-template <typename Fn> Measurement measure(Fn&& function)
+template <typename Fn>
+Measurement measure(Fn&& function)
 {
   const std::uint64_t before_allocations = allocation_snapshot();
   const auto start = std::chrono::steady_clock::now();
@@ -216,11 +217,9 @@ template <typename Fn> Measurement measure(Fn&& function)
   const auto finish = std::chrono::steady_clock::now();
   const std::uint64_t after_allocations = allocation_snapshot();
   Measurement result;
-  result.elapsed_microseconds =
-      std::chrono::duration<double, std::micro>(finish - start).count();
+  result.elapsed_microseconds = std::chrono::duration<double, std::micro>(finish - start).count();
   result.allocation_counting = allocation_counting_enabled();
-  result.allocations =
-      result.allocation_counting ? after_allocations - before_allocations : 0u;
+  result.allocations = result.allocation_counting ? after_allocations - before_allocations : 0u;
   return result;
 }
 
@@ -228,13 +227,11 @@ bool report_status(const Status& status, std::string_view context)
 {
   if (status)
     return true;
-  const auto diagnostic = status.diagnostics().empty()
-                              ? ct::core::Diagnostic{ct::core::ErrorCategory::internal_defect,
-                                                     "perf.status", "unknown error"}
-                              : status.diagnostics().front();
-  std::cerr << "ct_m2_perf_check: " << context << " failed: "
-            << ct::core::to_string(diagnostic.category) << '/' << diagnostic.code << ": "
-            << diagnostic.message << '\n';
+  const auto diagnostic = status.diagnostics().empty() ? ct::core::Diagnostic{ct::core::ErrorCategory::internal_defect,
+                                                                              "perf.status", "unknown error"}
+                                                       : status.diagnostics().front();
+  std::cerr << "ct_m2_perf_check: " << context << " failed: " << ct::core::to_string(diagnostic.category) << '/'
+            << diagnostic.code << ": " << diagnostic.message << '\n';
   return false;
 }
 
@@ -275,19 +272,16 @@ bool configure_trace_for_perf(Simulation& simulation, bool enabled, std::size_t 
   (void)max_events;
   return true;
 #else
-  return report_status(simulation.configure_trace(ct::sim::TraceOptions{enabled, max_events}),
-                       "configure_trace");
+  return report_status(simulation.configure_trace(ct::sim::TraceOptions{enabled, max_events}), "configure_trace");
 #endif
 }
 
-void print_row(std::string_view scenario, std::uint64_t entities, std::uint64_t ticks,
-               std::uint64_t operations, std::string_view trace_label,
-               const Measurement& measurement, std::size_t trace_events,
+void print_row(std::string_view scenario, std::uint64_t entities, std::uint64_t ticks, std::uint64_t operations,
+               std::string_view trace_label, const Measurement& measurement, std::size_t trace_events,
                std::size_t dropped)
 {
-  std::cout << "scenario=" << scenario << " entities=" << entities << " ticks=" << ticks
-            << " ops=" << operations << " trace_mode=" << trace_label
-            << " elapsed_us=" << std::fixed << std::setprecision(1)
+  std::cout << "scenario=" << scenario << " entities=" << entities << " ticks=" << ticks << " ops=" << operations
+            << " trace_mode=" << trace_label << " elapsed_us=" << std::fixed << std::setprecision(1)
             << measurement.elapsed_microseconds << " allocations=";
   if (measurement.allocation_counting)
     std::cout << measurement.allocations;
@@ -307,21 +301,19 @@ bool run_empty_ticks(std::uint64_t tick_count, bool trace_enabled, std::size_t t
 
   bool failed = false;
   const Measurement measurement = measure(
-      [&]()
-      {
-        for (std::uint64_t tick = 0; tick < tick_count; ++tick)
-        {
-          if (!simulation.advance_tick())
-            failed = true;
-        }
-      });
+    [&]()
+    {
+      for (std::uint64_t tick = 0; tick < tick_count; ++tick)
+        if (!simulation.advance_tick())
+          failed = true;
+    });
   if (failed)
   {
     std::cerr << "ct_m2_perf_check: empty tick failed\n";
     return false;
   }
-  print_row("empty_ticks", 0u, simulation.current_tick(), 0u, trace_mode(trace_enabled),
-            measurement, simulation.trace().size(), trace_dropped(simulation));
+  print_row("empty_ticks", 0u, simulation.current_tick(), 0u, trace_mode(trace_enabled), measurement,
+            simulation.trace().size(), trace_dropped(simulation));
   return true;
 }
 
@@ -335,68 +327,65 @@ Status add_work_scenario(Simulation& simulation, std::uint64_t entity_target)
     return status;
 
   status = simulation.register_system(
-      SimulationPhase::prepare, "populate",
-      [entity_target](SimulationContext& context) -> Status
-      {
-        if (context.tick_index() != 0u)
-          return Status::ok();
-        for (std::uint64_t index = 0; index < entity_target; ++index)
-        {
-          EntityId entity;
-          Status step = context.entities().create(entity);
-          if (!step)
-            return step;
-          step = context.entities().set_payload(
-              entity, EntityPayload{static_cast<std::uint64_t>(index),
-                                    static_cast<std::int64_t>(index)});
-          if (!step)
-            return step;
-        }
+    SimulationPhase::prepare, "populate",
+    [entity_target](SimulationContext& context) -> Status
+    {
+      if (context.tick_index() != 0u)
         return Status::ok();
-      });
+      for (std::uint64_t index = 0; index < entity_target; ++index)
+      {
+        EntityId entity;
+        Status step = context.entities().create(entity);
+        if (!step)
+          return step;
+        step = context.entities().set_payload(
+          entity, EntityPayload{static_cast<std::uint64_t>(index), static_cast<std::int64_t>(index)});
+        if (!step)
+          return step;
+      }
+      return Status::ok();
+    });
   if (!status)
     return status;
 
-  return simulation.register_system(
-      SimulationPhase::simulate, "work",
-      [](SimulationContext& context) -> Status
-      {
-        std::uint64_t first_draw = 0;
-        Status step = context.draw_bounded("alpha", 6, first_draw);
-        if (!step)
-          return step;
-        std::uint64_t second_draw = 0;
-        step = context.draw_bounded("beta", 4, second_draw);
-        if (!step)
-          return step;
-        context.observe("tick", static_cast<std::int64_t>(context.tick_index()));
-        const auto alive = context.entities().alive_entities();
-        if (!alive.empty())
-        {
-          const EntityId first = alive.front();
-          EntityPayload payload{};
-          step = context.entities().get_payload(first, payload);
-          if (!step)
-            return step;
-          payload.value += static_cast<std::int64_t>(first_draw + second_draw);
-          step = context.entities().set_payload(first, payload);
-          if (!step)
-            return step;
-        }
-        return context.state().apply_delta(1);
-      });
+  return simulation.register_system(SimulationPhase::simulate, "work",
+                                    [](SimulationContext& context) -> Status
+                                    {
+                                      std::uint64_t first_draw = 0;
+                                      Status step = context.draw_bounded("alpha", 6, first_draw);
+                                      if (!step)
+                                        return step;
+                                      std::uint64_t second_draw = 0;
+                                      step = context.draw_bounded("beta", 4, second_draw);
+                                      if (!step)
+                                        return step;
+                                      context.observe("tick", static_cast<std::int64_t>(context.tick_index()));
+                                      const auto alive = context.entities().alive_entities();
+                                      if (!alive.empty())
+                                      {
+                                        const EntityId first = alive.front();
+                                        EntityPayload payload{};
+                                        step = context.entities().get_payload(first, payload);
+                                        if (!step)
+                                          return step;
+                                        payload.value += static_cast<std::int64_t>(first_draw + second_draw);
+                                        step = context.entities().set_payload(first, payload);
+                                        if (!step)
+                                          return step;
+                                      }
+                                      return context.state().apply_delta(1);
+                                    });
 }
 
-bool run_repeated_ticks(std::uint64_t tick_count, std::uint64_t entity_count,
-                        bool trace_enabled, std::size_t trace_limit)
+bool run_repeated_ticks(std::uint64_t tick_count, std::uint64_t entity_count, bool trace_enabled,
+                        std::size_t trace_limit)
 {
   Simulation simulation;
   if (!configure_trace_for_perf(simulation, trace_enabled, trace_limit))
     return false;
   if (!report_status(add_work_scenario(simulation, entity_count), "work scenario"))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-repeated", 0)),
-                     "repeated init"))
+  if (!report_status(simulation.initialize(ResolvedContent("perf-repeated", 0)), "repeated init"))
     return false;
 
   // Populate entities before measurement so creation cost is not mixed with
@@ -406,21 +395,19 @@ bool run_repeated_ticks(std::uint64_t tick_count, std::uint64_t entity_count,
 
   bool failed = false;
   const Measurement measurement = measure(
-      [&]()
-      {
-        for (std::uint64_t tick = 0; tick < tick_count; ++tick)
-        {
-          if (!simulation.advance_tick())
-            failed = true;
-        }
-      });
+    [&]()
+    {
+      for (std::uint64_t tick = 0; tick < tick_count; ++tick)
+        if (!simulation.advance_tick())
+          failed = true;
+    });
   if (failed)
   {
     std::cerr << "ct_m2_perf_check: repeated tick failed\n";
     return false;
   }
-  print_row("repeated_ticks", entity_count, tick_count, 0u, trace_mode(trace_enabled),
-            measurement, simulation.trace().size(), trace_dropped(simulation));
+  print_row("repeated_ticks", entity_count, tick_count, 0u, trace_mode(trace_enabled), measurement,
+            simulation.trace().size(), trace_dropped(simulation));
   return true;
 }
 
@@ -431,51 +418,46 @@ bool run_entity_scaling(std::uint64_t tick_count, std::uint64_t entity_count)
   if (!configure_trace_for_perf(simulation, false, 0))
     return false;
   Status status = simulation.register_system(
-      SimulationPhase::prepare, "populate",
-      [entity_count](SimulationContext& context) -> Status
-      {
-        if (context.tick_index() != 0u)
-          return Status::ok();
-        for (std::uint64_t index = 0; index < entity_count; ++index)
-        {
-          EntityId entity;
-          Status step = context.entities().create(entity);
-          if (!step)
-            return step;
-          step = context.entities().set_payload(
-              entity, EntityPayload{static_cast<std::uint64_t>(index),
-                                    static_cast<std::int64_t>(index)});
-          if (!step)
-            return step;
-        }
+    SimulationPhase::prepare, "populate",
+    [entity_count](SimulationContext& context) -> Status
+    {
+      if (context.tick_index() != 0u)
         return Status::ok();
-      });
+      for (std::uint64_t index = 0; index < entity_count; ++index)
+      {
+        EntityId entity;
+        Status step = context.entities().create(entity);
+        if (!step)
+          return step;
+        step = context.entities().set_payload(
+          entity, EntityPayload{static_cast<std::uint64_t>(index), static_cast<std::int64_t>(index)});
+        if (!step)
+          return step;
+      }
+      return Status::ok();
+    });
   if (!report_status(status, "scaling scenario"))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-scaling", 0)),
-                     "scaling init"))
+  if (!report_status(simulation.initialize(ResolvedContent("perf-scaling", 0)), "scaling init"))
     return false;
   if (!report_status(simulation.advance_tick(), "scaling populate tick"))
     return false;
 
   bool failed = false;
   const Measurement measurement = measure(
-      [&]()
-      {
-        for (std::uint64_t tick = 0; tick < tick_count; ++tick)
-        {
-          if (!simulation.advance_tick())
-            failed = true;
-        }
-      });
+    [&]()
+    {
+      for (std::uint64_t tick = 0; tick < tick_count; ++tick)
+        if (!simulation.advance_tick())
+          failed = true;
+    });
   if (failed)
   {
     std::cerr << "ct_m2_perf_check: scaling tick failed\n";
     return false;
   }
-  print_row("entity_scaling", simulation.entities().alive_count(), tick_count, 0u,
-            trace_mode(false), measurement, simulation.trace().size(),
-            trace_dropped(simulation));
+  print_row("entity_scaling", simulation.entities().alive_count(), tick_count, 0u, trace_mode(false), measurement,
+            simulation.trace().size(), trace_dropped(simulation));
   return true;
 }
 
@@ -486,39 +468,39 @@ bool run_create_destroy_reuse(std::uint64_t count)
   bool failed = false;
 
   const Measurement measurement = measure(
-      [&]()
+    [&]()
+    {
+      entities.reserve(static_cast<std::size_t>(count));
+      for (std::uint64_t index = 0; index < count; ++index)
       {
-        entities.reserve(static_cast<std::size_t>(count));
-        for (std::uint64_t index = 0; index < count; ++index)
+        EntityId entity;
+        if (!store.create(entity))
         {
-          EntityId entity;
-          if (!store.create(entity))
-          {
-            failed = true;
-            return;
-          }
-          entities.push_back(entity);
+          failed = true;
+          return;
         }
-        for (const EntityId entity : entities)
+        entities.push_back(entity);
+      }
+      for (const EntityId entity : entities)
+      {
+        if (!store.destroy(entity))
         {
-          if (!store.destroy(entity))
-          {
-            failed = true;
-            return;
-          }
+          failed = true;
+          return;
         }
-        entities.clear();
-        for (std::uint64_t index = 0; index < count; ++index)
+      }
+      entities.clear();
+      for (std::uint64_t index = 0; index < count; ++index)
+      {
+        EntityId entity;
+        if (!store.create(entity))
         {
-          EntityId entity;
-          if (!store.create(entity))
-          {
-            failed = true;
-            return;
-          }
-          entities.push_back(entity);
+          failed = true;
+          return;
         }
-      });
+        entities.push_back(entity);
+      }
+    });
 
   if (failed || store.alive_count() != static_cast<std::size_t>(count))
   {
@@ -539,16 +521,16 @@ bool run_named_rng_draws(std::uint64_t draw_count)
     return false;
 
   const Measurement measurement = measure(
-      [&]()
+    [&]()
+    {
+      for (std::uint64_t draw = 0; draw < draw_count; ++draw)
       {
-        for (std::uint64_t draw = 0; draw < draw_count; ++draw)
-        {
-          std::uint64_t value = 0;
-          const char* stream = (draw % 2u == 0u) ? "field" : "battle";
-          if (!service.next_bounded(stream, 6, value))
-            failed = true;
-        }
-      });
+        std::uint64_t value = 0;
+        const char* stream = (draw % 2u == 0u) ? "field" : "battle";
+        if (!service.next_bounded(stream, 6, value))
+          failed = true;
+      }
+    });
   if (failed)
   {
     std::cerr << "ct_m2_perf_check: named rng draw failed\n";
@@ -565,8 +547,7 @@ bool run_snapshot_restore(std::uint64_t entity_count, std::uint64_t iterations)
     return false;
   if (!report_status(add_work_scenario(simulation, entity_count), "snapshot scenario"))
     return false;
-  if (!report_status(simulation.initialize(ResolvedContent("perf-snapshot", 0)),
-                     "snapshot init"))
+  if (!report_status(simulation.initialize(ResolvedContent("perf-snapshot", 0)), "snapshot init"))
     return false;
   if (!report_status(simulation.advance_tick(), "snapshot populate tick"))
     return false;
@@ -578,34 +559,34 @@ bool run_snapshot_restore(std::uint64_t entity_count, std::uint64_t iterations)
   bool failed = false;
   SimulationSnapshot restored;
   const Measurement measurement = measure(
-      [&]()
+    [&]()
+    {
+      for (std::uint64_t iteration = 0; iteration < iterations; ++iteration)
       {
-        for (std::uint64_t iteration = 0; iteration < iterations; ++iteration)
+        if (!simulation.restore(baseline))
         {
-          if (!simulation.restore(baseline))
-          {
-            failed = true;
-            return;
-          }
-          if (!simulation.snapshot(restored))
-          {
-            failed = true;
-            return;
-          }
+          failed = true;
+          return;
         }
-      });
+        if (!simulation.snapshot(restored))
+        {
+          failed = true;
+          return;
+        }
+      }
+    });
   if (failed || !(restored == baseline))
   {
     std::cerr << "ct_m2_perf_check: snapshot/restore failed\n";
     return false;
   }
-  print_row("snapshot_restore", entity_count, 0u, iterations * 2u, "off", measurement,
-            simulation.trace().size(), trace_dropped(simulation));
+  print_row("snapshot_restore", entity_count, 0u, iterations * 2u, "off", measurement, simulation.trace().size(),
+            trace_dropped(simulation));
   (void)restored;
   return true;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -655,12 +636,9 @@ int main(int argc, char** argv)
   if (!run_repeated_ticks(ticks, 1u, true, trace_limit))
     return 1;
 
-  for (const std::uint64_t entity_count : {std::uint64_t{100},
-                                           std::uint64_t{1000},
-                                           std::uint64_t{10000}})
+  for (const std::uint64_t entity_count : {std::uint64_t{100}, std::uint64_t{1000}, std::uint64_t{10000}})
   {
-    const std::uint64_t count = options.quick ? (entity_count == 10000u ? 200u : entity_count)
-                                              : entity_count;
+    const std::uint64_t count = options.quick ? (entity_count == 10000u ? 200u : entity_count) : entity_count;
     if (!run_entity_scaling(scaling_ticks, count))
       return 1;
   }

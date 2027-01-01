@@ -11,7 +11,7 @@ void print_usage(std::ostream& out)
   out << "Usage: gorgon-ritcher [--headless] [--help]\n";
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv)
 {

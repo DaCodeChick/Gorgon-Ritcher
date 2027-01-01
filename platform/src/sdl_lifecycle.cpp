@@ -42,4 +42,4 @@ bool SdlLifecycle::is_initialized() const noexcept
   return initialized_;
 }
 
-}  // namespace ct::platform
+} // namespace ct::platform
