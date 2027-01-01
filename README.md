@@ -251,7 +251,8 @@ included as `<ct/...>`. Executables are `gorgon-ritcher` and
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M5 engineering reports and implementation evidence |
+| `docs/engineering/` | M1–M5 engineering reports, M5 refinement report and implementation evidence |
+| `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
 | `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
 
 Dependency pins, provenance, licenses and the update process are documented in
@@ -296,4 +297,7 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   verification results, limitations and completion report are recorded in
   [docs/engineering/M5-scripting-execution.md](docs/engineering/M5-scripting-execution.md).
   Implementation and local verification are complete; **M5 owner acceptance is pending**
-  and M6–M13/R7 remain unauthorized.
+  and M6–M13/R7 remain unauthorized. The bounded engineering refinement (standing agent
+  instructions, shared-utility consolidation, runtime review, tick-failure
+  reconciliation and verification) is recorded in
+  [docs/engineering/M5-engineering-refinement.md](docs/engineering/M5-engineering-refinement.md).

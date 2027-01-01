@@ -10,7 +10,8 @@ continuations, resource accounting, diagnostics and verification only.
 
 This record owns the M5-local resolutions of the M5-applicable portions of `R6-DEC-011`
 and `R6-DEC-021` and the bounded authored-content format review required by the M5
-authorization. No accepted requirement or ADR is changed. Final results will distinguish
+authorization. The subsequent bounded engineering refinement is recorded in
+[M5-engineering-refinement.md](M5-engineering-refinement.md). No accepted requirement or ADR is changed. Final results will distinguish
 implemented behavior, actually verified behavior, synthetic verification, independently
 authored campaign verification, documented guarantees, unverified assumptions and
 deferred future functionality.
