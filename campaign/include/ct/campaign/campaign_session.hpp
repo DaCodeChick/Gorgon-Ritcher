@@ -1,0 +1,310 @@
+#pragma once
+
+#include <ct/content/campaign_definition.hpp>
+#include <ct/content/resolved_content.hpp>
+#include <ct/core/status.hpp>
+#include <ct/sim/entity_store.hpp>
+#include <ct/sim/simulation.hpp>
+#include <ct/sim/trace.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+/// @brief Campaign bootstrap, lifecycle, typed progression and independent session state.
+namespace ct::campaign
+{
+
+/// @brief Explicit lifecycle state of one campaign session.
+enum class CampaignLifecycle : std::uint8_t
+{
+  /// Session accepts inputs and advances one logical tick per accepted input.
+  active,
+  /// Session is suspended and refuses inputs until resumed.
+  paused,
+  /// A terminal outcome was reached; the session refuses further progression.
+  completed,
+  /// Session was explicitly terminated; it refuses further progression or restore.
+  terminated,
+};
+
+/// @brief Returns the canonical lowercase lifecycle name.
+/// @param lifecycle Lifecycle state to name.
+/// @return Stable static string such as `"active"`.
+[[nodiscard]] const char* to_string(CampaignLifecycle lifecycle) noexcept;
+
+/// @brief Trace configuration applied to a new campaign session.
+struct CampaignOptions final
+{
+  /// Enables bounded diagnostic trace retention in the owned simulation.
+  bool enable_trace{false};
+  /// Maximum retained trace events when tracing is enabled; `0` means unlimited.
+  std::size_t max_trace_events{1024};
+};
+
+/// @brief One campaign counter state value in canonical identity order.
+struct CampaignStateCounter final
+{
+  /// Counter definition identity.
+  content::ContentId id{};
+  /// Current signed value within the declaration range.
+  std::int64_t value{0};
+
+  friend bool operator==(const CampaignStateCounter&, const CampaignStateCounter&) = default;
+};
+
+/// @brief One campaign flag state value in canonical identity order.
+struct CampaignStateFlag final
+{
+  /// Flag definition identity.
+  content::ContentId id{};
+  /// Current flag value.
+  bool value{false};
+
+  friend bool operator==(const CampaignStateFlag&, const CampaignStateFlag&) = default;
+};
+
+/// @brief In-memory snapshot of complete campaign session semantic state.
+///
+/// Contains campaign semantic state plus the owned simulation snapshot (content revision,
+/// ticks, pause flag, entities, RNG streams, synthetic state and trace sequence). It is an
+/// in-memory smoke-check value only and is not a serialized save, save slot or migration
+/// format. Trace events themselves are not captured; restore clears the simulation trace.
+struct CampaignSessionSnapshot final
+{
+  /// Campaign definition identity that produced the session.
+  content::ContentId campaign_id{};
+  /// Semantic revision of the resolved content bound to the session.
+  std::string content_revision{};
+  /// Campaign lifecycle at snapshot time; only `active` and `paused` snapshots restore.
+  CampaignLifecycle lifecycle{CampaignLifecycle::active};
+  /// Current campaign stage identity.
+  content::ContentId current_stage{};
+  /// Reached terminal outcome identity, if any.
+  std::optional<content::ContentId> outcome{};
+  /// Current campaign counters in canonical identity order.
+  std::vector<CampaignStateCounter> counters{};
+  /// Current campaign flags in canonical identity order.
+  std::vector<CampaignStateFlag> flags{};
+  /// Number of accepted transitions applied by the session.
+  std::uint64_t transition_count{0};
+  /// Owned deterministic simulation snapshot.
+  sim::SimulationSnapshot simulation{};
+
+  friend bool operator==(const CampaignSessionSnapshot&, const CampaignSessionSnapshot&) = default;
+};
+
+/// @brief Independent deterministic campaign session with explicit lifecycle and typed
+/// input-driven progression.
+///
+/// A session is created from immutable resolved content, one active campaign definition
+/// identity and an explicit seed. Construction validates the campaign definition,
+/// bootstrap state, campaign state definitions, stage transitions, referenced identities
+/// and initial values completely before publishing a session. Each session owns its own
+/// `ct::sim::Simulation`, entity store, named RNG stream (`campaign`) and campaign state;
+/// immutable resolved content is shared without shared mutable state. No mutable global
+/// registry exists.
+///
+/// Each accepted input executes exactly one logical simulation tick through a registered
+/// simulation system. Preconditions, input token syntax, transition lookup, condition
+/// evaluation and all effect results are validated before any campaign-state mutation:
+/// refusals for paused/completed/terminated sessions, invalid input, unknown input,
+/// unmet conditions or out-of-range effects leave campaign state and the simulation clock
+/// unchanged. Once a tick begins, a failure returned by the simulation retains any
+/// semantic mutations already applied according to the simulation failure contract;
+/// callers requiring recovery must take an explicit snapshot beforehand. Allocation
+/// failure follows fail-stop semantics rather than universal rollback.
+///
+/// Conditions are evaluated in stored order and form a conjunction. Effects are applied
+/// in stored order against a validated copy of state and committed only when the tick
+/// commits. Entering a terminal outcome completes the session after the tick succeeds.
+/// Completed and terminated sessions refuse progression, pause, resume, terminate and
+/// restore; a fresh session is created instead of restarting an existing one. The class
+/// is single-threaded and non-copyable and non-movable.
+class CampaignSession final
+{
+public:
+  CampaignSession(const CampaignSession&) = delete;
+  CampaignSession& operator=(const CampaignSession&) = delete;
+  CampaignSession(CampaignSession&&) = delete;
+  CampaignSession& operator=(CampaignSession&&) = delete;
+  /// @brief Destroys the session and its owned simulation.
+  ~CampaignSession();
+
+  /// @brief Validates bootstrap inputs and publishes a fully initialized session.
+  ///
+  /// Validates the resolved content pointer and revision, campaign definition identity
+  /// and family, resolved profile name, bootstrap definition, initial stage, initial
+  /// counter/flag values, active counter/flag/stage/outcome definitions and all typed
+  /// transition references before constructing the owned simulation. On any failure no
+  /// session is published and `out` is unchanged.
+  ///
+  /// @param resolved_content Immutable resolved content; retained by shared ownership.
+  /// Must not be null and must have a non-empty semantic revision.
+  /// @param campaign_id Identity of an active `campaign.definition` in
+  /// `resolved_content`.
+  /// @param seed Explicit deterministic seed for the session's `campaign` RNG stream.
+  /// @param out Receives the new session only on success; unchanged on error.
+  /// @param options Trace configuration for the owned simulation.
+  /// @return Status::ok(); validation/`content.missing`, `content.empty_revision`,
+  /// `content.invalid_identity`, `content.missing_campaign`,
+  /// `content.campaign_profile_mismatch` or `content.invalid_campaign_definition` for
+  /// invalid bootstrap inputs, content or initial state.
+  [[nodiscard]] static core::Status create(std::shared_ptr<const content::ResolvedContent> resolved_content,
+                                           const content::ContentId& campaign_id, std::uint64_t seed,
+                                           std::unique_ptr<CampaignSession>& out, CampaignOptions options = {});
+
+  /// @brief Returns the current lifecycle state.
+  [[nodiscard]] CampaignLifecycle lifecycle() const noexcept;
+  /// @brief Returns the campaign definition identity.
+  [[nodiscard]] const content::ContentId& campaign_id() const noexcept;
+  /// @brief Returns immutable resolved content owned by this session.
+  [[nodiscard]] const content::ResolvedContent* resolved_content() const noexcept;
+  /// @brief Returns the resolved content semantic revision.
+  [[nodiscard]] const std::string& content_revision() const noexcept;
+  /// @brief Returns the explicit seed used for the `campaign` RNG stream.
+  [[nodiscard]] std::uint64_t seed() const noexcept;
+  /// @brief Returns the current stage identity.
+  [[nodiscard]] const content::ContentId& current_stage() const noexcept;
+  /// @brief Returns the reached terminal outcome identity, if any.
+  [[nodiscard]] const std::optional<content::ContentId>& outcome() const noexcept;
+  /// @brief Returns whether a reached outcome is successful; empty when no outcome was
+  /// reached.
+  [[nodiscard]] std::optional<bool> outcome_success() const noexcept;
+  /// @brief Returns the number of accepted transitions applied by this session.
+  [[nodiscard]] std::uint64_t transition_count() const noexcept;
+
+  /// @brief Reads one campaign counter by definition identity.
+  /// @param id Counter identity.
+  /// @param out Receives the value only on success; unchanged on error.
+  /// @return Status::ok(); validation/`campaign.unknown_counter` when no active counter
+  /// with this identity exists.
+  [[nodiscard]] core::Status counter(const content::ContentId& id, std::int64_t& out) const;
+  /// @brief Reads one campaign flag by definition identity.
+  /// @param id Flag identity.
+  /// @param out Receives the value only on success; unchanged on error.
+  /// @return Status::ok(); validation/`campaign.unknown_flag` when no active flag with
+  /// this identity exists.
+  [[nodiscard]] core::Status flag(const content::ContentId& id, bool& out) const;
+  /// @brief Returns all campaign counters in canonical identity order.
+  [[nodiscard]] const std::vector<CampaignStateCounter>& counters() const noexcept;
+  /// @brief Returns all campaign flags in canonical identity order.
+  [[nodiscard]] const std::vector<CampaignStateFlag>& flags() const noexcept;
+
+  /// @brief Pauses an active session and its owned simulation.
+  /// @return Status::ok(); refused/`campaign.already_paused` when already paused,
+  /// refused/`campaign.completed` when completed, refused/`campaign.terminated` when
+  /// terminated, or the simulation pause status.
+  [[nodiscard]] core::Status pause();
+  /// @brief Resumes a paused session and its owned simulation.
+  /// @return Status::ok(); refused/`campaign.not_paused` when not paused,
+  /// refused/`campaign.completed` when completed, refused/`campaign.terminated` when
+  /// terminated, or the simulation resume status.
+  [[nodiscard]] core::Status resume();
+  /// @brief Terminates an active or paused session and stops its owned simulation.
+  /// @return Status::ok(); refused/`campaign.completed` when completed,
+  /// refused/`campaign.terminated` when already terminated, or the simulation shutdown
+  /// status.
+  [[nodiscard]] core::Status terminate();
+
+  /// @brief Accepts one typed input command and executes one logical simulation tick.
+  ///
+  /// Pre-mutation validation order: lifecycle is active; input is a bounded lowercase
+  /// token; current stage exists and has a transition for the input; every condition
+  /// holds in stored order; every effect is applicable to a copy of state with counter
+  /// bounds and overflow checks; transition target is an active stage or outcome. Only
+  /// then is a pending transition staged and `Simulation::advance_tick()` invoked. The
+  /// registered progression system creates one deterministic entity, commits the
+  /// validated next state, increments the transition count and records optional trace
+  /// events. If the tick succeeds and the target is an outcome, lifecycle becomes
+  /// `completed`; otherwise it stays `active`.
+  ///
+  /// @param input Command token; caller-owned and copied only when tracing or pending
+  /// transition staging requires it.
+  /// @return Status::ok(); refused/`campaign.paused`, `campaign.completed`,
+  /// `campaign.terminated`, `campaign.unknown_input` or `campaign.condition_unmet`;
+  /// validation/`content.invalid_campaign_definition` for malformed input,
+  /// `campaign.counter_out_of_range` for a failed effect bound/overflow check,
+  /// `campaign.invalid_state` for inconsistent resolved content, or a simulation tick
+  /// status. Every returned refusal before tick execution leaves campaign state, clock
+  /// and entities unchanged.
+  [[nodiscard]] core::Status submit_input(std::string_view input);
+
+  /// @brief Captures complete in-memory campaign and simulation state.
+  /// @param out Receives the snapshot only on success; unchanged on error.
+  /// @return Status::ok(); refused/`campaign.terminated` for a terminated session, or the
+  /// simulation snapshot status. Allowed while active, paused or completed.
+  [[nodiscard]] core::Status snapshot(CampaignSessionSnapshot& out) const;
+  /// @brief Validates and restores an in-memory snapshot taken before completion.
+  ///
+  /// Validates campaign identity, content revision, snapshot lifecycle, stage/outcome
+  /// references, exact counter/flag sets, value ranges, transition/tick consistency and
+  /// simulation state before any mutation. A successful restore replaces campaign state
+  /// and simulation state; simulation restore advances the entity-store restoration
+  /// epoch, invalidating earlier entity handles. On validation failure the session is
+  /// unchanged. Allocation failure during simulation restore follows the simulation's
+  /// fail-stop contract.
+  ///
+  /// @param snapshot Snapshot to restore.
+  /// @return Status::ok(); refused/`campaign.completed` or `campaign.terminated` for a
+  /// completed or terminated session; validation/`campaign.snapshot_mismatch` for a
+  /// different campaign or content revision; validation/`campaign.invalid_snapshot` for
+  /// an invalid snapshot lifecycle or campaign state; simulation restore statuses.
+  [[nodiscard]] core::Status restore(const CampaignSessionSnapshot& snapshot);
+
+  /// @brief Computes a canonical semantic fingerprint on demand.
+  /// @return FNV-1a 64 fingerprint of canonical campaign state text covering campaign
+  /// identity, resolved content revision, seed, lifecycle, current stage, outcome and
+  /// success, transition count, counters, flags and the owned simulation semantic state
+  /// fingerprint. Excludes trace data, filesystem paths, pointers and provenance.
+  [[nodiscard]] std::uint64_t semantic_fingerprint() const;
+
+  /// @brief Returns the owned simulation for read-only inspection.
+  [[nodiscard]] const sim::Simulation& simulation() const noexcept;
+  /// @brief Returns the owned entity store for read-only inspection.
+  [[nodiscard]] const sim::EntityStore& entities() const noexcept;
+  /// @brief Returns retained diagnostic trace events from the owned simulation.
+  [[nodiscard]] const std::vector<sim::TraceEvent>& trace() const noexcept;
+  /// @brief Formats the retained trace as canonical text.
+  /// @return Deterministic trace text; empty when tracing is disabled or cleared.
+  [[nodiscard]] std::string trace_text() const;
+  /// @brief Returns the FNV-1a 64 fingerprint of the retained trace text.
+  [[nodiscard]] std::uint64_t trace_fingerprint() const;
+
+private:
+  struct PendingTransition final
+  {
+    content::ContentId target{};
+    bool target_is_outcome{false};
+    bool outcome_success{false};
+    std::vector<CampaignStateCounter> next_counters{};
+    std::vector<CampaignStateFlag> next_flags{};
+    std::string trace_input{};
+  };
+
+  CampaignSession(std::shared_ptr<const content::ResolvedContent> resolved_content, content::ContentId campaign_id,
+                  std::string content_revision, std::uint64_t seed, content::ContentId current_stage,
+                  std::vector<CampaignStateCounter> counters, std::vector<CampaignStateFlag> flags);
+
+  [[nodiscard]] core::Status run_progression_system(sim::SimulationContext& context);
+
+  std::shared_ptr<const content::ResolvedContent> content_{};
+  content::ContentId campaign_id_{};
+  std::string content_revision_{};
+  std::uint64_t seed_{0};
+  CampaignLifecycle lifecycle_{CampaignLifecycle::active};
+  content::ContentId current_stage_{};
+  std::optional<content::ContentId> outcome_{};
+  std::optional<bool> outcome_success_{};
+  std::vector<CampaignStateCounter> counters_{};
+  std::vector<CampaignStateFlag> flags_{};
+  std::uint64_t transition_count_{0};
+  sim::Simulation simulation_{};
+  std::optional<PendingTransition> pending_{};
+};
+
+} // namespace ct::campaign

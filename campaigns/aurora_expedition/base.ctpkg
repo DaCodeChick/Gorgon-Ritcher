@@ -1,0 +1,127 @@
+# Aurora Expedition: independently authored ROM-free demonstration campaign.
+format ct-authored-content-v1
+package aurora_expedition
+version 1.0.0
+contributor aurora_team
+namespace aurora.expedition
+
+definition aurora.expedition:campaign.definition/aurora_expedition
+  label "Aurora Expedition"
+  description "Gather supplies on the shore, prepare at the trailhead and choose a route toward the aurora."
+  profile "aurora_expedition"
+  root aurora_expedition
+  bootstrap aurora.expedition:campaign.bootstrap/start
+end
+
+definition aurora.expedition:campaign.bootstrap/start
+  label "Shoreline departure"
+  stage aurora.expedition:campaign.stage/shore
+  initial_counter aurora.expedition:campaign.counter/supplies 1
+  initial_flag aurora.expedition:campaign.flag/rope_ready false
+end
+
+definition aurora.expedition:campaign.counter/supplies
+  label "Supplies"
+  minimum 0
+  maximum 10
+  initial 1
+end
+
+definition aurora.expedition:campaign.flag/rope_ready
+  label "Ropes prepared"
+end
+
+definition aurora.expedition:campaign.flag/tide_read
+  label "Tide observed"
+end
+
+definition aurora.expedition:campaign.flag/summit_path
+  label "Summit path chosen"
+end
+
+definition aurora.expedition:campaign.flag/beacon_lit
+  label "Beacon lit"
+end
+
+definition aurora.expedition:campaign.stage/shore
+  label "Tidal shore"
+  description "Read the tide or gather supplies before leaving the waterline."
+  transition scout_tide
+    condition flag_equals aurora.expedition:campaign.flag/tide_read 0
+    effect flag_set aurora.expedition:campaign.flag/tide_read 1
+    target aurora.expedition:campaign.stage/shore
+  end
+  transition gather
+    condition counter_at_most aurora.expedition:campaign.counter/supplies 7
+    effect counter_add aurora.expedition:campaign.counter/supplies 3
+    target aurora.expedition:campaign.stage/trailhead
+  end
+end
+
+definition aurora.expedition:campaign.stage/trailhead
+  label "Trailhead camp"
+  description "Prepare ropes and rations before the route splits."
+  transition prepare
+    condition counter_at_least aurora.expedition:campaign.counter/supplies 4
+    effect counter_add aurora.expedition:campaign.counter/supplies -2
+    effect flag_set aurora.expedition:campaign.flag/rope_ready 1
+    target aurora.expedition:campaign.stage/fork
+  end
+end
+
+definition aurora.expedition:campaign.stage/fork
+  label "The fork"
+  description "Climb toward the ridge with prepared ropes or follow the river using the observed tide."
+  transition climb
+    condition flag_equals aurora.expedition:campaign.flag/rope_ready 1
+    condition counter_at_least aurora.expedition:campaign.counter/supplies 1
+    effect counter_add aurora.expedition:campaign.counter/supplies -1
+    effect flag_set aurora.expedition:campaign.flag/summit_path 1
+    target aurora.expedition:campaign.stage/summit_ridge
+  end
+  transition ford
+    condition flag_equals aurora.expedition:campaign.flag/tide_read 1
+    effect counter_add aurora.expedition:campaign.counter/supplies -1
+    target aurora.expedition:campaign.stage/river_bank
+  end
+end
+
+definition aurora.expedition:campaign.stage/summit_ridge
+  label "Summit ridge"
+  description "Light the beacon above the aurora or turn back without a discovery."
+  transition raise_beacon
+    condition flag_equals aurora.expedition:campaign.flag/summit_path 1
+    effect flag_set aurora.expedition:campaign.flag/beacon_lit 1
+    target aurora.expedition:campaign.outcome/dawn_discovery
+  end
+  transition turn_back
+    target aurora.expedition:campaign.outcome/empty_handed
+  end
+end
+
+definition aurora.expedition:campaign.stage/river_bank
+  label "Quiet river bank"
+  description "Follow the stream through the valley using the tide reading."
+  transition follow_stream
+    condition flag_equals aurora.expedition:campaign.flag/tide_read 1
+    target aurora.expedition:campaign.outcome/river_passage
+  end
+end
+
+definition aurora.expedition:campaign.outcome/dawn_discovery
+  label "Aurora discovered"
+  description "The summit beacon glows beneath the drifting aurora."
+  success true
+end
+
+definition aurora.expedition:campaign.outcome/river_passage
+  label "River route crossed"
+  description "The expedition follows the quiet stream to the far valley."
+  success true
+end
+
+definition aurora.expedition:campaign.outcome/empty_handed
+  label "Empty-handed return"
+  description "The expedition turns back before lighting the summit beacon."
+  success false
+end

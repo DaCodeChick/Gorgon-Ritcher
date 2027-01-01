@@ -1,0 +1,61 @@
+# Storm Watch variant: explicit dependency on the base campaign package with typed replacements.
+format ct-authored-content-v1
+package aurora_storm_watch
+version 1.0.0
+contributor storm_author
+namespace aurora.stormwatch
+dependency aurora_expedition =1.0.0
+
+definition aurora.stormwatch:campaign.definition/storm_watch
+  label "Aurora Expedition: Storm Watch"
+  description "A storm advisory closes the summit climb and changes the river outcome; shelter is available at the fork."
+  profile "aurora_expedition"
+  root aurora_storm_watch
+  bootstrap aurora.expedition:campaign.bootstrap/start
+end
+
+definition aurora.stormwatch:campaign.flag/storm_advisory
+  label "Storm advisory active"
+end
+
+definition aurora.stormwatch:campaign.outcome/storm_shelter
+  label "Sheltered from the storm"
+  description "The expedition waits out the storm in the prepared shelter below the ridge."
+  success true
+end
+
+operation aurora.expedition:campaign.bootstrap/start replace
+  label "Storm-watch departure"
+  stage aurora.expedition:campaign.stage/shore
+  initial_counter aurora.expedition:campaign.counter/supplies 1
+  initial_flag aurora.expedition:campaign.flag/rope_ready false
+  initial_flag aurora.stormwatch:campaign.flag/storm_advisory true
+end
+
+operation aurora.expedition:campaign.stage/fork replace
+  label "The fork under storm watch"
+  description "The advisory forbids the climb; follow the river or shelter below the ridge."
+  transition climb
+    condition flag_equals aurora.expedition:campaign.flag/rope_ready 1
+    condition flag_equals aurora.stormwatch:campaign.flag/storm_advisory 0
+    condition counter_at_least aurora.expedition:campaign.counter/supplies 1
+    effect counter_add aurora.expedition:campaign.counter/supplies -1
+    effect flag_set aurora.expedition:campaign.flag/summit_path 1
+    target aurora.expedition:campaign.stage/summit_ridge
+  end
+  transition ford
+    condition flag_equals aurora.expedition:campaign.flag/tide_read 1
+    effect counter_add aurora.expedition:campaign.counter/supplies -1
+    target aurora.expedition:campaign.stage/river_bank
+  end
+  transition shelter
+    condition flag_equals aurora.expedition:campaign.flag/rope_ready 1
+    target aurora.stormwatch:campaign.outcome/storm_shelter
+  end
+end
+
+operation aurora.expedition:campaign.outcome/river_passage replace
+  label "Storm-season river crossing"
+  description "The river route is passable in the storm season only as an unsuccessful scouting run."
+  success false
+end

@@ -1,6 +1,8 @@
+#include <ct/campaign/campaign_session.hpp>
 #include <ct/content/package.hpp>
 #include <ct/content/resolved_content.hpp>
 #include <ct/content/resolver.hpp>
+#include <ct/content_io/authored_content.hpp>
 #include <ct/core/status.hpp>
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
@@ -8,12 +10,14 @@
 
 #include <charconv>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -22,7 +26,11 @@ struct Options final
 {
   std::uint64_t ticks{8};
   std::uint64_t seed{42};
+  bool ticks_given{false};
   bool dump_trace{false};
+  std::string campaign_root{};
+  std::string campaign_id{};
+  std::vector<std::string> inputs{};
 };
 
 struct ScenarioResult final
@@ -40,7 +48,9 @@ struct ScenarioResult final
 
 void print_usage(std::ostream& out)
 {
-  out << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n";
+  out << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n"
+      << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID [--seed N] [--input TOKEN]... "
+         "[--dump-trace]\n";
 }
 
 bool parse_u64(std::string_view text, std::uint64_t& out)
@@ -247,6 +257,69 @@ std::optional<ScenarioResult> run_scenario(std::uint64_t ticks, std::uint64_t se
   return result;
 }
 
+int run_campaign(const Options& options)
+{
+  ct::content_io::AuthoredContentSet set;
+  if (!report_status(
+        ct::content_io::ingest_authored_content_directory(std::filesystem::path(options.campaign_root), set)))
+    return 1;
+  ct::content::ContentId campaign_id;
+  if (!report_status(ct::content::ContentId::parse(options.campaign_id, campaign_id)))
+    return 1;
+  std::shared_ptr<const ct::content::ResolvedContent> content;
+  if (!report_status(ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content)))
+    return 1;
+  std::unique_ptr<ct::campaign::CampaignSession> session;
+  ct::campaign::CampaignOptions campaign_options;
+  campaign_options.enable_trace = options.dump_trace;
+  campaign_options.max_trace_events = 1024;
+  if (!report_status(
+        ct::campaign::CampaignSession::create(content, campaign_id, options.seed, session, campaign_options)))
+    return 1;
+
+  std::uint64_t accepted_inputs = 0;
+  std::uint64_t refused_inputs = 0;
+  for (std::size_t index = 0; index < options.inputs.size(); ++index)
+  {
+    const std::string_view input = options.inputs[index];
+    const std::uint64_t tick = session->simulation().current_tick();
+    const ct::core::Status status = session->submit_input(input);
+    if (status)
+    {
+      ++accepted_inputs;
+      std::cout << "step=" << (index + 1u) << " tick=" << tick << " input=" << input
+                << " result=accepted stage=" << session->current_stage().canonical() << " outcome="
+                << (session->outcome().has_value() ? session->outcome()->canonical() : std::string("none"))
+                << " transitions=" << session->transition_count() << '\n';
+    }
+    else
+    {
+      ++refused_inputs;
+      const auto& diagnostic = status.diagnostics().front();
+      std::cout << "step=" << (index + 1u) << " tick=" << tick << " input=" << input
+                << " result=refused code=" << diagnostic.code << " diagnostic=" << diagnostic.message << '\n';
+    }
+  }
+
+  std::cout << "gorgon-ritcher-headless: campaign"
+            << " campaign_id=" << session->campaign_id().canonical()
+            << " content_revision=" << session->content_revision() << " seed=" << session->seed()
+            << " lifecycle=" << ct::campaign::to_string(session->lifecycle())
+            << " stage=" << session->current_stage().canonical()
+            << " outcome=" << (session->outcome().has_value() ? session->outcome()->canonical() : std::string("none"))
+            << " outcome_success="
+            << (session->outcome_success().has_value() ? (*session->outcome_success() ? "true" : "false") : "none")
+            << " transitions=" << session->transition_count() << " accepted_inputs=" << accepted_inputs
+            << " refused_inputs=" << refused_inputs << " entities=" << session->entities().alive_count()
+            << " campaign_fingerprint=" << ct::sim::hex_u64(session->semantic_fingerprint())
+            << " simulation_fingerprint=" << ct::sim::hex_u64(session->simulation().state_fingerprint())
+            << " trace_events=" << session->trace().size() << " trace_dropped=" << session->simulation().trace_dropped()
+            << " trace_fingerprint=" << ct::sim::hex_u64(session->trace_fingerprint()) << '\n';
+  if (options.dump_trace)
+    std::cout << session->trace_text();
+  return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -266,7 +339,8 @@ int main(int argc, char** argv)
       options.dump_trace = true;
       continue;
     }
-    if (argument == "--ticks" || argument == "--seed")
+    if (argument == "--ticks" || argument == "--seed" || argument == "--campaign-root" || argument == "--campaign-id" ||
+        argument == "--input")
     {
       if (index + 1 >= argc)
       {
@@ -275,6 +349,21 @@ int main(int argc, char** argv)
         return 2;
       }
       const std::string_view value(argv[++index]);
+      if (argument == "--campaign-root")
+      {
+        options.campaign_root.assign(value);
+        continue;
+      }
+      if (argument == "--campaign-id")
+      {
+        options.campaign_id.assign(value);
+        continue;
+      }
+      if (argument == "--input")
+      {
+        options.inputs.emplace_back(value);
+        continue;
+      }
       std::uint64_t parsed = 0;
       if (!parse_u64(value, parsed))
       {
@@ -283,15 +372,38 @@ int main(int argc, char** argv)
         return 2;
       }
       if (argument == "--ticks")
+      {
         options.ticks = parsed;
+        options.ticks_given = true;
+      }
       else
+      {
         options.seed = parsed;
+      }
       continue;
     }
 
     std::cerr << "gorgon-ritcher-headless: unknown option: " << argument << '\n';
     print_usage(std::cerr);
     return 2;
+  }
+
+  const bool campaign_mode = !options.campaign_root.empty() || !options.campaign_id.empty() || !options.inputs.empty();
+  if (campaign_mode)
+  {
+    if (options.campaign_root.empty() || options.campaign_id.empty())
+    {
+      std::cerr << "gorgon-ritcher-headless: --campaign-root and --campaign-id are required together\n";
+      print_usage(std::cerr);
+      return 2;
+    }
+    if (options.ticks_given)
+    {
+      std::cerr << "gorgon-ritcher-headless: --ticks is not valid with campaign options\n";
+      print_usage(std::cerr);
+      return 2;
+    }
+    return run_campaign(options);
   }
 
   const std::optional<ScenarioResult> result = run_scenario(options.ticks, options.seed);

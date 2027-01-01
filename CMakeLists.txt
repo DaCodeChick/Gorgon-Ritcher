@@ -153,16 +153,34 @@ foreach(dependency IN LISTS CT_SIM_LINK_LIBRARIES)
   endif()
 endforeach()
 
+add_library(ct_campaign STATIC
+  campaign/src/campaign_session.cpp
+)
+add_library(ct::campaign ALIAS ct_campaign)
+target_include_directories(ct_campaign PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/campaign/include>"
+)
+target_link_libraries(ct_campaign PUBLIC ct::sim)
+ct_configure_first_party_target(ct_campaign)
+
+get_target_property(CT_CAMPAIGN_LINK_LIBRARIES ct_campaign LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_CAMPAIGN_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "ct::sim")
+    message(FATAL_ERROR "ct_campaign has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
 add_executable(ct_headless tools/headless/main.cpp)
 set_target_properties(ct_headless PROPERTIES OUTPUT_NAME gorgon-ritcher-headless)
 add_executable(ct::headless ALIAS ct_headless)
-target_link_libraries(ct_headless PRIVATE ct::sim ct::content)
+target_link_libraries(ct_headless PRIVATE ct::sim ct::content ct::campaign ct::content_io)
 ct_configure_first_party_target(ct_headless)
 
 get_target_property(CT_HEADLESS_LINK_LIBRARIES ct_headless LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_HEADLESS_LINK_LIBRARIES)
   if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::content"
-     AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model")
+     AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
+     AND NOT dependency STREQUAL "ct::campaign" AND NOT dependency STREQUAL "ct::content_io")
     message(FATAL_ERROR "ct_headless has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
