@@ -233,3 +233,29 @@ diagnostic. The configuration uses options requiring clang-format 17 or newer; t
 verified version is recorded in the engineering documentation. Broad mechanical
 formatting changes remain separate from semantic changes, and all subsequent milestone
 implementations must conform before completion.
+
+### 7.3 Standing API documentation content convention (owner amendment, 2027-01-01)
+
+First-party source documentation describes enduring technical contracts. Development
+milestones, requirement identifiers, research phases, architectural decision identifiers
+and historical implementation metadata belong in external engineering and traceability
+documentation, not API documentation.
+
+Doxygen documentation must describe the actual enduring contract of each documented
+declaration: applicable purpose, usage, parameter and return semantics, ownership, object
+lifetime, reference/iterator/handle invalidation, mutation behavior, thread-safety
+assumptions, deterministic behavior, ordering guarantees, error conditions, exception
+behavior, preconditions, postconditions, resource requirements and implementation
+limitations. Do not invent guarantees or replace contract documentation with boilerplate
+that restates the declaration name. Synthetic test or demonstration content may be
+identified as such without milestone numbers or development-phase terminology.
+
+All existing and subsequent first-party C++ documentation comments must exclude references
+to implementation milestones (M1–M13), research phases (R0–R7), requirement identifiers,
+ADR identifiers, owner decision identifiers, baseline identifiers, milestone acceptance
+criteria, historical implementation revisions, temporary implementation objectives,
+verification campaign history, future milestone scheduling and development-phase-specific
+terminology. This convention applies to every first-party C++ source and header file.
+Project management, architectural traceability and historical implementation information
+remains in engineering documentation, research documentation, requirements and
+traceability registers, architecture decision records and change-control records.
