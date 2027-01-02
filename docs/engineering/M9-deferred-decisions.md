@@ -72,8 +72,14 @@ cryptographic authenticator.
 - selected profile identity and profile version: authored `persistence_profile` metadata;
 - content-set identity: resolved semantic `content_revision` and FNV-1a 64-bit
   `content_fingerprint` evidence, plus selected package IDs/versions;
-- namespaced sections: namespace, owner package ID, owner package version (from package
-  records), section schema version, `active`/`inactive` state and typed fields;
+- namespaced sections: namespace, owner package ID, explicit historical owner package
+  version, section schema version, `active`/`inactive` state and typed fields. The explicit
+  owner version is serialized on each `namespace` line for new/canonical documents and is
+  independent of selected envelope package records; legacy five-token `namespace` lines
+  without a version remain readable and recover the version only when the envelope contains
+  an unambiguous package record for that owner. If no record exists, provenance stays
+  explicitly absent, a diagnostic is emitted when replacement would need it, and no
+  replacement is authorized;
 - required content references: sorted typed `(expectedFamily, target ContentID)` records
   derived from semantic state and reference-typed namespace fields;
 - save generation: monotonic validated generation used only for publication/recovery,
@@ -111,10 +117,14 @@ automatically reject a save and equal fingerprints do not bypass validation.
 ## 5. Namespaced package state and lifecycle
 
 Namespaced sections contain a stable `ContentNamespace`, owner package identity, explicit
-schema version, validated typed fields and an active/inactive state. Field types are
-bounded signed 64-bit integer, boolean, UTF-8 text and content reference. A package
-declares schemas only for namespaces it owns; migration operations are confined to the
-migration's declared source/target namespace and package ownership.
+historical owner package version provenance, schema version, validated typed fields and an
+active/inactive state. Field types are bounded signed 64-bit integer, boolean, UTF-8 text
+and content reference. A package declares schemas only for namespaces it owns; migration
+operations are confined to the migration's declared source/target namespace and package
+ownership. Envelope `package` records remain the selected content-set list and are never
+redefined to mix historical owners. Provenance is untrusted persisted input, is validated
+for presence/shape/version syntax and active-section consistency, and never grants runtime
+capabilities or activates absent packages.
 
 Lifecycle policy:
 
@@ -128,18 +138,25 @@ Lifecycle policy:
   diagnostics and preserves the source save.
 - **Removal:** ordinary content resolution never deletes state. Loading with the package
   absent retains the section as explicitly `inactive` (reported in the compatibility
-  report), does not validate/activate it as runtime state and does not grant capabilities.
-  Re-saving preserves inactive sections. No silent loss occurs.
+  report), preserves the original historical owner package version across storage
+  save/load cycles, does not validate/activate it as runtime state and does not grant
+  capabilities. Re-saving preserves inactive sections and their provenance. No silent loss
+  occurs.
 - **Reinstallation:** when a selected package again owns the namespace, an inactive
   retained section is reactivated only after schema validation/migration succeeds; an
-  incompatible reinstall keeps it inactive with diagnostics.
+  incompatible reinstall keeps it inactive with original provenance and diagnostics. On
+  successful activation/migration, ownership provenance updates to the selected destination
+  package version.
 - **Replacement:** a selected destination package may declare
   `persistence_replacement <replaced-package> <replaced-version> <source-namespace>
   <target-namespace>` for an absent saved package ID and exact saved version, authorizing
-  transfer from the old namespace to a namespace it owns. The section is transferred only
-  through a declared migration chain owned by the destination namespace; otherwise
-  evaluation refuses (`AmbiguousMigration` when multiple declarations match,
-  `MissingMigration` when no authorized chain exists).
+  transfer from the old namespace to a namespace it owns. Exact historical package-version
+  matching uses the section's retained provenance, never a guessed/default version or
+  current installed version. The section is transferred only through a declared migration
+  chain owned by the destination namespace; otherwise evaluation refuses
+  (`AmbiguousMigration` when multiple declarations match, `MissingMigration` when no
+  authorized chain exists; absent/unrecoverable provenance emits
+  `save.missing_package_provenance` and retains state without authorization).
 - **Namespace changes / profile transitions:** profile identity/version changes and
   undeclared namespace changes are refused (`UnsupportedProfileTransition` or
   `MissingRequiredContent`/`IncompatibleVersion`); there is no permissive fallback.
@@ -224,11 +241,20 @@ advisory lock.
 
 Atomic visibility is provided by same-filesystem rename on supported platforms. Process
 interruption is handled by deterministic recovery using validated envelope generations.
-Filesystem durability relies on explicit file and directory synchronization where the
-platform supports it. Power-loss durability is not claimed universally; platform/driver
-and filesystem limitations are reported. Windows behavior is not verified by M9. A
-directory-sync failure after the publish rename returns `save.directory_sync_failed`
-while the new current save is already visible and the previous backup remains valid.
+The exact publication commit boundary is the successful atomic rename of validated staging
+bytes to `current.save`. `SaveToSlot`, `SaveCampaignToSlot` and recovery promotion expose
+a structured `PublicationResult` (`NotCommitted`, `CommittedSynchronizationFailed`,
+`CommittedSynchronizationUnsupported` or `CommittedSynchronized`) with boundary-crossed,
+actual generation, synchronization outcome, previous-generation recoverability, recovery
+recommendation and retry-generates-new-generation classification. Directory-sync failure
+after publication reports `CommittedSynchronizationFailed`/`save.directory_sync_failed`
+with the new actual generation; the new current remains active and the previous backup is
+retained. Unsupported directory synchronization is reported explicitly and is not a
+universal power-loss guarantee. No automatic rollback is attempted after a committed
+publication failure. Headless publish/recover output includes a structured `publication`
+record and exits `3` for committed synchronization failures, `1` for pre-commit failures
+and `0` for success/unsupported-synchronization success. Windows/Linux behavior is not
+verified by M9.
 
 Recovery classification uses validated save contents, never modification timestamps:
 
@@ -242,7 +268,11 @@ Recovery classification uses validated save contents, never modification timesta
 - Invalid/missing active with a valid backup: the backup bytes are written to a new
   recovery staging file, re-read and validated against the backup, then atomically
   renamed to `current.save`; directory sync and staging cleanup follow. The previous
-  backup is retained. Valid or corrupt staging files are never promoted.
+  backup is retained. Valid or corrupt staging files are never promoted. Recovery
+  promotion reports the same structured publication outcome; a post-commit directory-sync
+  failure keeps `PromotedPrevious`, the actual generation and committed publication
+  classification rather than reporting pre-commit failure. Repeated recovery observes the
+  now-valid current generation and is idempotent.
 - No valid active or backup: existing artifacts are left untouched. Valid uncommitted
   staging alone returns `save.uncommitted_staging_only`; other existing invalid artifacts
   return `save.no_valid_save`; an empty slot returns `save.missing_save`. Corrupt
@@ -252,10 +282,11 @@ Recovery classification uses validated save contents, never modification timesta
 
 Fault-injection seam: `StorageFault` with `StorageFaultInjector` selects one fault point
 from `CreateStaging`, `PartialWrite` (bounded `partialBytes` prefix), `Write`, `SyncFile`,
-`BackupRename`, `PublishRename`, `Cleanup`, `InvalidStagedData` and `DirectorySync`.
-Injection returns structured storage statuses and is applied at the corresponding
-operations of publication and recovery; tests use isolated independently authored test
-directories. Injected failures do not establish real power-loss behavior.
+`BackupRename`, `PublishRename`, `Cleanup`, `InvalidStagedData`, `DirectorySync`,
+`DirectorySyncUnsupported` and `RollbackRename`. Injection returns structured publication
+or storage statuses and is applied at the corresponding operations of publication and
+recovery; tests use isolated independently authored test directories. Injected failures do
+not establish real power-loss behavior.
 
 Concurrency: one exclusive non-blocking advisory `flock` (`.lock`) serializes slot
 operations; a busy slot returns `save.slot_locked` for both readers and writers because

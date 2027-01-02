@@ -47,17 +47,17 @@ if(NOT create_migration_first STREQUAL create_migration_second)
   message(FATAL_ERROR "M9 legacy create output differs between identical runs")
 endif()
 check_output_hash("legacy create output" "${create_migration_first}"
-  "76945767a867bf37334c727f373fb71291e1499438431dc3a045be4128803778")
+  "8a8891e4edea40be282202e7d692bbd48eb904c648db1f48cdab5c6d8776b14c")
 file(SIZE "${CT_CHECK_DIR}/old.save" legacy_save_size)
 file(SHA256 "${CT_CHECK_DIR}/old.save" legacy_save_sha)
-if(NOT legacy_save_size EQUAL 960 OR NOT legacy_save_sha STREQUAL
-   "3fc2880f013154d5743423e28164ff9666791b14c6d49d464cffa0df21229d1e")
+if(NOT legacy_save_size EQUAL 968 OR NOT legacy_save_sha STREQUAL
+   "907241eb57ef7b6ed30a60a50ec9b4fb04abd0bc4ae15b7995aea648a904ae2c")
   message(FATAL_ERROR "M9 legacy save artifact mismatch: size=${legacy_save_size} sha=${legacy_save_sha}")
 endif()
 foreach(needle
     "format=ct-save-v1"
     "profile=migration_slice profile_version=1"
-    "section namespace=migration.state owner=migration_pkg schema=1 state=active fields=1"
+    "section namespace=migration.state owner=migration_pkg owner_version=1.0.0 schema=1 state=active fields=1"
     "field namespace=migration.state name=progress type=integer value=250"
     "create_boundary lifecycle=active ticks=2")
   string(FIND "${create_migration_first}" "${needle}" position)
@@ -78,18 +78,18 @@ if(NOT migrate_first STREQUAL migrate_second)
   message(FATAL_ERROR "M9 migrate output differs between identical runs")
 endif()
 check_output_hash("migration output" "${migrate_first}"
-  "a9e4ccaf7b4a0cfe71ec15acdffa62148561af2b375c41f4a2d397d02e0eea98")
+  "cf286ab8a2c73b8fd5fa7b15180cb993ec88e7b60f563787c15cfc844b98c4dc")
 file(SIZE "${CT_CHECK_DIR}/new.save" migrated_save_size)
 file(SHA256 "${CT_CHECK_DIR}/new.save" migrated_save_sha)
-if(NOT migrated_save_size EQUAL 986 OR NOT migrated_save_sha STREQUAL
-   "601627414eaf767caa45ca1ec9e29bb0e1fac55bb335c26babcf4d6ceb5f3252")
+if(NOT migrated_save_size EQUAL 994 OR NOT migrated_save_sha STREQUAL
+   "f7c51b6aaa3a431a4813327aa7f75ce1c64111f2ff8bc404a890045119be33a4")
   message(FATAL_ERROR "M9 migrated save artifact mismatch: size=${migrated_save_size} sha=${migrated_save_sha}")
 endif()
 foreach(needle
     "compatibility disposition=compatible_after_migration loadable=1 migrated=1 inactive_retained=0 steps=2"
     "migration_step migration.state:v1->migration.state:v2"
     "migration_step migration.state:v2->migration.state:v3"
-    "section namespace=migration.state owner=migration_pkg schema=3 state=active fields=2"
+    "section namespace=migration.state owner=migration_pkg owner_version=3.0.0 schema=3 state=active fields=2"
     "field namespace=migration.state name=score type=integer value=5"
     "field namespace=migration.state name=steps type=integer value=100")
   string(FIND "${migrate_first}" "${needle}" position)
@@ -100,7 +100,7 @@ endforeach()
 
 run_tool(inspect_migrated 0 --command inspect --save "${CT_CHECK_DIR}/new.save")
 check_output_hash("migrated inspect output" "${inspect_migrated}"
-  "c4243bdd87857f8ea88d9ca3bd4ee6babe800df484296fd6e37d752c9c281bf6")
+  "eaad69662395a8cf11e5b6fb7fbac478e6fba8d8483d0f091d0fb8ea2feaa623")
 run_tool(load_migrated 0
   --command load
   --campaign-root "${CT_SOURCE_DIR}/campaigns/persistence_migration_v3"
@@ -121,7 +121,7 @@ run_tool(continue_migrated 0
   --campaign-id migration.slice:campaign.definition/journey
   --save "${CT_CHECK_DIR}/new.save" --advance 2)
 check_output_hash("migrated continuation output" "${continue_migrated}"
-  "dfd7e68af76ebd335abb4cced71306b94c27eeb17545aecea23b900fb8a92b60")
+  "ee7b68da72f37c7ca1f8e632bfd607720bbefc20b9d0657c27538e8b1dc3767e")
 
 set(ct_create_args
   --command create
@@ -151,17 +151,17 @@ if(NOT create_ct_first STREQUAL create_ct_second)
 endif()
 # Second publication advances generation and retains the previous generation.
 check_output_hash("CT published create output" "${create_ct_first}"
-  "1c2c5762d196946c50c6951f99e6ba488315d802bd1e03452887f981ad3db455")
+  "5c9976d507c103ccdcfe2fe451da75bf6a90fd4da3dc21745b3bb516590aeb6e")
 file(SIZE "${CT_CHECK_DIR}/ct.save" ct_save_size)
 file(SHA256 "${CT_CHECK_DIR}/ct.save" ct_save_sha)
-if(NOT ct_save_size EQUAL 1705 OR NOT ct_save_sha STREQUAL
-   "ef2c13952e868f7e796bdd47fbcfc4c6a575e2cdde37a5fc74f289f33fcad9df")
+if(NOT ct_save_size EQUAL 1721 OR NOT ct_save_sha STREQUAL
+   "e72f9631000799a7698307da4a9858cc37ae1381eaee208319f2b264aaae3658")
   message(FATAL_ERROR "M9 CT save artifact mismatch: size=${ct_save_size} sha=${ct_save_sha}")
 endif()
 
 run_tool(inspect_ct 0 --command inspect --save "${CT_CHECK_DIR}/ct.save")
 check_output_hash("CT inspect output" "${inspect_ct}"
-  "f1dfbe99b7676667c629b376b835c91cfcba11753936eeed68dac64d821778b8")
+  "3a871305c99517bef803d882ef514a068ebe41f8c6919d32b93970b17f48d36e")
 run_tool(load_ct 0
   --command load
   --campaign-root "${CT_SOURCE_DIR}/campaigns/persistence_ct_slice"
@@ -182,13 +182,13 @@ run_tool(continue_ct 0
   --campaign-id battle.ct:campaign.definition/skirmish
   --save "${CT_CHECK_DIR}/ct.save" --advance 2)
 check_output_hash("CT continuation output" "${continue_ct}"
-  "3ae774e89503e60ed7e801d0128f8210401b2365c57d7f0460845bf26be90c51")
+  "e88537415c4431fc49050954b0277ab7b912f66290f23beaf9da07af4851f383")
 run_tool(diagnostics_ct 0
   --command diagnostics
   --root "${CT_CHECK_DIR}/saves"
   --campaign-id battle.ct:campaign.definition/skirmish --slot one)
 check_output_hash("CT slot diagnostics output" "${diagnostics_ct}"
-  "a6ba2f30d32e35e7c986fcfbcc1eca7aace33ef9fbf10e499ab439f1ffdf3a48")
+  "a5979662178f4a26ed950c3a4b8bc89c997cbb277c7ba552f69a574db89d9518")
 run_tool(recover_ct 0
   --command recover
   --root "${CT_CHECK_DIR}/saves"
@@ -197,8 +197,16 @@ string(FIND "${recover_ct}" "recover action=0 recovered=0 generation=1 cleanup_c
 if(position EQUAL -1)
   message(FATAL_ERROR "M9 recovery output is missing expected idle classification: ${recover_ct}")
 endif()
+foreach(needle
+    "publication disposition=not_committed boundary_crossed=0 generation=0"
+    "synchronization=not_attempted")
+  string(FIND "${recover_ct}" "${needle}" position)
+  if(position EQUAL -1)
+    message(FATAL_ERROR "M9 recovery output is missing publication classification '${needle}': ${recover_ct}")
+  endif()
+endforeach()
 check_output_hash("CT recovery output" "${recover_ct}"
-  "369a977421c3a52720d2d929458de927e51f34bb5ebb4cbc357e6605245cb2a2")
+  "24f7378538d762b7acb7c393adb7aa49d526f6411f153bfd18d0cde9e9bc5884")
 
 # Structured refusal diagnostics: newer saved schema evaluated against older destination.
 run_tool(future_refusal 1

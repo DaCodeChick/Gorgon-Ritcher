@@ -294,20 +294,25 @@ owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; M9 is authori
 progress. No final universal rules API, converter, editor or original-game profile is
 implemented.
 
-M9 persistence is implemented and verified on the Apple Silicon macOS scope. Headless semantic save
-demonstrations use `build/dev-debug/bin/gorgon-ritcher-persistence` commands `create`, `inspect`,
-`load`, `continue`, `compatibility`, `migrate`, `recover` and `diagnostics` over independently
-authored ROM-free fixtures (`campaigns/persistence_ct_slice`, `persistence_civic_slice`,
-`persistence_field_slice`, `persistence_presentation_slice`, `persistence_migration_v1`/
-`persistence_migration_v3`). Exact commands, expected outcomes, fixture identities, output sizes and
-SHA-256 reference hashes are documented in sections 56–57 and 70 of the
-[M9 semantic persistence report](docs/engineering/M9-semantic-persistence.md); deterministic
-headless references are checked by CTest `ct_m9_headless_reproducibility`, focused positive,
-negative, lifecycle, isolation and fault-injection tests by `ct_m9_persistence`, and resource
-calibration by `ct_m9_budget`. The provisional M9-local resolution of R6-DEC-016 is in
-[M9 deferred decisions](docs/engineering/M9-deferred-decisions.md); the format is not declared a
-final permanent production save format. M9 formal acceptance remains an owner decision; M10–M13
-and R7 remain unauthorized.
+M9 persistence is implemented, corrected and verified on the Apple Silicon macOS scope. Headless
+semantic save demonstrations use `build/dev-debug/bin/gorgon-ritcher-persistence` commands
+`create`, `inspect`, `load`, `continue`, `compatibility`, `migrate`, `recover` and `diagnostics`
+over independently authored ROM-free fixtures (`campaigns/persistence_ct_slice`,
+`persistence_civic_slice`, `persistence_field_slice`, `persistence_presentation_slice`,
+`persistence_migration_v1`/`persistence_migration_v3`). Exact commands, expected outcomes, fixture
+identities, output sizes and SHA-256 reference hashes are documented in sections 56–57 and 70 of
+the [M9 semantic persistence report](docs/engineering/M9-semantic-persistence.md) and the
+[M9 persistence closure report](docs/engineering/M9-persistence-closure.md), which records the
+owner-authorized retained package-version provenance correction, structured publication outcomes
+and updated M9 references. Publish/recover output includes an explicit structured `publication`
+record (pre-commit failure, committed sync failure/unsupported/success, actual generation,
+recoverability and retry semantics); committed synchronization failure exits `3` without automatic
+rollback. Deterministic headless references are checked by CTest `ct_m9_headless_reproducibility`,
+focused positive, provenance-lifecycle, negative, isolation and publication/recovery fault tests by
+`ct_m9_persistence`, and resource calibration by `ct_m9_budget`. The provisional M9-local
+resolution of R6-DEC-016 is in [M9 deferred decisions](docs/engineering/M9-deferred-decisions.md);
+the format is not declared a final permanent production save format. M9 formal acceptance remains
+an owner decision; M10–M13 and R7 remain unauthorized.
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
@@ -507,6 +512,7 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   staged publication/recovery, independent profile and migration fixtures, headless commands,
   deterministic references, verification evidence, limitations and the milestone-local resolution
   of R6-DEC-016 are recorded in
-  [docs/engineering/M9-semantic-persistence.md](docs/engineering/M9-semantic-persistence.md) and
+  [docs/engineering/M9-semantic-persistence.md](docs/engineering/M9-semantic-persistence.md),
+  [docs/engineering/M9-persistence-closure.md](docs/engineering/M9-persistence-closure.md) and
   [docs/engineering/M9-deferred-decisions.md](docs/engineering/M9-deferred-decisions.md).
   M9 formal acceptance remains an owner decision; M10–M13 and R7 remain unauthorized.

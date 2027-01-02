@@ -2,6 +2,14 @@
 
 **Status:** implementation, verification and documentation complete; **M9 owner acceptance pending**.
 **Baseline:** `GR-REQ-BASELINE-01` (frozen R6 baseline). **Verified platform:** Apple Silicon macOS only.
+
+> **Post-completion targeted correction (2027-01-02):** owner review authorized two narrow
+> corrections after `f4ce7b709bb40c7d2b7ed03ab8649ad0894ffad3`: retained per-section historical
+> package-version provenance and explicit machine-readable publication outcomes. The active
+> contracts below are updated accordingly; historical verification evidence in this report is
+> preserved and explicitly superseded where noted. See
+> [M9 persistence closure](M9-persistence-closure.md) for the authoritative correction scope,
+> reproduction, compatibility implications, updated M9 reference hashes and closure gate results.
 **Decision record:** [docs/engineering/M9-deferred-decisions.md](M9-deferred-decisions.md).
 
 ## 1. Starting and final revisions
@@ -147,6 +155,13 @@ the normalized body; this detects corruption/change but is **not** cryptographic
 Defaults and nesting are bounded; direct C++ object memory, host endianness, pointer size and native
 container layout are never serialized.
 
+**Correction:** new/canonical section lines add an explicit quoted historical owner package version
+(`namespace "ns" "owner" <schema> "state" "version"`). Existing five-token `namespace` lines are
+still readable under `ct-save-v1`; parsing recovers the version only from an unambiguous matching
+envelope package record and otherwise leaves provenance explicitly absent. The FNV-1a integrity
+covers the updated canonical text. Envelope `package` records remain selected packages only. See
+closure report §§5–7.
+
 ## 12. Campaign identity and isolation
 
 Campaign identity is a validated `campaign.definition` `ContentID` in both envelope and campaign
@@ -187,13 +202,20 @@ the existing catalog/resolved-content registry, not a second package system.
 
 ## 16. Namespaced state ownership
 
-Each section has a stable `ContentNamespace`, owner `PackageID`, explicit positive schema version,
-active/inactive lifecycle state and canonical typed fields (bounded signed 64-bit integer with
-inclusive range, boolean, bounded UTF-8 text up to 4096 bytes, or typed content reference with
-required family). A package may declare schemas only for namespaces it owns; migration operations
-are confined to declared source/target namespaces and selected package ownership; replacement
-requires an explicit `persistence_replacement` declaration. Engine campaign state remains in typed
-`CampaignPersistentState`, not moved into a universal property bag.
+Each section has a stable `ContentNamespace`, owner `PackageID`, explicit historical owner
+`PackageVersion` provenance (`ownerPackageVersion`, optional only for legacy unrecoverable input),
+explicit positive schema version, active/inactive lifecycle state and canonical typed fields
+(bounded signed 64-bit integer with inclusive range, boolean, bounded UTF-8 text up to 4096 bytes,
+or typed content reference with required family). A package may declare schemas only for namespaces
+it owns; migration operations are confined to declared source/target namespaces and selected package
+ownership; replacement requires an explicit `persistence_replacement` declaration matching the
+section's retained historical owner version exactly. Inactive retention/resave/reinstall preserves
+provenance; successful activation or migration updates it to the selected destination package
+version. Malformed provenance is rejected (`save.invalid_section_provenance`), active mismatch with
+the selected package record is rejected (`save.inconsistent_section_provenance`), and missing legacy
+provenance needed for replacement emits `save.missing_package_provenance` without authorizing a
+transfer. Engine campaign state remains in typed `CampaignPersistentState`, not moved into a
+universal property bag.
 
 ## 17. Namespaced state schema versioning
 
@@ -484,8 +506,10 @@ Representative stable codes: `campaign.terminated`, `campaign.battle_active`,
 `save.migration_chain_limit`, `save.migration_work_limit`, `save.missing_content`,
 `save.invalid_section_payload`, `save.incompatible_family`, `save.symlink_refused`,
 `save.slot_locked`, `save.recovery_ambiguous`, `save.uncommitted_staging_only`,
-`save.no_valid_save`, `save.invalid_staged_data`, `save.limit_exceeded`. Compatibility reports
-carry bounded structured diagnostics alongside dispositions.
+`save.no_valid_save`, `save.invalid_staged_data`, `save.limit_exceeded`. Correction additions:
+`save.missing_package_provenance`, `save.invalid_section_provenance`,
+`save.inconsistent_section_provenance`. Compatibility reports carry bounded structured diagnostics
+alongside dispositions.
 
 ## 45. Storage publication protocol
 
@@ -498,6 +522,15 @@ renames existing valid `current.save` to `previous.save`, atomically renames sta
 bounds; backup is retained. Failures before the commit boundary preserve the previous valid save;
 directory-sync failure after publication reports `save.directory_sync_failed` while new current is
 visible and backup remains valid.
+
+**Correction:** the exact commit boundary is successful rename of validated staging to
+`current.save`. `SaveToSlot` and `SaveCampaignToSlot` return `PublicationResult` with explicit
+`PublicationDisposition` (`NotCommitted`, `CommittedSynchronizationFailed`,
+`CommittedSynchronizationUnsupported`, `CommittedSynchronized`), `boundaryCrossed`, actual
+`generation`, `PublicationSyncOutcome`, `previousRecoverable`, `recoveryRecommended` and
+`retryMayPublishAnotherGeneration`; `Status` diagnostics remain preserved. Committed sync failure
+reports the actual new generation, recommends inspection/recovery and never reports automatic
+rollback. Successful synchronization is not described as a universal power-loss guarantee.
 
 ## 46. Atomic visibility guarantees
 
@@ -532,7 +565,9 @@ security boundary.
   `save.recovery_ambiguous` with no mutation.
 - Invalid/missing current with valid backup -> backup bytes copied to fresh recovery staging,
   re-parsed/validated against backup, renamed atomically to current, directory sync and staging
-  cleanup; previous backup retained.
+  cleanup; previous backup retained. Recovery promotion populates `RecoveryReport::publication`
+  with the same structured disposition; a post-commit sync failure keeps `PromotedPrevious`, the
+  actual generation and committed-sync-failed classification.
 - No valid current/backup -> artifacts left untouched; valid staging only returns
   `save.uncommitted_staging_only`; invalid artifacts return `save.no_valid_save`; empty slot returns
   `save.missing_save`. Corrupt artifacts are not quarantined/removed.
@@ -547,10 +582,14 @@ operation, applied on isolated temporary directories only. Tested `SaveToSlot` f
 `SyncFile`→`save.sync_failed`, `BackupRename`→`save.backup_rename_failed`,
 `PublishRename`→`save.publish_failed`, `Cleanup`→`save.cleanup_failed`,
 `InvalidStagedData`→`save.invalid_staged_data`, `DirectorySync`→`save.directory_sync_failed` (new
-current valid and backup retained); previous valid save remains loadable in all pre-publication
-faults. Recovery tests inject cleanup failure with valid current (retry succeeds), publish-rename
-failure during backup promotion (previous remains recoverable; retry succeeds), assert corrupt
-current is left untouched when no backup exists, and test ambiguous current/backup refusal.
+current valid and backup retained; structured result identifies committed sync failure, actual
+generation, recoverability and retry semantics); previous valid save remains loadable in all
+pre-publication faults. Correction adds `DirectorySyncUnsupported` and `RollbackRename` fault
+coverage plus recovery-promotion sync failure/unsupported, repeated recovery, and migration
+publication sync failure. Recovery tests inject cleanup failure with valid current (retry
+succeeds), publish-rename failure during backup promotion (previous remains recoverable; retry
+succeeds), assert corrupt current is left untouched when no backup exists, and test ambiguous
+current/backup refusal.
 Migration faults/negatives separately verify source validation failure, failed operation, invalid
 post-migration, missing/ambiguous/cyclic chains, ownership violation and resource exhaustion; these
 simulations do not establish real power-loss behavior.
@@ -643,7 +682,13 @@ and no SDL3 initialization. Commands: `create`, `inspect`, `load`, `continue`, `
 `migrate`, `recover`, `diagnostics`; `--help`/usage documents options (`--campaign-root`,
 `--campaign-id`, `--seed`, `--advance`, repeated `--section PACKAGE:NAMESPACE`, repeated
 `--field NAMESPACE:NAME=VALUE`, repeated `--grant SCRIPT_ID=CAP,...`, `--save`, `--out`, `--root`,
-`--slot`). Actual demonstrations (run from repository root; exact pinned reference commands):
+`--slot`). Correction: publish and recover commands print a structured `publication` line
+(`disposition`, `boundary_crossed`, `generation`, `synchronization`, `previous_recoverable`,
+`recovery_recommended`, `retry_new_generation`), exit `3` for committed synchronization failure,
+`1` for pre-commit failure and `0` for success/unsupported-synchronization success; section
+printing includes `owner_version`. Pinned M9 references were updated only for these authorized
+representation/output changes (closure report §28). Actual demonstrations (run from repository
+root; commands below remain the reproduction commands):
 
 ```sh
 BIN=build/dev-debug/bin/gorgon-ritcher-persistence
@@ -880,6 +925,13 @@ offline Release. No accepted reference output was regenerated or replaced.
 
 ## 70. New M9 reference outputs
 
+> **Correction cross-reference:** the M9 output/save hashes and sizes in this section are the
+> historical pre-correction values from the original completion run. The authorized provenance
+> representation and structured publication output changes superseded the affected M9 references;
+> all current values, old/new sizes/hashes, exact commands and reasons are recorded in
+> [M9 persistence closure](M9-persistence-closure.md) §28. Accepted M2–M8 references were not
+> changed.
+
 Exact commands are in §56 (fixture roots: `campaigns/persistence_migration_v1`,
 `campaigns/persistence_migration_v3`, `campaigns/persistence_ct_slice`; identities as shown). All
 stdout hashes/sizes and save artifact hashes/sizes are pinned by
@@ -981,7 +1033,10 @@ refusal against v1 root exits 1 with `loadable=0` and `code=save.unsupported_sch
 | `StorageFault::BackupRename` | `save.backup_rename_failed`; previous active intact | same |
 | `StorageFault::PublishRename` | `save.publish_failed`; rollback/previous active recoverable | same; recovery promotion fault test |
 | `StorageFault::Cleanup` | `save.cleanup_failed`; active save valid/cleanupComplete false when after current | fault loop; recovery cleanup fault + retry |
-| `StorageFault::DirectorySync` | `save.directory_sync_failed`; new current visible, backup retained | fault loop asserts active load/inspection |
+| `StorageFault::DirectorySync` | `save.directory_sync_failed`; committed sync failure result with actual generation, new current visible, backup retained | fault loop asserts structured result, active load/inspection |
+| `StorageFault::DirectorySyncUnsupported` | committed publication with `Unsupported` sync outcome; status ok | dedicated unsupported-directory-sync test |
+| `StorageFault::RollbackRename` | pre-commit publish failure with previous backup recoverable; recovery promotes backup | dedicated rollback-rename-failure test; repeated recovery |
+| Recovery promotion + directory sync failure/unsupported | `PromotedPrevious` with structured committed publication result; repeated recovery idempotent | recovery publication tests |
 | Valid current + stale staging | `CleanedStaging`, staging removed, current authoritative | `recovery_cleanup` test; idempotent repeat |
 | Valid backup promotion | `PromotedPrevious`, generation restored, staging cleaned; repeat action none | `recovery_promote` test |
 | Only uncommitted valid staging | `save.uncommitted_staging_only`, staging never promoted | `recovery_stage_only` test |
