@@ -613,7 +613,7 @@ int RunRecover(const Options& options)
   RecoveryReport report;
   const Status status = CT::Persistence::RecoverSlot(options.root, campaign, options.slot, report);
   std::println("recover action={} recovered={} generation={} cleanup_complete={} artifacts={}",
-               static_cast<unsigned>(report.action), report.recovered ? 1 : 0, report.generation,
+               std::to_underlying(report.action), report.recovered ? 1 : 0, report.generation,
                report.cleanupComplete ? 1 : 0, report.artifacts.size());
   PrintPublication(report.publication);
   for (const std::string& artifact : report.artifacts)

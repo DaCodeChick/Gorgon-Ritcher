@@ -26,6 +26,29 @@ namespace
 
 constexpr std::size_t StagingAttemptLimit = 16u;
 
+class FileDescriptor final
+{
+public:
+  explicit FileDescriptor(int fd = -1) noexcept : fd_(fd) {}
+
+  ~FileDescriptor() { Reset(); }
+
+  FileDescriptor(const FileDescriptor&) = delete;
+  FileDescriptor& operator=(const FileDescriptor&) = delete;
+
+  [[nodiscard]] int Get() const noexcept { return fd_; }
+
+  void Reset(int fd = -1) noexcept
+  {
+    if (fd_ >= 0)
+      (void)::close(fd_);
+    fd_ = fd;
+  }
+
+private:
+  int fd_ = -1;
+};
+
 [[nodiscard]] Core::Status StorageError(Core::ErrorCategory category, const std::string& code,
                                         const std::string& message)
 {
@@ -252,8 +275,8 @@ private:
 [[nodiscard]] Core::Status ReadBoundedFile(const std::filesystem::path& path, std::size_t maxBytes, std::string& out,
                                            std::string& failureCode)
 {
-  const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-  if (fd < 0)
+  const FileDescriptor fd(::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC));
+  if (fd.Get() < 0)
   {
     const int openError = errno;
     failureCode = openError == ELOOP ? "save.symlink_refused" : "save.read_failed";
@@ -261,23 +284,20 @@ private:
                         "Cannot open save artifact: " + ErrnoText(openError));
   }
   struct stat status{};
-  if (::fstat(fd, &status) != 0)
+  if (::fstat(fd.Get(), &status) != 0)
   {
     const int statError = errno;
-    (void)::close(fd);
     failureCode = "save.read_failed";
     return StorageError(Core::ErrorCategory::Refused, failureCode,
                         "Cannot inspect save artifact: " + ErrnoText(statError));
   }
   if (!S_ISREG(status.st_mode))
   {
-    (void)::close(fd);
     failureCode = "save.invalid_artifact";
     return StorageError(Core::ErrorCategory::Validation, failureCode, "Save artifact is not a regular file");
   }
   if (status.st_size < 0 || static_cast<std::uint64_t>(status.st_size) > maxBytes)
   {
-    (void)::close(fd);
     failureCode = "save.limit_exceeded";
     return StorageError(Core::ErrorCategory::ResourceExhausted, failureCode,
                         "Save artifact exceeds configured maximum byte length");
@@ -287,13 +307,12 @@ private:
   char buffer[8192];
   while (true)
   {
-    const ssize_t readCount = ::read(fd, buffer, sizeof(buffer));
+    const ssize_t readCount = ::read(fd.Get(), buffer, sizeof(buffer));
     if (readCount < 0)
     {
       if (errno == EINTR)
         continue;
       const int readError = errno;
-      (void)::close(fd);
       failureCode = "save.read_failed";
       return StorageError(Core::ErrorCategory::Refused, failureCode,
                           "Cannot read save artifact: " + ErrnoText(readError));
@@ -302,14 +321,12 @@ private:
       break;
     if (result.size() + static_cast<std::size_t>(readCount) > maxBytes)
     {
-      (void)::close(fd);
       failureCode = "save.limit_exceeded";
       return StorageError(Core::ErrorCategory::ResourceExhausted, failureCode,
                           "Save artifact exceeds configured maximum byte length");
     }
     result.append(buffer, static_cast<std::size_t>(readCount));
   }
-  (void)::close(fd);
   out = std::move(result);
   return Core::Status::Ok();
 }
@@ -359,13 +376,12 @@ void BestEffortUnlink(const std::filesystem::path& path) noexcept
     unsupported = true;
     return Core::Status::Ok();
   }
-  const int fd = ::open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-  if (fd < 0)
+  const FileDescriptor fd(::open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+  if (fd.Get() < 0)
     return StorageError(Core::ErrorCategory::Refused, "save.directory_sync_failed",
                         "Cannot open slot directory for synchronization: " + ErrnoText(errno));
-  const int syncResult = ::fsync(fd);
+  const int syncResult = ::fsync(fd.Get());
   const int syncError = errno;
-  (void)::close(fd);
   if (syncResult != 0)
   {
     if (syncError == EINVAL || syncError == ENOTSUP)
@@ -893,13 +909,12 @@ PublicationResult SaveToSlot(const std::filesystem::path& root, const Content::C
 
   if (options.faults.fault == StorageFault::InvalidStagedData)
   {
-    const int corruptFd = ::open(stagePath.c_str(), O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (corruptFd >= 0)
+    const FileDescriptor corruptFd(::open(stagePath.c_str(), O_WRONLY | O_NOFOLLOW | O_CLOEXEC));
+    if (corruptFd.Get() >= 0)
     {
       const char marker = '~';
-      (void)::pwrite(corruptFd, &marker, 1u, 0);
-      (void)::fsync(corruptFd);
-      (void)::close(corruptFd);
+      (void)::pwrite(corruptFd.Get(), &marker, 1u, 0);
+      (void)::fsync(corruptFd.Get());
     }
   }
   std::string stagedRaw;
