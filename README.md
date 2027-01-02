@@ -16,11 +16,13 @@ Systems, including its preimplementation source-tree and C++23 engineering refin
 accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`. M7 —
 Logical presentation, text, UI and audio service integration accepted by the owner on
 2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`. M8 — Battle simulation and
-replaceable gameplay rules implementation and verification are complete, including the
-authorized engineering consolidation and standing DRY review gate; **M8 owner acceptance
-is pending**, and M9–M13 and R7 remain unauthorized. No production
-rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
-yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
+replaceable gameplay rules, including the authorized engineering consolidation, standing
+DRY review gate and first-party C++ naming migration, was accepted by the owner on
+2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5` (see
+[M8 owner acceptance](docs/engineering/M8-owner-acceptance.md)). M9 — Semantic Persistence,
+Profile Compatibility and Migration is authorized and in progress; M10–M13 and R7 remain
+unauthorized. No production rendering, audio, converter, editor or Chrono Trigger profile
+systems exist yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
 synthetic verification fixtures; M4 adds typed campaign content, editable ROM-free
 authored content ingestion, campaign bootstrap/lifecycle/progression and an independently
@@ -283,9 +285,10 @@ fixes, full verification and the standing reuse/duplication gate) is recorded in
 [M8 engineering consolidation](docs/engineering/M8-engineering-consolidation.md), with
 the ongoing procedure in
 [engineering reuse and duplication review](docs/engineering/engineering-reuse-and-duplication.md)
-and candidate helper `verification/dry/duplication_review.py`. M8 owner acceptance is
-pending; no final universal rules API, persistence, converter, editor or original-game
-profile is implemented.
+and candidate helper `verification/dry/duplication_review.py`. M8 was accepted by the
+owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; M9 is authorized and in
+progress. No final universal rules API, converter, editor or original-game profile is
+implemented.
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
@@ -469,11 +472,17 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   reference hashes, verification evidence, limitations and M8-local R6-DEC-015 resolution
   are recorded in [docs/engineering/M8-battle-gameplay-rules.md](docs/engineering/M8-battle-gameplay-rules.md)
   and [docs/engineering/M8-deferred-decisions.md](docs/engineering/M8-deferred-decisions.md).
-  Implementation and verification are complete; owner acceptance is pending, and M9–M13
-  and R7 remain unauthorized.
+  Accepted by the owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5` as
+  part of M8 formal acceptance; M9 is authorized, and M10–M13 and R7 remain unauthorized.
 - **M8 — First-Party C++ Naming Migration:** the owner-authorized first-party C++ naming
   migration from `6f30b364d8c8a8406271f8ff179e439a605d56f0`, standing convention
   amendments, mechanical verifier, boundary checks and full regression-gate results are
   recorded in
   [docs/engineering/M8-cpp-naming-migration.md](docs/engineering/M8-cpp-naming-migration.md).
-  M8 formal owner acceptance remains pending; M9–M13 and R7 remain unauthorized.
+  Accepted by the owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`;
+  see [docs/engineering/M8-owner-acceptance.md](docs/engineering/M8-owner-acceptance.md).
+- **M9 — Semantic Persistence, Profile Compatibility and Migration:** authorized by the
+  owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; implementation is in
+  progress under the frozen R6 baseline. The milestone-local resolution of R6-DEC-016 is
+  recorded in [docs/engineering/M9-deferred-decisions.md](docs/engineering/M9-deferred-decisions.md).
+  M9 formal acceptance remains an owner decision; M10–M13 and R7 remain unauthorized.
