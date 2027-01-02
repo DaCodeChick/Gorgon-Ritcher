@@ -1,26 +1,35 @@
 # First-Party C++ Identifier Naming Conventions
 
-This document is the authoritative convention for first-party C++ identifiers in Gorgon
-Ritcher. It supplements the standing requirements in `AGENTS.md` and records the
-owner-authorized naming migration from the M8 engineering-consolidation baseline
-`6f30b364d8c8a8406271f8ff179e439a605d56f0`. It does not modify the frozen requirements
-baseline, accepted ADRs, historical research records or accepted milestone reports.
-Historical M1–M8 reports retain their original wording and identifiers; this document is
-a successor convention reference for active code and active engineering guidance.
+This document is the authoritative convention for first-party C++ identifiers and
+first-party namespaced CMake targets in Gorgon Ritcher. It supplements the standing
+requirements in `AGENTS.md` and records the owner-authorized naming migration from the
+M8 engineering-consolidation baseline `6f30b364d8c8a8406271f8ff179e439a605d56f0`,
+including the owner amendment that eliminated first-party `detail`/`Detail` namespaces
+and migrated namespaced CMake targets to `CT::*`. It does not modify the frozen
+requirements baseline, accepted ADRs, historical research records or accepted milestone
+reports. Historical M1–M8 reports retain their original wording and identifiers; this
+document is a successor convention reference for active code and active engineering
+guidance.
 
 ## Authority and scope
 
 The conventions apply to all first-party C++, including public headers, private headers,
 implementation files, templates, concepts, type aliases, tools, tests and test support
-utilities under `include/`, `src/`, `tools/` and `tests/`. They do not impose C++ naming
-rules on Python, Luau, CMake, shell scripts or independently authored C verification models.
-Those files retain their language-specific conventions, although references to migrated
-C++ identifiers must be updated where they are documentation or source references.
+utilities under `include/`, `src/`, `tools/` and `tests/`. The namespace and target naming
+conventions also apply to first-party namespaced CMake targets and aliases in active CMake
+definitions. They do not impose C++ identifier naming rules on Python, Luau, shell scripts,
+independently authored C verification models or CMake's unnamespaced build targets. Those
+files and targets retain their language-specific conventions, although references to
+migrated C++ identifiers and namespaced CMake targets must be updated where they are
+documentation or source references.
 
-The migration is semantically neutral. It changes internal C++ identifier names and
-corresponding active documentation references, not algorithms, ownership, control flow,
-serialized content, diagnostics, external APIs, CMake targets, executable names,
-command-line options, environment variables or reference outputs.
+The migration is semantically neutral. It changes internal C++ identifier names, removes
+first-party `detail`/`Detail` namespaces, migrates namespaced CMake target aliases and
+references, and updates corresponding active documentation references. It does not change
+algorithms, ownership, control flow, serialized content, diagnostics, external APIs,
+unnamespaced build target names, executable names, command-line options, environment
+variables or reference outputs. Target dependency graphs, linkage visibility, include
+visibility, compile definitions and third-party isolation remain unchanged.
 
 ## Complete naming convention table
 
@@ -30,6 +39,9 @@ snake_case. Private and protected ordinary data members keep one trailing unders
 | Identifier category | Required convention | Examples |
 |---|---|---|
 | Namespaces | PascalCase | `CT::Battle`, `CT::ContentIO` |
+| First-party `detail`/`Detail` namespaces | Prohibited | use `CT::Content`, an anonymous namespace or a private header |
+| First-party CMake namespaced targets/aliases | PascalCase with root `CT` | `CT::Core`, `CT::ContentIO`, `CT::PlatformSDL` |
+| Unnamespaced CMake build targets | retain established convention | `ct_core`, `ct_format_check` |
 | Classes | PascalCase | `BattleSession` |
 | Structs | PascalCase | `LuauAllocState` |
 | Enums and enumeration types | PascalCase | `ErrorCategory` |
@@ -58,24 +70,78 @@ snake_case. Private and protected ordinary data members keep one trailing unders
 Do not introduce Hungarian notation, type prefixes, `m_` member prefixes or `k` constant
 prefixes. Preserve meaningful concise identifiers such as `i`, `x`, `y`, `dx` and `dy`.
 
-## Namespace migration
+## Namespace migration and private implementation placement
 
-All first-party namespaces use PascalCase, including the root namespace `CT`. Anonymous
-namespaces remain anonymous. Dependency-owned namespaces such as `std`, `entt` and
-`Luau` are not renamed. Older namespace aliases are not retained as compatibility aliases.
-Qualified names, aliases, using declarations/directives, friend declarations, template
-specializations, Doxygen references, closing comments and architectural rules follow the
-migrated names.
+All first-party namespaces use PascalCase, with root namespace `CT` for production code.
+Anonymous namespaces remain anonymous. Dependency-owned namespaces such as `std`, `entt`
+and `Luau` are not renamed; third-party `detail` namespaces are never modified. Older
+namespace aliases are not retained as compatibility aliases. Qualified names, aliases,
+using declarations/directives, friend declarations, template specializations, Doxygen
+references, closing comments and architectural rules follow the migrated names.
 
-The current first-party namespace inventory is:
+First-party `detail` and `Detail` sub-namespaces are prohibited. Do not introduce
+replacement catch-all namespaces such as `Internal`, `Impl`, `Private`, `Helpers` or
+`Utilities`. The eliminated first-party detail namespaces and their destinations are:
 
-- Root and public module namespaces: `CT`, `CT::Core`, `CT::Platform`, `CT::Content`,
+| Eliminated namespace | Destination and linkage scope |
+|---|---|
+| `CT::Content::Detail` | Helpers moved to `CT::Content` in private header `src/content/content_text.hpp`; internal linkage is retained where used by translation-unit-local helpers. |
+| `CT::Sim::Detail` | Access types moved to `CT::Sim` in private headers `src/simulation/entity_store_access.hpp` and `src/simulation/entity_store_internal.hpp`; public headers keep only minimal forward declarations for friends and PImpl ownership, with definitions kept private. |
+| `CT::Scripting::Detail` | Runtime infrastructure moved to `CT::Scripting` in private header `src/scripting/luau_infrastructure.hpp`; externally linked functions shared across scripting translation units keep external linkage. |
+
+Implementation privacy is established through private headers outside the public
+`include/` hierarchy, translation-unit-local anonymous namespaces, appropriate C++
+access specifiers, internal linkage where applicable, module ownership and existing
+architectural dependency boundaries. Removing a `detail` namespace does not authorize
+exposing private implementation types through public headers. Namespace organization
+does not substitute for actual visibility, linkage or architectural dependency
+enforcement. Namespace flattening must be checked for collisions, overload resolution,
+argument-dependent lookup and friend declarations; resolve collisions with meaningful
+domain-specific names rather than a replacement organizational namespace.
+
+The current production first-party namespace inventory is:
+
+- Root and production module namespaces: `CT`, `CT::Core`, `CT::Platform`, `CT::Content`,
   `CT::ContentIO`, `CT::Sim`, `CT::Scripting`, `CT::Campaign`, `CT::Field`,
   `CT::Presentation`, `CT::Battle`.
-- Private implementation detail namespaces: `CT::Content::Detail`, `CT::Sim::Detail`,
-  `CT::Scripting::Detail`.
-- First-party test support namespaces: `CT::TestCheck`, `CT::TestM2`, `CT::TestM3`,
-  `CT::TestM3Support`, `CT::TestSupport`.
+- First-party test support namespaces: `TestCheck`, `TestM2`, `TestM3`, `TestM3Support`,
+  `TestSupport` (existing standalone PascalCase test-only namespaces).
+
+There are no first-party `detail` or `Detail` namespaces.
+
+## CMake namespaced target migration
+
+First-party CMake namespaced targets and aliases use the same PascalCase domain naming as
+C++ namespaces, with root namespace `CT`. The complete first-party namespaced target
+alias inventory is:
+
+| Previous alias | Migrated alias | Underlying unnamespaced target |
+|---|---|---|
+| `ct::core` | `CT::Core` | `ct_core` |
+| `ct::platform_sdl` | `CT::PlatformSDL` | `ct_platform_sdl` |
+| `ct::content_model` | `CT::ContentModel` | `ct_content_model` |
+| `ct::content` | `CT::Content` | `ct_content` |
+| `ct::content_io` | `CT::ContentIO` | `ct_content_io` |
+| `ct::presentation` | `CT::Presentation` | `ct_presentation` |
+| `ct::sim` | `CT::Sim` | `ct_sim` |
+| `ct::scripting` | `CT::Scripting` | `ct_scripting` |
+| `ct::field` | `CT::Field` | `ct_field` |
+| `ct::battle` | `CT::Battle` | `ct_battle` |
+| `ct::campaign` | `CT::Campaign` | `ct_campaign` |
+| `ct::headless` | `CT::Headless` | `ct_headless` |
+| `ct::app` | `CT::App` | `ct_app` |
+
+All first-party namespaced aliases, `target_link_libraries` references, target dependency
+declarations and existence checks, target property queries, architectural link
+allowlists, boundary verification scripts, build instructions, test infrastructure and
+active engineering documentation use the migrated `CT::*` names. Legacy lowercase `ct::*`
+aliases are not retained. Target dependency graphs, public/private/interface linkage,
+include visibility, compile definitions and third-party isolation remain unchanged.
+Third-party CMake targets are not renamed. Unnamespaced build targets, executable names,
+CMake options, environment variables, directory names and filenames retain their existing
+conventions; for example `CT::Core` is the namespaced target while `ct_core` remains its
+underlying build target, `ct_format_check` remains a verification target and
+`include/ct/core/` remains the filesystem path.
 
 ## Acronym capitalization
 
@@ -201,8 +267,8 @@ first-party declaration checks.
 ## Preserving external and semantic contracts
 
 The migration must not alter established external contracts. Keep unchanged header and
-source filenames, include paths, CMake target names and aliases such as `ct::core` and
-`ct::content_io`, executable names, command-line options, environment variables, dependency
+source filenames, include paths, unnamespaced CMake target names such as `ct_core` and
+`ct_content_io`, executable names, command-line options, environment variables, dependency
 identifiers (SDL3, EnTT, Luau), serialized content identifiers, package namespaces,
 content-family names, authored field names, Luau host API function names, capability tokens,
 script entry-point names, diagnostic codes, canonical serialization tokens, trace event
@@ -210,8 +276,9 @@ names, fingerprint format identifiers, reference-output filenames and existing r
 outputs.
 
 In particular, `namespace CT::ContentIO` does not rename paths under
-`include/ct/content_io/`, the CMake target `ct::content_io` or serialized tokens.
-Distinguish internal C++ identifiers from externally observable strings. Internal
+`include/ct/content_io/`, the unnamespaced target `ct_content_io` or serialized tokens.
+Its namespaced alias is `CT::ContentIO`; the former lowercase `ct::content_io` alias is
+removed. Distinguish internal C++ identifiers from externally observable strings. Internal
 enumerators renamed to PascalCase continue to serialize through their established external
 token mappings; for example, a resource-exhausted enumerator may still serialize as
 `resource_exhausted` where that is the contract. Do not perform indiscriminate textual
@@ -280,7 +347,17 @@ The repository provides two complementary mechanisms:
    dependencies. It checks declarations, acronyms, private/protected suffixes, filenames
    and directory names across first-party C++ scopes, skips comments/literals/raw strings
    and dependency namespaces, and reports `path:line:column`, identifier and violated rule.
-   Its focused regression tests are `verification/naming/test_check_naming.py`.
+   It also rejects lowercase namespace declarations (`namespace-case`), first-party
+   `detail`/`Detail` namespace declarations (`detail-namespace`) and references to
+   eliminated detail namespaces (`detail-namespace-reference`), including qualified names
+   and using directives, while allowing third-party detail namespaces and ordinary local
+   words. For CMake files in active scope (root `CMakeLists.txt`, `cmake/**/*.cmake` and
+   `tests/**/*.cmake`) it strips comments, validates declared namespaced aliases and
+   references, and reports lowercase `ct::*` targets/references
+   (`cmake-target-namespace-case`), invalid namespaced target casing (`cmake-target-case`),
+   C++/CMake domain capitalization mismatch (`cmake-target-consistency`) and undeclared
+   namespaced target references (`cmake-target-unknown`). Its focused regression tests are
+   `verification/naming/test_check_naming.py`.
 2. **Optional clang-tidy configuration:** `.clang-tidy` configures supported
    `readability-identifier-naming` options as a complementary compiler-aware check for
    teams where clang-tidy is installed. clang-tidy is not a mandatory runtime dependency
@@ -347,7 +424,15 @@ compiler/Clang AST. Known limitations and required manual review are:
 - **Comments and Doxygen text:** comments, strings, raw strings and serialized tokens are
   deliberately ignored by declaration checks. Manual review must keep active comments and
   Doxygen references synchronized with renamed identifiers without rewriting historical
-  reports or external tokens.
+  reports or external tokens. Historical documentation and third-party sources are not
+  scanned as first-party declarations; active documentation must still be synchronized by
+  review.
+- **CMake lexical scope:** CMake target verification scans active `CMakeLists.txt`,
+  `cmake/**/*.cmake` and `tests/**/*.cmake` files, strips comments and matches literal
+  `CT::*`/`ct::*` tokens and `add_library`/`add_executable` alias declarations. It does not
+  evaluate variable expansion, generator expressions or dynamically constructed target
+  names; review those manually. Third-party CMake targets and historical documents are not
+  first-party migration inputs.
 - **clang-tidy behavior:** clang-tidy is absent in the primary environment. The
   `.clang-tidy` keys are supported documented options, but local toolchain behavior
   (including option fallbacks, acronym policy and macro contexts) was not mechanically

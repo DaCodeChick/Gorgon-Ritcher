@@ -17,7 +17,7 @@ existing first-party owners:
 - Shared private Luau allocator, bounded diagnostics, sandbox VM setup and compiler
   helpers under `src/scripting/`.
 - EnTT access and deterministic entity handle validation through
-  `CT::Sim::Detail::EntityStoreAccess` / `EntityStore`.
+  `CT::Sim::EntityStoreAccess` / `EntityStore`.
 - Simulation, field and battle native components/services; do not add a parallel ECS.
 - Test assertion and temporary-file helpers under `tests/`.
 

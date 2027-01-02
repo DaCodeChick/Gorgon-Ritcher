@@ -30,16 +30,19 @@ Follow the conventions in `docs/research/R6-engineering-conventions.md` and
 - Project `Gorgon Ritcher`, repository `Gorgon-Ritcher`; executables
   `gorgon-ritcher` and `gorgon-ritcher-headless`.
 - C++ namespaces `CT` and nested PascalCase `CT::*` (for example `CT::Core`, `CT::ContentIO`,
-  `CT::Sim::Detail`); public headers under `include/ct/<area>/`
-  included as `<ct/...>`; private implementation headers beside their implementations
-  under `src/<module>/` (or an appropriate private subdirectory); first-party filenames
-  and internal targets/test identifiers use `ct_*`; CMake variables/options and
-  preprocessor macros use `CT_*`. See [C++ identifier naming conventions](#c-identifier-naming-conventions).
+  `CT::Sim`); first-party `detail` and `Detail` namespaces are prohibited. Public headers
+  under `include/ct/<area>/` included as `<ct/...>`; private implementation headers beside
+  their implementations under `src/<module>/` (or an appropriate private subdirectory);
+  first-party filenames, unnamespaced targets/test identifiers use `ct_*`; CMake
+  variables/options and preprocessor macros use `CT_*`. See
+  [C++ identifier naming conventions](#c-identifier-naming-conventions).
 - Do not create a second public include hierarchy, and do not expose private
   implementation headers to simplify include configuration. Tool- and test-specific
   implementation details stay in `tools/` and `tests/`.
-- CMake aliases `ct::*`; use first-party target helper
-  `ct_configure_first_party_target`. Use `#pragma once` in headers.
+- CMake namespaced targets and aliases use the same PascalCase `CT::*` domain naming
+  (for example `CT::Core`, `CT::ContentIO`, `CT::PlatformSDL`); do not retain lowercase
+  `ct::*` aliases. Use first-party target helper `ct_configure_first_party_target`.
+  Use `#pragma once` in headers.
 - Keep existing CMake targets and aliases, module responsibilities, dependency
   direction, public/private visibility, headless operation, third-party isolation,
   namespaces, executable names, public API contracts and content/campaign organization
@@ -57,7 +60,14 @@ authoritative details, acronym vocabulary and manual-review rules are in
 This section supersedes earlier active lowercase C++ namespace guidance; historical
 research records and accepted milestone reports remain unchanged as historical evidence.
 
-1. Namespaces use PascalCase, including the root `CT` namespace (`CT::ContentIO`).
+1. First-party C++ namespaces use PascalCase, including the root `CT` namespace
+   (`CT::ContentIO`). First-party `detail` and `Detail` sub-namespaces are prohibited;
+   do not replace them with equivalent catch-all namespaces such as `Internal`, `Impl`,
+   `Private`, `Helpers` or `Utilities`. Private implementation mechanisms belong in
+   private headers outside the public include hierarchy, translation-unit-local
+   anonymous namespaces or the appropriate owning domain namespace. Namespace
+   organization must not substitute for actual visibility, linkage or architectural
+   dependency enforcement.
 2. Classes, structs, enums, unions, concepts and type aliases use PascalCase (`EntityID`,
    `BattleSession`, `Serializable`).
 3. Free functions, member functions and static member functions use PascalCase
@@ -72,7 +82,10 @@ research records and accepted milestone reports remain unchanged as historical e
 9. Template type, non-type and template-template parameters use PascalCase (`ValueType`,
    `Capacity`).
 10. Macros use UPPER_SNAKE_CASE (`CT_ASSERT`).
-11. Header and source filenames and directory names keep snake_case (`battle_session.cpp`).
+11. Header and source filenames, directory names and filesystem paths keep their
+    established snake_case conventions (`battle_session.cpp`, `include/ct/core/`).
+    Unnamespaced build targets retain their established conventions (`ct_core`,
+    `ct_format_check`).
 12. Acronyms and initialisms keep full uppercase spelling within PascalCase and
     lowerCamelCase identifiers (`LoadROM()`, `GetRNGState()`, `entityID`).
 13. When an acronym begins a lowerCamelCase identifier, lowercase the entire leading
@@ -82,11 +95,21 @@ research records and accepted milestone reports remain unchanged as historical e
     constructors/destructors, standard customization points, required overrides, ABI or
     callback names).
 16. Preserve serialized names, content identifiers, package namespaces, host API and
-    capability tokens, diagnostic codes, trace names, CMake target names and other
-    established external contracts.
-17. Run naming verification before milestone completion: `ct_naming_check` must pass and
+    capability tokens, diagnostic codes, trace names, unnamespaced build target names and
+    other established external contracts.
+17. First-party CMake namespaced targets and aliases use the same PascalCase domain
+    naming as C++ namespaces, with root namespace `CT` (`CT::Core`, `CT::ContentIO`,
+    `CT::PlatformSDL`, `CT::App`, `CT::Headless`). Do not retain lowercase `ct::*`
+    aliases or inconsistent C++/CMake domain capitalization. Preserve target dependency
+    graphs, public/private/interface linkage, include visibility, compile definitions and
+    third-party isolation; do not rename third-party CMake targets.
+18. Run naming verification before milestone completion: `ct_naming_check` must pass and
     `ct_naming_verifier_tests` must pass; naming results are part of the verification gate.
-18. Document every legitimate naming exception with a reason in
+    Verification covers lowercase C++ namespace declarations, first-party `detail`/`Detail`
+    namespaces and references, lowercase `ct::*` CMake targets/references and C++/CMake
+    domain capitalization consistency, while distinguishing actual declarations and
+    references from comments, strings, historical documents and third-party identifiers.
+19. Document every legitimate naming exception with a reason in
     `verification/naming/naming_exceptions.json`; prefer narrow path/identifier/rule
     entries and review them with the code that needs them.
 
@@ -94,11 +117,13 @@ Examples: use `CT::ContentIO`, `EntityID`, `LoadROM()`, `GetRNGState()`,
 `MaxVMHeapSize`, `entityID`, `romPath`, `rngState`, `hostAPIVersion`, `vmHeapSize_`.
 
 Do not use snake_case first-party C++ functions or ordinary variables, lowercase
-first-party namespace names, `k`-prefixed constants, `m_`-prefixed data members,
-incorrectly title-cased acronyms (`GetEntityId()`, `RomPath`, `HostApiVersion`), or
-partially lowercased leading acronyms (`rOMPath`, `vMState`, `entityID` written as
-`entityId`). Do not textually rename comments, strings, serialized tokens or external
-identifiers as if they were C++ declarations.
+first-party namespace names, first-party `detail`/`Detail` namespaces or equivalent
+catch-all namespaces, lowercase `ct::*` CMake targets/aliases or inconsistent C++/CMake
+domain capitalization, `k`-prefixed constants, `m_`-prefixed data members, incorrectly
+title-cased acronyms (`GetEntityId()`, `RomPath`, `HostApiVersion`), or partially
+lowercased leading acronyms (`rOMPath`, `vMState`, `entityID` written as `entityId`).
+Do not textually rename comments, strings, serialized tokens or external identifiers as
+if they were C++ declarations.
 
 ## C++23 engineering practices
 
@@ -198,7 +223,7 @@ stale handle rejection, deterministic execution and ordering, semantic snapshots
 capability-mediated script access and public API isolation.
 
 Direct registry access is available to internal native systems through
-`CT::Sim::Detail::EntityStoreAccess` (`src/simulation/entity_store_access.hpp`), which
+`CT::Sim::EntityStoreAccess` (`src/simulation/entity_store_access.hpp`), which
 provides the registry and validated handle resolution without exposing EnTT in public
 headers. Callers must preserve `EntityStore` ownership, restoration and deterministic
 live-order invariants. Arbitrary registry iteration order is never semantic authority;

@@ -20,7 +20,7 @@ enable_testing()
 add_library(ct_core STATIC
   src/core/status.cpp
 )
-add_library(ct::core ALIAS ct_core)
+add_library(CT::Core ALIAS ct_core)
 target_include_directories(ct_core PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
@@ -34,25 +34,25 @@ endif()
 add_library(ct_platform_sdl STATIC
   src/platform/sdl_lifecycle.cpp
 )
-add_library(ct::platform_sdl ALIAS ct_platform_sdl)
+add_library(CT::PlatformSDL ALIAS ct_platform_sdl)
 target_include_directories(ct_platform_sdl PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_platform_sdl PUBLIC ct::core PRIVATE ct_dependency_sdl3)
+target_link_libraries(ct_platform_sdl PUBLIC CT::Core PRIVATE ct_dependency_sdl3)
 ct_configure_first_party_target(ct_platform_sdl)
 
 add_executable(ct_app src/app/main.cpp)
 set_target_properties(ct_app PROPERTIES OUTPUT_NAME gorgon-ritcher)
-add_executable(ct::app ALIAS ct_app)
-target_link_libraries(ct_app PRIVATE ct::platform_sdl ct::core)
+add_executable(CT::App ALIAS ct_app)
+target_link_libraries(ct_app PRIVATE CT::PlatformSDL CT::Core)
 ct_configure_first_party_target(ct_app)
 
 add_executable(ct_m1_test_core tests/test_core.cpp)
-target_link_libraries(ct_m1_test_core PRIVATE ct::core)
+target_link_libraries(ct_m1_test_core PRIVATE CT::Core)
 ct_configure_first_party_target(ct_m1_test_core)
 
 add_executable(ct_m1_test_sdl3 tests/test_sdl3.cpp)
-target_link_libraries(ct_m1_test_sdl3 PRIVATE ct::platform_sdl ct_dependency_sdl3)
+target_link_libraries(ct_m1_test_sdl3 PRIVATE CT::PlatformSDL ct_dependency_sdl3)
 ct_configure_first_party_target(ct_m1_test_sdl3)
 
 add_executable(ct_m1_test_entt tests/test_entt.cpp)
@@ -84,16 +84,16 @@ add_library(ct_content_model STATIC
   src/content/script_definition.cpp
   src/content/resolved_content.cpp
 )
-add_library(ct::content_model ALIAS ct_content_model)
+add_library(CT::ContentModel ALIAS ct_content_model)
 target_include_directories(ct_content_model PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_content_model PUBLIC ct::core)
+target_link_libraries(ct_content_model PUBLIC CT::Core)
 ct_configure_first_party_target(ct_content_model)
 
 get_target_property(CT_CONTENT_MODEL_LINK_LIBRARIES ct_content_model LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CONTENT_MODEL_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::core")
+  if(NOT dependency STREQUAL "CT::Core")
     message(FATAL_ERROR "ct_content_model has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -103,16 +103,16 @@ add_library(ct_content STATIC
   src/content/package.cpp
   src/content/resolver.cpp
 )
-add_library(ct::content ALIAS ct_content)
+add_library(CT::Content ALIAS ct_content)
 target_include_directories(ct_content PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_content PUBLIC ct::content_model)
+target_link_libraries(ct_content PUBLIC CT::ContentModel)
 ct_configure_first_party_target(ct_content)
 
 get_target_property(CT_CONTENT_LINK_LIBRARIES ct_content LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CONTENT_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::content_model")
+  if(NOT dependency STREQUAL "CT::ContentModel")
     message(FATAL_ERROR "ct_content has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -120,16 +120,16 @@ endforeach()
 add_library(ct_content_io STATIC
   src/content_io/authored_content.cpp
 )
-add_library(ct::content_io ALIAS ct_content_io)
+add_library(CT::ContentIO ALIAS ct_content_io)
 target_include_directories(ct_content_io PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_content_io PUBLIC ct::content)
+target_link_libraries(ct_content_io PUBLIC CT::Content)
 ct_configure_first_party_target(ct_content_io)
 
 get_target_property(CT_CONTENT_IO_LINK_LIBRARIES ct_content_io LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CONTENT_IO_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::content")
+  if(NOT dependency STREQUAL "CT::Content")
     message(FATAL_ERROR "ct_content_io has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -138,16 +138,16 @@ add_library(ct_presentation STATIC
   src/presentation/capability.cpp
   src/presentation/presentation.cpp
 )
-add_library(ct::presentation ALIAS ct_presentation)
+add_library(CT::Presentation ALIAS ct_presentation)
 target_include_directories(ct_presentation PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_presentation PUBLIC ct::content_model)
+target_link_libraries(ct_presentation PUBLIC CT::ContentModel)
 ct_configure_first_party_target(ct_presentation)
 
 get_target_property(CT_PRESENTATION_LINK_LIBRARIES ct_presentation LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_PRESENTATION_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::content_model")
+  if(NOT dependency STREQUAL "CT::ContentModel")
     message(FATAL_ERROR "ct_presentation has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -161,16 +161,16 @@ add_library(ct_sim STATIC
   src/simulation/simulation_state.cpp
   src/simulation/trace.cpp
 )
-add_library(ct::sim ALIAS ct_sim)
+add_library(CT::Sim ALIAS ct_sim)
 target_include_directories(ct_sim PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_sim PUBLIC ct::core ct::content_model PRIVATE ct_dependency_entt)
+target_link_libraries(ct_sim PUBLIC CT::Core CT::ContentModel PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_sim)
 
 get_target_property(CT_SIM_LINK_LIBRARIES ct_sim LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_SIM_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
+  if(NOT dependency STREQUAL "CT::Core" AND NOT dependency STREQUAL "CT::ContentModel"
      AND NOT dependency STREQUAL "ct_dependency_entt")
     message(FATAL_ERROR "ct_sim has an unauthorized link dependency: ${dependency}")
   endif()
@@ -181,16 +181,16 @@ add_library(ct_scripting STATIC
   src/scripting/luau_infrastructure.cpp
   src/scripting/rule_runtime.cpp
 )
-add_library(ct::scripting ALIAS ct_scripting)
+add_library(CT::Scripting ALIAS ct_scripting)
 target_include_directories(ct_scripting PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_scripting PUBLIC ct::sim PRIVATE ct_dependency_luau)
+target_link_libraries(ct_scripting PUBLIC CT::Sim PRIVATE ct_dependency_luau)
 ct_configure_first_party_target(ct_scripting)
 
 get_target_property(CT_SCRIPTING_LINK_LIBRARIES ct_scripting LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_SCRIPTING_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct_dependency_luau")
+  if(NOT dependency STREQUAL "CT::Sim" AND NOT dependency STREQUAL "ct_dependency_luau")
     message(FATAL_ERROR "ct_scripting has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -198,16 +198,16 @@ endforeach()
 add_library(ct_field STATIC
   src/field/field_world.cpp
 )
-add_library(ct::field ALIAS ct_field)
+add_library(CT::Field ALIAS ct_field)
 target_include_directories(ct_field PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_field PUBLIC ct::sim PRIVATE ct_dependency_entt)
+target_link_libraries(ct_field PUBLIC CT::Sim PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_field)
 
 get_target_property(CT_FIELD_LINK_LIBRARIES ct_field LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_FIELD_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct_dependency_entt")
+  if(NOT dependency STREQUAL "CT::Sim" AND NOT dependency STREQUAL "ct_dependency_entt")
     message(FATAL_ERROR "ct_field has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
@@ -215,17 +215,17 @@ endforeach()
 add_library(ct_battle STATIC
   src/battle/battle_session.cpp
 )
-add_library(ct::battle ALIAS ct_battle)
+add_library(CT::Battle ALIAS ct_battle)
 target_include_directories(ct_battle PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_battle PUBLIC ct::sim ct::scripting PRIVATE ct_dependency_entt)
+target_link_libraries(ct_battle PUBLIC CT::Sim CT::Scripting PRIVATE ct_dependency_entt)
 ct_configure_first_party_target(ct_battle)
 
 get_target_property(CT_BATTLE_LINK_LIBRARIES ct_battle LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_BATTLE_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::scripting"
-     AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
+  if(NOT dependency STREQUAL "CT::Sim" AND NOT dependency STREQUAL "CT::Scripting"
+     AND NOT dependency STREQUAL "CT::Core" AND NOT dependency STREQUAL "CT::ContentModel"
      AND NOT dependency STREQUAL "ct_dependency_entt")
     message(FATAL_ERROR "ct_battle has an unauthorized link dependency: ${dependency}")
   endif()
@@ -234,53 +234,53 @@ endforeach()
 add_library(ct_campaign STATIC
   src/campaign/campaign_session.cpp
 )
-add_library(ct::campaign ALIAS ct_campaign)
+add_library(CT::Campaign ALIAS ct_campaign)
 target_include_directories(ct_campaign PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_link_libraries(ct_campaign PUBLIC ct::sim ct::scripting ct::field ct::presentation ct::battle)
+target_link_libraries(ct_campaign PUBLIC CT::Sim CT::Scripting CT::Field CT::Presentation CT::Battle)
 ct_configure_first_party_target(ct_campaign)
 
 get_target_property(CT_CAMPAIGN_LINK_LIBRARIES ct_campaign LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_CAMPAIGN_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::scripting"
-     AND NOT dependency STREQUAL "ct::field" AND NOT dependency STREQUAL "ct::presentation"
-     AND NOT dependency STREQUAL "ct::battle")
+  if(NOT dependency STREQUAL "CT::Sim" AND NOT dependency STREQUAL "CT::Scripting"
+     AND NOT dependency STREQUAL "CT::Field" AND NOT dependency STREQUAL "CT::Presentation"
+     AND NOT dependency STREQUAL "CT::Battle")
     message(FATAL_ERROR "ct_campaign has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
 
 add_executable(ct_headless tools/headless/main.cpp)
 set_target_properties(ct_headless PROPERTIES OUTPUT_NAME gorgon-ritcher-headless)
-add_executable(ct::headless ALIAS ct_headless)
-target_link_libraries(ct_headless PRIVATE ct::sim ct::content ct::campaign ct::content_io ct::scripting ct::field ct::battle ct::presentation)
+add_executable(CT::Headless ALIAS ct_headless)
+target_link_libraries(ct_headless PRIVATE CT::Sim CT::Content CT::Campaign CT::ContentIO CT::Scripting CT::Field CT::Battle CT::Presentation)
 ct_configure_first_party_target(ct_headless)
 
 get_target_property(CT_HEADLESS_LINK_LIBRARIES ct_headless LINK_LIBRARIES)
 foreach(dependency IN LISTS CT_HEADLESS_LINK_LIBRARIES)
-  if(NOT dependency STREQUAL "ct::sim" AND NOT dependency STREQUAL "ct::content"
-     AND NOT dependency STREQUAL "ct::core" AND NOT dependency STREQUAL "ct::content_model"
-     AND NOT dependency STREQUAL "ct::campaign" AND NOT dependency STREQUAL "ct::content_io"
-     AND NOT dependency STREQUAL "ct::scripting" AND NOT dependency STREQUAL "ct::field"
-     AND NOT dependency STREQUAL "ct::battle" AND NOT dependency STREQUAL "ct::presentation")
+  if(NOT dependency STREQUAL "CT::Sim" AND NOT dependency STREQUAL "CT::Content"
+     AND NOT dependency STREQUAL "CT::Core" AND NOT dependency STREQUAL "CT::ContentModel"
+     AND NOT dependency STREQUAL "CT::Campaign" AND NOT dependency STREQUAL "CT::ContentIO"
+     AND NOT dependency STREQUAL "CT::Scripting" AND NOT dependency STREQUAL "CT::Field"
+     AND NOT dependency STREQUAL "CT::Battle" AND NOT dependency STREQUAL "CT::Presentation")
     message(FATAL_ERROR "ct_headless has an unauthorized link dependency: ${dependency}")
   endif()
 endforeach()
 
 add_executable(ct_m2_test_time_ordering tests/test_m2_time_ordering.cpp)
-target_link_libraries(ct_m2_test_time_ordering PRIVATE ct::sim ct::content ct::core)
+target_link_libraries(ct_m2_test_time_ordering PRIVATE CT::Sim CT::Content CT::Core)
 ct_configure_first_party_target(ct_m2_test_time_ordering)
 
 add_executable(ct_m2_test_rng_arithmetic tests/test_m2_rng_arithmetic.cpp)
-target_link_libraries(ct_m2_test_rng_arithmetic PRIVATE ct::sim ct::core)
+target_link_libraries(ct_m2_test_rng_arithmetic PRIVATE CT::Sim CT::Core)
 ct_configure_first_party_target(ct_m2_test_rng_arithmetic)
 
 add_executable(ct_m2_test_state_entity tests/test_m2_state_entity.cpp)
-target_link_libraries(ct_m2_test_state_entity PRIVATE ct::sim ct::content ct::core)
+target_link_libraries(ct_m2_test_state_entity PRIVATE CT::Sim CT::Content CT::Core)
 ct_configure_first_party_target(ct_m2_test_state_entity)
 
 add_executable(ct_m2_test_reproducibility tests/test_m2_reproducibility.cpp)
-target_link_libraries(ct_m2_test_reproducibility PRIVATE ct::sim ct::content ct::core)
+target_link_libraries(ct_m2_test_reproducibility PRIVATE CT::Sim CT::Content CT::Core)
 ct_configure_first_party_target(ct_m2_test_reproducibility)
 
 add_test(NAME ct_m2_time_ordering COMMAND ct_m2_test_time_ordering)
@@ -296,7 +296,7 @@ add_test(NAME ct_m2_headless_reproducibility
 )
 
 add_executable(ct_m2_perf_check tools/perf/m2_perf_check.cpp)
-target_link_libraries(ct_m2_perf_check PRIVATE ct::sim ct::content ct::core)
+target_link_libraries(ct_m2_perf_check PRIVATE CT::Sim CT::Content CT::Core)
 if(NOT CT_ENABLE_SANITIZERS)
   target_compile_definitions(ct_m2_perf_check PRIVATE CT_PERF_COUNT_ALLOCATIONS=1)
 endif()
@@ -305,23 +305,23 @@ add_test(NAME ct_m2_perf_smoke COMMAND ct_m2_perf_check --quick)
 set_tests_properties(ct_m2_perf_smoke PROPERTIES PASS_REGULAR_EXPRESSION "summary=ok")
 
 add_executable(ct_m3_test_identity tests/test_m3_identity.cpp)
-target_link_libraries(ct_m3_test_identity PRIVATE ct::content ct::content_model ct::core)
+target_link_libraries(ct_m3_test_identity PRIVATE CT::Content CT::ContentModel CT::Core)
 ct_configure_first_party_target(ct_m3_test_identity)
 
 add_executable(ct_m3_test_resolution tests/test_m3_resolution.cpp)
-target_link_libraries(ct_m3_test_resolution PRIVATE ct::content ct::content_model ct::core)
+target_link_libraries(ct_m3_test_resolution PRIVATE CT::Content CT::ContentModel CT::Core)
 ct_configure_first_party_target(ct_m3_test_resolution)
 
 add_executable(ct_m3_test_composition tests/test_m3_composition.cpp)
-target_link_libraries(ct_m3_test_composition PRIVATE ct::content ct::content_model ct::core)
+target_link_libraries(ct_m3_test_composition PRIVATE CT::Content CT::ContentModel CT::Core)
 ct_configure_first_party_target(ct_m3_test_composition)
 
 add_executable(ct_m3_test_resolved_content tests/test_m3_resolved_content.cpp)
-target_link_libraries(ct_m3_test_resolved_content PRIVATE ct::content ct::content_model ct::core)
+target_link_libraries(ct_m3_test_resolved_content PRIVATE CT::Content CT::ContentModel CT::Core)
 ct_configure_first_party_target(ct_m3_test_resolved_content)
 
 add_executable(ct_m3_test_m2_integration tests/test_m3_m2_integration.cpp)
-target_link_libraries(ct_m3_test_m2_integration PRIVATE ct::sim ct::content ct::core)
+target_link_libraries(ct_m3_test_m2_integration PRIVATE CT::Sim CT::Content CT::Core)
 ct_configure_first_party_target(ct_m3_test_m2_integration)
 
 add_test(NAME ct_m3_identity COMMAND ct_m3_test_identity)
@@ -331,7 +331,7 @@ add_test(NAME ct_m3_resolved_content COMMAND ct_m3_test_resolved_content)
 add_test(NAME ct_m3_m2_integration COMMAND ct_m3_test_m2_integration)
 
 add_executable(ct_m3_content_demo tools/m3_content_demo.cpp)
-target_link_libraries(ct_m3_content_demo PRIVATE ct::content ct::core)
+target_link_libraries(ct_m3_content_demo PRIVATE CT::Content CT::Core)
 ct_configure_first_party_target(ct_m3_content_demo)
 add_test(NAME ct_m3_content_demo COMMAND ct_m3_content_demo)
 set_tests_properties(ct_m3_content_demo PROPERTIES PASS_REGULAR_EXPRESSION "m3-content-demo: resolved")
@@ -341,13 +341,13 @@ add_test(NAME ct_m3_content_demo_reproducibility
 )
 
 add_executable(ct_m4_test_authored_content tests/test_m4_authored_content.cpp)
-target_link_libraries(ct_m4_test_authored_content PRIVATE ct::content_io ct::campaign ct::content ct::core)
+target_link_libraries(ct_m4_test_authored_content PRIVATE CT::ContentIO CT::Campaign CT::Content CT::Core)
 target_compile_definitions(ct_m4_test_authored_content PRIVATE
   CT_M4_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition")
 ct_configure_first_party_target(ct_m4_test_authored_content)
 
 add_executable(ct_m4_test_campaign tests/test_m4_campaign.cpp)
-target_link_libraries(ct_m4_test_campaign PRIVATE ct::campaign ct::content_io ct::content ct::core)
+target_link_libraries(ct_m4_test_campaign PRIVATE CT::Campaign CT::ContentIO CT::Content CT::Core)
 target_compile_definitions(ct_m4_test_campaign PRIVATE
   CT_M4_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition")
 ct_configure_first_party_target(ct_m4_test_campaign)
@@ -371,22 +371,22 @@ add_test(NAME ct_m4_headless_reproducibility
 )
 
 add_executable(ct_shared_utilities_test tests/test_shared_utilities.cpp)
-target_link_libraries(ct_shared_utilities_test PRIVATE ct::content ct::core)
+target_link_libraries(ct_shared_utilities_test PRIVATE CT::Content CT::Core)
 ct_configure_first_party_target(ct_shared_utilities_test)
 add_test(NAME ct_shared_utilities COMMAND ct_shared_utilities_test)
 
 add_executable(ct_m5_test_runtime tests/test_m5_runtime.cpp)
-target_link_libraries(ct_m5_test_runtime PRIVATE ct::scripting ct::campaign ct::content_io ct::content ct::core)
+target_link_libraries(ct_m5_test_runtime PRIVATE CT::Scripting CT::Campaign CT::ContentIO CT::Content CT::Core)
 ct_configure_first_party_target(ct_m5_test_runtime)
 add_test(NAME ct_m5_runtime COMMAND ct_m5_test_runtime)
 set_tests_properties(ct_m5_runtime PROPERTIES PASS_REGULAR_EXPRESSION "m5-runtime: all checks passed")
 add_executable(ct_m5_test_content tests/test_m5_content.cpp)
-target_link_libraries(ct_m5_test_content PRIVATE ct::content_io ct::content ct::core)
+target_link_libraries(ct_m5_test_content PRIVATE CT::ContentIO CT::Content CT::Core)
 ct_configure_first_party_target(ct_m5_test_content)
 add_test(NAME ct_m5_content COMMAND ct_m5_test_content)
 set_tests_properties(ct_m5_content PROPERTIES PASS_REGULAR_EXPRESSION "m5-content: all checks passed")
 add_executable(ct_m5_test_campaign tests/test_m5_campaign.cpp)
-target_link_libraries(ct_m5_test_campaign PRIVATE ct::campaign ct::content_io ct::content ct::core)
+target_link_libraries(ct_m5_test_campaign PRIVATE CT::Campaign CT::ContentIO CT::Content CT::Core)
 target_compile_definitions(ct_m5_test_campaign PRIVATE
   CT_M5_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/scripted_expedition"
   CT_M4_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/aurora_expedition")
@@ -411,7 +411,7 @@ add_test(NAME ct_m5_headless_reproducibility
 )
 
 add_executable(ct_m6_test_field tests/test_m6_field.cpp)
-target_link_libraries(ct_m6_test_field PRIVATE ct::campaign ct::field ct::content_io ct::content ct::scripting ct::core)
+target_link_libraries(ct_m6_test_field PRIVATE CT::Campaign CT::Field CT::ContentIO CT::Content CT::Scripting CT::Core)
 target_compile_definitions(ct_m6_test_field PRIVATE
   CT_M6_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/field_slice")
 ct_configure_first_party_target(ct_m6_test_field)
@@ -424,16 +424,16 @@ add_test(NAME ct_m6_headless_reproducibility
 )
 
 add_executable(ct_m7_test_presentation tests/test_m7_presentation.cpp)
-target_link_libraries(ct_m7_test_presentation PRIVATE ct::campaign ct::field ct::content_io ct::content
-  ct::scripting ct::presentation ct::core)
+target_link_libraries(ct_m7_test_presentation PRIVATE CT::Campaign CT::Field CT::ContentIO CT::Content
+  CT::Scripting CT::Presentation CT::Core)
 target_compile_definitions(ct_m7_test_presentation PRIVATE
   CT_M7_CAMPAIGN_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice")
 ct_configure_first_party_target(ct_m7_test_presentation)
 add_test(NAME ct_m7_presentation COMMAND ct_m7_test_presentation)
 set_tests_properties(ct_m7_presentation PROPERTIES PASS_REGULAR_EXPRESSION "m7-presentation: all checks passed")
 add_executable(ct_m8_test_battle tests/test_m8_battle.cpp)
-target_link_libraries(ct_m8_test_battle PRIVATE ct::battle ct::campaign ct::field ct::presentation
-  ct::content_io ct::content ct::scripting ct::core)
+target_link_libraries(ct_m8_test_battle PRIVATE CT::Battle CT::Campaign CT::Field CT::Presentation
+  CT::ContentIO CT::Content CT::Scripting CT::Core)
 target_compile_definitions(ct_m8_test_battle PRIVATE
   CT_M8_CT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_ct_slice"
   CT_M8_CIVIC_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_civic_slice"
@@ -449,7 +449,7 @@ add_test(NAME ct_m8_headless_reproducibility
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m8_demo_check.cmake"
 )
 add_executable(ct_m8_budget tools/m8_budget/main.cpp)
-target_link_libraries(ct_m8_budget PRIVATE ct::battle ct::content_io ct::content ct::scripting ct::core)
+target_link_libraries(ct_m8_budget PRIVATE CT::Battle CT::ContentIO CT::Content CT::Scripting CT::Core)
 target_compile_definitions(ct_m8_budget PRIVATE
   CT_M8_CT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_ct_slice"
   CT_M8_CIVIC_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_civic_slice")
