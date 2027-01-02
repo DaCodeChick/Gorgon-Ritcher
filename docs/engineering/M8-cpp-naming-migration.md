@@ -2,23 +2,34 @@
 
 This report records the owner-authorized first-party C++ identifier naming migration
 from M8 engineering consolidation revision
-`6f30b364d8c8a8406271f8ff179e439a605d56f0`, the standing convention amendments,
-mechanical enforcement, full verification gate and completion status. It does not accept
-M8 on the owner's behalf. M1–M7 remain accepted; M8 acceptance remains pending; M9–M13
-and R7 remain unauthorized.
+`6f30b364d8c8a8406271f8ff179e439a605d56f0`, the standing convention amendments
+(including the owner amendment that eliminated first-party `detail`/`Detail` namespaces
+and migrated first-party namespaced CMake targets to `CT::*`), mechanical enforcement,
+full verification gate and completion status. Sections 1–37 record the initial migration;
+sections 38–49 record the owner amendment and final evidence, and supersede conflicting
+statements in those earlier sections. It does not accept M8 on the owner's behalf.
+M1–M7 remain accepted; M8 acceptance remains pending; M9–M13 and R7 remain unauthorized.
 
 ## 1. Starting and final revisions
 
 - Starting revision: `6f30b364d8c8a8406271f8ff179e439a605d56f0` (`Document M8 engineering
   consolidation and verification`).
-- Final revision: the local completion-documentation commit that adds this report
-  (`Document M8 naming migration completion`), whose parent is
-  `bc35374f1982e0c92b0b685ecfc66b18180248df`. The commit chain is
+- Initial migration completion revision: `8ccf650f3148bf118fac5922d8d461e0ef8b93d6`
+  (`Document M8 naming migration completion`), parent
+  `bc35374f1982e0c92b0b685ecfc66b18180248df`. The initial commit chain is
   `d0a9cc14d32d47eb016bfbb969acab568fb6a537` (conventions),
   `387cc4dc3d5244e33e365a5e8e9e22f97fadcc0c` (C++ migration),
-  `bc35374f1982e0c92b0b685ecfc66b18180248df` (enforcement) and the completion commit.
+  `bc35374f1982e0c92b0b685ecfc66b18180248df` (enforcement),
+  `8ccf650f3148bf118fac5922d8d461e0ef8b93d6` (completion).
+- Amendment base revision: `8ccf650f3148bf118fac5922d8d461e0ef8b93d6`.
+- Final revision: the local amendment completion-documentation commit that extends this
+  report (`Document M8 naming migration owner amendment`), whose parent is
+  `79674e82409872ebb9c53b6b74d2a93a4b3b69e1`. The amendment commit chain is
+  `46fdf83bf2faa2d6a746b615d7b4bde2161ee1d6` (detail flattening),
+  `5a93785d95c8b949fd14c5192377bea80e7ab635` (CMake/AGENTS/docs),
+  `79674e82409872ebb9c53b6b74d2a93a4b3b69e1` (verification) and the completion commit.
   Because a file cannot contain its own commit hash, the final HEAD hash is reported in
-  the handoff; section 37 records the commit chain and clean working-tree requirement.
+  the handoff; section 49 records the commit chain and clean working-tree requirement.
 
 ## 2. Authorized migration scope
 
@@ -69,10 +80,11 @@ prohibited. Concise conventional names such as `i`, `x`, `y`, `dx` and `dy` were
 
 ## 5. Namespace migration inventory
 
-Nineteen explicit first-party namespace declarations existed at the baseline, all
-migrated to PascalCase; the enclosing root `ct` is now `CT` (also implied by every
-`namespace CT::*` declaration). Anonymous namespaces and dependency namespaces `std`,
-`entt`, `Luau` and `lua` were preserved.
+Nineteen explicit first-party namespace declarations existed at the baseline and were
+initially migrated to PascalCase. The owner amendment then eliminated the three
+first-party `detail` sub-namespaces and moved their declarations into the owning domain
+namespaces; sections 39–42 record the final inventory and visibility. Anonymous
+namespaces and dependency namespaces `std`, `entt`, `Luau` and `lua` were preserved.
 
 | Before | After |
 |---|---|
@@ -80,13 +92,13 @@ migrated to PascalCase; the enclosing root `ct` is now `CT` (also implied by eve
 | `ct::core` | `CT::Core` |
 | `ct::platform` | `CT::Platform` |
 | `ct::content` | `CT::Content` |
-| `ct::content::detail` | `CT::Content::Detail` |
+| `ct::content::detail` | eliminated; moved to `CT::Content` |
 | `ct::content_io` | `CT::ContentIO` |
 | `ct::sim` | `CT::Sim` |
-| `ct::sim::detail` | `CT::Sim::Detail` |
-| `detail` (nested in `ct::sim`) | `Detail` (`CT::Sim::Detail`) |
+| `ct::sim::detail` | eliminated; moved to `CT::Sim` |
+| `detail` (nested in `ct::sim`) | eliminated; moved to `CT::Sim` |
 | `ct::scripting` | `CT::Scripting` |
-| `ct::scripting::detail` | `CT::Scripting::Detail` |
+| `ct::scripting::detail` | eliminated; moved to `CT::Scripting` |
 | `ct::campaign` | `CT::Campaign` |
 | `ct::field` | `CT::Field` |
 | `ct::presentation` | `CT::Presentation` |
@@ -314,16 +326,18 @@ changed. Examples preserved verbatim include:
 The deterministic reference outputs were not regenerated. Campaign fixtures and Luau
 scripts under `campaigns/` were untouched.
 
-## 17. Preserved filesystem and CMake identifiers
+## 17. Preserved filesystem and unnamespaced build identifiers
 
 All 102 first-party C++ filenames and directory names remain unchanged; headers stay
 under `include/ct/` with snake_case names such as `include/ct/content_io/` and
-`src/content_io/`. All CMake targets, aliases (such as `ct::core`, `ct::content_io` and
-`ct::battle`), executable names (`gorgon-ritcher`, `gorgon-ritcher-headless`,
-`ct_m3_content_demo`, `ct_m8_budget`), CLI options and environment variables are
-unchanged. `CMakeLists.txt` only adds `include(Naming)`; new targets are limited to
-naming verification (`ct_naming_check`, `ct_naming_verifier_tests`). A C++ namespace
-rename does not rename filesystem paths or CMake targets.
+`src/content_io/`. Unnamespaced build targets (such as `ct_core`, `ct_content_io` and
+`ct_format_check`), executable names (`gorgon-ritcher`, `gorgon-ritcher-headless`,
+`ct_m3_content_demo`, `ct_m8_budget`), CLI options and environment variables retain
+their established conventions. The owner amendment migrates all 13 first-party
+namespaced target aliases from lowercase `ct::*` to PascalCase `CT::*`; see sections
+43–45. `CMakeLists.txt` adds `include(Naming)` and the naming verification targets
+(`ct_naming_check`, `ct_naming_verifier_tests`) only; the target dependency graph is
+unchanged (section 44). C++ namespace organization and filesystem paths remain distinct.
 
 ## 18. Mechanical enforcement configuration
 
@@ -331,7 +345,10 @@ rename does not rename filesystem paths or CMake targets.
   deterministic structural verifier with no third-party Python dependency. It tokenizes
   first-party C++ while skipping comments, literals and raw strings, checks declaration
   categories and acronym/suffix rules, preserves external namespaces and reports
-  `path:line:column`, identifier and violated rule.
+  `path:line:column`, identifier and violated rule. The owner amendment adds
+  `detail-namespace`, `detail-namespace-reference`, `cmake-target-namespace-case`,
+  `cmake-target-case`, `cmake-target-consistency` and `cmake-target-unknown` checks
+  (section 47).
 - `.clang-tidy`: complementary optional configuration for the available supported
   `readability-identifier-naming` keys (namespace, class/struct/enum/type alias, enum
   constants, functions/member functions, constants, local variables, parameters, members,
@@ -344,9 +361,11 @@ rename does not rename filesystem paths or CMake targets.
   supplied with `-DCT_PYTHON_EXECUTABLE`, never downloaded, and ordinary builds do not
   require it. `verification/naming/naming_exceptions.json` is the version-1 exception
   manifest.
-- `tests/boundary_checks.cmake`: added `retired_cpp_namespace` to reject lowercase
-  first-party C++ namespace declarations/qualified uses while retaining existing
-  dependency boundaries and CMake target names.
+- `tests/boundary_checks.cmake`: rejects lowercase first-party C++ namespace
+  declarations/qualified uses (`retired_cpp_namespace`), first-party `detail`/`Detail`
+  namespace declarations/references (`retired_detail_namespace`) and lowercase `ct::`
+  CMake target aliases/references, while retaining existing dependency boundaries and
+  architectural include/link allowlists; see sections 25 and 47.
 
 ## 19. Naming verification target and procedure
 
@@ -362,13 +381,13 @@ python3 verification/naming/test_check_naming.py -v
 `ct_naming_check` passed with:
 
 ```text
-ct_naming_check: first-party C++ identifiers conform to naming conventions (320 declared type names inspected)
+ct_naming_check: first-party C++ identifiers conform to naming conventions; first-party CMake namespaced targets conform to PascalCase CT conventions (319 declared type names, 13 CMake namespaced target aliases inspected)
 ```
 
 The check is non-mutating, deterministic, scoped to `include/`, `src/`, `tools/` and
 `tests/`, excludes vendored dependencies/build outputs and supports documented
 path/identifier/rule exceptions with mandatory reasons. `ct_naming_verifier_tests`
-reported `Ran 4 tests ... OK`.
+reported `Ran 6 tests ... OK` after the amendment added detail/CMake cases.
 
 ## 20. Enforcement coverage
 
@@ -376,10 +395,15 @@ The verifier checks declarations and declarators for namespaces, classes, struct
 unions, concepts, type aliases, free/member/static functions, named constants, enumeration
 values, variables/parameters/structured bindings/lambda parameters, public/private/
 protected data members and trailing underscores, template parameters, macros and
-snake_case filenames/directories. It distinguishes declarations from comments and
+snake_case filenames/directories. The amendment additionally verifies lowercase C++
+namespace declarations, first-party `detail`/`Detail` declarations and references,
+lowercase `ct::` CMake targets/references, CMake target casing/domain consistency and
+alias declarations in active CMake files, while ignoring comments, strings, historical
+docs and third-party identifiers. It distinguishes declarations from comments and
 strings, preserves external namespaces and language-mandated identifiers, and reports
-actionable locations and rule names. The repository run inspected 320 declared type names
-and passed; the focused fixtures demonstrate both conforming and violating declarations.
+actionable locations and rule names. The repository run inspected 319 declared type names
+and 13 CMake namespaced target aliases and passed; the focused fixtures demonstrate both
+conforming and violating declarations.
 
 ## 21. Known enforcement limitations
 
@@ -399,6 +423,10 @@ and passed; the focused fixtures demonstrate both conforming and violating decla
 - `.clang-tidy` configuration could not be run because clang-tidy is absent in the
   primary environment; its supported keys are documented as an optional complement, not
   as proven enforcement. The standalone verifier is the mechanical gate of record.
+- CMake target verification is lexical over active `CMakeLists.txt`, `cmake/**/*.cmake`
+  and `tests/**/*.cmake` files with comments stripped; it does not expand variables,
+  generator expressions or dynamically constructed target names, and it does not scan
+  historical docs or third-party CMake targets. Review those manually.
 
 ## 22. Documented naming exceptions
 
@@ -416,65 +444,85 @@ and removed when no longer required.
 
 ## 23. AGENTS.md amendments
 
-`AGENTS.md` now contains the mandatory section titled exactly
-`## C++ identifier naming conventions`. It records all 18 required requirements:
-PascalCase namespaces including `CT`, PascalCase types/functions/constants/enumerators,
-lowerCamelCase variables and public members, trailing-underscore private/protected data
-members, PascalCase template parameters, UPPER_SNAKE_CASE macros, snake_case filenames
-and directories, full acronym casing and lowercase leading acronyms, proper-name and
-external-interface preservation, external contract preservation, mandatory naming
-verification before milestone completion and documented justified exceptions. It includes
-the required examples (`CT::ContentIO`, `EntityID`, `LoadROM()`, `GetRNGState()`,
-`MaxVMHeapSize`, `entityID`, `romPath`, `rngState`, `hostAPIVersion`, `vmHeapSize_`) and
-explicit prohibitions. Active namespace references elsewhere in `AGENTS.md` were updated
-to `CT::*`.
+`AGENTS.md` contains the mandatory section titled exactly
+`## C++ identifier naming conventions`. It records 19 numbered requirements after the
+owner amendment: PascalCase namespaces including `CT`; prohibition of first-party
+`detail`/`Detail` namespaces and equivalent catch-all namespaces (`Internal`, `Impl`,
+`Private`, `Helpers`, `Utilities`); private implementation placement in private headers,
+anonymous namespaces or the owning domain namespace; namespace organization not
+substituting for visibility, linkage or architectural dependency enforcement; PascalCase
+types/functions/constants/enumerators; lowerCamelCase variables and public members;
+trailing-underscore private/protected data members; PascalCase template parameters;
+UPPER_SNAKE_CASE macros; snake_case filenames, directories and filesystem paths;
+unnamespaced build targets retaining their conventions; full acronym casing and lowercase
+leading acronyms; proper-name and external-interface preservation; unnamespaced/external
+contract preservation; first-party CMake namespaced targets/aliases using PascalCase
+`CT::*` domain naming without lowercase aliases while preserving graph/linkage/include
+visibility/compile definitions/third-party isolation; mandatory naming verification before
+milestone completion (including detail and CMake checks); and documented justified
+exceptions. It includes the required examples (`CT::ContentIO`, `EntityID`, `LoadROM()`,
+`GetRNGState()`, `MaxVMHeapSize`, `entityID`, `romPath`, `rngState`, `hostAPIVersion`,
+`vmHeapSize_`) and explicit prohibitions. Active namespace/target references elsewhere in
+`AGENTS.md` were updated to `CT::*`; see section 46.
 
 ## 24. Authoritative engineering documentation amendments
 
-Added `docs/engineering/cpp-naming-conventions.md` covering the complete naming table,
-acronym rules and vocabulary, proper names, constants versus ordinary `const` variables,
-member suffix rules, language/external exceptions, filesystem/CMake distinctions,
-serialized/content token preservation, correct/incorrect examples, enforcement
-configuration, commands, prerequisites, limitations, manual review and exception
-procedure. Updated `README.md` with `CT::*` namespace guidance, naming verification
-commands and layout; updated `docs/engineering/engineering-reuse-and-duplication.md` to
-refer to `CT::Core` and `CT::Sim::Detail::EntityStoreAccess`; the completion commit adds
-the verification-record link to this report. Historical research records, frozen
-requirements and accepted milestone reports were not rewritten.
+Added and amended `docs/engineering/cpp-naming-conventions.md` covering the complete
+naming table, acronym rules and vocabulary, proper names, constants versus ordinary
+`const` variables, member suffix rules, language/external exceptions, filesystem/CMake
+distinctions, the eliminated detail namespaces and their destination/linkage scope, the
+complete 13-target CMake migration table, serialized/content token preservation,
+correct/incorrect examples, enforcement configuration and rules, commands, prerequisites,
+limitations, manual review and exception procedure. Updated `README.md` with `CT::*`
+namespace and CMake target guidance, naming verification commands and layout; updated
+`docs/engineering/engineering-reuse-and-duplication.md` to refer to `CT::Core` and
+`CT::Sim::EntityStoreAccess`; the completion commit adds the verification-record link to
+this report. Historical research records, frozen requirements and accepted milestone
+reports were not rewritten.
 
 ## 25. Architectural boundary verification
 
 `ct_m1_boundary_checks` passed in Debug, Release, ASan+UBSan and pinned offline
-configurations as part of all 37 CTest cases. `tests/boundary_checks.cmake` now rejects
+configurations as part of all 37 CTest cases. `tests/boundary_checks.cmake` rejects
 retired lowercase first-party C++ namespace declarations and qualified uses with
-`retired_cpp_namespace` while preserving existing include-root allowlists, dependency
-direction and non-goal checks. Existing CMake target/alias names are not mistaken for C++
-namespaces. Dependency boundaries and public/private header separation were not weakened.
+`retired_cpp_namespace`, rejects first-party `detail`/`Detail` namespace declarations and
+references with `retired_detail_namespace`, and rejects lowercase `ct::` CMake target
+aliases/references in active build files, while preserving existing include-root
+dependency allowlists, link/dependency direction and non-goal checks. Migrated `CT::*`
+CMake names are distinguished from C++ namespaces. Dependency boundaries and
+public/private header separation were not weakened.
 
 ## 26. Standing DRY review evidence
 
 `python3 verification/dry/duplication_review.py --summary` reported
-`normalized token window=28; cross-file candidates=2804`. The baseline snapshot had 2789
-raw candidates; the difference is token-window churn from renamed identifiers (the
-earlier set comparison showed 2414 added/2399 removed windows because renames change
-normalized token strings), not new logic. Full candidate output was inspected
-semantically: the migration only renames identifiers, updates comments/Doxygen and
-applies formatting; it adds no C++ logic, helper, parser, wrapper or shared mechanism.
-Existing shared mechanisms remain the authoritative ones (`CT::Core`, private
-content/content_io/scripting helpers, `CT::Sim::Detail::EntityStoreAccess`, test support
-helpers); no new unjustified duplication was introduced.
+`normalized token window=28; cross-file candidates=2802` in the final amendment run
+(2804 at initial migration completion). Token-window changes reflect namespace
+flattening, CMake/doc updates and renamed identifiers, not new logic. Full candidate
+output was inspected semantically: the amendment moves helpers into their owning
+namespaces, updates visibility-preserving declarations and migrates namespaced targets;
+it adds no C++ logic, helper, parser, wrapper or shared mechanism beyond Doxygen comments
+on existing private content helpers. Existing shared mechanisms remain the authoritative
+ones (`CT::Core`, private content/content_io/scripting helpers, `CT::Sim::EntityStoreAccess`,
+test support helpers); no new unjustified duplication was introduced.
 
 ## 27. Focused naming-verifier tests
 
-`verification/naming/test_check_naming.py` contains 4 passing tests:
+`verification/naming/test_check_naming.py` contains 6 passing tests:
 `test_conforming_code_passes_and_external_interfaces_are_preserved`,
 `test_bad_declarations_and_acronyms_fail_with_actionable_locations`,
-`test_exception_manifest_documents_legitimate_exception` and
-`test_exception_manifest_requires_a_reason`. They cover conforming declarations,
-external `std`/`extern "C"` preservation, invalid declarations, acronym violations
-including `Atb` versus `ATB`, enumerator/private-suffix violations, documented exceptions
-and missing-reason rejection. Both `ct_naming_verifier_tests` and direct Python execution
-passed with `Ran 4 tests ... OK`.
+`test_exception_manifest_documents_legitimate_exception`,
+`test_exception_manifest_requires_a_reason`,
+`test_detail_namespaces_and_references_are_rejected` and
+`test_cmake_namespaced_targets_and_aliases_are_enforced`. The amendment tests cover
+first-party `detail`/`Detail` declarations/references rejected while external
+`entt::detail`, local `detail` variables, comments, strings and historical docs are
+allowed; they also cover valid `CT::*` aliases/references and rejection of lowercase
+`ct::*` aliases/references, inconsistent `CT::ContentIo` versus `CT::ContentIO`
+capitalization and undeclared `CT::*` targets. Both `ct_naming_verifier_tests` and direct
+Python execution passed with `Ran 6 tests ... OK`. The initial tests cover conforming
+declarations, external `std`/`extern "C"` preservation, invalid declarations, acronym
+violations including `Atb` versus `ATB`, enumerator/private-suffix violations,
+documented exceptions and missing-reason rejection.
 
 ## 28. Debug and Release verification
 
@@ -497,11 +545,13 @@ sanitizer coverage is not claimed. No other sanitizer configuration is claimed.
 
 ## 30. Clean pinned offline verification
 
-A fresh Release build directory `/tmp/ct_m8_naming_pinned.LHPlxZ` was configured with
+A fresh Release build directory `/tmp/ct_m8_naming_amend.r5eB8P` was configured with
 `-DCT_DEPENDENCY_MODE=PINNED -DCT_ALLOW_DEPENDENCY_DOWNLOAD=OFF` and
-`-DCT_DEPS_DIR="$PWD/.deps"`. Configuration exit was 0; SDL3 3.4.22, EnTT 4.0.0 and Luau
-0.751 were all reported as cached-source exact pins with no configure download allowed.
-The clean build completed 410 steps with exit 0 and CTest passed `37/37`.
+`-DCT_DEPS_DIR="$PWD/.deps"` after the amendment. Configuration exit was 0; SDL3
+3.4.22, EnTT 4.0.0 and Luau 0.751 were all reported as cached-source exact pins with
+no configure download allowed. The clean build completed 410 steps with exit 0 and
+CTest passed `37/37`; the temporary directory was removed afterward. The initial
+migration used fresh directory `/tmp/ct_m8_naming_pinned.LHPlxZ` with the same result.
 
 ## 31. Doxygen, clang-format and whitespace results
 
@@ -558,13 +608,18 @@ to match the recorded hash; M6, M7 and M8 CTest checks also assert their recorde
 | M8 CT-compatible profile | `a4dec23b958405a1eca92039a4208093f372a20de71c6e57f0c84b02ed8a45de` | yes |
 | M8 civic profile | `f5b360b3a836c91f7ce76343b2b2bd8e6b766e6b691b20fbc6dd5a2013c8495f` | yes |
 
-No reference output was regenerated or modified.
+No reference output was regenerated or modified. The amendment's final Release verification
+recomputed all nine reference outputs again with the exact commands, including
+`--dump-trace` for M4 Storm Watch; all nine SHA-256 values matched the table above
+byte-for-byte.
 
 ## 35. Remaining limitations
 
 - Mechanical enforcement is a structural declaration verifier plus optional clang-tidy
   configuration; complex C++ constructs, macro-generated names, external ABI/callback
-  boundaries and new acronyms/proper names require the documented manual review.
+  boundaries and new acronyms/proper names require the documented manual review. Detail
+  namespace and CMake target checks are lexical/declaration-aware and do not evaluate
+  variables, generator expressions or dynamically constructed target names.
 - clang-tidy is absent in the primary environment, so its configuration and local
   behavior were not run or verified.
 - Sanitizer coverage is limited to first-party translation units; third-party code was
@@ -575,14 +630,18 @@ No reference output was regenerated or modified.
 
 ## 36. Confirmation of semantic neutrality
 
-The migration changed internal C++ identifier names, corresponding active comments and
-Doxygen references, formatting and naming-verification infrastructure only. It did not
-change algorithms, ownership, control flow, gameplay semantics, serialized/content-facing
-contracts, external APIs, CMake targets, executable names, options, filenames or
-reference outputs. All four build/CTest configurations passed (37/37 each), the focused
-verifier tests passed, the full validator/regression/ROM/budget checks passed, and all
-nine deterministic reference hashes matched unchanged. This is consistent with a
-semantically neutral owner-authorized naming migration.
+The migration (including the owner amendment) changed internal C++ identifier names,
+removed first-party `detail`/`Detail` namespaces, migrated first-party namespaced CMake
+target aliases and references, and updated corresponding active comments, Doxygen
+references, documentation, formatting and naming-verification infrastructure only. It did
+not change algorithms, ownership, control flow, gameplay semantics, serialized/
+content-facing contracts, external APIs, unnamespaced build target names, target
+dependency graphs, executable names, options, filenames or reference outputs. Final
+Debug, Release, ASan+UBSan and fresh pinned-offline Release build/CTest configurations
+all passed (37/37 each), the 6 focused verifier tests passed, the full validator,
+regression, ROM and budget checks passed, and all nine deterministic reference hashes
+matched unchanged. This is consistent with a semantically neutral owner-authorized naming
+migration and amendment.
 
 ## 37. Local commits and clean working-tree status
 
@@ -593,7 +652,285 @@ Local commits, in order, all local with no push, force-push, amend or history re
 | `d0a9cc14d32d47eb016bfbb969acab568fb6a537` | `Document first-party C++ identifier naming conventions` | `AGENTS.md`, `README.md`, naming convention and reuse docs |
 | `387cc4dc3d5244e33e365a5e8e9e22f97fadcc0c` | `Migrate first-party C++ identifiers to the naming conventions` | 100 migrated C++ files under `include/`, `src/`, `tools/`, `tests/` |
 | `bc35374f1982e0c92b0b685ecfc66b18180248df` | `Add mechanical C++ naming verification infrastructure` | `.clang-tidy`, CMake naming targets, boundary check, verifier and tests |
-| completion commit (HEAD, parent `bc35374f1982e0c92b0b685ecfc66b18180248df`) | `Document M8 naming migration completion` | this report and `README.md` verification-record link |
+| `8ccf650f3148bf118fac5922d8d461e0ef8b93d6` | `Document M8 naming migration completion` | initial report and `README.md` verification-record link |
+| `46fdf83bf2faa2d6a746b615d7b4bde2161ee1d6` | `Eliminate first-party detail namespaces` | 20 C++ files flattening content/simulation/scripting detail namespaces |
+| `5a93785d95c8b949fd14c5192377bea80e7ab635` | `Migrate first-party CMake namespaced targets to CT naming` | `CMakeLists.txt`, `AGENTS.md`, `README.md`, naming convention and reuse docs |
+| `79674e82409872ebb9c53b6b74d2a93a4b3b69e1` | `Extend naming verification for detail namespaces and CT targets` | verifier, verifier tests and boundary checks |
+| completion commit (HEAD, parent `79674e82409872ebb9c53b6b74d2a93a4b3b69e1`) | `Document M8 naming migration owner amendment` | this report and final amendment evidence |
 
 The working tree is clean after the completion commit. M8 formal owner acceptance is not
 claimed; M9–M13 and R7 have not been started.
+
+## 38. Owner amendment scope and superseding decisions
+
+The owner amendment to the naming migration authorized eliminating first-party `detail`
+sub-namespaces, migrating first-party namespaced CMake targets to PascalCase `CT::*`,
+extending standing requirements and active documentation, extending mechanical
+verification and extending this completion report. It preserved the initial migration
+commits and all earlier verification discipline. No M9 work was authorized or started;
+M8 owner acceptance remains pending.
+
+Decisions applied throughout the amendment:
+
+- Eliminated namespaces are not renamed to `Detail` and no catch-all replacement
+  (`Internal`, `Impl`, `Private`, `Helpers`, `Utilities`) is introduced.
+- Relocated declarations go to their owning domain namespace, with private headers,
+  anonymous namespaces, access specifiers, internal linkage and existing module/dependency
+  boundaries providing privacy. No private implementation type is newly exposed through a
+  public header.
+- The 13 actual first-party namespaced CMake aliases use PascalCase `CT::` domain names
+  preserving target suffixes and distinctions (`CT::PlatformSDL`, `CT::ContentModel`,
+  `CT::ContentIO`, `CT::App`, `CT::Headless`). No lowercase `ct::` compatibility aliases
+  are retained.
+- Underlying unnamespaced build targets, executables, options, environment variables,
+  filenames, directories and third-party CMake targets keep their existing conventions.
+- Third-party `detail` namespaces, historical research records and accepted historical
+  milestone reports are not modified.
+
+## 39. Amendment evidence 1: complete inventory of eliminated first-party detail namespaces
+
+Three explicit first-party `detail` namespaces existed after the initial PascalCase
+migration and were eliminated completely:
+
+| Eliminated namespace | Files containing declarations | Relocated declarations |
+|---|---|---|
+| `CT::Content::Detail` | `src/content/content_text.hpp`; call sites in `campaign_definition.cpp`, `definition.cpp`, `field_definition.cpp`, `identity.cpp`, `presentation_definition.cpp`, `resolver.cpp` and `script_definition.cpp` | Constant `DiagnosticExcerptLimit`; helper functions `IsTokenChar`, `ValidLowerToken`, `ValidDottedTokens`, `ValidProfileName`, `HasAsciiControl`, `IsPathSegmentChar`, `ReferenceFamilyShapeValid`, `ReferenceTargetShapeValid`, `ReferenceShapeValid`, `DiagnosticExcerpt`, `CheckDefinitionFamily` and `ContentLimitError` (12 functions and 1 constant) |
+| `CT::Sim::Detail` | Public forward declarations in `include/ct/sim/entity_store.hpp` and `include/ct/sim/simulation.hpp`; private declarations/definitions in `src/simulation/entity_store_access.hpp`, `src/simulation/entity_store_access.cpp` and `src/simulation/entity_store_internal.hpp`; references in `src/simulation/entity_store.cpp`, `src/field/field_world.cpp` and `src/battle/battle_session.cpp` | Forward declarations/types `EntityStoreAccess`, `EntityStoreState` and `SimulationAccess`; private types `LivePosition` and `EntityStoreState`; namespace-scope atomic `nextEntityStoreToken`; friend declarations and `using ComponentRegistry` reference |
+| `CT::Scripting::Detail` | Private header `src/scripting/luau_infrastructure.hpp` and implementation `src/scripting/luau_infrastructure.cpp`; call-site `using` declarations removed from `src/scripting/event_runtime.cpp` and `src/scripting/rule_runtime.cpp` | Types `LuauAllocState` and `LuauVMSetup`; functions `LuauTrackedAlloc`, `LuauValidationError`, `LuauResourceError`, `LuauBoundedExcerpt`, `LuauRemoveGlobal`, `CreateSandboxedLuauVM` and `CompileLuauSource` (2 types and 7 functions) |
+
+No other first-party `detail` or `Detail` namespace declarations or references remain in
+first-party C++. Ordinary local variables named `detail` (for example in
+`src/presentation/presentation.cpp`) and ordinary prose in comments are not namespaces.
+Third-party `std`, `entt` and `Luau` detail namespaces are untouched. All closing
+comments, Doxygen references, friends, using declarations and active documentation
+references were updated to the owning namespaces.
+
+## 40. Amendment evidence 2: destination namespace and linkage scope
+
+| Eliminated namespace | Destination namespace | Destination files and linkage/visibility scope |
+|---|---|---|
+| `CT::Content::Detail` | `CT::Content` | Helpers moved into the private header `src/content/content_text.hpp`, outside the public `include/` hierarchy. The constant and helpers retain their existing `inline constexpr`/`constexpr`/`inline` definitions; no new public declaration or public header is added. Translation-unit-local helpers and anonymous namespaces elsewhere in the content module remain unchanged. |
+| `CT::Sim::Detail` | `CT::Sim` | `EntityStoreAccess` and `SimulationAccess` definitions remain in private header `src/simulation/entity_store_access.hpp` (with `EntityStoreAccess::Resolve` in `src/simulation/entity_store_access.cpp`); `LivePosition`, `nextEntityStoreToken` and `EntityStoreState` remain in private header `src/simulation/entity_store_internal.hpp`. Public headers keep only minimal forward declarations of `EntityStoreAccess`, `EntityStoreState` and `SimulationAccess` in `CT::Sim` for friend declarations and PImpl ownership, with definitions kept private. |
+| `CT::Scripting::Detail` | `CT::Scripting` | Types and declarations moved to private header `src/scripting/luau_infrastructure.hpp`; function definitions remain in `src/scripting/luau_infrastructure.cpp` with external linkage so both event and rule-hook runtime translation units share them. Removed `using Detail::*` declarations are replaced by direct calls in `CT::Scripting`; no replacement organizational namespace or anonymous wrapper was introduced. |
+
+The `CT::Sim` friend declarations and PImpl member types now name the `CT::Sim` types
+directly (`friend class EntityStoreAccess`, `friend class SimulationAccess`,
+`std::unique_ptr<EntityStoreState> impl_`), preserving the same friendship and ownership
+contract. `CT::Sim::EntityStoreAccess` is the private native access boundary documented in
+`AGENTS.md`; EnTT remains private to `src/simulation/` and allowed private module headers.
+
+## 41. Amendment evidence 3: naming collisions discovered and resolved
+
+No first-party naming collisions were discovered during namespace flattening, so no
+collision-specific renames were required. Publishing the check rather than assuming
+cleanliness: every relocated type, function, constant and variable was compared against
+declarations already in `CT::Content`, `CT::Sim` and `CT::Scripting`; the compiler checked
+all redeclarations and overload resolution; friend declarations, `using` declarations,
+argument-dependent lookup and unqualified calls were reviewed and the complete Debug,
+Release, ASan+UBSan and pinned-offline builds compiled without ambiguity or lookup
+failure. The relocated content helper names did not collide with public `CT::Content`
+functions, the simulation access types are unique in `CT::Sim`, and the Luau
+infrastructure names are unique in `CT::Scripting`. No replacement namespaces were
+introduced to hide a collision.
+
+## 42. Amendment evidence 4: public/private visibility preservation
+
+- Public include headers remain the same set of files. `include/ct/sim/entity_store.hpp`
+  and `include/ct/sim/simulation.hpp` only move the existing minimal forward declarations
+  from `namespace Detail` into `CT::Sim` and update friends/PImpl references; no private
+  class or struct definition is exposed in a public header.
+- `src/content/content_text.hpp`, `src/simulation/entity_store_access.hpp`,
+  `src/simulation/entity_store_internal.hpp` and `src/scripting/luau_infrastructure.hpp`
+  remain private headers under `src/`, not part of the public include hierarchy.
+- Existing C++ access specifiers, friend relationships, PImpl ownership, EnTT privacy,
+  Luau privacy and dependency direction are preserved. No public API, header path,
+  serialized contract or module boundary was changed.
+- Linkage is preserved as described in section 40: inline/`constexpr` content helpers,
+  private simulation types and access methods, and externally linked scripting
+  infrastructure shared across translation units. No new conversion, serialization or
+  third-party privilege was introduced.
+- Doxygen documentation comments were added only to the existing private content helpers
+  in `src/content/content_text.hpp` so the flattened private namespace remains fully
+  documented under the existing `WARN_IF_UNDOCUMENTED`/`WARN_AS_ERROR` policy; this adds
+  comments, not public declarations or behavior.
+
+## 43. Amendment evidence 5: complete first-party CMake namespaced target migration inventory
+
+All 13 first-party namespaced target aliases present in the baseline CMake definitions
+were migrated. No other first-party `ct::*` alias exists in `CMakeLists.txt`, `cmake/` or
+`tests/`.
+
+| Previous target alias | Required and final target alias | Underlying unnamespaced target (unchanged) |
+|---|---|---|
+| `ct::core` | `CT::Core` | `ct_core` |
+| `ct::platform_sdl` | `CT::PlatformSDL` | `ct_platform_sdl` |
+| `ct::content_model` | `CT::ContentModel` | `ct_content_model` |
+| `ct::content` | `CT::Content` | `ct_content` |
+| `ct::content_io` | `CT::ContentIO` | `ct_content_io` |
+| `ct::presentation` | `CT::Presentation` | `ct_presentation` |
+| `ct::sim` | `CT::Sim` | `ct_sim` |
+| `ct::scripting` | `CT::Scripting` | `ct_scripting` |
+| `ct::field` | `CT::Field` | `ct_field` |
+| `ct::battle` | `CT::Battle` | `ct_battle` |
+| `ct::campaign` | `CT::Campaign` | `ct_campaign` |
+| `ct::headless` | `CT::Headless` | `ct_headless` |
+| `ct::app` | `CT::App` | `ct_app` |
+
+Updated in the same migration: all 13 `add_library`/`add_executable` alias declarations;
+all 37 `target_link_libraries` calls; all 11 `get_target_property(... LINK_LIBRARIES)`
+dependency checks/allowlist blocks and their `STREQUAL` checks; `tests/boundary_checks.cmake`;
+`README.md`, `AGENTS.md`, `docs/engineering/cpp-naming-conventions.md` and active build
+instructions. No first-party export or installation configuration existed to update.
+Third-party targets (`ct_dependency_sdl3`, `ct_dependency_entt`, `ct_dependency_luau` and
+their upstream targets), unnamespaced first-party targets, executable output names,
+options, environment variables, directories and filenames were not renamed.
+
+## 44. Amendment evidence 6: target dependency graphs remain unchanged
+
+The baseline `git show 8ccf650f3148bf118fac5922d8d461e0ef8b93d6:CMakeLists.txt` was
+normalized only by replacing the 13 old alias tokens with their new `CT::*` tokens and
+compared with the final `CMakeLists.txt`:
+
+- Extracted aliases equal: all 13 mappings, including left-hand alias and right-hand
+  underlying target.
+- Extracted `target_link_libraries` calls equal: all 37 calls, including target, visibility
+  keyword (`PUBLIC`/`PRIVATE`) and complete dependency list ordering.
+- Dependency-allowlist `if(NOT dependency STREQUAL "...")` checks equal: all 10 target
+  guard checks; all 11 `LINK_LIBRARIES` property queries equal.
+- Zero other normalized CMake lines changed.
+
+Thus target dependency edges, public/private linkage visibility, include visibility,
+compile definitions and third-party isolation are unchanged; only the names of the 13
+namespaced aliases and their references changed. CMake configured and built all four
+verified configurations using the migrated names, and `ct_m1_boundary_checks` retained and
+passed its dependency-direction/include-allowlist checks.
+
+## 45. Amendment evidence 7: obsolete lowercase target aliases are absent
+
+- Alias declarations in `CMakeLists.txt` contain exactly the 13 `CT::*` names listed in
+  section 43; no lowercase `ct::*` declaration or active reference remains in
+  `CMakeLists.txt`, `cmake/*.cmake` or `tests/*.cmake`.
+- Mechanical verification inspected 13 CMake namespaced target aliases and reported zero
+  `cmake-target-namespace-case`, `cmake-target-case`, `cmake-target-consistency` or
+  `cmake-target-unknown` findings. The boundary check also scanned active build files for
+  lowercase `ct::` tokens and passed.
+- The repository search for lowercase `ct::` finds only intentional prohibition text,
+  historical report evidence, documentation mapping tables, verifier rule code and
+  regression-test fixtures; none is an active CMake alias or reference. The focused
+  negative test confirms a lowercase `ct::` alias and reference are rejected, while the
+  positive fixture confirms `CT::*` aliases pass.
+- No legacy lowercase alias was retained for convenience. The unnamespaced `ct_*` names
+  remain ordinary build targets, not `ct::*` aliases.
+
+## 46. Amendment evidence 8: updated AGENTS.md requirements
+
+`AGENTS.md` now explicitly establishes in its mandatory `## C++ identifier naming
+conventions` section:
+
+- First-party C++ namespaces use PascalCase, with root namespace `CT`.
+- First-party CMake namespaced targets and aliases use the same PascalCase domain naming,
+  with root namespace `CT` (`CT::Core`, `CT::ContentIO`, `CT::PlatformSDL`, `CT::App`,
+  `CT::Headless`) and no lowercase `ct::*` aliases.
+- First-party `detail` and `Detail` namespaces are prohibited.
+- Equivalent catch-all namespaces (`Internal`, `Impl`, `Private`, `Helpers`, `Utilities`)
+  must not be introduced to circumvent the prohibition.
+- Private implementation mechanisms belong in private headers outside the public include
+  hierarchy, translation-unit-local anonymous namespaces or the appropriate owning domain
+  namespace.
+- Namespace organization must not substitute for actual visibility, linkage or
+  architectural dependency enforcement.
+- Filesystem paths and unnamespaced build targets retain their established naming
+  conventions (`include/ct/core/`, `ct_core`, `ct_format_check`).
+
+The numbering now has 19 requirements: the original 18 naming categories remain covered
+and point 17 establishes CMake target/domain naming and graph/linkage preservation, point
+18 extends mandatory naming verification coverage, and point 19 keeps documented
+exceptions. The `Naming, directories and targets` summary and `EnTT-first ECS` reference
+were synchronized (`CT::Sim::EntityStoreAccess`). `docs/engineering/cpp-naming-conventions.md`,
+`README.md` and `docs/engineering/engineering-reuse-and-duplication.md` were synchronized;
+active docs distinguish migration mappings/prohibitions from obsolete lowercase usage.
+
+## 47. Amendment evidence 9: updated naming enforcement coverage
+
+The declaration-aware verifier `verification/naming/check_naming.py` now enforces:
+
+| Rule | Coverage |
+|---|---|
+| `namespace-case` | Remaining first-party lowercase C++ namespace declarations (including `namespace detail`); external dependency namespaces are skipped. |
+| `detail-namespace` | First-party `detail` and `Detail` namespace declarations; dependency namespaces such as `entt::detail` are excluded. |
+| `detail-namespace-reference` | Qualified references and using directives naming eliminated first-party detail namespaces; ordinary local words/comments/strings and third-party references are not flagged. |
+| `cmake-target-namespace-case` | Lowercase `ct::` CMake aliases and references in active CMake files. |
+| `cmake-target-case` | Invalid PascalCase/acronym syntax for first-party `CT::*` namespaced targets. |
+| `cmake-target-consistency` | Inconsistent capitalization between C++ `CT::*` domain namespaces and namespaced CMake targets (for example `CT::ContentIo` versus `CT::ContentIO`). |
+| `cmake-target-unknown` | Undeclared first-party `CT::*` target/alias references. |
+
+Scope and distinctions: C++ tokenization skips comments, literals and raw strings and
+preserves third-party namespaces; CMake checks cover root `CMakeLists.txt`,
+`cmake/**/*.cmake` and `tests/**/*.cmake`, strip comments, and parse actual
+`add_library`/`add_executable` alias declarations and literal target tokens. Historical
+documentation (`README.md`, migration records, research documents), generated/build files
+and third-party sources are not treated as first-party declarations; the CMake lexical
+limitation (no variable/generator-expression expansion) is documented. Focused tests
+increased from 4 to 6 and cover detail declarations/references, external detail and
+local words, CMake good/bad aliases/references, capitalization mismatch, undeclared
+targets, comments and historical text. `tests/boundary_checks.cmake` adds
+`retired_detail_namespace` and lowercase `ct::` build-file rejection while preserving all
+existing include-root, dependency-direction, public/private and non-goal checks.
+
+## 48. Amendment evidence 10: all nine deterministic reference-output hashes unchanged
+
+All nine reference outputs were recomputed in the final Release build after the
+amendment, using the exact campaign fixtures and commands (including `--dump-trace` for
+M4 Storm Watch), and matched the recorded values byte-for-byte:
+
+| Reference | Recomputed SHA-256 | Match |
+|---|---|---|
+| M2 deterministic headless (`--ticks 8 --seed 42 --dump-trace`) | `737d63265ddbf8d49a7cf0c75e9534868696eb0074155f00bea198763e624d1d` | yes |
+| M3 content demo | `5e25e07896ca57ffc4c49fc17df40e09fe23a45e6f0401343d90f7c7d64b34bb` | yes |
+| M4 base campaign (`--dump-trace`) | `4f9c4b56b47e90981126966e14cfd67cbb2166d9cb55012bfc93c2e9337039ea` | yes |
+| M4 Storm Watch (`--dump-trace`) | `81427c0ee9810c76666fecb6472931749f3f84a20444ac1a8c1a09e566341f53` | yes |
+| M5 scripted demo with trace | `51b9107f39790bfdfa55a05492db30d24960615ce4abcafb18175405d8b8bb31` | yes |
+| M6 field/world demo | `abb4eb7b4972b02b322d2061ce6348f3172c8b904492436ffc8da19b73671c8e` | yes |
+| M7 logical presentation demo | `9f5e1e548ba4ed76549d8e40ecc16d7b72e88fb59ddcc1dd0ff61cd14a6d2376` | yes |
+| M8 CT-compatible profile | `a4dec23b958405a1eca92039a4208093f372a20de71c6e57f0c84b02ed8a45de` | yes |
+| M8 civic profile | `f5b360b3a836c91f7ce76343b2b2bd8e6b766e6b691b20fbc6dd5a2013c8495f` | yes |
+
+No reference output was regenerated or modified, and `campaigns/` is unchanged.
+
+## 49. Final amendment verification gate and clean status
+
+Observed final results after all amendment commits (commits A–C above, before this report
+completion commit):
+
+- Naming: `ct_naming_check` and direct `python3 verification/naming/check_naming.py`
+  passed with `319 declared type names` and `13 CMake namespaced target aliases`
+  inspected; `ct_naming_verifier_tests` and direct Python execution passed `6/6`.
+- Boundary: `ct_m1_boundary_checks` passed in Debug, Release, ASan+UBSan and fresh pinned
+  offline configurations; its final output confirmed include-root, core/platform/
+  content/simulation/headless boundaries, dependency allowlist, CT C++/CMake naming and
+  detail-namespace prohibition clean.
+- Builds and tests: Debug, Release and ASan+UBSan builds exited 0 with `37/37` CTest
+  cases passing each (`ASAN_OPTIONS=detect_leaks=0`); the fresh pinned-offline Release
+  build in `/tmp/ct_m8_naming_amend.r5eB8P` configured with `CT_DEPENDENCY_MODE=PINNED`,
+  `CT_ALLOW_DEPENDENCY_DOWNLOAD=OFF` and `CT_DEPS_DIR=$PWD/.deps` (SDL3 3.4.22, EnTT
+  4.0.0, Luau 0.751 exact cached-source pins), built 410 steps and passed `37/37`, then
+  was removed. ASan `compile_commands.json` had 243 entries: all 56 first-party
+  translation units instrumented and 0/187 third-party entries instrumented; no
+  third-party sanitizer coverage or LeakSanitizer claim is made.
+- Documentation, formatting and whitespace: `ct_docs` exited 0 with the final Doxygen
+  policy (after private helper comments were added); `ct_format_check` exited 0 with
+  `102 first-party C++ files conform to .clang-format`; `git diff --check` passed.
+- Integrity/regression evidence: research validator `605 checks executed: 605 passed,
+  0 failed`; research-integrity unit tests `Ran 121 tests ... OK`; ROM library tests
+  `Ran 34 tests ... OK`; DRY review `normalized token window=28; cross-file
+  candidates=2802`; `ct_m8_budget` exited 0 with `m8-budget: all measurements completed`
+  and the same profile, capacity, status-growth and limit observations as section 33
+  (`trace_invariance=1` for both profiles). No file under `docs/research/` or
+  `campaigns/` and no historical M1–M8 report was changed.
+- Commit/status discipline: the amendment added only local commits
+  `46fdf83bf2faa2d6a746b615d7b4bde2161ee1d6` (detail flattening),
+  `5a93785d95c8b949fd14c5192377bea80e7ab635` (CMake target/AGENTS/docs) and
+  `79674e82409872ebb9c53b6b74d2a93a4b3b69e1` (verification), followed by the local
+  completion report commit. No push, force-push, amend or history rewrite was performed.
+  The working tree is clean after the completion commit. M8 formal owner acceptance
+  remains pending; M9–M13 and R7 have not been started.
