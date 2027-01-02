@@ -95,7 +95,7 @@ first-party tests:
   intrinsics, custom allocators, premature caching, unnecessary wrappers or speculative
   frameworks. Support material performance claims with measurements.
 
-## Code reuse and DRY
+## Code reuse, DRY and duplication review gate
 
 Before adding a helper, validator, parser primitive, utility or abstraction, inspect
 existing first-party code for equivalent functionality. Always prefer, in order:
@@ -110,6 +110,29 @@ translation units. Put shared implementations in the lowest appropriate architec
 layer. Preserve domain-specific contracts and diagnostics; share underlying operations
 only when semantics match. Avoid circular dependencies, unnecessary wrappers,
 speculative generalization and miscellaneous catch-all utility libraries.
+
+For every implementation milestone and substantial engineering change:
+
+- **Before implementation:** inspect existing first-party utilities, domain services,
+  standard-library facilities and approved dependency functionality; identify and reuse
+  the authoritative implementation where contracts fit.
+- **During implementation:** keep domain-specific policy separate from reusable
+  mechanisms. Do not duplicate infrastructure because a subsystem has a new domain
+  purpose; evaluate consolidation when a second equivalent implementation appears.
+- **Before completion:** review all added and modified first-party code for exact and
+  near duplication, semantic duplication, repeated validation/parsing/ownership code,
+  parallel infrastructure, standard-library or approved-dependency reimplementation,
+  unnecessary wrappers, missed constexpr opportunities and boundary violations. Use
+  `verification/dry/duplication_review.py` for deterministic candidate discovery, then
+  inspect candidates semantically. Resolve unjustified duplication. Document significant
+  intentionally retained duplication and why.
+- **Completion evidence:** every milestone completion report must include a concise
+  reuse/duplication review with reviewed scope, reused mechanisms, new shared
+  mechanisms, discovered candidates, consolidations, intentionally retained duplication
+  and verification evidence. A generic statement that DRY was followed is insufficient.
+
+Do not mark this gate passed without inspection. Detailed procedures and criteria are in
+`docs/engineering/engineering-reuse-and-duplication.md`.
 
 ## EnTT-first ECS architecture
 
