@@ -187,6 +187,7 @@ BUILTIN_TYPE_KEYWORDS = {
 CONTROL_WITH_DECL = {"for", "if", "while", "switch", "catch"}
 EXTERNAL_PREFIXES = ("lua_", "luaL_", "SDL_", "entt_", "Luau", "LUA_")
 EXTERNAL_NAMESPACES = {"std", "entt", "Luau", "lua"}
+DETAIL_NAMESPACE_NAMES = {"detail", "Detail"}
 MULTI_CHAR = (
     "...",
     "->*",
@@ -714,6 +715,49 @@ def is_exception(path: str, identifier: str, category: str, rule: str | None, ex
     return False
 
 
+def _line_col(text: str, offset: int) -> tuple[int, int]:
+    line = text.count("\n", 0, offset) + 1
+    last_newline = text.rfind("\n", 0, offset)
+    col = offset + 1 if last_newline < 0 else offset - last_newline
+    return line, col
+
+
+def _strip_cmake_comments(text: str) -> str:
+    """Replace CMake comments with spaces while preserving offsets and strings."""
+    chars = list(text)
+    i = 0
+    n = len(chars)
+    in_quote = False
+    while i < n:
+        c = chars[i]
+        if in_quote:
+            if c == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if c == "\"":
+                in_quote = False
+            i += 1
+            continue
+        if c == "\"":
+            in_quote = True
+            i += 1
+            continue
+        if c == "#":
+            if i + 1 < n and chars[i + 1] == "[":
+                close = text.find("]]", i + 2)
+                end = n if close < 0 else close + 2
+            else:
+                end = text.find("\n", i)
+                end = n if end < 0 else end
+            for k in range(i, end):
+                if chars[k] != "\n":
+                    chars[k] = " "
+            i = end
+            continue
+        i += 1
+    return "".join(chars)
+
+
 class Verifier:
     def __init__(self, root: Path, exceptions: list[dict] | None = None):
         self.root = root
@@ -721,6 +765,8 @@ class Verifier:
         self.findings: list[Finding] = []
         self.known_types: set[str] = set()
         self.macros: list[tuple[str, MacroDef]] = []
+        self.cpp_namespaces: set[str] = set()
+        self.cmake_aliases: set[str] = set()
 
     # ------------------------------------------------------------------
     # Entry point
@@ -779,10 +825,148 @@ class Verifier:
             self._collect_known_types(tokens)
         for rel, tokens in parsed:
             self._check_macros(rel)
+            self._check_detail_references(rel, tokens)
             pairs = build_pairs(tokens)
             self._scan_container(rel, tokens, 0, len(tokens), pairs, kind="file", class_name=None, access="public")
+        self._check_cmake_targets()
         self.findings.sort(key=Finding.sort_key)
         return self.findings
+
+    def _rule_excepted(self, path: str, identifier: str, rule: str) -> bool:
+        for exc in self.exceptions:
+            ep = exc.get("path", "*")
+            if not fnmatch.fnmatch(path, ep):
+                continue
+            if exc.get("identifier") not in (None, "*", identifier):
+                continue
+            er = exc.get("rule")
+            if er in (None, "*", rule):
+                return True
+        return False
+
+    def _add_rule_finding(self, path: str, line: int, col: int, identifier: str, rule: str, message: str):
+        if not self._rule_excepted(path, identifier, rule):
+            self.findings.append(Finding(path, line, col, identifier, rule, message))
+
+    # ------------------------------------------------------------------
+    # Eliminated first-party detail namespace references
+    # ------------------------------------------------------------------
+    def _check_detail_references(self, rel: str, tokens: list[Token]):
+        n = len(tokens)
+        for i, tok in enumerate(tokens):
+            if tok.kind != "ident" or tok.value not in DETAIL_NAMESPACE_NAMES:
+                continue
+            prev = tokens[i - 1].value if i > 0 else None
+            nxt = tokens[i + 1].value if i + 1 < n else None
+            if prev != "::" and nxt != "::":
+                # `using namespace detail;` also refers to an eliminated
+                # first-party detail namespace even without a `::`.
+                if prev == "namespace" and i >= 2 and tokens[i - 2].value == "using":
+                    self._add_rule_finding(
+                        rel, tok.line, tok.col, tok.value, "detail-namespace-reference",
+                        "first-party detail namespaces are prohibited; move the declaration to the owning domain namespace",
+                    )
+                continue
+            start = i
+            while start >= 2 and tokens[start - 1].value == "::":
+                if tokens[start - 2].kind == "ident":
+                    start -= 2
+                else:
+                    start -= 1
+                    break
+            prev_idx = start - 1
+            if prev_idx >= 0 and tokens[prev_idx].value == "namespace":
+                if not (prev_idx >= 1 and tokens[prev_idx - 1].value == "using"):
+                    # Declarations are reported by the namespace scanner.
+                    continue
+            first_idx = start
+            if first_idx < n and tokens[first_idx].value == "::":
+                first_idx += 1
+            root = tokens[first_idx].value if first_idx < n and tokens[first_idx].kind == "ident" else ""
+            if root in EXTERNAL_NAMESPACES:
+                continue
+            self._add_rule_finding(
+                rel, tok.line, tok.col, tok.value, "detail-namespace-reference",
+                "first-party detail namespaces are prohibited; use the owning domain namespace or an anonymous namespace",
+            )
+
+    # ------------------------------------------------------------------
+    # CMake namespaced targets and aliases
+    # ------------------------------------------------------------------
+    def _check_cmake_targets(self):
+        cmake_files: list[Path] = []
+        root_cmake = self.root / "CMakeLists.txt"
+        if root_cmake.is_file():
+            cmake_files.append(root_cmake)
+        for scope in ("cmake", "tests"):
+            base = self.root / scope
+            if base.is_dir():
+                for p in sorted(base.rglob("*.cmake")):
+                    if p.is_file():
+                        cmake_files.append(p)
+
+        occurrences: list[tuple[str, int, int, str]] = []
+        for p in sorted(set(cmake_files)):
+            rel = str(p.relative_to(self.root))
+            raw = p.read_text(encoding="utf-8")
+            stripped = _strip_cmake_comments(raw)
+            for match in re.finditer(
+                r"\badd_(?:library|executable)\s*\(\s*([A-Za-z0-9_:]+)\s+ALIAS\s+([A-Za-z0-9_:]+)",
+                stripped,
+            ):
+                alias = match.group(1)
+                if "::" in alias:
+                    self.cmake_aliases.add(alias)
+            for match in re.finditer(
+                r"(?<![A-Za-z0-9_])((?:ct|CT)::[A-Za-z0-9_]+)", stripped
+            ):
+                name = match.group(1)
+                line, col = _line_col(stripped, match.start())
+                occurrences.append((rel, line, col, name))
+
+        domain_names = sorted(
+            {
+                namespace[4:]
+                for namespace in self.cpp_namespaces
+                if namespace.startswith("CT::") and "::" not in namespace[4:]
+            },
+            key=lambda value: (-len(value), value),
+        )
+        for rel, line, col, name in occurrences:
+            if name.startswith("ct::"):
+                self._add_rule_finding(
+                    rel, line, col, name, "cmake-target-namespace-case",
+                    "first-party CMake namespaced targets and aliases must use root namespace 'CT::' and PascalCase domain naming",
+                )
+                continue
+            component = name[4:]
+            if not PASCAL_RE.match(component):
+                self._add_rule_finding(
+                    rel, line, col, name, "cmake-target-case",
+                    "first-party CMake namespaced target names must use PascalCase/PascalCase acronym components",
+                )
+            else:
+                acronym_message = check_acronyms(component, "pascal")
+                if acronym_message:
+                    self._add_rule_finding(
+                        rel, line, col, name, "cmake-target-case",
+                        f"first-party CMake namespaced target name violates acronym capitalization: {acronym_message}",
+                    )
+            lower_component = component.lower()
+            matching_domain = next(
+                (domain for domain in domain_names if lower_component.startswith(domain.lower())),
+                None,
+            )
+            if matching_domain is not None and not component.startswith(matching_domain):
+                self._add_rule_finding(
+                    rel, line, col, name, "cmake-target-consistency",
+                    f"CMake target '{name}' must match C++ domain namespace 'CT::{matching_domain}' capitalization",
+                )
+            if name not in self.cmake_aliases:
+                self._add_rule_finding(
+                    rel, line, col, name, "cmake-target-unknown",
+                    "first-party CMake namespaced target/alias reference must match a declared CMakeLists.txt alias",
+                )
 
     # ------------------------------------------------------------------
     # Pre-scan type names and template parameter names
@@ -1234,6 +1418,7 @@ class Verifier:
         kind: str,
         class_name: str | None,
         access: str,
+        namespace_path: tuple[str, ...] = (),
     ):
         i = start
         while i < end:
@@ -1272,23 +1457,34 @@ class Verifier:
                     j += 1
                 # Namespace alias `namespace foo = ...;`
                 if j + 1 < end and tokens[j].kind == "ident" and tokens[j + 1].value == "=":
+                    check_name(rel, tokens[j], "namespace", "pascal", self.findings, self.exceptions)
+                    if tokens[j].value in DETAIL_NAMESPACE_NAMES:
+                        self._add_rule_finding(
+                            rel, tokens[j].line, tokens[j].col, tokens[j].value, "detail-namespace",
+                            "first-party detail namespaces are prohibited; use the owning domain namespace or an anonymous namespace",
+                        )
                     i = self._skip_to_semicolon(tokens, j, end, pairs)
                     continue
-                is_external = False
+                segments: list[Token] = []
                 while j < end and tokens[j].value not in ("{", ";"):
                     if tokens[j].kind == "ident" and tokens[j].value not in KEYWORDS:
-                        if tokens[j].value in EXTERNAL_NAMESPACES:
-                            is_external = True
-                        else:
-                            check_name(
-                                rel,
-                                tokens[j],
-                                "namespace",
-                                "pascal",
-                                self.findings,
-                                self.exceptions,
-                            )
+                        segments.append(tokens[j])
                     j += 1
+                is_external = bool(segments and segments[0].value in EXTERNAL_NAMESPACES)
+                namespace_path_for_body = namespace_path
+                if not is_external:
+                    full_path = list(namespace_path)
+                    for seg in segments:
+                        check_name(rel, seg, "namespace", "pascal", self.findings, self.exceptions)
+                        if seg.value in DETAIL_NAMESPACE_NAMES:
+                            self._add_rule_finding(
+                                rel, seg.line, seg.col, seg.value, "detail-namespace",
+                                "first-party detail namespaces are prohibited; move declarations to the owning domain namespace or anonymous namespace",
+                            )
+                        full_path.append(seg.value)
+                    if segments:
+                        self.cpp_namespaces.add("::".join(full_path))
+                    namespace_path_for_body = tuple(full_path)
                 if j < end and tokens[j].value == "{" and j in pairs:
                     close = pairs[j]
                     if not is_external:
@@ -1301,6 +1497,7 @@ class Verifier:
                             kind="namespace",
                             class_name=None,
                             access="public",
+                            namespace_path=namespace_path_for_body,
                         )
                     i = close + 1
                     continue
@@ -2116,8 +2313,10 @@ def main(argv=None):
         print(f"ct_naming_check: {len(findings)} violation(s) found")
         return 1
     print(
-        "ct_naming_check: first-party C++ identifiers conform to naming conventions "
-        f"({len(verifier.known_types)} declared type names inspected)"
+        "ct_naming_check: first-party C++ identifiers conform to naming conventions; "
+        "first-party CMake namespaced targets conform to PascalCase CT conventions "
+        f"({len(verifier.known_types)} declared type names, "
+        f"{len(verifier.cmake_aliases)} CMake namespaced target aliases inspected)"
     )
     return 0
 

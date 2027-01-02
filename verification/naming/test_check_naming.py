@@ -427,6 +427,156 @@ class NamingVerifierTests(unittest.TestCase):
         self.assertNotIn("GoodBinding", combined)
         self.assertNotIn("goodLambda", combined)
 
+    def test_detail_namespaces_and_references_are_rejected(self):
+        root = self.make_root()
+        (root / "include/ct/demo/detail_names.hpp").write_text(
+            textwrap.dedent(
+                """\
+                #pragma once
+
+                namespace CT::ContentIO
+                {
+                inline void GoodUse() {}
+                }
+
+                namespace CT::Sim::Detail
+                {
+                class LegacyDetail final
+                {
+                public:
+                  int value{0};
+                };
+                } // namespace CT::Sim::Detail
+
+                namespace detail
+                {
+                inline void LowerDetail() {}
+                }
+
+                namespace entt::detail
+                {
+                struct ThirdPartyState final
+                {
+                  int value{0};
+                };
+                }
+
+                namespace CT::Content
+                {
+                inline void UseLegacy()
+                {
+                  CT::Sim::Detail::LegacyDetail legacyDetail{};
+                  entt::detail::ThirdPartyState thirdPartyState{};
+                  int detail = 0;
+                  (void)legacyDetail;
+                  (void)thirdPartyState;
+                  (void)detail;
+                }
+                }
+                """
+            ),
+            encoding="utf-8",
+        )
+        result = self.run_verifier(root)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        lines = self.finding_lines(result.stdout)
+        combined = "\n".join(lines)
+        self.assertIn("[detail-namespace] 'Detail'", combined)
+        self.assertIn("[detail-namespace] 'detail'", combined)
+        self.assertIn("[namespace-case] 'detail'", combined)
+        self.assertIn("[detail-namespace-reference] 'Detail'", combined)
+        self.assertNotIn("ThirdPartyState", combined)
+        self.assertNotIn("entt", combined)
+        self.assertNotIn("legacyDetail", combined)
+        self.assertNotIn("[detail-namespace-reference] 'detail'", combined)
+
+    def test_cmake_namespaced_targets_and_aliases_are_enforced(self):
+        good = self.make_root()
+        (good / "include/ct/demo/cmake_good.hpp").write_text(
+            textwrap.dedent(
+                """\
+                #pragma once
+                namespace CT::Core { inline constexpr int GoodCoreValue = 1; }
+                namespace CT::ContentIO { inline constexpr int GoodContentValue = 2; }
+                namespace CT::Content { inline constexpr int GoodContentModelValue = 3; }
+                namespace entt { namespace detail { struct ThirdPartyValue { int value{0}; }; } }
+                """
+            ),
+            encoding="utf-8",
+        )
+        (good / "README.md").write_text(
+            "Historical note: ct::core, CT::Sim::Detail and namespace Detail are not build inputs.\n",
+            encoding="utf-8",
+        )
+        (good / "CMakeLists.txt").write_text(
+            textwrap.dedent(
+                """\
+                cmake_minimum_required(VERSION 3.28)
+                # Retired examples ct::core and CT::Sim::Detail are ignored in comments.
+                add_library(ct_core STATIC src/core/status.cpp)
+                add_library(CT::Core ALIAS ct_core)
+                add_library(ct_content_model STATIC src/content/identity.cpp)
+                add_library(CT::ContentModel ALIAS ct_content_model)
+                add_library(ct_content_io STATIC src/content_io/authored_content.cpp)
+                add_library(CT::ContentIO ALIAS ct_content_io)
+                add_executable(ct_app src/app/main.cpp)
+                add_executable(CT::App ALIAS ct_app)
+                target_link_libraries(ct_app PRIVATE CT::Core CT::ContentModel CT::ContentIO)
+                if(NOT dependency STREQUAL "CT::Core")
+                endif()
+                """
+            ),
+            encoding="utf-8",
+        )
+        (good / "tests/check_targets.cmake").write_text(
+            "if(NOT dependency STREQUAL \"CT::ContentIO\")\nendif()\n", encoding="utf-8"
+        )
+        result = self.run_verifier(good)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.finding_lines(result.stdout), [])
+        self.assertIn("4 CMake namespaced target aliases inspected", result.stdout)
+
+        bad = self.make_root()
+        (bad / "include/ct/demo/cmake_bad.hpp").write_text(
+            textwrap.dedent(
+                """\
+                #pragma once
+                namespace CT::Core { inline constexpr int BadCoreValue = 1; }
+                namespace CT::ContentIO { inline constexpr int BadContentValue = 2; }
+                """
+            ),
+            encoding="utf-8",
+        )
+        (bad / "CMakeLists.txt").write_text(
+            textwrap.dedent(
+                """\
+                cmake_minimum_required(VERSION 3.28)
+                add_library(ct_core STATIC src/core/status.cpp)
+                add_library(ct::core ALIAS ct_core)
+                add_library(ct_content_io STATIC src/content_io/authored_content.cpp)
+                add_library(CT::ContentIo ALIAS ct_content_io)
+                add_executable(ct_app src/app/main.cpp)
+                target_link_libraries(ct_app PRIVATE ct::core CT::ContentIo CT::Missing)
+                # comments ct::ignored CT::Sim::Detail are ignored
+                """
+            ),
+            encoding="utf-8",
+        )
+        (bad / "README.md").write_text(
+            "Historical docs may mention ct::core and namespace Detail without failing build checks.\n",
+            encoding="utf-8",
+        )
+        result = self.run_verifier(bad)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        lines = self.finding_lines(result.stdout)
+        combined = "\n".join(lines)
+        self.assertIn("[cmake-target-namespace-case] 'ct::core'", combined)
+        self.assertIn("[cmake-target-consistency] 'CT::ContentIo'", combined)
+        self.assertIn("[cmake-target-unknown] 'CT::Missing'", combined)
+        self.assertNotIn("ct::ignored", combined)
+        self.assertNotIn("CT::Sim::Detail", combined)
+        self.assertNotIn("README.md", combined)
+
     def test_exception_manifest_documents_legitimate_exception(self):
         root = self.make_root()
         (root / "tests/interface_test.cpp").write_text(
