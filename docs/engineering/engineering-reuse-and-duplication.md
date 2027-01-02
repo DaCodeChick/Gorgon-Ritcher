@@ -10,14 +10,14 @@ research records.
 Before adding a mechanism, inspect the standard library, approved dependencies and
 existing first-party owners:
 
-- Core text, escaping, hashing, checked arithmetic and status helpers: `ct::core`.
+- Core text, escaping, hashing, checked arithmetic and status helpers: `CT::Core`.
 - Content identity/token validation and shared private content helpers under
   `src/content/`.
 - Shared private authored-content parser helpers under `src/content_io/`.
 - Shared private Luau allocator, bounded diagnostics, sandbox VM setup and compiler
   helpers under `src/scripting/`.
 - EnTT access and deterministic entity handle validation through
-  `ct::sim::detail::EntityStoreAccess` / `EntityStore`.
+  `CT::Sim::Detail::EntityStoreAccess` / `EntityStore`.
 - Simulation, field and battle native components/services; do not add a parallel ECS.
 - Test assertion and temporary-file helpers under `tests/`.
 
@@ -50,5 +50,5 @@ existing first-party owners:
 Use this order: standard library, approved dependency, existing first-party
 implementation, then a new narrowly scoped shared implementation. Shared private
 scripting or parsing infrastructure stays beside its implementation; it does not become
-a universal `ct::core` utility. Never merge runtimes, ECS domains or modules when their
+a universal `CT::Core` utility. Never merge runtimes, ECS domains or modules when their
 security, lifecycle, failure, diagnostic, serialization or dependency contracts differ.

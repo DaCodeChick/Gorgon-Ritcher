@@ -331,41 +331,61 @@ builds do not require it, and an explicit format request fails with a clear diag
 when the tool is unavailable. Doxygen can likewise be supplied with
 `-DDOXYGEN_EXECUTABLE=/path/to/doxygen`.
 
+First-party C++ identifiers follow the PascalCase/`lowerCamelCase` conventions and
+acronym rules in
+[docs/engineering/cpp-naming-conventions.md](docs/engineering/cpp-naming-conventions.md),
+summarized as standing requirements in `AGENTS.md`. The naming check is non-mutating;
+Python 3 is its only required tool, and the optional `.clang-tidy` configuration is
+complementary because clang-tidy is not available in every development environment.
+
+```sh
+cmake --build build/dev-debug --target ct_naming_check             # verify repository
+cmake --build build/dev-debug --target ct_naming_verifier_tests    # focused verifier tests
+```
+
+A temporary Python 3 interpreter can be supplied explicitly with
+`-DCT_PYTHON_EXECUTABLE=/path/to/python3`; it is never downloaded or installed, and
+ordinary engine builds do not require Python.
+
 ## Project layout
 
-The canonical C++ namespace is `ct` (`ct::core`, `ct::platform`, `ct::sim`,
-`ct::content`, `ct::content_io`, `ct::campaign`, `ct::scripting`, `ct::field`). CMake
-target names and aliases use the same convention (`ct_core`/`ct::core`,
+The canonical C++ root namespace is `CT`; first-party C++ namespaces use PascalCase
+(`CT::Core`, `CT::Platform`, `CT::Sim`, `CT::Content`, `CT::ContentIO`, `CT::Campaign`,
+`CT::Scripting`, `CT::Field`, `CT::Presentation`, `CT::Battle`, and the internal detail
+namespaces `CT::Content::Detail`, `CT::Sim::Detail` and `CT::Scripting::Detail`). CMake
+target names and aliases keep their established lowercase identifiers (`ct_core`/`ct::core`,
 `ct_platform_sdl`/`ct::platform_sdl`, `ct_sim`/`ct::sim`,
 `ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`,
 `ct_content_io`/`ct::content_io`, `ct_campaign`/`ct::campaign`,
-`ct_scripting`/`ct::scripting`, `ct_field`/`ct::field`). First-party headers live
-under `include/ct/` and are
+`ct_scripting`/`ct::scripting`, `ct_field`/`ct::field`,
+`ct_presentation`/`ct::presentation`, `ct_battle`/`ct::battle`); target names are not
+C++ namespaces. First-party headers live under `include/ct/` and are
 included as `<ct/...>`. Executables are `gorgon-ritcher` and
 `gorgon-ritcher-headless`.
 
 | Path | Responsibility |
 |---|---|
-| `include/ct/` | Public first-party headers in area hierarchies (`core`, `platform`, `content`, `content_io`, `sim`, `scripting`, `campaign`, `field`) included as `<ct/...>`; implementation details stay private under `src/` |
-| `src/core/` | `ct::core` target (`ct_core`, `ct::core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
-| `src/platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `ct::platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
-| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `ct::content` C++ namespace): dependency-free typed content identity/definitions (including campaign, script, event, field.world, presentation and battle.profile families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
-| `src/content_io/` | `ct::content_io` target (`ct_content_io`, `ct::content_io` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion including referenced `.luau` source loading and authored-campaign resolution helper; links only `ct::content` |
-| `src/scripting/` | `ct::scripting` target (`ct_scripting`, `ct::scripting` C++ namespace): session-scoped Luau runtime, host API capability checks, sandbox, deterministic scheduling, continuations, resource accounting, diagnostics and trace integration; links `ct::sim` publicly and Luau privately; no filesystem or SDL3/EnTT headers |
-| `src/campaign/` | `ct::campaign` target (`ct_campaign`, `ct::campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, field runtime and event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim`, `ct::scripting`, `ct::field` and `ct::presentation`, no filesystem |
-| `src/field/` | `ct::field` target (`ct_field`, `ct::field` C++ namespace): native EnTT-backed field world runtime with typed components/views, typed field identities, traversal, collision, actor/object lifecycle, deterministic interactions and scene handover, field snapshot validation and semantic fingerprinting; links `ct::sim` publicly and EnTT privately; no filesystem, SDL3 or Luau headers |
-| `src/presentation/` | `ct::presentation` target (`ct_presentation`, `ct::presentation` C++ namespace): backend-neutral logical presentation capability catalog/negotiation, display-list/text/UI/audio evaluation, deterministic fingerprints, `PresentationSession` and replaceable `PresentationProvider`/`HeadlessRecordingProvider` seam; links only `ct::content_model`; no filesystem, platform, third-party, campaign, scripting or field headers |
+| `include/ct/` | Public first-party headers in area hierarchies (`core`, `platform`, `content`, `content_io`, `sim`, `scripting`, `campaign`, `field`, `presentation`, `battle`) included as `<ct/...>`; implementation details stay private under `src/` |
+| `src/core/` | `ct::core` target (`ct_core`, `CT::Core` C++ namespace): dependency-free core foundation library, diagnostics/status, assertions and fixed-width arithmetic helpers |
+| `src/platform/` | `ct::platform_sdl` target (`ct_platform_sdl`, `CT::Platform` C++ namespace): SDL3 lifecycle boundary; SDL3 headers are private |
+| `src/content/` | `ct::content_model` / `ct::content` targets (`ct_content_model`/`ct::content_model`, `ct_content`/`ct::content`, `CT::Content` / `CT::Content::Detail` C++ namespaces): dependency-free typed content identity/definitions (including campaign, script, event, field.world, presentation and battle.profile families)/immutable resolved content and deterministic package resolution/composition; no filesystem or third-party headers |
+| `src/content_io/` | `ct::content_io` target (`ct_content_io`, `CT::ContentIO` C++ namespace): editable `ct-authored-content-v1` parsing, canonical serialization, deterministic directory ingestion including referenced `.luau` source loading and authored-campaign resolution helper; links only `ct::content` |
+| `src/scripting/` | `ct::scripting` target (`ct_scripting`, `CT::Scripting` / `CT::Scripting::Detail` C++ namespaces): session-scoped Luau runtime, host API capability checks, sandbox, deterministic scheduling, continuations, resource accounting, diagnostics and trace integration; links `ct::sim` publicly and Luau privately; no filesystem or SDL3/EnTT headers |
+| `src/campaign/` | `ct::campaign` target (`ct_campaign`, `CT::Campaign` C++ namespace): campaign bootstrap validation, lifecycle, typed state-dependent progression, isolated simulation/entity/RNG ownership, field runtime and event integration, trace and in-memory snapshot/restore (refused with execution state); links `ct::sim`, `ct::scripting`, `ct::field` and `ct::presentation`, no filesystem |
+| `src/field/` | `ct::field` target (`ct_field`, `CT::Field` C++ namespace): native EnTT-backed field world runtime with typed components/views, typed field identities, traversal, collision, actor/object lifecycle, deterministic interactions and scene handover, field snapshot validation and semantic fingerprinting; links `ct::sim` publicly and EnTT privately; no filesystem, SDL3 or Luau headers |
+| `src/presentation/` | `ct::presentation` target (`ct_presentation`, `CT::Presentation` C++ namespace): backend-neutral logical presentation capability catalog/negotiation, display-list/text/UI/audio evaluation, deterministic fingerprints, `PresentationSession` and replaceable `PresentationProvider`/`HeadlessRecordingProvider` seam; links only `ct::content_model`; no filesystem, platform, third-party, campaign, scripting or field headers |
 | `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts; `field_slice` spatial world plus external `.luau` field interactions; `presentation_slice` logical presentation show plus external `.luau` presentation signal script) |
-| `src/simulation/` | `ct::sim` target (`ct_sim`, `ct::sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
+| `src/simulation/` | `ct::sim` target (`ct_sim`, `CT::Sim` / `CT::Sim::Detail` C++ namespaces): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
+| `src/battle/` | `ct::battle` target (`ct_battle`, `CT::Battle` C++ namespace): generic native EnTT battle simulation, replaceable rules-provider boundary, deterministic scheduling/actions/statuses/equipment/outcomes and presentation/campaign integration; links `ct::sim` and `ct::scripting` publicly and EnTT privately, consumes content/core headers within allowed boundaries, and has no presentation or platform dependency |
 | `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign, scripted-event and field-slice modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--field-move`, `--field-handover`, `--field-interact-actor`, `--field-interact-object`, `--field-leave-actor`, `--field-leave-object`, `--presentation-locale`, repeatable `--presentation-capability`, `--dump-presentation`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `src/app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
 | `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, M7 logical presentation/headless/reproducibility tests, M8 battle/headless/budget tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M8 engineering reports, M5/M6 refinement reports, M7/M8 deferred-decision records, engineering reuse/duplication procedure and implementation evidence |
+| `docs/engineering/` | M1–M8 engineering reports, M5/M6 refinement reports, M7/M8 deferred-decision records, engineering reuse/duplication procedure, the C++ naming convention and migration completion report, and implementation evidence |
 | `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
-| `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
+| `verification/` | Research-integrity, naming-verifier and reference-corpus support tooling (not engine code) |
 
 Dependency pins, provenance, licenses and the update process are documented in
 [third_party/README.md](third_party/README.md). Accepted engineering decisions are in

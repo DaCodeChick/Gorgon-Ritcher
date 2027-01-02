@@ -29,11 +29,12 @@ Follow the conventions in `docs/research/R6-engineering-conventions.md` and
 
 - Project `Gorgon Ritcher`, repository `Gorgon-Ritcher`; executables
   `gorgon-ritcher` and `gorgon-ritcher-headless`.
-- C++ namespaces `ct` and nested `ct::*`; public headers under `include/ct/<area>/`
+- C++ namespaces `CT` and nested PascalCase `CT::*` (for example `CT::Core`, `CT::ContentIO`,
+  `CT::Sim::Detail`); public headers under `include/ct/<area>/`
   included as `<ct/...>`; private implementation headers beside their implementations
   under `src/<module>/` (or an appropriate private subdirectory); first-party filenames
   and internal targets/test identifiers use `ct_*`; CMake variables/options and
-  preprocessor macros use `CT_*`.
+  preprocessor macros use `CT_*`. See [C++ identifier naming conventions](#c-identifier-naming-conventions).
 - Do not create a second public include hierarchy, and do not expose private
   implementation headers to simplify include configuration. Tool- and test-specific
   implementation details stay in `tools/` and `tests/`.
@@ -46,6 +47,58 @@ Follow the conventions in `docs/research/R6-engineering-conventions.md` and
   under `include/` does not collapse logical module boundaries; keep per-module
   first-party include allowlists and link/boundary checks effective in
   `tests/boundary_checks.cmake` and `verification/`.
+
+## C++ identifier naming conventions
+
+These are standing mandatory engineering requirements for all first-party C++, including
+public and private headers, implementation files, tools and first-party tests. The
+authoritative details, acronym vocabulary and manual-review rules are in
+[`docs/engineering/cpp-naming-conventions.md`](docs/engineering/cpp-naming-conventions.md).
+This section supersedes earlier active lowercase C++ namespace guidance; historical
+research records and accepted milestone reports remain unchanged as historical evidence.
+
+1. Namespaces use PascalCase, including the root `CT` namespace (`CT::ContentIO`).
+2. Classes, structs, enums, unions, concepts and type aliases use PascalCase (`EntityID`,
+   `BattleSession`, `Serializable`).
+3. Free functions, member functions and static member functions use PascalCase
+   (`LoadROM()`, `GetEntityID()`, `CreateSession()`).
+4. Named constants use PascalCase without a `k` prefix (`MaxVMHeapSize`).
+5. Enumeration types and enumeration values use PascalCase (`ResourceExhausted`).
+6. Ordinary variables, parameters, lambda parameters, structured bindings and mutable
+   globals use lowerCamelCase (`entityID`, `participantCount`).
+7. Public data members use lowerCamelCase without a trailing underscore (`currentHP`).
+8. Private and protected ordinary data members use lowerCamelCase with one trailing
+   underscore (`vmHeapSize_`); static class constants stay PascalCase without underscore.
+9. Template type, non-type and template-template parameters use PascalCase (`ValueType`,
+   `Capacity`).
+10. Macros use UPPER_SNAKE_CASE (`CT_ASSERT`).
+11. Header and source filenames and directory names keep snake_case (`battle_session.cpp`).
+12. Acronyms and initialisms keep full uppercase spelling within PascalCase and
+    lowerCamelCase identifiers (`LoadROM()`, `GetRNGState()`, `entityID`).
+13. When an acronym begins a lowerCamelCase identifier, lowercase the entire leading
+    acronym (`romPath`, `rngState`, `hostAPIVersion`).
+14. Preserve official proper-name capitalization (`Luau`, `EnTT`, `FNV1a`).
+15. Preserve language-mandated and external-interface identifiers (`main`, operators,
+    constructors/destructors, standard customization points, required overrides, ABI or
+    callback names).
+16. Preserve serialized names, content identifiers, package namespaces, host API and
+    capability tokens, diagnostic codes, trace names, CMake target names and other
+    established external contracts.
+17. Run naming verification before milestone completion: `ct_naming_check` must pass and
+    `ct_naming_verifier_tests` must pass; naming results are part of the verification gate.
+18. Document every legitimate naming exception with a reason in
+    `verification/naming/naming_exceptions.json`; prefer narrow path/identifier/rule
+    entries and review them with the code that needs them.
+
+Examples: use `CT::ContentIO`, `EntityID`, `LoadROM()`, `GetRNGState()`,
+`MaxVMHeapSize`, `entityID`, `romPath`, `rngState`, `hostAPIVersion`, `vmHeapSize_`.
+
+Do not use snake_case first-party C++ functions or ordinary variables, lowercase
+first-party namespace names, `k`-prefixed constants, `m_`-prefixed data members,
+incorrectly title-cased acronyms (`GetEntityId()`, `RomPath`, `HostApiVersion`), or
+partially lowercased leading acronyms (`rOMPath`, `vMState`, `entityID` written as
+`entityId`). Do not textually rename comments, strings, serialized tokens or external
+identifiers as if they were C++ declarations.
 
 ## C++23 engineering practices
 
@@ -145,7 +198,7 @@ stale handle rejection, deterministic execution and ordering, semantic snapshots
 capability-mediated script access and public API isolation.
 
 Direct registry access is available to internal native systems through
-`ct::sim::detail::EntityStoreAccess` (`src/simulation/entity_store_access.hpp`), which
+`CT::Sim::Detail::EntityStoreAccess` (`src/simulation/entity_store_access.hpp`), which
 provides the registry and validated handle resolution without exposing EnTT in public
 headers. Callers must preserve `EntityStore` ownership, restoration and deterministic
 live-order invariants. Arbitrary registry iteration order is never semantic authority;
@@ -174,7 +227,7 @@ provenance discipline.
 
 ## Architectural dependency boundaries
 
-Dependencies point inward and downward only. Core services (`ct::core`) stay free of
+Dependencies point inward and downward only. Core services (`CT::Core`) stay free of
 platform, content, asset, ROM, SNES, scripting and presentation dependencies. Do not
 bypass the link allowlists and architectural boundary checks in `CMakeLists.txt` and
 `verification/`; keep headless operation free of SDL3 presentation requirements and
@@ -204,7 +257,7 @@ Clean up retained coroutine/context resources on terminal states and destruction
 ## Errors and failure contracts
 
 Distinguish validation errors, unsupported capabilities, resource exhaustion, malformed
-input, internal defects and expected refusals through structured `ct::core::Status`
+input, internal defects and expected refusals through structured `CT::Core::Status`
 diagnostics with stable codes and categories. Validate before activation where required
 and never silently apply partial input or hide failures. The accepted M2/M4/M5 tick
 failure contract permits committed semantic/trace mutations to survive a later execution
