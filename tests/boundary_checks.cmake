@@ -73,6 +73,10 @@ set(first_party_cpp_files ${core_files} ${platform_files} ${app_files}
     ${simulation_files} ${field_files} ${presentation_files} ${public_header_files} ${headless_files} ${test_files})
 set(forbidden_tokens "nativeshvc|libretro|snes|wram|vram|oam|spc700|chrono|emulator|editor|steamworks|steam_api|itchio|gog")
 set(retired_naming "namespace[ ]+gorgon|gorgon::|#include[ ]*[<\\\"]gorgon/|gorgon_core|gorgon_platform_sdl|gorgon_sim|gorgon_headless|gorgon_m1_|gorgon_m2_|gorgon_configure_first_party_target|gorgon_acquire_dependency|gorgon_assert|gorgon_enable_sanitizers|gorgon_warnings_as_errors|gorgon_deps_dir|gorgon_source_dir|gorgon_[a-z0-9_]+")
+# First-party C++ namespace declarations and qualified names must use the
+# migrated PascalCase namespaces. CMake target/alias names such as ct::core
+# intentionally keep their established names and are not matched here.
+set(retired_cpp_namespace "namespace[ \t]+ct([^A-Za-z0-9_]|$)|namespace[ \t]+CT::[a-z_]+|(^|[^A-Za-z0-9_])ct::(core|platform|content|content_io|sim|scripting|campaign|field|presentation|battle|app)([^A-Za-z0-9_]|$)")
 
 # First-party include-root access policy. The centralized include/ root makes every
 # public header physically reachable; these per-module allowlists retain the logical
@@ -107,6 +111,10 @@ foreach(file IN LISTS first_party_cpp_files)
 
   if(lowered MATCHES "${retired_naming}")
     string(APPEND failures "${relative}: uses a retired first-party naming convention; use ct/CT naming\n")
+  endif()
+
+  if(content MATCHES "${retired_cpp_namespace}")
+    string(APPEND failures "${relative}: uses a retired lowercase first-party C++ namespace; use PascalCase CT namespaces\n")
   endif()
 
   if(relative_lowered MATCHES "^include/ct/gorgon/")
