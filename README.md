@@ -20,9 +20,13 @@ replaceable gameplay rules, including the authorized engineering consolidation, 
 DRY review gate and first-party C++ naming migration, was accepted by the owner on
 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5` (see
 [M8 owner acceptance](docs/engineering/M8-owner-acceptance.md)). M9 — Semantic Persistence,
-Profile Compatibility and Migration implementation, verification and documentation are complete;
-M9 formal acceptance remains an owner decision, and M10–M13 and R7 remain unauthorized. No production rendering, audio, converter, editor or Chrono Trigger profile
-systems exist yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
+Profile Compatibility and Migration was accepted by the owner on 2027-01-02 at
+`a2a36478091cc4247577e20f16cdf294a0471405` (see
+[M9 owner acceptance](docs/engineering/M9-owner-acceptance.md)). M10 — Offline ROM Conversion
+and Native Content Production implementation, verification and documentation are complete;
+M10 formal acceptance remains an owner decision, and M11–M13 and R7 remain unauthorized. No
+production rendering backend, audio backend, editor or integrated Chrono Trigger profile exists;
+the M10 converter is an offline content-production tool only. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
 synthetic verification fixtures; M4 adds typed campaign content, editable ROM-free
 authored content ingestion, campaign bootstrap/lifecycle/progression and an independently
@@ -40,7 +44,10 @@ integration, two independently authored battle slices and measured capacity/budg
 namespaced package state, explicit compatibility and bounded transactional migrations, staged slot
 publication/recovery with fault injection, semantic campaign/field/battle/presentation/RNG
 integration, two-profile and authored-extension demonstrations, headless persistence commands and
-resource calibration.
+resource calibration; M10 adds the separately built offline converter with verified source identification,
+bounded extraction, typed semantic modeling, deterministic editable native content emission,
+provenance/coverage/diagnostics, staged validation/publication, synthetic verification and a
+non-payload local actual-ROM verification driver.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -290,8 +297,8 @@ fixes, full verification and the standing reuse/duplication gate) is recorded in
 the ongoing procedure in
 [engineering reuse and duplication review](docs/engineering/engineering-reuse-and-duplication.md)
 and candidate helper `verification/dry/duplication_review.py`. M8 was accepted by the
-owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; M9 is authorized and in
-progress. No final universal rules API, converter, editor or original-game profile is
+owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; M9 was subsequently
+accepted and M10 authorized. No final universal rules API, editor or original-game profile is
 implemented.
 
 M9 persistence is implemented, corrected and verified on the Apple Silicon macOS scope. Headless
@@ -311,8 +318,38 @@ rollback. Deterministic headless references are checked by CTest `ct_m9_headless
 focused positive, provenance-lifecycle, negative, isolation and publication/recovery fault tests by
 `ct_m9_persistence`, and resource calibration by `ct_m9_budget`. The provisional M9-local
 resolution of R6-DEC-016 is in [M9 deferred decisions](docs/engineering/M9-deferred-decisions.md);
-the format is not declared a final permanent production save format. M9 formal acceptance remains
-an owner decision; M10–M13 and R7 remain unauthorized.
+the format is not declared a final permanent production save format. M9 was formally accepted by
+the owner on 2027-01-02 at `a2a36478091cc4247577e20f16cdf294a0471405`; see
+[M9 owner acceptance](docs/engineering/M9-owner-acceptance.md). M10 is authorized; M11–M13 and R7
+remain unauthorized.
+
+M10 offline ROM conversion and native content production are implemented and verified on the
+Apple Silicon macOS scope. The separately built `build/dev-debug/bin/gorgon-ritcher-converter`
+provides `identify`, `convert`, `validate`, `provenance`, `coverage` and `diagnostics` over the
+authorized US revision only; output is staged, validated through ordinary authored-content
+ingestion/resolution and published by rename. Converted content uses existing `ct-authored-content-v1`
+packages, `ct.us` native identities, generated Luau event/rule scaffolds and non-payload
+`conversion/` provenance, coverage, diagnostics and summary artifacts. Runtime, headless and
+persistence targets do not link converter libraries. Synthetic fixtures and deterministic
+references are checked by CTest `ct_m10_converter`; resource observations are produced by
+`ct_m10_budget` (optional `--rom` measurements require the authorized local image). Local actual-ROM
+verification is separate from ordinary tests:
+
+```sh
+python3 verification/rom/verify_m10_actual_conversion.py \
+  --converter build/dev-debug/bin/gorgon-ritcher-converter \
+  --headless build/dev-debug/bin/gorgon-ritcher-headless \
+  --persistence build/dev-debug/bin/gorgon-ritcher-persistence \
+  --rom "$HOME/Downloads/Chrono Trigger (USA).sfc"
+```
+
+It emits non-payload aggregates only and checks deterministic conversion, validation, provenance,
+coverage, headless output under macOS sandbox ROM-read denial, link independence and converted
+content persistence. Converted artifacts must remain outside the repository. R6-DEC-017 is resolved
+M10-locally in [M10 deferred decisions](docs/engineering/M10-deferred-decisions.md); the formats are
+not final frozen production formats. Full contracts, matrices, limitations and evidence are in the
+[M10 offline conversion report](docs/engineering/M10-offline-rom-conversion.md). M10 formal
+acceptance remains an owner decision; M11–M13 and R7 remain unauthorized.
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
@@ -405,13 +442,15 @@ under `include/ct/` and are included as `<ct/...>`. Executables are `gorgon-ritc
 | `campaigns/` | Independently authored ROM-free demonstration campaigns (`aurora_expedition` base/Storm Watch variant; `scripted_expedition` package plus external `.luau` scripts; `field_slice` spatial world plus external `.luau` field interactions; `presentation_slice` logical presentation show plus external `.luau` presentation signal script) |
 | `src/simulation/` | `CT::Sim` target (`ct_sim`, `CT::Sim` C++ namespace): deterministic logical time, ordering, RNG, semantic state, EnTT-backed entity lifecycle and immutable resolved-content consumption; EnTT headers are private |
 | `src/battle/` | `CT::Battle` target (`ct_battle`, `CT::Battle` C++ namespace): generic native EnTT battle simulation, replaceable rules-provider boundary, deterministic scheduling/actions/statuses/equipment/outcomes and presentation/campaign integration; links `CT::Sim` and `CT::Scripting` publicly and EnTT privately, consumes content/core headers within allowed boundaries, and has no presentation or platform dependency |
+| `tools/converter/` | Offline `CT::Conversion` / `CT::Converter` converter library and `gorgon-ritcher-converter` executable; depends only on `CT::ContentIO`, `CT::Content` and `CT::Core` and is not linked by runtime/headless tools |
+| `tools/m10_budget/` | Converter synthetic and optional authorized-input resource calibration executable (`ct_m10_budget`) |
 | `tools/` | `gorgon-ritcher-headless` (`ct_headless`): deterministic headless simulation runner plus authored-campaign, scripted-event and field-slice modes (`--grant`, `--event`, `--event-actor`, `--advance`, `--input`, `--field-move`, `--field-handover`, `--field-interact-actor`, `--field-interact-object`, `--field-leave-actor`, `--field-leave-object`, `--presentation-locale`, repeatable `--presentation-capability`, `--dump-presentation`, `--dump-trace`); `ct_m3_content_demo` synthetic content demo; first-party performance tool in `tools/perf/` |
 | `src/app/` | `gorgon-ritcher` (`ct_app`): minimal native executable using only the platform interface |
 | `tests/` | CTest smoke, deterministic-core, M3 content foundation, M4 authored-content/campaign/headless verification, M5 scripted runtime/content/campaign/headless negative and reproducibility tests, M6 native field runtime/headless/reproducibility tests, M7 logical presentation/headless/reproducibility tests, M8 battle/headless/budget tests, Luau API probes, boundary checks and dependency-direction/non-goal checks |
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M8 engineering reports, M5/M6 refinement reports, M7/M8 deferred-decision records, engineering reuse/duplication procedure, the C++ naming convention and migration completion report, and implementation evidence |
+| `docs/engineering/` | M1–M10 engineering reports, M5/M6 refinement reports, M7/M8/M9/M10 deferred-decision records, owner acceptance records, engineering reuse/duplication procedure, the C++ naming convention and migration completion report, and implementation evidence |
 | `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
 | `verification/` | Research-integrity, naming-verifier and reference-corpus support tooling (not engine code) |
 
@@ -497,7 +536,7 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   are recorded in [docs/engineering/M8-battle-gameplay-rules.md](docs/engineering/M8-battle-gameplay-rules.md)
   and [docs/engineering/M8-deferred-decisions.md](docs/engineering/M8-deferred-decisions.md).
   Accepted by the owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5` as
-  part of M8 formal acceptance; M9 is authorized, and M10–M13 and R7 remain unauthorized.
+  part of M8 formal acceptance; M9 was subsequently authorized and accepted, and M10–M13 and R7 remain unauthorized.
 - **M8 — First-Party C++ Naming Migration:** the owner-authorized first-party C++ naming
   migration from `6f30b364d8c8a8406271f8ff179e439a605d56f0`, standing convention
   amendments, mechanical verifier, boundary checks and full regression-gate results are
@@ -515,4 +554,16 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   [docs/engineering/M9-semantic-persistence.md](docs/engineering/M9-semantic-persistence.md),
   [docs/engineering/M9-persistence-closure.md](docs/engineering/M9-persistence-closure.md) and
   [docs/engineering/M9-deferred-decisions.md](docs/engineering/M9-deferred-decisions.md).
-  M9 formal acceptance remains an owner decision; M10–M13 and R7 remain unauthorized.
+  Formally accepted by the owner on 2027-01-02 at `a2a36478091cc4247577e20f16cdf294a0471405`;
+  see [docs/engineering/M9-owner-acceptance.md](docs/engineering/M9-owner-acceptance.md). M10 is
+  authorized, and M11–M13 and R7 remain unauthorized.
+- **M10 — Offline ROM Conversion and Native Content Production:** authorized by the owner on
+  2027-01-02 at `a2a36478091cc4247577e20f16cdf294a0471405`; separately built `CT::Conversion` /
+  `CT::Converter` library and `gorgon-ritcher-converter` tool, revision identification, bounded
+  reading/decompression, typed semantic model, deterministic native package emission, provenance,
+  coverage, diagnostics, validation, staged publication, synthetic fixtures and local actual-ROM
+  verification script are implemented and verified. R6-DEC-017 resolution, scope, conversion
+  matrices, references, limitations and verification evidence are recorded in
+  [docs/engineering/M10-offline-rom-conversion.md](docs/engineering/M10-offline-rom-conversion.md)
+  and [docs/engineering/M10-deferred-decisions.md](docs/engineering/M10-deferred-decisions.md).
+  M10 formal acceptance remains an owner decision; M11–M13 and R7 remain unauthorized.
