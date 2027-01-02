@@ -45,9 +45,11 @@ namespaced package state, explicit compatibility and bounded transactional migra
 publication/recovery with fault injection, semantic campaign/field/battle/presentation/RNG
 integration, two-profile and authored-extension demonstrations, headless persistence commands and
 resource calibration; M10 adds the separately built offline converter with verified source identification,
-bounded extraction, typed semantic modeling, deterministic editable native content emission,
-provenance/coverage/diagnostics, staged validation/publication, synthetic verification and a
-non-payload local actual-ROM verification driver.
+bounded extraction, strict field-layout structural validation, typed semantic modeling, deterministic
+editable native content emission, provenance/coverage/diagnostics, structured staged
+validation/publication and recovery reporting, synthetic verification, and non-payload local
+actual-ROM verification covering conversion, actual content editing, repeated ROM/converter-denied
+startup and sandboxed save/load.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -324,16 +326,24 @@ the owner on 2027-01-02 at `a2a36478091cc4247577e20f16cdf294a0471405`; see
 remain unauthorized.
 
 M10 offline ROM conversion and native content production are implemented and verified on the
-Apple Silicon macOS scope. The separately built `build/dev-debug/bin/gorgon-ritcher-converter`
-provides `identify`, `convert`, `validate`, `provenance`, `coverage` and `diagnostics` over the
-authorized US revision only; output is staged, validated through ordinary authored-content
-ingestion/resolution and published by rename. Converted content uses existing `ct-authored-content-v1`
-packages, `ct.us` native identities, generated Luau event/rule scaffolds and non-payload
-`conversion/` provenance, coverage, diagnostics and summary artifacts. Runtime, headless and
-persistence targets do not link converter libraries. Synthetic fixtures and deterministic
-references are checked by CTest `ct_m10_converter`; resource observations are produced by
-`ct_m10_budget` (optional `--rom` measurements require the authorized local image). Local actual-ROM
-verification is separate from ordinary tests:
+Apple Silicon macOS scope, including the targeted converter correction and closure verification
+recorded in [M10 converter closure](docs/engineering/M10-converter-closure.md). The separately
+built `build/dev-debug/bin/gorgon-ritcher-converter` provides `identify`, `convert`, `validate`,
+`provenance`, `coverage` and `diagnostics` over the authorized US revision only; output is staged,
+validated through ordinary authored-content ingestion/resolution/metadata validation and published
+by rename with structured publication, backup/recovery, cleanup and retry-state reporting.
+Existing output requires explicit `--replace`; recoverable backups are reported and block unsafe
+retries. Strict layout validation refuses incomplete, overlong, truncated or trailing layout data
+while retaining conservative `#` representation for valid layouts with unsupported collision
+semantics. Converted content uses existing `ct-authored-content-v1` packages, `ct.us` native
+identities, generated Luau event/rule scaffolds and non-payload `conversion/` provenance, coverage,
+diagnostics and summary artifacts; author edits are reported by validation as modified artifacts
+without invalidating provenance mapping. Runtime, headless and persistence targets do not link
+converter libraries; ordinary startup never triggers conversion or requires the ROM, converter or
+research corpus. Synthetic fixtures, layout/publication regressions and deterministic references
+are checked by CTest `ct_m10_converter`; resource observations are produced by `ct_m10_budget`
+(optional `--rom` measurements require the authorized local image). Local actual-ROM verification
+is separate from ordinary tests:
 
 ```sh
 python3 verification/rom/verify_m10_actual_conversion.py \
@@ -344,12 +354,16 @@ python3 verification/rom/verify_m10_actual_conversion.py \
 ```
 
 It emits non-payload aggregates only and checks deterministic conversion, validation, provenance,
-coverage, headless output under macOS sandbox ROM-read denial, link independence and converted
-content persistence. Converted artifacts must remain outside the repository. R6-DEC-017 is resolved
-M10-locally in [M10 deferred decisions](docs/engineering/M10-deferred-decisions.md); the formats are
-not final frozen production formats. Full contracts, matrices, limitations and evidence are in the
-[M10 offline conversion report](docs/engineering/M10-offline-rom-conversion.md). M10 formal
-acceptance remains an owner decision; M11–M13 and R7 remain unauthorized.
+coverage, actual native text editing observed by the unchanged runtime without reconversion,
+repeated headless launches and save/load under macOS sandbox denial of ROM, corpus and converter
+access, package immutability, link independence and structured publication outcomes. Converted
+artifacts
+must remain outside the repository. R6-DEC-017 is resolved M10-locally in
+[M10 deferred decisions](docs/engineering/M10-deferred-decisions.md); the formats are not final
+frozen production formats. Full contracts, matrices, limitations and evidence are in the
+[M10 offline conversion report](docs/engineering/M10-offline-rom-conversion.md) and the current
+correction evidence is in [M10 converter closure](docs/engineering/M10-converter-closure.md). M10
+formal acceptance remains an owner decision; M11–M13 and R7 remain unauthorized.
 
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick

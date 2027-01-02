@@ -258,6 +258,39 @@ bypass the link allowlists and architectural boundary checks in `CMakeLists.txt`
 `verification/`; keep headless operation free of SDL3 presentation requirements and
 avoid making core depend on consumers, tools or editor front ends.
 
+## One-time offline ROM conversion contract
+
+ROM conversion is an independently invoked offline content-production operation, not part
+of ordinary engine startup or gameplay. This is a permanent engineering boundary for all
+future milestones;
+[`docs/engineering/M10-converter-closure.md`](docs/engineering/M10-converter-closure.md),
+[`docs/engineering/M10-offline-rom-conversion.md`](docs/engineering/M10-offline-rom-conversion.md)
+and
+[`docs/engineering/M10-deferred-decisions.md`](docs/engineering/M10-deferred-decisions.md)
+record the current converter architecture, contracts and limitations.
+
+- Conversion is an explicitly invoked offline operation with explicit destination and
+  replacement authorization.
+- Converted output is persistent, independently editable native content, not a disposable
+  runtime cache.
+- The engine, headless runtime and persistence must load converted native content without
+  the original ROM, the converter executable, converter libraries or the upstream research
+  corpus.
+- Ordinary engine startup, campaign selection and gameplay must never trigger conversion,
+  lazy extraction, ROM discovery or ROM-backed resource loading.
+- Native content modifications must survive ordinary launches; ordinary launches must not
+  modify converted packages.
+- Reconversion must never silently overwrite author modifications. Existing destinations
+  require explicit replacement authorization, and recovery artifacts must be preserved and
+  reported accurately.
+- Original-derived and independently authored content use the same runtime content
+  infrastructure, validation, resolution and persistence boundaries.
+- Original hardware representations remain converter-local unless independently justified
+  as generic native semantics.
+- Future milestones must preserve and verify these boundaries, including runtime dependency
+  checks, repeated-launch checks and authored-modification protection; they must not add
+  automatic conversion or converter dependencies to the runtime.
+
 ## Deterministic simulation and verification
 
 Simulation runs on a logical clock with explicit deterministic ordering. Wall clock,

@@ -54,6 +54,29 @@ converter record formats.
   explicit termination and consumed-byte reporting. Malformed framing, ranges, back-references
   or exhaustion produce structured errors and never partial valid output.
 
+### Field-layout structural contract
+
+- A layout has a 6-byte settings header (bounded 16–64 tile grids encoded by two-bit fields),
+  row-major layer-1/layer-2/layer-3 tile bytes (`width * height` bytes per present layer) and a
+  ground-property stream for every layer-1 cell (3 bytes + optional 1-byte run count). The
+  decoded ground stream must contain exactly `width * height` cells and consume the decompressed
+  layout bytes with no trailing data.
+- Ground-property encoding is evidenced by `docs/research/packages/PKG-CFIELD.md` §2: high bit
+  of the first byte marks a run followed by a count byte; count `0` legally means 256 cells and
+  there is no zero-length-run encoding. Runs may not exceed remaining logical cells. A short
+  actual stream (five US layouts) reflects upstream converter padding, not source-format
+  authorization; those layouts are refused as incomplete rather than padded or clipped.
+- `DecodeLayout` rejects malformed headers/dimensions defensively, truncated layers, checked
+  arithmetic overflow, incomplete streams, truncated triples/run counts, overlong runs,
+  unexpected trailing bytes and invalid run encodings. Failures emit structured
+  `field_layouts` diagnostics naming `layout_NNN`, refusal flag, category, stage and limitation
+  token; dependent places are classified unsupported and no native field world is emitted from
+  malformed layouts.
+- Structural validity is distinct from semantic approximation. A structurally valid layout may
+  contain ground triples outside the supported coarse passability subset; those cells are
+  counted in `unsupportedGroundCells` and represented conservatively as `#`. Malformed layouts
+  are never converted into apparently valid native content.
+
 ### Native-output intermediate representation contract
 
 - `ir.hpp` defines converter-local typed domain structs: `PlaceModel`, `LayoutModel`,
@@ -124,24 +147,68 @@ converter record formats.
 
 ### Publication and runtime-independence contract
 
-- `ConvertROMToDirectory` stages output beside the destination, validates the complete
-  staged tree through ordinary authored ingestion/resolution/provenance validation, then
-  publishes by rename. Existing output requires explicit `--replace`; replacement moves the
-  previous directory aside, renames the stage, restores on failure and then removes the
-  backup. Path validation rejects symlinks, repository worktrees, paths containing or inside
-  the input image directory, root/dot destinations and unsafe relative paths. Normal error
-  paths remove staging output.
+- `ConvertROMToDirectory` stages output beside the destination, validates the complete staged
+  tree through ordinary authored ingestion/resolution/provenance/diagnostic/summary
+  validation, then publishes by renaming the validated staging directory to the destination.
+  The publication boundary is that successful rename; failures before it never claim the new
+  artifact was published.
+- Publication returns a structured `ConverterPublicationResult` and
+  `ConverterPublicationDisposition`: `refused_before_staging`,
+  `failed_before_destination_modified`, `failed_previous_restored`,
+  `failed_previous_not_restored`, `published_cleanup_incomplete` and `published`. It reports
+  `newArtifactPublished`, previous movement/restoration/destination/recoverability state,
+  actual `recoverableBackupPath`/`stagingPath` when present, cleanup completion, recovery
+  recommendation and retry safety. Restoration failure is reported accurately and preserves
+  the previous artifact at its backup path.
+- Existing output requires explicit `--replace`. Replacement moves the previous directory to
+  `.ctconvert-backup-<pid>-<attempt>-<token>` (token = first 16 hex characters of SHA-256 of
+  the destination file name), restores it on publication failure and removes it only after
+  successful publication. A matching backup for the destination causes refusal with
+  `conversion.recovery_required` and reports its path so a retry cannot overwrite recoverable
+  content. Unrelated-destination backups are ignored; stale staging directories are never
+  promoted. Path validation rejects symlinks, repository worktrees, paths containing or inside
+  the input image directory, root/dot destinations and unsafe relative paths.
+- CLI `convert` prints the structured publication line, reports local recovery/staging paths
+  only when actionable and uses exit statuses `0` published/clean, `3` published with cleanup
+  incomplete, `4` failed with previous restored, `5` failed with previous not restored/recovery
+  required and `1` refused/failed before destination modification. `validate` prints
+  `authorModified`, `modifiedArtifacts` and per-artifact original/current hashes or `missing`.
 - Guarantees are limited to validated staging and rename publication on one filesystem.
   There is no `fsync` durability guarantee, crash journal or automatic recovery of stale
-  staging/backup directories left by process termination.
+  staging/backup directories left by process termination. Synchronization fault injection is
+  not applicable because the converter performs no synchronization operation.
+- Converter publication is directory-specific and intentionally does not share M9 save-slot
+  generation/migration/publication machinery; it reuses structured diagnostics, safety and
+  validation conventions without introducing a generic transaction framework.
 - `CT::Converter` depends only on `CT::ContentIO`, `CT::Content` and `CT::Core`; no runtime,
   headless or persistence target links or includes converter headers. Converted native
   packages contain no original payload dependency and are consumed by the ordinary runtime
   without ROM access.
+
+### Author editing and provenance distinction contract
+
+- `ct-conversion-summary-v1` records the original converter-produced artifact SHA-256 values.
+  `ValidateNativeContentRoot` parses and validates the summary schema/revision/converter and
+  compares current artifact bytes with those recorded hashes. Mismatched bytes are reported as
+  `ModifiedArtifact` entries (`path`, `originalSHA256`, `currentSHA256`, `present`) without
+  failing validation; missing or malformed summaries fail validation as metadata errors.
+- Provenance `origin="source"` records the converter-time mapping to a source record; it is not
+  a claim that current bytes still equal original converter values or ROM bytes. Author edits
+  change native package bytes and are reported relative to the summary; authors do not need to
+  edit the ROM, rerun conversion, alter provenance or use a privileged path. Provenance and
+  summary files are not cryptographically authenticated; no complete authoring-history system
+  or M12 editor is introduced.
+- Ordinary engine startup never invokes conversion, reads the ROM or requires converter/corpus
+  access. Converted content and author-edited copies are validated, resolved and loaded through
+  the same runtime content infrastructure as independently authored campaigns.
 
 ### Resolution status
 
 `R6-DEC-017` is resolved M10-locally by these executable contracts and their synthetic,
 actual-ROM, provenance, round-trip, editing and ROM-absence verification. The resolution does
 not freeze a final production converter format, final asset representation, final audio
-representation or complete Chrono Trigger fidelity policy.
+representation or complete Chrono Trigger fidelity policy. The targeted correction contracts
+for layout structural validation, publication/recovery reporting and author-editing
+provenance distinction are recorded in
+[M10-converter-closure.md](M10-converter-closure.md) and summary counts/hashes in this file are
+baselines only where superseded there.

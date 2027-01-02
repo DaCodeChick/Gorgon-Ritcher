@@ -3,6 +3,16 @@
 **Status:** M10 implementation, verification and completion documentation are complete. M10
 formal acceptance remains an owner decision. M11–M13 and R7 remain unauthorized.
 
+> **Correction notice:** The targeted M10 converter correction and closure verification
+> recorded in [M10-converter-closure.md](M10-converter-closure.md) superseded several
+> details of this historical completion report. Field-layout structural validation is
+> stricter, converter publication and recovery outcomes are explicit, actual ROM-derived
+> content editing and repeated ROM/converter-denied startup are verified, and actual-ROM
+> coverage counts, artifact hashes and five provisional M10 references changed. The
+> historical results below are preserved as original completion evidence; use
+> [M10-converter-closure.md](M10-converter-closure.md) for current contracts and evidence
+> (see the cross-reference index in section 80).
+
 ## 1. Starting and final revisions
 
 - Starting revision: `a2a36478091cc4247577e20f16cdf294a0471405` (accepted M9 revision).
@@ -993,3 +1003,43 @@ offline, formatting, Doxygen, naming, boundary, DRY-review, research, ROM synthe
 M10 and actual local verification gates passed. Formal M10 acceptance and any authorization
 of M11–M13/R7 remain owner decisions; no complete Chrono Trigger conversion or original-runtime
 equivalence is claimed.
+
+This assessment was conditional on the targeted converter correction and closure verification
+recorded in [M10-converter-closure.md](M10-converter-closure.md), which resolved the owner's
+three findings and re-ran the full gate. Historical pre-correction actual-ROM counts and hashes
+above remain comparison baselines only.
+
+## 80. Targeted correction cross-reference index
+
+The owner-authorized targeted correction at starting revision
+`232fccc909f178a0f92900199231f139eb44154a` supersedes the following historical descriptions
+without rewriting the original completion evidence:
+
+- Sections 17, 19 and 25: layout structural validation now enforces the recovered exact
+  decoded cell contract and refuses truncated, incomplete, overlong, malformed or trailing
+  layout data; see closure sections 5–11. The historical five-layout padding behavior is
+  recorded as upstream converter convenience, not source-format authorization.
+- Section 38: the historical synthetic editing demonstration is retained as regression
+  evidence, but actual ROM-derived native content editing and repeated ROM- and
+  converter-denied startup are now verified in closure sections 20–28.
+- Sections 42 and 43: publication now returns structured dispositions, recovery paths,
+  cleanup state and retry safety, with explicit CLI output and exit statuses; see closure
+  sections 12–19.
+- Sections 44 and 72: runtime ROM-absence evidence is extended with converter-execution
+  denial, corpus denial, repeated launches, package immutability and sandboxed save/load
+  for original and edited content; see closure sections 25–28.
+- Sections 53, 67, 68, 69 and 70: actual-ROM counts, hashes, coverage/provenance rows and
+  the five changed provisional M10 reference hashes are superseded by closure sections 11,
+  35 and 36. The pre-correction baseline remains 46 files, 4,160,303 bytes, 1,855
+  definitions, 3,120 provenance records and 4,233 diagnostics; the corrected result is 46
+  files, 4,140,810 bytes, 1,855 definitions, 3,098 provenance records and 4,238
+  diagnostics with five layouts and nine dependent places refused.
+- Sections 57, 58, 59, 60, 61, 62, 63 and 64: DRY review, naming, boundaries, build/test
+  counts, sanitizer coverage, pinned offline verification, documentation/format and
+  research/ROM results are refreshed in closure sections 30–33.
+- Sections 73, 76, 78 and 79: original-content exclusion and remaining limitations are
+  restated with the correction history and clean-tree evidence in closure sections 29, 37,
+  38 and 39.
+
+M9 acceptance and all M2–M9 references remain unchanged. M11–M13 and R7 remain
+unauthorized, and M10 formal acceptance remains an owner decision.
