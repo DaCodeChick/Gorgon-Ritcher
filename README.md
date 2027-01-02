@@ -16,8 +16,9 @@ Systems, including its preimplementation source-tree and C++23 engineering refin
 accepted by the owner on 2027-01-01 at `888385342b8cec7bdd52289292ee2077afdfeaeb`. M7 —
 Logical presentation, text, UI and audio service integration accepted by the owner on
 2027-01-01 at `6c98e7665a4aca4da1b55e0c2e981294c4badae3`. M8 — Battle simulation and
-replaceable gameplay rules implementation and verification are complete; **M8 owner
-acceptance is pending**, and M9–M13 and R7 remain unauthorized. No production
+replaceable gameplay rules implementation and verification are complete, including the
+authorized engineering consolidation and standing DRY review gate; **M8 owner acceptance
+is pending**, and M9–M13 and R7 remain unauthorized. No production
 rendering, audio, persistence, converter, editor or Chrono Trigger profile systems exist
 yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
@@ -276,7 +277,13 @@ Apple Silicon macOS scope. Headless battle mode runs the independently authored
 resource-budget observations are produced by `build/dev-debug/bin/ct_m8_budget`. Full
 contracts, R6-DEC-015 resolution, evidence and limitations are in the
 [M8 battle gameplay report](docs/engineering/M8-battle-gameplay-rules.md) and
-[M8 deferred decisions](docs/engineering/M8-deferred-decisions.md). M8 owner acceptance is
+[M8 deferred decisions](docs/engineering/M8-deferred-decisions.md). The engineering
+consolidation review (shared private Luau/content/test infrastructure, defensive defect
+fixes, full verification and the standing reuse/duplication gate) is recorded in
+[M8 engineering consolidation](docs/engineering/M8-engineering-consolidation.md), with
+the ongoing procedure in
+[engineering reuse and duplication review](docs/engineering/engineering-reuse-and-duplication.md)
+and candidate helper `verification/dry/duplication_review.py`. M8 owner acceptance is
 pending; no final universal rules API, persistence, converter, editor or original-game
 profile is implemented.
 
@@ -356,7 +363,7 @@ included as `<ct/...>`. Executables are `gorgon-ritcher` and
 | `cmake/` | Pin manifest, dependency cache/probe/resolution helpers and build helper modules |
 | `third_party/` | Provenance, update procedure and upstream license notices |
 | `docs/research/` | Accepted baseline, architecture, roadmap and research records |
-| `docs/engineering/` | M1–M8 engineering reports, M5/M6 refinement reports, M7/M8 deferred-decision records and implementation evidence |
+| `docs/engineering/` | M1–M8 engineering reports, M5/M6 refinement reports, M7/M8 deferred-decision records, engineering reuse/duplication procedure and implementation evidence |
 | `AGENTS.md` | Repository-root standing engineering instructions for coding agents; authoritative research and engineering documents remain controlling |
 | `verification/` | Research-integrity and reference-corpus support tooling (not engine code) |
 
