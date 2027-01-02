@@ -11,6 +11,7 @@
 #include <ct/content/resolved_content.hpp>
 #include <ct/content_io/authored_content.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -114,6 +115,61 @@ bool HasDiagnostic(const ConversionReport& report, std::string_view family, Diag
         (limitation.empty() || entry.limitation == limitation))
       return true;
   return false;
+}
+
+const DiagnosticEntry* FindDiagnostic(const ConversionReport& report, std::string_view family,
+                                      DiagnosticCategory category, std::string_view limitation)
+{
+  for (const DiagnosticEntry& entry : report.diagnostics)
+    if ((family.empty() || entry.family == family) && entry.category == category &&
+        (limitation.empty() || entry.limitation == limitation))
+      return &entry;
+  return nullptr;
+}
+
+std::vector<std::uint8_t> BuildLayout(std::uint8_t sizes, std::uint8_t switches,
+                                      const std::vector<std::uint8_t>& ground)
+{
+  const std::uint32_t width = ((static_cast<std::uint32_t>(sizes) & 3u) + 1u) * 16u;
+  const std::uint32_t height = (((static_cast<std::uint32_t>(sizes) >> 2u) & 3u) + 1u) * 16u;
+  const std::uint32_t width2 = (((static_cast<std::uint32_t>(sizes) >> 4u) & 3u) + 1u) * 16u;
+  const std::uint32_t height2 = (((static_cast<std::uint32_t>(sizes) >> 6u) & 3u) + 1u) * 16u;
+  const bool hasThird = (switches & 0x80u) != 0u;
+  const std::uint32_t width3 = ((static_cast<std::uint32_t>(switches) & 3u) + 1u) * 16u;
+  const std::uint32_t height3 = (((static_cast<std::uint32_t>(switches) >> 2u) & 3u) + 1u) * 16u;
+  std::vector<std::uint8_t> data(6u, 0u);
+  data[0] = sizes;
+  data[1] = switches;
+  data.resize(6u + static_cast<std::size_t>(width * height) + static_cast<std::size_t>(width2 * height2) +
+              (hasThird ? static_cast<std::size_t>(width3 * height3) : 0u));
+  data.insert(data.end(), ground.begin(), ground.end());
+  return data;
+}
+
+void AppendLiteral(std::vector<std::uint8_t>& ground, std::uint8_t first, std::uint8_t second, std::uint8_t third)
+{
+  ground.push_back(static_cast<std::uint8_t>(first & 0x7Fu));
+  ground.push_back(second);
+  ground.push_back(third);
+}
+
+void AppendRun(std::vector<std::uint8_t>& ground, std::uint8_t first, std::uint8_t second, std::uint8_t third,
+               std::uint8_t count)
+{
+  ground.push_back(static_cast<std::uint8_t>(first | 0x80u));
+  ground.push_back(second);
+  ground.push_back(third);
+  ground.push_back(count);
+}
+
+Status ExtractLayout(const std::vector<std::uint8_t>& layout, ConversionLimits limits, SemanticModel& model,
+                     ConversionReport& report)
+{
+  const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImageWithLayout(layout);
+  ROMReader reader;
+  if (Status status = ROMReader::Create(image.bytes, limits, reader); !status)
+    return status;
+  return CT::Conversion::ExtractSemantics(reader, limits, model, report);
 }
 
 std::string ReadBinaryFile(const std::filesystem::path& path)
@@ -994,6 +1050,190 @@ int TestProvenanceAndResolutionFailures()
       return !changed.empty() && CT::ConversionTest::WriteTextFile(path, changed);
     },
     "conversion.coverage_inconsistent");
+
+  return failures;
+}
+
+int TestLayoutStructuralValidation()
+{
+  ConversionLimits limits;
+  const std::size_t cells = 256u;
+  const auto makeLiterals = [&](std::size_t count, std::uint8_t first, std::uint8_t second, std::uint8_t third)
+  {
+    std::vector<std::uint8_t> ground;
+    ground.reserve(count * 3u);
+    for (std::size_t cell = 0; cell < count; ++cell)
+      AppendLiteral(ground, first, second, third);
+    return ground;
+  };
+  {
+    const std::vector<std::uint8_t> ground = makeLiterals(cells, 0u, 0u, 1u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report),
+                   "layout exact cell count extraction", __FILE__, __LINE__);
+    Expect(model.layouts.size() > 0u && model.layouts[0].valid, "layout exact cell count valid");
+    Expect(model.layouts[0].groundProperties.size() == cells, "layout exact cell count retains every cell");
+    Expect(model.layouts[0].unsupportedGroundCells == 0u, "layout exact cell count fully supported");
+    const CoverageRow* row = FindRow(report, "field_layouts");
+    Expect(row != nullptr && row->discovered == 1u && row->examined == 1u && row->supported == 1u &&
+             row->converted == 1u && row->refused == 0u && row->unsupported == 0u,
+           "layout exact cell count coverage");
+    Expect(!HasDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput, ""),
+           "layout exact cell count has no layout diagnostic");
+  }
+  {
+    std::vector<std::uint8_t> ground;
+    AppendRun(ground, 0u, 0u, 1u, 0u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report), "layout single run extraction",
+                   __FILE__, __LINE__);
+    Expect(model.layouts[0].valid && model.layouts[0].groundProperties.size() == cells,
+           "layout single run zero byte count means 256 cells");
+    Expect(model.layouts[0].rows.size() == 16u && model.layouts[0].rows[0] == std::string(16u, '.'),
+           "layout single run conservative rows");
+    const CoverageRow* row = FindRow(report, "field_layouts");
+    Expect(row != nullptr && row->converted == 1u && row->refused == 0u, "layout single run coverage");
+  }
+  {
+    std::vector<std::uint8_t> ground;
+    AppendRun(ground, 0u, 0u, 1u, 100u);
+    AppendRun(ground, 0u, 0u, 1u, 156u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report), "layout multi run extraction",
+                   __FILE__, __LINE__);
+    Expect(model.layouts[0].valid && model.layouts[0].groundProperties.size() == cells,
+           "layout multi run exact cell count");
+    std::vector<std::uint8_t> maxGround;
+    AppendRun(maxGround, 0u, 0u, 1u, 255u);
+    AppendLiteral(maxGround, 0u, 0u, 1u);
+    SemanticModel maxModel;
+    ConversionReport maxReport;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, maxGround), limits, maxModel, maxReport),
+                   "layout maximum explicit run extraction", __FILE__, __LINE__);
+    Expect(maxModel.layouts[0].valid && maxModel.layouts[0].groundProperties.size() == cells,
+           "layout maximum explicit run length 255 plus literal");
+  }
+  {
+    std::vector<std::uint8_t> ground;
+    AppendRun(ground, 0u, 0u, 1u, 200u);
+    AppendRun(ground, 0u, 0u, 1u, 100u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report), "layout overlong extraction",
+                   __FILE__, __LINE__);
+    Expect(!model.layouts.empty() && !model.layouts[0].valid, "layout overlong run refused");
+    const DiagnosticEntry* diagnostic =
+      FindDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput, "layout_ground_overlong");
+    Expect(diagnostic != nullptr && diagnostic->record == "layout_000" && diagnostic->refused,
+           "layout overlong diagnostic identifies source record");
+    const CoverageRow* row = FindRow(report, "field_layouts");
+    Expect(row != nullptr && row->supported == 0u && row->converted == 0u && row->refused == 1u &&
+             row->unsupported == 0u,
+           "layout overlong coverage classification");
+    Expect(!model.places.empty() && !model.places[0].valid, "layout overlong dependent place invalid");
+    const CoverageRow* placesRow = FindRow(report, "field_places");
+    Expect(placesRow != nullptr && placesRow->supported == 0u && placesRow->converted == 0u &&
+             placesRow->refused == 0u && placesRow->unsupported == 512u,
+           "layout overlong dependent place classification");
+  }
+  {
+    std::vector<std::uint8_t> ground;
+    AppendRun(ground, 0u, 0u, 1u, 200u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report), "layout incomplete extraction",
+                   __FILE__, __LINE__);
+    Expect(!model.layouts[0].valid, "layout incomplete cell count refused");
+    Expect(FindDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput, "layout_ground_incomplete") !=
+             nullptr,
+           "layout incomplete diagnostic");
+    const CoverageRow* row = FindRow(report, "field_layouts");
+    Expect(row != nullptr && row->refused == 1u && row->converted == 0u, "layout incomplete coverage");
+  }
+  {
+    std::vector<std::uint8_t> truncatedTriple;
+    AppendLiteral(truncatedTriple, 0u, 0u, 1u);
+    truncatedTriple.push_back(0u);
+    truncatedTriple.push_back(0u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, truncatedTriple), limits, model, report),
+                   "layout truncated triple extraction", __FILE__, __LINE__);
+    Expect(!model.layouts[0].valid && FindDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput,
+                                                     "layout_ground_truncated") != nullptr,
+           "layout truncated triple refused with diagnostic");
+    std::vector<std::uint8_t> truncatedRun = {0x80u, 0u, 1u};
+    SemanticModel runModel;
+    ConversionReport runReport;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, truncatedRun), limits, runModel, runReport),
+                   "layout truncated run extraction", __FILE__, __LINE__);
+    Expect(!runModel.layouts[0].valid && FindDiagnostic(runReport, "field_layouts", DiagnosticCategory::MalformedInput,
+                                                        "layout_ground_truncated") != nullptr,
+           "layout truncated run length refused with diagnostic");
+  }
+  {
+    std::vector<std::uint8_t> ground = makeLiterals(cells, 0u, 0u, 1u);
+    ground.push_back(0u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report), "layout trailing extraction",
+                   __FILE__, __LINE__);
+    Expect(!model.layouts[0].valid && FindDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput,
+                                                     "layout_ground_trailing") != nullptr,
+           "layout unexpected trailing data refused with diagnostic");
+  }
+  {
+    const std::vector<std::uint8_t> shortLayers(8u, 0u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(shortLayers, limits, model, report), "layout short layer data extraction", __FILE__,
+                   __LINE__);
+    Expect(!model.layouts[0].valid &&
+             FindDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput, "layout_layers") != nullptr,
+           "layout short layer data refused with diagnostic");
+    std::vector<std::uint8_t> maxDimensions;
+    for (std::size_t run = 0; run < 16u; ++run)
+      AppendRun(maxDimensions, 0u, 0u, 1u, 0u);
+    SemanticModel maxModel;
+    ConversionReport maxReport;
+    Check::CheckOk(ExtractLayout(BuildLayout(0xFFu, 0u, maxDimensions), limits, maxModel, maxReport),
+                   "layout maximum dimensions extraction", __FILE__, __LINE__);
+    Expect(maxModel.layouts[0].valid && maxModel.layouts[0].width == 64u && maxModel.layouts[0].height == 64u &&
+             maxModel.layouts[0].groundProperties.size() == 4096u,
+           "layout maximum encoded dimensions 64x64 valid");
+  }
+  {
+    std::vector<std::uint8_t> ground;
+    AppendRun(ground, 0u, 0u, 1u, 0u);
+    ConversionLimits tight = limits;
+    tight.maxDecompressedBytes = 512u;
+    SemanticModel model;
+    ConversionReport report;
+    const Status status = ExtractLayout(BuildLayout(0u, 0u, ground), tight, model, report);
+    Check::CheckError(status, ErrorCategory::ResourceExhausted, "conversion.decompressed_limit",
+                      "layout resource limit exhaustion", __FILE__, __LINE__);
+  }
+  {
+    std::vector<std::uint8_t> ground = makeLiterals(255u, 0u, 0u, 1u);
+    AppendLiteral(ground, 0x08u, 0u, 1u);
+    SemanticModel model;
+    ConversionReport report;
+    Check::CheckOk(ExtractLayout(BuildLayout(0u, 0u, ground), limits, model, report),
+                   "layout unsupported collision extraction", __FILE__, __LINE__);
+    Expect(model.layouts[0].valid, "layout with unsupported collision cell remains structurally valid");
+    Expect(model.layouts[0].unsupportedGroundCells == 1u, "layout unsupported collision cell counted");
+    Expect(model.layouts[0].rows[15][15] == '#' && model.layouts[0].rows[0][0] == '.',
+           "layout unsupported collision cell conservatively blocked");
+    Expect(!model.places.empty() && model.places[0].valid && model.places[0].passable,
+           "layout valid unsupported semantics retains place");
+    const CoverageRow* row = FindRow(report, "field_layouts");
+    Expect(row != nullptr && row->converted == 1u && row->refused == 0u, "layout unsupported semantics coverage");
+    Expect(!HasDiagnostic(report, "field_layouts", DiagnosticCategory::MalformedInput, ""),
+           "layout unsupported collision semantics is not malformed");
+  }
   return failures;
 }
 
@@ -1187,19 +1427,19 @@ int TestPublicationAndLimits()
 int VerifyReferences()
 {
   static const std::map<std::string, std::string> Expected = {
-    {"identification-supported", "3b090deb44cdf13e3bcc7a8b85bb18139226b3b1e463548c7ee3dbab692b5357"},
+    {"identification-supported", "3933ba7f29414677b1360850a05b37a50086f30c135a7fcf612afab48e5936f4"},
     {"identification-unsupported", "454539f0ccd1930461a0e860628804755a9453da72439e89121b8dd1579a695f"},
     {"decompression-supported", "df0d77e861255cc4bf83cda8dd9d8bc305a3945c582200893988c494ef8037e0"},
-    {"synthetic-conversion-summary", "5a061a339b7760817f92ca06ae24507ae58ca8706dc824c2a2e5d002d50ac6df"},
-    {"synthetic-provenance", "9e1e83b93d75ad3ac4d69f82a4cccaa0370d266199c9b8351c68e87db5f372cc"},
-    {"synthetic-diagnostics", "c6ce3deeaa0eab229e2e2be774ba1904f92a371153614e699af6fb8b42e3dee9"},
+    {"synthetic-conversion-summary", "9236c634b9e029f95bc7b220dd6fb10b3e177e93ecb02a9f4305d9c921a9b564"},
+    {"synthetic-provenance", "b783a1eb0a03e1deb904251545b2489596ec853f847a511b0af041f2f00f3afe"},
+    {"synthetic-diagnostics", "1937efaebf62df94cc46c7bdece9e61bcb0222f0d23d7853c6d0e2fc95181530"},
     {"synthetic-coverage", "e0807c457d4a70c060adac60c8b784c4b616c9a48cda5a384259450a8f29fcbe"},
     {"unknown-construct-diagnostics", "bafb4cb5939f86d7cf68143586818ca70eae3f7c33017e2a32231b9cb5ed967a"},
     {"unresolved-text-diagnostics", "96a596ec63ee33e39dc8c49f4e992a2ef1b5cf3ca5815a987c1eb37ef53688e7"},
     {"malformed-layout-diagnostics", "e280e80432e59abb1d0d670e919a8bfa6aec119dc340b607bf36fd1f1a4fa44b"},
     {"chest-alias-diagnostics", "f46d6bdd0770e763e922d3d51ed2d4af902461f2779c1a1cecbfc249013fb0c4"},
     {"roundtrip-revision", "e7c0438f1ceef6207be9499ebef84a208bf86a8c1b7b54f9f7666fd1e58287d3"},
-    {"edited-content-summary", "5a061a339b7760817f92ca06ae24507ae58ca8706dc824c2a2e5d002d50ac6df"},
+    {"edited-content-summary", "9236c634b9e029f95bc7b220dd6fb10b3e177e93ecb02a9f4305d9c921a9b564"},
     {"runtime-original-output", "8c4da655e2848fe626e9ec477aa115dd33fc5daca3f1cf34bdbcd344099c2122"},
     {"runtime-edited-output", "0ac8bfe4ec95c61805a7693bebc0b7660517fe5105129e104d2cc04e49fe019e"},
     {"persistence-load-output", "787c5f7db3d44fd8f5514c10edeef9674cb4f3f8b01a8466263d84bc841273d2"},
@@ -1233,6 +1473,7 @@ int main()
   TestUnknownConstructsAndMalformedFamilies();
   TestEditingRoundTripAndRuntime();
   TestProvenanceAndResolutionFailures();
+  TestLayoutStructuralValidation();
   TestPublicationAndLimits();
   VerifyReferences();
   if (failures != 0)

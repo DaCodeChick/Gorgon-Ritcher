@@ -2,8 +2,11 @@
 
 #include "conversion_types.hpp"
 
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /// @brief Converter-private helpers for report accounting and evidence construction.
 namespace CT::Conversion
@@ -11,6 +14,25 @@ namespace CT::Conversion
 
 /// @brief Creates a structured error status with moved text fields.
 [[nodiscard]] Core::Status Fail(Core::ErrorCategory category, std::string code, std::string message);
+/// @brief Checked unsigned addition; returns false when the sum would overflow.
+[[nodiscard]] inline constexpr bool AddChecked(std::uint64_t left, std::uint64_t right, std::uint64_t& out) noexcept
+{
+  if (right > std::numeric_limits<std::uint64_t>::max() - left)
+    return false;
+  out = left + right;
+  return true;
+}
+/// @brief Checked unsigned multiplication; returns false when the product would overflow.
+[[nodiscard]] inline constexpr bool MultiplyChecked(std::uint64_t left, std::uint64_t right,
+                                                    std::uint64_t& out) noexcept
+{
+  if (left != 0u && right > std::numeric_limits<std::uint64_t>::max() / left)
+    return false;
+  out = left * right;
+  return true;
+}
+/// @brief Splits canonical line-oriented metadata text and trims one trailing carriage return.
+[[nodiscard]] std::vector<std::string_view> SplitLines(std::string_view text);
 /// @brief Creates deterministic initial coverage rows when the report has none.
 void InitializeCoverageRows(ConversionReport& report);
 /// @brief Finds a coverage row by family token; returns null when absent.
@@ -51,5 +73,20 @@ void AddProvenance(ConversionReport& report, ConversionLimits limits, Provenance
 [[nodiscard]] std::string Number(std::uint64_t value);
 /// @brief Returns a decimal string padded with leading zeroes to at least the requested width.
 [[nodiscard]] std::string PadNumber(std::uint64_t value, std::size_t width);
+
+static_assert(
+  []
+  {
+    std::uint64_t value = 0;
+    return AddChecked(2u, 3u, value) && value == 5u &&
+           !AddChecked(std::numeric_limits<std::uint64_t>::max(), 1u, value);
+  }());
+static_assert(
+  []
+  {
+    std::uint64_t value = 0;
+    return MultiplyChecked(6u, 7u, value) && value == 42u &&
+           !MultiplyChecked(std::numeric_limits<std::uint64_t>::max(), 2u, value);
+  }());
 
 } // namespace CT::Conversion

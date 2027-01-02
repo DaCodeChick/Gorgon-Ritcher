@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -236,6 +237,29 @@ Core::Status ReadCommonWords(const ROMReader& reader, ConversionLimits limits,
   return Core::Status::Ok();
 }
 
+std::string_view LayoutLimitationToken(std::string_view code) noexcept
+{
+  if (code == "conversion.layout_header")
+    return "layout_header";
+  if (code == "conversion.layout_dimensions")
+    return "layout_dimensions";
+  if (code == "conversion.layout_layers")
+    return "layout_layers";
+  if (code == "conversion.layout_ground_truncated")
+    return "layout_ground_truncated";
+  if (code == "conversion.layout_ground_overlong")
+    return "layout_ground_overlong";
+  if (code == "conversion.layout_ground_incomplete")
+    return "layout_ground_incomplete";
+  if (code == "conversion.layout_ground_trailing")
+    return "layout_ground_trailing";
+  if (code == "conversion.layout_ground_encoding")
+    return "layout_ground_encoding";
+  if (code == "conversion.checked_arithmetic")
+    return "layout_arithmetic";
+  return "layout_structure";
+}
+
 Core::Status DecodeLayout(const std::vector<std::uint8_t>& data, std::uint16_t index, LayoutModel& out)
 {
   out.index = index;
@@ -256,49 +280,62 @@ Core::Status DecodeLayout(const std::vector<std::uint8_t>& data, std::uint16_t i
       height3 > 64u)
     return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_dimensions",
                 "layout dimensions are outside the recovered bounded grid");
-  std::size_t at = 6u;
-  const std::uint64_t layerCells[3] = {
-    static_cast<std::uint64_t>(width) * height,
-    static_cast<std::uint64_t>(width2) * height2,
-    hasThird ? static_cast<std::uint64_t>(width3) * height3 : 0u,
-  };
-  for (const std::uint64_t cells : layerCells)
+  std::uint64_t at = 6u;
+  const std::uint32_t layerWidths[3] = {width, width2, hasThird ? width3 : 0u};
+  const std::uint32_t layerHeights[3] = {height, height2, hasThird ? height3 : 0u};
+  for (std::size_t layer = 0; layer < 3u; ++layer)
   {
-    if (cells > data.size() || at > data.size() - static_cast<std::size_t>(cells))
+    std::uint64_t cells = 0;
+    std::uint64_t next = 0;
+    if (!MultiplyChecked(layerWidths[layer], layerHeights[layer], cells) || !AddChecked(at, cells, next))
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.checked_arithmetic",
+                  "layout layer size arithmetic overflowed");
+    if (next > static_cast<std::uint64_t>(data.size()))
       return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_layers",
                   "layout layer tile data is truncated");
-    at += static_cast<std::size_t>(cells);
+    at = next;
   }
-  const std::size_t tileCount = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+  std::uint64_t cellCount = 0;
+  if (!MultiplyChecked(width, height, cellCount) || cellCount > std::numeric_limits<std::size_t>::max())
+    return Fail(Core::ErrorCategory::MalformedInput, "conversion.checked_arithmetic",
+                "layout cell count arithmetic overflowed");
+  const std::size_t tileCount = static_cast<std::size_t>(cellCount);
   std::vector<std::array<std::uint8_t, 3>> properties;
   properties.reserve(tileCount);
-  while (properties.size() < tileCount && at < data.size())
+  while (properties.size() < tileCount)
   {
-    if (at + 3u > data.size())
-      return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground",
+    if (at == static_cast<std::uint64_t>(data.size()))
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground_incomplete",
+                  "layout ground property stream ends before all logical cells");
+    if (at > static_cast<std::uint64_t>(data.size()) || static_cast<std::uint64_t>(data.size()) - at < 3u)
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground_truncated",
                   "layout ground property triple is truncated");
-    std::array<std::uint8_t, 3> triple = {data[at], data[at + 1u], data[at + 2u]};
+    const std::array<std::uint8_t, 3> triple = {data[static_cast<std::size_t>(at)],
+                                                data[static_cast<std::size_t>(at + 1u)],
+                                                data[static_cast<std::size_t>(at + 2u)]};
     at += 3u;
-    std::uint32_t run = 1u;
+    std::uint64_t run = 1u;
     if ((triple[0] & 0x80u) != 0u)
     {
-      if (at >= data.size())
-        return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground",
+      if (at >= static_cast<std::uint64_t>(data.size()))
+        return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground_truncated",
                     "layout ground run length is truncated");
-      run = data[at] == 0u ? 256u : data[at];
+      const std::uint8_t count = data[static_cast<std::size_t>(at)];
       ++at;
+      run = count == 0u ? 256u : static_cast<std::uint64_t>(count);
     }
-    const std::size_t take = std::min<std::size_t>(run, tileCount - properties.size());
-    for (std::size_t count = 0; count < take; ++count)
-      properties.push_back(triple);
-    if (properties.size() >= tileCount)
-      break;
+    if (run == 0u)
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground_encoding",
+                  "layout ground run length is zero");
+    const std::uint64_t remaining = cellCount - properties.size();
+    if (run > remaining)
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground_overlong",
+                  "layout ground property run exceeds the remaining logical cells");
+    properties.insert(properties.end(), static_cast<std::size_t>(run), triple);
   }
-  if (properties.size() < tileCount)
-  {
-    const std::array<std::uint8_t, 3> closed = {0u, 0u, 0u};
-    properties.resize(tileCount, closed);
-  }
+  if (at != static_cast<std::uint64_t>(data.size()))
+    return Fail(Core::ErrorCategory::MalformedInput, "conversion.layout_ground_trailing",
+                "layout ground property stream has unexpected trailing data");
   out.width = width;
   out.height = height;
   out.rows.assign(height, std::string(width, '#'));
@@ -485,7 +522,7 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
   model.layouts.resize(LayoutCount);
   CoverageRow* layoutsRow = FindCoverageRow(report, "field_layouts");
   std::uint32_t layoutSupported = 0;
-  std::uint32_t layoutUnsupported = 0;
+  std::uint32_t layoutRefused = 0;
   for (std::uint16_t layoutIndex : usedLayouts)
   {
     LayoutModel& layout = model.layouts[layoutIndex];
@@ -500,7 +537,7 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     {
       if (IsResourceExhausted(status))
         return status;
-      ++layoutUnsupported;
+      ++layoutRefused;
       AddFieldDiagnostic(report, limits, "field_layouts", recordName, false, 0, 0, DiagnosticCategory::MalformedInput,
                          "field_extract", "layout pointer table entry is invalid", "layout_pointer_bounds");
       continue;
@@ -512,7 +549,7 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     {
       if (IsResourceExhausted(status))
         return status;
-      ++layoutUnsupported;
+      ++layoutRefused;
       AddFieldDiagnostic(report, limits, "field_layouts", recordName, false, 0, 0, DiagnosticCategory::MalformedInput,
                          "field_extract", "layout compressed stream is malformed", "layout_compression");
       continue;
@@ -522,9 +559,16 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     {
       if (IsResourceExhausted(status))
         return status;
-      ++layoutUnsupported;
+      ++layoutRefused;
+      std::string detail = "layout decoded structure is invalid";
+      std::string limitation = "layout_structure";
+      if (!status.Diagnostics().empty())
+      {
+        detail = status.Diagnostics().front().message;
+        limitation = std::string(LayoutLimitationToken(status.Diagnostics().front().code));
+      }
       AddFieldDiagnostic(report, limits, "field_layouts", recordName, false, 0, 0, DiagnosticCategory::MalformedInput,
-                         "field_extract", "layout decoded structure is invalid", "layout_dimensions");
+                         "field_extract", std::move(detail), std::move(limitation));
       continue;
     }
     ++layoutSupported;
@@ -551,8 +595,8 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     layoutsRow->examined = usedLayouts.size();
     layoutsRow->supported = layoutSupported;
     layoutsRow->converted = layoutSupported;
-    layoutsRow->refused = 0;
-    layoutsRow->unsupported = layoutUnsupported;
+    layoutsRow->refused = layoutRefused;
+    layoutsRow->unsupported = 0;
     layoutsRow->unexamined = 0;
   }
   CoverageRow* placesRow = FindCoverageRow(report, "field_places");

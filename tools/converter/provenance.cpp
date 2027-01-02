@@ -46,25 +46,6 @@ std::string NumberField(std::string_view key, std::uint64_t value)
   return std::string(key) + "=" + std::to_string(value);
 }
 
-std::vector<std::string_view> SplitLines(std::string_view text)
-{
-  std::vector<std::string_view> lines;
-  std::size_t start = 0;
-  while (start <= text.size())
-  {
-    const std::size_t end = text.find('\n', start);
-    const std::string_view line = end == std::string_view::npos ? text.substr(start) : text.substr(start, end - start);
-    if (!line.empty() && line.back() == '\r')
-      lines.push_back(line.substr(0, line.size() - 1u));
-    else
-      lines.push_back(line);
-    if (end == std::string_view::npos)
-      break;
-    start = end + 1u;
-  }
-  return lines;
-}
-
 Core::Status ParseKeyValues(std::string_view line, std::map<std::string, std::string>& out)
 {
   out.clear();

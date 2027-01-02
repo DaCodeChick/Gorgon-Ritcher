@@ -43,19 +43,57 @@ inline void WriteU24(std::vector<std::uint8_t>& bytes, std::size_t offset, std::
 
 inline void WriteLiteralStream(std::vector<std::uint8_t>& bytes, std::size_t offset, std::vector<std::uint8_t> payload)
 {
-  while ((payload.size() % 8u) != 0u)
-    payload.push_back(0u);
-  const std::size_t groupCount = payload.size() / 8u;
-  const std::size_t segmentSize = payload.size() + groupCount;
-  WriteU16(bytes, offset, static_cast<std::uint16_t>(segmentSize));
+  const std::size_t fullGroups = payload.size() / 8u;
+  const std::size_t remainder = payload.size() % 8u;
+  if (remainder == 0u)
+  {
+    const std::size_t segmentSize = payload.size() + fullGroups;
+    WriteU16(bytes, offset, static_cast<std::uint16_t>(segmentSize));
+    std::size_t cursor = offset + 2u;
+    for (std::size_t group = 0; group < fullGroups; ++group)
+    {
+      bytes[cursor++] = 0u;
+      for (std::size_t item = 0; item < 8u; ++item)
+        bytes[cursor++] = payload[group * 8u + item];
+    }
+    bytes[offset + 2u + segmentSize] = 0u;
+    return;
+  }
+  if (fullGroups == 0u)
+  {
+    while ((payload.size() % 8u) != 0u)
+      payload.push_back(0u);
+    const std::size_t groupCount = payload.size() / 8u;
+    const std::size_t segmentSize = payload.size() + groupCount;
+    WriteU16(bytes, offset, static_cast<std::uint16_t>(segmentSize));
+    std::size_t cursor = offset + 2u;
+    for (std::size_t group = 0; group < groupCount; ++group)
+    {
+      bytes[cursor++] = 0u;
+      for (std::size_t item = 0; item < 8u; ++item)
+        bytes[cursor++] = payload[group * 8u + item];
+    }
+    bytes[offset + 2u + segmentSize] = 0u;
+    return;
+  }
+  const std::size_t part1Size = fullGroups * 9u;
+  WriteU16(bytes, offset, static_cast<std::uint16_t>(part1Size));
   std::size_t cursor = offset + 2u;
-  for (std::size_t group = 0; group < groupCount; ++group)
+  for (std::size_t group = 0; group < fullGroups; ++group)
   {
     bytes[cursor++] = 0u;
     for (std::size_t item = 0; item < 8u; ++item)
       bytes[cursor++] = payload[group * 8u + item];
   }
-  bytes[offset + 2u + segmentSize] = 0u;
+  const std::size_t firstEndRelative = 2u + part1Size;
+  bytes[offset + firstEndRelative] = static_cast<std::uint8_t>(remainder);
+  const std::size_t nextEndRelative = firstEndRelative + 4u + remainder;
+  WriteU16(bytes, offset + firstEndRelative + 1u, static_cast<std::uint16_t>(nextEndRelative));
+  cursor = offset + firstEndRelative + 3u;
+  bytes[cursor++] = 0u;
+  for (std::size_t item = 0; item < remainder; ++item)
+    bytes[cursor++] = payload[fullGroups * 8u + item];
+  bytes[offset + nextEndRelative] = 0u;
 }
 
 inline SyntheticImage MakeSyntheticImage()
@@ -195,6 +233,14 @@ inline SyntheticImage MakeSyntheticImage()
   WriteU24(bytes, 0x3CF9F0u, 0xF80000u);
 
   image.digest = CT::Conversion::CalculateSHA256(bytes);
+  return image;
+}
+
+inline SyntheticImage MakeSyntheticImageWithLayout(const std::vector<std::uint8_t>& layout)
+{
+  SyntheticImage image = MakeSyntheticImage();
+  WriteLiteralStream(image.bytes, 0x300000u, layout);
+  image.digest = CT::Conversion::CalculateSHA256(image.bytes);
   return image;
 }
 

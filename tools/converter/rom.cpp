@@ -15,22 +15,6 @@ namespace
 
 constexpr std::size_t HeaderOffset = 0xFFC0u;
 
-bool AddChecked(std::uint64_t left, std::uint64_t right, std::uint64_t& out) noexcept
-{
-  if (right > std::numeric_limits<std::uint64_t>::max() - left)
-    return false;
-  out = left + right;
-  return true;
-}
-
-bool MultiplyChecked(std::uint64_t left, std::uint64_t right, std::uint64_t& out) noexcept
-{
-  if (left != 0 && right > std::numeric_limits<std::uint64_t>::max() / left)
-    return false;
-  out = left * right;
-  return true;
-}
-
 std::uint32_t RotateLeft(std::uint32_t value, unsigned count) noexcept
 {
   return (value << count) | (value >> (32u - count));
