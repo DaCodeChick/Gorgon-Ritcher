@@ -777,6 +777,33 @@ int TestEditingRoundTripAndRuntime()
   const Status editedStatus = CT::Conversion::ValidateNativeContentRoot(editedRoot, limits, editedOutcome);
   Check::CheckOk(editedStatus, "validate edited synthetic content", __FILE__, __LINE__);
   Expect(editedOutcome.resolvedContent != nullptr, "edited resolved content");
+  Expect(originalOutcome.modifiedArtifacts.empty(), "unmodified converted content has no modified artifacts");
+  Expect(editedOutcome.modifiedArtifacts.size() == 2u, "edited content reports modified artifacts");
+  bool reportedEditedText = false;
+  bool reportedEditedWorld = false;
+  for (const CT::Conversion::ModifiedArtifact& modified : editedOutcome.modifiedArtifacts)
+  {
+    Expect(modified.present && modified.originalSHA256 != modified.currentSHA256,
+           "modified artifact carries original and current hashes");
+    if (modified.path == "ct_us_presentation_text_00.ctpkg")
+    {
+      reportedEditedText = true;
+      std::string recorded;
+      for (const auto& [relativePath, artifactHash] : originalOutcome.report.artifactHashes)
+        if (relativePath == modified.path)
+          recorded = artifactHash;
+      const std::string currentEditedHash = CT::Conversion::CalculateSHA256(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(editedTextPackage.data()), editedTextPackage.size()));
+      Expect(modified.originalSHA256 == recorded, "modified text artifact keeps original converter hash");
+      Expect(modified.currentSHA256 == currentEditedHash, "modified text artifact reports current edited hash");
+    }
+    if (modified.path == "ct_us_field_world_000.ctpkg")
+      reportedEditedWorld = true;
+  }
+  Expect(reportedEditedText && reportedEditedWorld, "edited artifacts named in validation report");
+  Expect(ReadBinaryFile(editedRoot / "conversion/provenance.ctprov") ==
+           ReadBinaryFile(originalRoot / "conversion/provenance.ctprov"),
+         "author editing leaves conversion provenance bytes unchanged");
   CT::ContentIO::AuthoredContentSet editedSet;
   Check::CheckOk(CT::ContentIO::IngestAuthoredContentDirectory(editedRoot, editedSet), "edited ingest", __FILE__,
                  __LINE__);
@@ -864,6 +891,18 @@ int TestEditingRoundTripAndRuntime()
     ShellQuote(ConverterToolPath) + " validate --content " + ShellQuote(originalRoot.string());
   Expect(RunCommand(validateCommand, cliOutput) == 0, "converter CLI validate synthetic output");
   Expect(cliOutput.find("valid true") != std::string::npos, "converter CLI validate marker");
+  Expect(cliOutput.find("authorModified false") != std::string::npos &&
+           cliOutput.find("modifiedArtifacts 0") != std::string::npos,
+         "converter CLI validate unmodified report");
+  std::string editedCliOutput;
+  Expect(RunCommand(ShellQuote(ConverterToolPath) + " validate --content " + ShellQuote(editedRoot.string()),
+                    editedCliOutput) == 0,
+         "converter CLI validate edited output");
+  Expect(editedCliOutput.find("valid true") != std::string::npos &&
+           editedCliOutput.find("authorModified true") != std::string::npos &&
+           editedCliOutput.find("modifiedArtifacts 2") != std::string::npos &&
+           editedCliOutput.find("modified ct_us_presentation_text_00.ctpkg ") != std::string::npos,
+         "converter CLI validate reports author modifications");
   std::string provenanceOutput;
   Expect(RunCommand(ShellQuote(ConverterToolPath) + " provenance --content " + ShellQuote(originalRoot.string()),
                     provenanceOutput) == 0,
@@ -1069,6 +1108,55 @@ int TestProvenanceAndResolutionFailures()
     },
     "conversion.coverage_inconsistent");
 
+  const auto rejectSummaryMutation = [&](const std::string& name,
+                                         const std::function<bool(const std::filesystem::path&)>& mutate,
+                                         std::string_view expectedCode)
+  {
+    const std::filesystem::path root = temporary.path / name;
+    TestSupport::CopyTree(goodRoot, root);
+    Expect(mutate(root), std::string("mutate ") + name);
+    ConversionOutcome outcome;
+    const Status status = CT::Conversion::ValidateNativeContentRoot(root, limits, outcome);
+    Expect(!status, std::string("mutated summary root refused: ") + name);
+    bool foundCode = false;
+    for (const CT::Core::Diagnostic& diagnostic : status.Diagnostics())
+      if (diagnostic.code == expectedCode)
+        foundCode = true;
+    Expect(foundCode, std::string("expected summary failure code ") + std::string(expectedCode) + " for " + name);
+  };
+  rejectSummaryMutation(
+    "missing-summary",
+    [](const std::filesystem::path& root)
+    {
+      std::error_code error;
+      return std::filesystem::remove(root / "conversion/summary.ctsummary", error) && !error;
+    },
+    "conversion.metadata_missing");
+  rejectSummaryMutation(
+    "malformed-summary", [](const std::filesystem::path& root)
+    { return CT::ConversionTest::WriteTextFile(root / "conversion/summary.ctsummary", "bad-header\n"); },
+    "conversion.summary_format");
+  rejectSummaryMutation(
+    "summary-revision-mismatch",
+    [&](const std::filesystem::path& root)
+    {
+      const std::filesystem::path path = root / "conversion/summary.ctsummary";
+      const std::string text = ReadBinaryFile(path);
+      const std::string changed = TestSupport::ReplaceOnce(text, "revision=\"" + image.digest + "\"",
+                                                           "revision=\"" + std::string(64u, '0') + "\"");
+      return !changed.empty() && CT::ConversionTest::WriteTextFile(path, changed);
+    },
+    "conversion.summary_revision_mismatch");
+  rejectSummaryMutation(
+    "summary-unsafe-path",
+    [&](const std::filesystem::path& root)
+    {
+      const std::filesystem::path path = root / "conversion/summary.ctsummary";
+      const std::string text = ReadBinaryFile(path);
+      const std::string changed = TestSupport::ReplaceOnce(text, "\nartifact \"", "\nartifact \"../");
+      return !changed.empty() && CT::ConversionTest::WriteTextFile(path, changed);
+    },
+    "conversion.summary_format");
   return failures;
 }
 
