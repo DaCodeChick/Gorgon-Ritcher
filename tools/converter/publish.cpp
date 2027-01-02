@@ -7,12 +7,12 @@
 #include <ct/content_io/authored_content.hpp>
 
 #include <algorithm>
-#include <cerrno>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <set>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -27,6 +27,15 @@ namespace
 {
 
 constexpr std::size_t MaxMetadataFileBytes = 8u * 1024u * 1024u;
+constexpr std::string_view StagingPrefix = ".ctconvert-stage-";
+constexpr std::string_view BackupPrefix = ".ctconvert-backup-";
+
+struct ParsedSummary final
+{
+  std::string revision{};
+  std::string converter{};
+  std::vector<std::pair<std::string, std::string>> artifacts{};
+};
 
 std::filesystem::path NormalizePath(const std::filesystem::path& path)
 {
@@ -49,6 +58,14 @@ bool IsWithin(const std::filesystem::path& child, const std::filesystem::path& p
     return true;
   const std::filesystem::path first = *relative.begin();
   return first != std::filesystem::path("..");
+}
+
+bool IsExistingDirectory(const std::filesystem::path& path) noexcept
+{
+  std::error_code error;
+  const std::filesystem::file_status status = std::filesystem::symlink_status(path, error);
+  return !error && std::filesystem::exists(status) && !std::filesystem::is_symlink(status) &&
+         std::filesystem::is_directory(status);
 }
 
 Core::Status ReadBoundedRegularFile(const std::filesystem::path& path, std::size_t maxBytes, std::string& out)
@@ -97,10 +114,48 @@ Core::Status WriteStagedFile(const std::filesystem::path& stageRoot, std::string
   return Core::Status::Ok();
 }
 
-void CleanupDirectory(const std::filesystem::path& path)
+bool RemoveDirectory(const std::filesystem::path& path) noexcept
 {
   std::error_code error;
+  const std::filesystem::file_status status = std::filesystem::symlink_status(path, error);
+  if (error || !std::filesystem::exists(status))
+    return true;
+  error.clear();
   std::filesystem::remove_all(path, error);
+  if (error)
+    return false;
+  const std::filesystem::file_status remaining = std::filesystem::symlink_status(path, error);
+  return error || !std::filesystem::exists(remaining);
+}
+
+std::string DestinationToken(const std::filesystem::path& destination)
+{
+  const std::string name = destination.filename().string();
+  const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(name.data()), name.size());
+  return CalculateSHA256(bytes).substr(0u, 16u);
+}
+
+bool FindRecoverableBackup(const std::filesystem::path& parent, const std::string& token, std::filesystem::path& out)
+{
+  std::vector<std::filesystem::path> matches;
+  std::error_code error;
+  if (!std::filesystem::exists(parent, error))
+    return false;
+  const std::string suffix = "-" + token;
+  for (std::filesystem::directory_iterator iterator(parent, error), end; !error && iterator != end;
+       iterator.increment(error))
+  {
+    const std::string name = iterator->path().filename().string();
+    if (name.rfind(std::string(BackupPrefix), 0u) != 0u)
+      continue;
+    if (name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
+      matches.push_back(iterator->path());
+  }
+  std::sort(matches.begin(), matches.end());
+  if (matches.empty())
+    return false;
+  out = matches.front();
+  return true;
 }
 
 Core::Status PrepareDestination(const std::filesystem::path& romPath, const std::filesystem::path& outRoot,
@@ -175,7 +230,106 @@ std::string SummaryText(const ConversionReport& report)
   return text;
 }
 
+bool ParseQuotedToken(std::string_view text, std::size_t& at, std::string& out)
+{
+  if (at >= text.size() || text[at] != '"')
+    return false;
+  ++at;
+  const std::size_t close = text.find('"', at);
+  if (close == std::string_view::npos)
+    return false;
+  const std::string_view value = text.substr(at, close - at);
+  for (const char character : value)
+    if (character == '\\' || character == '"' || character == '\n' || character == '\r' || character == '\0')
+      return false;
+  out.assign(value);
+  at = close + 1u;
+  return true;
+}
+
+bool ParseSummaryField(std::string_view line, std::string_view key, std::string& out)
+{
+  if (line.size() <= key.size() + 3u || line.substr(0u, key.size()) != key || line[key.size()] != '=')
+    return false;
+  std::size_t at = key.size() + 1u;
+  if (!ParseQuotedToken(line, at, out))
+    return false;
+  return at == line.size();
+}
+
+bool IsSHA256Token(std::string_view value)
+{
+  if (value.size() != 64u)
+    return false;
+  for (const char character : value)
+    if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')))
+      return false;
+  return true;
+}
+
+Core::Status ParseSummary(std::string_view text, ConversionLimits limits, ParsedSummary& out)
+{
+  const std::vector<std::string_view> lines = SplitLines(text);
+  if (lines.empty() || lines[0] != "ct-conversion-summary-v1")
+    return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format",
+                "conversion summary header does not match the supported schema");
+  if (lines.size() < 3u)
+    return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format", "conversion summary is incomplete");
+  if (!ParseSummaryField(lines[1], "revision", out.revision) || !IsSHA256Token(out.revision))
+    return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format",
+                "conversion summary revision identity is malformed");
+  if (!ParseSummaryField(lines[2], "converter", out.converter) || out.converter.empty())
+    return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format",
+                "conversion summary converter identity is malformed");
+  std::set<std::string> seenPaths;
+  for (std::size_t lineIndex = 3u; lineIndex < lines.size(); ++lineIndex)
+  {
+    const std::string_view line = lines[lineIndex];
+    if (line.empty())
+      continue;
+    if (line.size() < 10u || line.substr(0u, 9u) != "artifact ")
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format",
+                  "conversion summary artifact line is malformed");
+    std::size_t at = 9u;
+    std::string path;
+    if (!ParseQuotedToken(line, at, path) || at >= line.size() || line[at] != ' ')
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format",
+                  "conversion summary artifact path is malformed");
+    ++at;
+    std::string hash;
+    if (!ParseQuotedToken(line, at, hash) || at != line.size() || !IsSafeOutputRelativePath(path) ||
+        !IsSHA256Token(hash) || !seenPaths.insert(path).second)
+      return Fail(Core::ErrorCategory::MalformedInput, "conversion.summary_format",
+                  "conversion summary artifact entry is malformed");
+    out.artifacts.emplace_back(std::move(path), std::move(hash));
+    if (out.artifacts.size() > limits.maxOutputFiles)
+      return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.summary_limit",
+                  "conversion summary artifact count exceeds the configured limit");
+  }
+  return Core::Status::Ok();
+}
+
 } // namespace
+
+const char* ToString(ConverterPublicationDisposition disposition) noexcept
+{
+  switch (disposition)
+  {
+    case ConverterPublicationDisposition::RefusedBeforeStaging:
+      return "refused_before_staging";
+    case ConverterPublicationDisposition::FailedBeforeDestinationModified:
+      return "failed_before_destination_modified";
+    case ConverterPublicationDisposition::FailedPreviousRestored:
+      return "failed_previous_restored";
+    case ConverterPublicationDisposition::FailedPreviousNotRestored:
+      return "failed_previous_not_restored";
+    case ConverterPublicationDisposition::PublishedCleanupIncomplete:
+      return "published_cleanup_incomplete";
+    case ConverterPublicationDisposition::Published:
+      return "published";
+  }
+  return "refused_before_staging";
+}
 
 bool IsSafeOutputRelativePath(std::string_view relativePath) noexcept
 {
@@ -247,6 +401,7 @@ Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, Conver
   std::string provenanceText;
   std::string coverageText;
   std::string diagnosticsText;
+  std::string summaryText;
   const std::filesystem::path metadataRoot = root / "conversion";
   if (Core::Status status =
         ReadBoundedRegularFile(metadataRoot / "provenance.ctprov", MaxMetadataFileBytes, provenanceText);
@@ -257,6 +412,10 @@ Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, Conver
     return status;
   if (Core::Status status =
         ReadBoundedRegularFile(metadataRoot / "diagnostics.ctdiag", MaxMetadataFileBytes, diagnosticsText);
+      !status)
+    return status;
+  if (Core::Status status =
+        ReadBoundedRegularFile(metadataRoot / "summary.ctsummary", MaxMetadataFileBytes, summaryText);
       !status)
     return status;
 
@@ -272,8 +431,50 @@ Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, Conver
     return Fail(Core::ErrorCategory::Validation, "conversion.metadata_revision_mismatch",
                 "diagnostic revision identity does not match provenance");
   report.diagnostics = std::move(diagnosticsReport.diagnostics);
+  ParsedSummary summary;
+  if (Core::Status status = ParseSummary(summaryText, limits, summary); !status)
+    return status;
+  if (summary.revision != report.revisionSHA256)
+    return Fail(Core::ErrorCategory::Validation, "conversion.summary_revision_mismatch",
+                "conversion summary revision identity does not match provenance");
+  if (summary.converter != report.converterVersion)
+    return Fail(Core::ErrorCategory::Validation, "conversion.summary_converter_mismatch",
+                "conversion summary converter identity does not match provenance");
   if (Core::Status status = ValidateProvenanceCoverage(report, nativeIDs, limits); !status)
     return status;
+
+  const std::filesystem::path canonicalRoot = NormalizePath(root);
+  for (const auto& [relativePath, originalHash] : summary.artifacts)
+  {
+    const std::filesystem::path artifactPath = root / std::filesystem::path(relativePath);
+    std::error_code artifactError;
+    const std::filesystem::file_status artifactStatus = std::filesystem::symlink_status(artifactPath, artifactError);
+    if (artifactError || !std::filesystem::exists(artifactStatus) || std::filesystem::is_symlink(artifactStatus) ||
+        !std::filesystem::is_regular_file(artifactStatus))
+    {
+      ModifiedArtifact modified;
+      modified.path = relativePath;
+      modified.originalSHA256 = originalHash;
+      modified.present = false;
+      out.modifiedArtifacts.push_back(std::move(modified));
+      continue;
+    }
+    const std::filesystem::path canonicalArtifact = NormalizePath(artifactPath);
+    if (!IsWithin(canonicalArtifact, canonicalRoot) || canonicalArtifact == canonicalRoot)
+      return Fail(Core::ErrorCategory::Validation, "conversion.summary_path_unsafe",
+                  "converted artifact path escapes the content root");
+    std::string artifactContent;
+    if (Core::Status status = ReadBoundedRegularFile(artifactPath, limits.maxOutputBytes, artifactContent); !status)
+      return status;
+    ModifiedArtifact modified;
+    modified.path = relativePath;
+    modified.originalSHA256 = originalHash;
+    modified.currentSHA256 = CalculateSHA256(std::span<const std::uint8_t>(
+      reinterpret_cast<const std::uint8_t*>(artifactContent.data()), artifactContent.size()));
+    modified.present = true;
+    if (modified.currentSHA256 != modified.originalSHA256)
+      out.modifiedArtifacts.push_back(std::move(modified));
+  }
   out.report = std::move(report);
   out.resolvedContent = std::move(resolvedContent);
   out.nativeIDs = std::move(nativeIDs);
@@ -281,25 +482,68 @@ Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, Conver
 }
 
 Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const std::filesystem::path& outRoot,
-                                   bool replaceExisting, ConversionLimits limits, ConversionOutcome& out)
+                                   bool replaceExisting, ConversionLimits limits, ConversionOutcome& out,
+                                   const ConversionFaultInjector& faults)
 {
-  return ConvertROMToDirectory(romPath, outRoot, replaceExisting, limits, out, SupportedRevisions());
+  return ConvertROMToDirectory(romPath, outRoot, replaceExisting, limits, out, SupportedRevisions(), faults);
 }
 
 Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const std::filesystem::path& outRoot,
                                    bool replaceExisting, ConversionLimits limits, ConversionOutcome& out,
-                                   std::span<const ROMRevisionSpec> catalog)
+                                   std::span<const ROMRevisionSpec> catalog, const ConversionFaultInjector& faults)
 {
   out = ConversionOutcome{};
   std::filesystem::path destination;
   if (Core::Status status = PrepareDestination(romPath, outRoot, replaceExisting, destination); !status)
+  {
+    const bool previousAtDestination = IsExistingDirectory(outRoot);
+    out.publication.status = status;
+    out.publication.disposition = ConverterPublicationDisposition::RefusedBeforeStaging;
+    out.publication.previousAtDestination = previousAtDestination;
+    out.publication.previousRecoverable = previousAtDestination;
     return status;
+  }
+  const bool destinationExistedBeforeStaging = IsExistingDirectory(destination);
+  std::filesystem::path recoverableBackup;
+  if (FindRecoverableBackup(destination.parent_path(), DestinationToken(destination), recoverableBackup))
+  {
+    Core::Status status = Fail(Core::ErrorCategory::Refused, "conversion.recovery_required",
+                               "recoverable backup artifact remains for the destination; recover or remove it before "
+                               "retrying");
+    out.publication.status = status;
+    out.publication.disposition = ConverterPublicationDisposition::RefusedBeforeStaging;
+    out.publication.previousAtDestination = destinationExistedBeforeStaging;
+    out.publication.previousRecoverable = true;
+    out.publication.recoverableBackupPath = recoverableBackup.string();
+    out.publication.recoveryRecommended = true;
+    return status;
+  }
+  const auto failBeforeDestinationModified = [&](Core::Status status, bool stagingRemains = false,
+                                                 const std::filesystem::path& stagePath = {}) -> Core::Status
+  {
+    out.publication.status = status;
+    out.publication.disposition = ConverterPublicationDisposition::FailedBeforeDestinationModified;
+    out.publication.previousAtDestination = destinationExistedBeforeStaging;
+    out.publication.previousRecoverable = destinationExistedBeforeStaging;
+    out.publication.stagingArtifactsRemain = stagingRemains;
+    out.publication.stagingPath = stagingRemains ? stagePath.string() : std::string();
+    out.publication.cleanupComplete = !stagingRemains;
+    out.publication.recoveryRecommended = stagingRemains;
+    return status;
+  };
+  const auto cleanupStage = [&](const std::filesystem::path& stagePath) -> bool
+  {
+    if (faults.Contains(ConversionFault::CleanupStaging))
+      return false;
+    return RemoveDirectory(stagePath);
+  };
+
   RevisionIdentification identification;
   ROMReader reader;
   if (Core::Status status = ROMReader::OpenAuthorized(romPath, limits, identification, reader, catalog); !status)
   {
     out.identification = identification;
-    return status;
+    return failBeforeDestinationModified(status);
   }
   out.identification = identification;
   SemanticModel model;
@@ -307,19 +551,19 @@ Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const s
   report.revisionSHA256 = identification.sha256;
   report.converterVersion = std::string(ConverterVersion);
   if (Core::Status status = ExtractSemantics(reader, limits, model, report); !status)
-    return status;
+    return failBeforeDestinationModified(status);
   std::map<std::string, std::string> files;
   if (Core::Status status = EmitNativeContent(model, limits, report, files); !status)
-    return status;
+    return failBeforeDestinationModified(status);
   std::string provenanceText;
   std::string coverageText;
   std::string diagnosticsText;
   if (Core::Status status = SerializeProvenance(report, provenanceText); !status)
-    return status;
+    return failBeforeDestinationModified(status);
   if (Core::Status status = SerializeCoverage(report, coverageText); !status)
-    return status;
+    return failBeforeDestinationModified(status);
   if (Core::Status status = SerializeDiagnostics(report, diagnosticsText); !status)
-    return status;
+    return failBeforeDestinationModified(status);
   files["conversion/provenance.ctprov"] = std::move(provenanceText);
   files["conversion/coverage.ctcov"] = std::move(coverageText);
   files["conversion/diagnostics.ctdiag"] = std::move(diagnosticsText);
@@ -328,8 +572,8 @@ Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const s
   for (const auto& [relativePath, content] : files)
   {
     if (!IsSafeOutputRelativePath(relativePath))
-      return Fail(Core::ErrorCategory::Validation, "conversion.output_path_unsafe",
-                  "generated output relative path is unsafe");
+      return failBeforeDestinationModified(Fail(Core::ErrorCategory::Validation, "conversion.output_path_unsafe",
+                                                "generated output relative path is unsafe"));
     const std::string bytes = content;
     report.artifactHashes.emplace_back(
       relativePath, CalculateSHA256(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(bytes.data()),
@@ -338,14 +582,14 @@ Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const s
   const std::string summary = SummaryText(report);
   files["conversion/summary.ctsummary"] = summary;
   if (files.size() > limits.maxOutputFiles)
-    return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.output_file_limit",
-                "output file count exceeds the configured limit");
+    return failBeforeDestinationModified(Fail(Core::ErrorCategory::ResourceExhausted, "conversion.output_file_limit",
+                                              "output file count exceeds the configured limit"));
   std::uint64_t totalBytes = 0;
   for (const auto& [relativePath, content] : files)
   {
     if (content.size() > limits.maxOutputBytes || totalBytes > limits.maxOutputBytes - content.size())
-      return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.output_bytes_limit",
-                  "total output size exceeds the configured limit");
+      return failBeforeDestinationModified(Fail(Core::ErrorCategory::ResourceExhausted, "conversion.output_bytes_limit",
+                                                "total output size exceeds the configured limit"));
     totalBytes += content.size();
   }
 
@@ -353,110 +597,203 @@ Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const s
   std::error_code error;
   std::filesystem::create_directories(parent, error);
   if (error)
-    return Fail(Core::ErrorCategory::Refused, "conversion.output_parent_failed",
-                "cannot create output parent directory");
+    return failBeforeDestinationModified(
+      Fail(Core::ErrorCategory::Refused, "conversion.output_parent_failed", "cannot create output parent directory"));
   std::filesystem::path stagePath;
   const std::string processToken = std::to_string(static_cast<long long>(::getpid()));
+  if (faults.Contains(ConversionFault::StagingCreate))
+    return failBeforeDestinationModified(
+      Fail(Core::ErrorCategory::Refused, "conversion.staging_failed", "cannot create unique staging directory"));
   for (int attempt = 0; attempt < 1000; ++attempt)
   {
-    stagePath = parent / (".ctconvert-stage-" + processToken + "-" + std::to_string(attempt));
+    stagePath = parent / (std::string(StagingPrefix) + processToken + "-" + std::to_string(attempt));
     error.clear();
     if (std::filesystem::create_directory(stagePath, error))
       break;
     const bool existsNow = std::filesystem::exists(stagePath, error);
     if (!existsNow)
-      return Fail(Core::ErrorCategory::Refused, "conversion.staging_failed", "cannot create unique staging directory");
+      return failBeforeDestinationModified(
+        Fail(Core::ErrorCategory::Refused, "conversion.staging_failed", "cannot create unique staging directory"));
     stagePath.clear();
   }
   if (stagePath.empty())
-    return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.staging_failed",
-                "cannot allocate a unique staging directory name");
+    return failBeforeDestinationModified(Fail(Core::ErrorCategory::ResourceExhausted, "conversion.staging_failed",
+                                              "cannot allocate a unique staging directory name"));
 
   for (const auto& [relativePath, content] : files)
   {
     if (Core::Status status = WriteStagedFile(stagePath, relativePath, content); !status)
     {
-      CleanupDirectory(stagePath);
-      return status;
+      const bool stagingRemains = !cleanupStage(stagePath);
+      return failBeforeDestinationModified(status, stagingRemains, stagePath);
+    }
+  }
+  if (faults.Contains(ConversionFault::InvalidStagedData))
+  {
+    for (const auto& [relativePath, content] : files)
+    {
+      static_cast<void>(content);
+      if (relativePath.size() > 6u && relativePath.compare(relativePath.size() - 6u, 6u, ".ctpkg") == 0)
+      {
+        if (Core::Status status = WriteStagedFile(stagePath, relativePath, "invalid staged content\n"); !status)
+        {
+          const bool stagingRemains = !cleanupStage(stagePath);
+          return failBeforeDestinationModified(status, stagingRemains, stagePath);
+        }
+        break;
+      }
     }
   }
   std::vector<std::pair<std::string, std::string>> artifactHashes = report.artifactHashes;
   ConversionOutcome validation;
   if (Core::Status status = ValidateNativeContentRoot(stagePath, limits, validation); !status)
   {
-    CleanupDirectory(stagePath);
-    return status;
+    const bool stagingRemains = !cleanupStage(stagePath);
+    return failBeforeDestinationModified(status, stagingRemains, stagePath);
   }
 
-  bool createdDestination = false;
-  std::filesystem::path backupPath;
-  const std::filesystem::file_status destinationStatus = std::filesystem::symlink_status(destination, error);
-  const bool destinationExists = !error && std::filesystem::exists(destinationStatus);
+  const auto populateOutcome = [&]()
+  {
+    out.report = std::move(validation.report);
+    out.report.artifactHashes = std::move(artifactHashes);
+    out.resolvedContent = std::move(validation.resolvedContent);
+    out.nativeIDs = std::move(validation.nativeIDs);
+    out.modifiedArtifacts = std::move(validation.modifiedArtifacts);
+    out.outputFiles.clear();
+    for (const auto& [relativePath, content] : files)
+    {
+      static_cast<void>(content);
+      out.outputFiles.push_back(relativePath);
+    }
+  };
+
+  const bool destinationExists = IsExistingDirectory(destination);
   if (destinationExists)
   {
-    if (!replaceExisting || std::filesystem::is_symlink(destinationStatus) ||
-        !std::filesystem::is_directory(destinationStatus))
+    if (!replaceExisting || !IsExistingDirectory(destination))
     {
-      CleanupDirectory(stagePath);
-      return Fail(Core::ErrorCategory::Refused, "conversion.output_exists",
-                  "output directory already exists and replacement is not allowed");
+      const bool stagingRemains = !cleanupStage(stagePath);
+      return failBeforeDestinationModified(Fail(Core::ErrorCategory::Refused, "conversion.output_exists",
+                                                "output directory already exists and replacement is not allowed"),
+                                           stagingRemains, stagePath);
     }
+    std::filesystem::path backupPath;
     bool backupCreated = false;
-    for (int attempt = 0; attempt < 1000; ++attempt)
+    if (!faults.Contains(ConversionFault::BackupRename))
     {
-      backupPath = parent / (".ctconvert-backup-" + processToken + "-" + std::to_string(attempt));
-      error.clear();
-      std::filesystem::rename(destination, backupPath, error);
-      if (!error)
+      const std::string token = DestinationToken(destination);
+      for (int attempt = 0; attempt < 1000; ++attempt)
       {
-        backupCreated = true;
-        break;
+        backupPath = parent / (std::string(BackupPrefix) + processToken + "-" + std::to_string(attempt) + "-" + token);
+        error.clear();
+        std::filesystem::rename(destination, backupPath, error);
+        if (!error)
+        {
+          backupCreated = true;
+          break;
+        }
+        if (error != std::errc::file_exists && error != std::errc::directory_not_empty)
+          break;
       }
-      if (error != std::errc::file_exists && error != std::errc::directory_not_empty)
-        break;
     }
     if (!backupCreated)
     {
-      CleanupDirectory(stagePath);
-      return Fail(Core::ErrorCategory::Refused, "conversion.publish_failed",
-                  "cannot move the existing output directory aside");
+      const bool stagingRemains = !cleanupStage(stagePath);
+      return failBeforeDestinationModified(Fail(Core::ErrorCategory::Refused, "conversion.backup_rename_failed",
+                                                "cannot move the existing output directory aside"),
+                                           stagingRemains, stagePath);
     }
+    const bool failPublish =
+      faults.Contains(ConversionFault::PublishRename) || faults.Contains(ConversionFault::RestoreRename);
     error.clear();
-    std::filesystem::rename(stagePath, destination, error);
-    if (error)
+    if (!failPublish)
+      std::filesystem::rename(stagePath, destination, error);
+    const bool publishFailed = failPublish || static_cast<bool>(error);
+    if (publishFailed)
     {
-      std::error_code restoreError;
-      std::filesystem::rename(backupPath, destination, restoreError);
-      CleanupDirectory(stagePath);
-      return Fail(Core::ErrorCategory::Refused, "conversion.publish_failed",
-                  "cannot publish the validated staging directory");
+      bool restored = false;
+      if (!faults.Contains(ConversionFault::RestoreRename))
+      {
+        std::error_code restoreError;
+        std::filesystem::rename(backupPath, destination, restoreError);
+        restored = !restoreError;
+      }
+      const bool stagingRemains = !cleanupStage(stagePath);
+      ConverterPublicationResult publication;
+      publication.previousMoved = true;
+      publication.previousRestored = restored;
+      publication.previousAtDestination = restored;
+      publication.previousRecoverable = true;
+      publication.recoveryRecommended = !restored || stagingRemains;
+      publication.stagingArtifactsRemain = stagingRemains;
+      publication.stagingPath = stagingRemains ? stagePath.string() : std::string();
+      publication.cleanupComplete = !stagingRemains;
+      Core::Status status;
+      if (restored)
+      {
+        publication.disposition = ConverterPublicationDisposition::FailedPreviousRestored;
+        status = Fail(Core::ErrorCategory::Refused, "conversion.publish_failed",
+                      "cannot publish the validated staging directory; the previous output directory was restored");
+      }
+      else
+      {
+        publication.disposition = ConverterPublicationDisposition::FailedPreviousNotRestored;
+        publication.recoverableBackupPath = backupPath.string();
+        publication.recoveryRecommended = true;
+        status = Fail(Core::ErrorCategory::Refused, "conversion.restore_failed",
+                      "cannot publish the validated staging directory and the previous output directory remains at "
+                      "the backup path");
+      }
+      publication.status = status;
+      out.publication = std::move(publication);
+      return status;
     }
-    CleanupDirectory(backupPath);
-  }
-  else
-  {
-    error.clear();
-    std::filesystem::rename(stagePath, destination, error);
-    if (error)
+    const bool backupCleanupFailed = faults.Contains(ConversionFault::CleanupBackup) || !RemoveDirectory(backupPath);
+    populateOutcome();
+    if (backupCleanupFailed)
     {
-      CleanupDirectory(stagePath);
-      return Fail(Core::ErrorCategory::Refused, "conversion.publish_failed",
-                  "cannot publish the validated staging directory");
+      Core::Status status = Fail(Core::ErrorCategory::Refused, "conversion.cleanup_failed",
+                                 "converted content was published but the previous output directory backup could not "
+                                 "be removed");
+      out.publication.status = status;
+      out.publication.disposition = ConverterPublicationDisposition::PublishedCleanupIncomplete;
+      out.publication.newArtifactPublished = true;
+      out.publication.previousMoved = true;
+      out.publication.previousAtDestination = false;
+      out.publication.previousRecoverable = true;
+      out.publication.recoverableBackupPath = backupPath.string();
+      out.publication.cleanupComplete = false;
+      out.publication.recoveryRecommended = true;
+      return status;
     }
-    createdDestination = true;
+    out.publication.status = Core::Status::Ok();
+    out.publication.disposition = ConverterPublicationDisposition::Published;
+    out.publication.newArtifactPublished = true;
+    out.publication.previousMoved = true;
+    out.publication.previousAtDestination = false;
+    out.publication.previousRecoverable = false;
+    out.publication.cleanupComplete = true;
+    return Core::Status::Ok();
   }
-  (void)createdDestination;
 
-  out.report = std::move(validation.report);
-  out.report.artifactHashes = std::move(artifactHashes);
-  out.resolvedContent = std::move(validation.resolvedContent);
-  out.nativeIDs = std::move(validation.nativeIDs);
-  out.outputFiles.clear();
-  for (const auto& [relativePath, content] : files)
+  const bool failPublish = faults.Contains(ConversionFault::PublishRename);
+  error.clear();
+  if (!failPublish)
+    std::filesystem::rename(stagePath, destination, error);
+  if (failPublish || static_cast<bool>(error))
   {
-    static_cast<void>(content);
-    out.outputFiles.push_back(relativePath);
+    const bool stagingRemains = !cleanupStage(stagePath);
+    return failBeforeDestinationModified(
+      Fail(Core::ErrorCategory::Refused, "conversion.publish_failed", "cannot publish the validated staging directory"),
+      stagingRemains, stagePath);
   }
+  populateOutcome();
+  out.publication.status = Core::Status::Ok();
+  out.publication.disposition = ConverterPublicationDisposition::Published;
+  out.publication.newArtifactPublished = true;
+  out.publication.previousAtDestination = false;
+  out.publication.previousRecoverable = false;
+  out.publication.cleanupComplete = true;
   return Core::Status::Ok();
 }
 

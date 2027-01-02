@@ -172,6 +172,24 @@ Status ExtractLayout(const std::vector<std::uint8_t>& layout, ConversionLimits l
   return CT::Conversion::ExtractSemantics(reader, limits, model, report);
 }
 
+void Expect(bool condition, std::string_view message);
+
+void ExpectNoTemporaryArtifacts(const std::filesystem::path& directory)
+{
+  for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(directory))
+  {
+    const std::string name = entry.path().filename().string();
+    if (name.rfind(".ctconvert-stage-", 0u) == 0u || name.rfind(".ctconvert-backup-", 0u) == 0u)
+      Expect(false, "temporary staging or backup artifact remains");
+  }
+}
+
+std::string DestinationTokenFor(std::string_view name)
+{
+  const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(name.data()), name.size());
+  return CT::Conversion::CalculateSHA256(bytes).substr(0u, 16u);
+}
+
 std::string ReadBinaryFile(const std::filesystem::path& path)
 {
   std::ifstream input(path, std::ios::binary);
@@ -1237,6 +1255,285 @@ int TestLayoutStructuralValidation()
   return failures;
 }
 
+int TestPublicationFaultInjection()
+{
+  const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
+  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
+  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
+  const TestSupport::TemporaryDirectory temporary("ct_m10_converter", "publication_faults");
+  const std::filesystem::path imagePath = temporary.path / "input" / "synthetic.bin";
+  std::filesystem::create_directories(imagePath.parent_path());
+  Expect(CT::ConversionTest::WriteFile(imagePath, image.bytes), "write publication fault image");
+  ConversionLimits limits;
+  const std::filesystem::path baselineRoot = temporary.path / "baseline";
+  ConversionOutcome baseline;
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, baselineRoot, false, limits, baseline, catalog),
+                 "publication fault baseline conversion", __FILE__, __LINE__);
+  Expect(baseline.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
+           baseline.publication.newArtifactPublished && baseline.publication.cleanupComplete &&
+           !baseline.publication.previousRecoverable,
+         "baseline publication result");
+  const std::map<std::string, std::string> baselineTree = ReadTree(baselineRoot);
+
+  const auto convert = [&](const std::filesystem::path& destination, bool replace,
+                           CT::Conversion::ConversionFault fault, ConversionOutcome& outcome) -> Status
+  {
+    CT::Conversion::ConversionFaultInjector injector;
+    injector.faults = {fault};
+    return CT::Conversion::ConvertROMToDirectory(imagePath, destination, replace, limits, outcome, catalog, injector);
+  };
+  const auto prepare = [&](const std::string& name)
+  {
+    const std::filesystem::path destination = temporary.path / name;
+    TestSupport::CopyTree(baselineRoot, destination);
+    CT::ConversionTest::WriteTextFile(destination / "author_note.txt", "author edit");
+    return destination;
+  };
+
+  {
+    const std::filesystem::path destination = prepare("refused-existing");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, false, CT::Conversion::ConversionFault::None, outcome);
+    Check::CheckError(status, ErrorCategory::Refused, "conversion.output_exists", "publication refusal", __FILE__,
+                      __LINE__);
+    Expect(outcome.publication.disposition == CT::Conversion::ConverterPublicationDisposition::RefusedBeforeStaging &&
+             !outcome.publication.newArtifactPublished && outcome.publication.previousAtDestination &&
+             outcome.publication.previousRecoverable && outcome.publication.cleanupComplete &&
+             outcome.publication.recoverableBackupPath.empty() && !outcome.publication.recoveryRecommended,
+           "refusal reports existing destination preserved");
+    Expect(ReadTree(destination) == before, "refusal preserves author-modified destination");
+  }
+  {
+    const std::filesystem::path destination = prepare("invalid-staged-data");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, true, CT::Conversion::ConversionFault::InvalidStagedData, outcome);
+    Expect(!status, "invalid staged artifact refused");
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::FailedBeforeDestinationModified &&
+             !outcome.publication.newArtifactPublished && outcome.publication.previousAtDestination &&
+             outcome.publication.previousRecoverable && outcome.publication.cleanupComplete &&
+             !outcome.publication.stagingArtifactsRemain && outcome.publication.stagingPath.empty(),
+           "invalid staging reports destination unchanged");
+    Expect(ReadTree(destination) == before, "invalid staging leaves existing destination untouched");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("staging-create-failure");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, true, CT::Conversion::ConversionFault::StagingCreate, outcome);
+    Check::CheckError(status, ErrorCategory::Refused, "conversion.staging_failed", "staging create failure", __FILE__,
+                      __LINE__);
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::FailedBeforeDestinationModified &&
+             outcome.publication.previousAtDestination && outcome.publication.previousRecoverable &&
+             !outcome.publication.newArtifactPublished && outcome.publication.cleanupComplete,
+           "staging create failure reports prior destination");
+    Expect(ReadTree(destination) == before, "staging create failure preserves destination");
+  }
+  {
+    const std::filesystem::path destination = prepare("validation-limit-failure");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionLimits oneDefinition = limits;
+    oneDefinition.maxNativeDefinitionsTotal = 1u;
+    ConversionOutcome outcome;
+    const Status status =
+      CT::Conversion::ConvertROMToDirectory(imagePath, destination, true, oneDefinition, outcome, catalog);
+    Check::CheckError(status, ErrorCategory::ResourceExhausted, "conversion.native_total_limit",
+                      "validation failure before publication", __FILE__, __LINE__);
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::FailedBeforeDestinationModified &&
+             outcome.publication.previousAtDestination && outcome.publication.previousRecoverable &&
+             !outcome.publication.newArtifactPublished && outcome.publication.cleanupComplete,
+           "validation failure reports destination unchanged");
+    Expect(ReadTree(destination) == before, "validation failure preserves destination");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("backup-rename-failure");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, true, CT::Conversion::ConversionFault::BackupRename, outcome);
+    Check::CheckError(status, ErrorCategory::Refused, "conversion.backup_rename_failed", "backup rename failure",
+                      __FILE__, __LINE__);
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::FailedBeforeDestinationModified &&
+             outcome.publication.previousAtDestination && outcome.publication.previousRecoverable &&
+             !outcome.publication.newArtifactPublished && outcome.publication.recoverableBackupPath.empty() &&
+             outcome.publication.cleanupComplete && !outcome.publication.previousMoved,
+           "backup rename failure reports destination untouched");
+    Expect(ReadTree(destination) == before, "backup rename failure preserves destination");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("publish-failure-restored");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, true, CT::Conversion::ConversionFault::PublishRename, outcome);
+    Check::CheckError(status, ErrorCategory::Refused, "conversion.publish_failed", "publication rename failure",
+                      __FILE__, __LINE__);
+    Expect(outcome.publication.disposition == CT::Conversion::ConverterPublicationDisposition::FailedPreviousRestored &&
+             !outcome.publication.newArtifactPublished && outcome.publication.previousMoved &&
+             outcome.publication.previousRestored && outcome.publication.previousAtDestination &&
+             outcome.publication.previousRecoverable && outcome.publication.recoverableBackupPath.empty() &&
+             !outcome.publication.recoveryRecommended && outcome.publication.cleanupComplete &&
+             !outcome.publication.stagingArtifactsRemain,
+           "publication failure reports restored previous artifact");
+    Expect(ReadTree(destination) == before, "successful restoration restores exact previous tree");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("restore-failure");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, true, CT::Conversion::ConversionFault::RestoreRename, outcome);
+    Check::CheckError(status, ErrorCategory::Refused, "conversion.restore_failed", "restoration failure", __FILE__,
+                      __LINE__);
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::FailedPreviousNotRestored &&
+             !outcome.publication.newArtifactPublished && outcome.publication.previousMoved &&
+             !outcome.publication.previousRestored && !outcome.publication.previousAtDestination &&
+             outcome.publication.previousRecoverable && outcome.publication.recoveryRecommended &&
+             outcome.publication.cleanupComplete && !outcome.publication.stagingArtifactsRemain,
+           "failed restoration reports recoverable backup");
+    const std::filesystem::path backupPath = outcome.publication.recoverableBackupPath;
+    Expect(!backupPath.empty() && std::filesystem::exists(backupPath) && ReadTree(backupPath) == before,
+           "failed restoration preserves previous artifact at reported backup path");
+    Expect(!std::filesystem::exists(destination), "failed restoration leaves destination unpublished");
+    ConversionOutcome retry;
+    const Status retryStatus = convert(destination, true, CT::Conversion::ConversionFault::None, retry);
+    Check::CheckError(retryStatus, ErrorCategory::Refused, "conversion.recovery_required", "retry refusal", __FILE__,
+                      __LINE__);
+    Expect(retry.publication.disposition == CT::Conversion::ConverterPublicationDisposition::RefusedBeforeStaging &&
+             retry.publication.previousRecoverable && !retry.publication.previousAtDestination &&
+             retry.publication.recoverableBackupPath == backupPath && retry.publication.recoveryRecommended &&
+             !retry.publication.newArtifactPublished,
+           "retry refusal reports recoverable backup path");
+    Expect(std::filesystem::exists(backupPath) && ReadTree(backupPath) == before &&
+             !std::filesystem::exists(destination),
+           "retry refusal preserves recoverable backup");
+    std::filesystem::rename(backupPath, destination);
+    Expect(ReadTree(destination) == before, "manual restoration recovers previous artifact");
+    ConversionOutcome recovered;
+    Check::CheckOk(convert(destination, true, CT::Conversion::ConversionFault::None, recovered),
+                   "conversion after manual recovery", __FILE__, __LINE__);
+    Expect(recovered.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
+             ReadTree(destination) == baselineTree,
+           "authorized replacement after recovery publishes clean tree");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("cleanup-backup-failure");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    ConversionOutcome outcome;
+    const Status status = convert(destination, true, CT::Conversion::ConversionFault::CleanupBackup, outcome);
+    Check::CheckError(status, ErrorCategory::Refused, "conversion.cleanup_failed", "backup cleanup failure", __FILE__,
+                      __LINE__);
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::PublishedCleanupIncomplete &&
+             outcome.publication.newArtifactPublished && outcome.publication.previousMoved &&
+             !outcome.publication.previousAtDestination && outcome.publication.previousRecoverable &&
+             !outcome.publication.cleanupComplete && outcome.publication.recoveryRecommended &&
+             !outcome.publication.stagingArtifactsRemain,
+           "published cleanup failure reports new artifact and remaining backup");
+    const std::filesystem::path backupPath = outcome.publication.recoverableBackupPath;
+    Expect(!backupPath.empty() && std::filesystem::exists(backupPath) && ReadTree(backupPath) == before,
+           "cleanup failure preserves previous artifact backup");
+    Expect(ReadTree(destination) == baselineTree, "cleanup failure leaves published new artifact in place");
+    ConversionOutcome retry;
+    const Status retryStatus = convert(destination, true, CT::Conversion::ConversionFault::None, retry);
+    Check::CheckError(retryStatus, ErrorCategory::Refused, "conversion.recovery_required",
+                      "retry refusal after cleanup failure", __FILE__, __LINE__);
+    Expect(retry.publication.recoverableBackupPath == backupPath, "cleanup retry reports same backup path");
+    std::error_code removeError;
+    std::filesystem::remove_all(backupPath, removeError);
+    Expect(!removeError && !std::filesystem::exists(backupPath), "remove acknowledged cleanup backup");
+    ConversionOutcome afterCleanup;
+    Check::CheckOk(convert(destination, true, CT::Conversion::ConversionFault::None, afterCleanup),
+                   "conversion after backup cleanup", __FILE__, __LINE__);
+    Expect(afterCleanup.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
+             afterCleanup.publication.cleanupComplete && ReadTree(destination) == baselineTree,
+           "replacement succeeds after backup removal");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("cleanup-staging-failure");
+    const std::map<std::string, std::string> before = ReadTree(destination);
+    CT::Conversion::ConversionFaultInjector injector;
+    injector.faults = {CT::Conversion::ConversionFault::InvalidStagedData,
+                       CT::Conversion::ConversionFault::CleanupStaging};
+    ConversionOutcome outcome;
+    const Status status =
+      CT::Conversion::ConvertROMToDirectory(imagePath, destination, true, limits, outcome, catalog, injector);
+    Expect(!status, "staging cleanup failure refusal");
+    Expect(outcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::FailedBeforeDestinationModified &&
+             outcome.publication.stagingArtifactsRemain && !outcome.publication.stagingPath.empty() &&
+             std::filesystem::exists(outcome.publication.stagingPath) && !outcome.publication.cleanupComplete &&
+             outcome.publication.recoveryRecommended && outcome.publication.previousAtDestination &&
+             outcome.publication.previousRecoverable && !outcome.publication.newArtifactPublished,
+           "staging cleanup failure reports remaining staging path");
+    Expect(ReadTree(destination) == before, "staging cleanup failure preserves destination");
+    std::error_code removeError;
+    std::filesystem::remove_all(outcome.publication.stagingPath, removeError);
+    Expect(!removeError, "remove acknowledged staging path");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::filesystem::path destination = prepare("authorized-replacement");
+    ConversionOutcome outcome;
+    Check::CheckOk(convert(destination, true, CT::Conversion::ConversionFault::None, outcome),
+                   "authorized replacement success", __FILE__, __LINE__);
+    Expect(outcome.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
+             outcome.publication.newArtifactPublished && outcome.publication.previousMoved &&
+             !outcome.publication.previousAtDestination && !outcome.publication.previousRecoverable &&
+             outcome.publication.recoverableBackupPath.empty() && outcome.publication.cleanupComplete &&
+             outcome.publication.stagingPath.empty(),
+           "authorized replacement publication result");
+    Expect(ReadTree(destination) == baselineTree, "authorized replacement publishes validated tree");
+    ExpectNoTemporaryArtifacts(temporary.path);
+  }
+  {
+    const std::string otherToken = DestinationTokenFor("unrelated_destination");
+    const std::filesystem::path unrelatedBackup = temporary.path / (".ctconvert-backup-999999-0-" + otherToken);
+    std::filesystem::create_directories(unrelatedBackup);
+    CT::ConversionTest::WriteTextFile(unrelatedBackup / "keep.txt", "keep");
+    const std::filesystem::path destination = temporary.path / "collision-fresh";
+    ConversionOutcome outcome;
+    Check::CheckOk(convert(destination, false, CT::Conversion::ConversionFault::None, outcome),
+                   "conversion with unrelated backup collision", __FILE__, __LINE__);
+    Expect(outcome.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
+             ReadTree(destination) == baselineTree,
+           "unrelated backup collision does not block conversion");
+    Expect(std::filesystem::exists(unrelatedBackup / "keep.txt"), "unrelated backup directory preserved");
+    std::filesystem::remove_all(unrelatedBackup);
+  }
+  {
+    const std::filesystem::path fileDestination = temporary.path / "unsafe-file";
+    CT::ConversionTest::WriteTextFile(fileDestination, "keep");
+    ConversionOutcome fileOutcome;
+    Expect(!convert(fileDestination, false, CT::Conversion::ConversionFault::None, fileOutcome),
+           "file destination refused");
+    Expect(fileOutcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::RefusedBeforeStaging &&
+             !fileOutcome.publication.previousAtDestination && !fileOutcome.publication.previousRecoverable &&
+             ReadBinaryFile(fileDestination) == "keep",
+           "file destination refusal publication state");
+    const std::filesystem::path symlinkDestination = temporary.path / "unsafe-symlink";
+    std::filesystem::create_directory_symlink(baselineRoot, symlinkDestination);
+    ConversionOutcome symlinkOutcome;
+    Expect(!convert(symlinkDestination, true, CT::Conversion::ConversionFault::None, symlinkOutcome),
+           "symlink destination refused");
+    Expect(symlinkOutcome.publication.disposition ==
+               CT::Conversion::ConverterPublicationDisposition::RefusedBeforeStaging &&
+             !symlinkOutcome.publication.newArtifactPublished && !symlinkOutcome.publication.previousAtDestination,
+           "symlink destination refusal publication state");
+  }
+  return failures;
+}
+
 int TestPublicationAndLimits()
 {
   Expect(IsSafeOutputRelativePath("conversion/provenance.ctprov"), "safe relative path");
@@ -1268,6 +1565,13 @@ int TestPublicationAndLimits()
     CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, false, limits, collision, catalog);
   Check::CheckError(collisionStatus, ErrorCategory::Refused, "conversion.output_exists", "existing output collision",
                     __FILE__, __LINE__);
+  Expect(collision.publication.disposition == CT::Conversion::ConverterPublicationDisposition::RefusedBeforeStaging &&
+           !collision.publication.newArtifactPublished && collision.publication.previousAtDestination &&
+           collision.publication.previousRecoverable && collision.publication.cleanupComplete,
+         "collision publication state reports preserved destination");
+  Expect(first.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
+           first.publication.newArtifactPublished && first.publication.cleanupComplete,
+         "first conversion publication state");
   Expect(ReadTree(outputPath) == firstTree, "collision leaves existing output unchanged");
   Expect(!std::filesystem::exists(temporary.path / "out" / ".ctconvert-stage"), "no stage leaked");
 
@@ -1474,6 +1778,7 @@ int main()
   TestEditingRoundTripAndRuntime();
   TestProvenanceAndResolutionFailures();
   TestLayoutStructuralValidation();
+  TestPublicationFaultInjection();
   TestPublicationAndLimits();
   VerifyReferences();
   if (failures != 0)

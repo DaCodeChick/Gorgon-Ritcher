@@ -55,6 +55,24 @@ void PrintStatusError(const std::string& operation, const CT::Core::Status& stat
     std::cerr << operation << ": " << diagnostic.code << ": " << diagnostic.message << "\n";
 }
 
+void PrintPublication(const CT::Conversion::ConverterPublicationResult& publication)
+{
+  std::cout << "publication disposition=" << CT::Conversion::ToString(publication.disposition)
+            << " published=" << (publication.newArtifactPublished ? "1" : "0")
+            << " previous_moved=" << (publication.previousMoved ? "1" : "0")
+            << " previous_restored=" << (publication.previousRestored ? "1" : "0")
+            << " previous_at_destination=" << (publication.previousAtDestination ? "1" : "0")
+            << " previous_recoverable=" << (publication.previousRecoverable ? "1" : "0")
+            << " cleanup_complete=" << (publication.cleanupComplete ? "1" : "0")
+            << " staging_artifacts_remain=" << (publication.stagingArtifactsRemain ? "1" : "0")
+            << " recovery_recommended=" << (publication.recoveryRecommended ? "1" : "0")
+            << " retry_may_overwrite_recoverable=" << (publication.retryMayOverwriteRecoverable ? "1" : "0") << "\n";
+  if (!publication.recoverableBackupPath.empty())
+    std::cout << "recovery_path " << publication.recoverableBackupPath << "\n";
+  if (!publication.stagingPath.empty())
+    std::cout << "staging_path " << publication.stagingPath << "\n";
+}
+
 bool ParseSinglePath(const std::vector<std::string>& arguments, std::string_view option,
                      std::optional<std::string>& out)
 {
@@ -113,23 +131,38 @@ int ConvertCommand(const std::vector<std::string>& arguments)
   CT::Conversion::ConversionOutcome outcome;
   const CT::Core::Status status =
     CT::Conversion::ConvertROMToDirectory(*romPath, *outPath, replaceExisting, limits, outcome);
+  const CT::Conversion::ConverterPublicationResult& publication = outcome.publication;
+  std::cout << "converted " << (publication.newArtifactPublished ? "true" : "false") << "\n";
+  PrintPublication(publication);
+  if (publication.newArtifactPublished)
+  {
+    std::cout << "revision " << outcome.report.revisionSHA256 << "\n";
+    std::cout << "converter " << outcome.report.converterVersion << "\n";
+    std::cout << "files " << outcome.outputFiles.size() << "\n";
+    for (const auto& [path, hash] : outcome.report.artifactHashes)
+      std::cout << "artifact " << path << " " << hash << "\n";
+    for (const CT::Conversion::CoverageRow& row : outcome.report.coverage)
+      std::cout << "coverage " << row.family << " " << row.discovered << " " << row.examined << " " << row.supported
+                << " " << row.converted << " " << row.refused << " " << row.unsupported << " " << row.unexamined << " "
+                << row.nativeRecords << " " << row.provenanceCovered << " " << row.validated << " "
+                << row.classification << "\n";
+    std::cout << "diagnostics " << outcome.report.diagnostics.size() << "\n";
+  }
   if (!status)
   {
     PrintStatusError("convert", status);
+    if (!publication.recoverableBackupPath.empty())
+      std::cerr << "convert: recoverable backup remains at " << publication.recoverableBackupPath << "\n";
+    if (!publication.stagingPath.empty())
+      std::cerr << "convert: staging artifacts remain at " << publication.stagingPath << "\n";
+    if (publication.newArtifactPublished)
+      return 3;
+    if (publication.previousRestored)
+      return 4;
+    if (publication.previousMoved)
+      return 5;
     return 1;
   }
-  std::cout << "converted true\n";
-  std::cout << "revision " << outcome.report.revisionSHA256 << "\n";
-  std::cout << "converter " << outcome.report.converterVersion << "\n";
-  std::cout << "files " << outcome.outputFiles.size() << "\n";
-  for (const auto& [path, hash] : outcome.report.artifactHashes)
-    std::cout << "artifact " << path << " " << hash << "\n";
-  for (const CT::Conversion::CoverageRow& row : outcome.report.coverage)
-    std::cout << "coverage " << row.family << " " << row.discovered << " " << row.examined << " " << row.supported
-              << " " << row.converted << " " << row.refused << " " << row.unsupported << " " << row.unexamined << " "
-              << row.nativeRecords << " " << row.provenanceCovered << " " << row.validated << " " << row.classification
-              << "\n";
-  std::cout << "diagnostics " << outcome.report.diagnostics.size() << "\n";
   return 0;
 }
 
@@ -153,6 +186,11 @@ int ValidateCommand(const std::vector<std::string>& arguments)
   std::cout << "provenanceRecords " << outcome.report.provenance.size() << "\n";
   std::cout << "coverageRows " << outcome.report.coverage.size() << "\n";
   std::cout << "diagnostics " << outcome.report.diagnostics.size() << "\n";
+  std::cout << "authorModified " << (!outcome.modifiedArtifacts.empty() ? "true" : "false") << "\n";
+  std::cout << "modifiedArtifacts " << outcome.modifiedArtifacts.size() << "\n";
+  for (const CT::Conversion::ModifiedArtifact& modified : outcome.modifiedArtifacts)
+    std::cout << "modified " << modified.path << " " << modified.originalSHA256 << " "
+              << (modified.present ? modified.currentSHA256 : std::string("missing")) << "\n";
   return 0;
 }
 
