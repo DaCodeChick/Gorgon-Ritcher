@@ -520,6 +520,7 @@ add_test(NAME ct_m7_headless_reproducibility
 )
 
 add_library(ct_converter STATIC
+  tools/converter/descriptor.cpp
   tools/converter/rom.cpp
   tools/converter/provenance.cpp
   tools/converter/converter_internal.cpp

@@ -21,8 +21,11 @@ void PrintUsage(std::FILE* output)
 {
   std::println(output,
                "usage:\n"
-               "  gorgon-ritcher-converter identify --rom <path>\n"
+               "  gorgon-ritcher-converter identify --rom <path> [--descriptor <name>]\n"
+               "      [--descriptor-config <path>] [--additional-descriptor <path>]\n"
                "  gorgon-ritcher-converter convert --rom <path> --out <directory> [--replace]\n"
+               "      [--descriptor <name>] [--descriptor-config <path>]\n"
+               "      [--additional-descriptor <path>] [--strict]\n"
                "  gorgon-ritcher-converter validate --content <directory>\n"
                "  gorgon-ritcher-converter provenance --content <directory> [--list]\n"
                "  gorgon-ritcher-converter coverage --content <directory>\n"
@@ -76,60 +79,170 @@ bool ParseSinglePath(const std::vector<std::string>& arguments, std::string_view
   return true;
 }
 
+bool SelectBuiltinDescriptor(std::string_view name, CT::Conversion::ConversionOptions& options,
+                             std::string_view operation)
+{
+  for (const CT::Conversion::ConversionDescriptor& descriptor : CT::Conversion::BuiltinDescriptors())
+  {
+    if (descriptor.name == name)
+    {
+      options.descriptor = descriptor;
+      return true;
+    }
+  }
+  std::println(stderr, "{}: unknown builtin descriptor {}", operation, name);
+  return false;
+}
+
 int IdentifyCommand(const std::vector<std::string>& arguments)
 {
   std::optional<std::string> romPath;
-  if (!ParseSinglePath(arguments, "--rom", romPath))
+  std::optional<std::string> descriptorName;
+  std::optional<std::string> descriptorConfig;
+  std::vector<std::string> additionalDescriptors;
+  for (std::size_t index = 0; index < arguments.size(); ++index)
+    if (arguments[index] == "--rom" && index + 1u < arguments.size() && !romPath.has_value())
+      romPath = arguments[++index];
+    else if (arguments[index] == "--descriptor" && index + 1u < arguments.size() && !descriptorName.has_value())
+      descriptorName = arguments[++index];
+    else if (arguments[index] == "--descriptor-config" && index + 1u < arguments.size() &&
+             !descriptorConfig.has_value())
+      descriptorConfig = arguments[++index];
+    else if (arguments[index] == "--additional-descriptor" && index + 1u < arguments.size())
+      additionalDescriptors.push_back(arguments[++index]);
+    else
+      return 2;
+  if (!romPath.has_value() || (descriptorName.has_value() && descriptorConfig.has_value()))
     return 2;
-  CT::Conversion::RevisionIdentification identification;
-  const CT::Core::Status status = CT::Conversion::IdentifyROMPath(*romPath, identification);
+  CT::Conversion::ConversionLimits limits;
+  CT::Conversion::ConversionOptions options;
+  if (descriptorName.has_value() && !SelectBuiltinDescriptor(*descriptorName, options, "identify"))
+    return 2;
+  if (descriptorConfig.has_value())
+  {
+    CT::Conversion::ConversionDescriptor descriptor;
+    if (CT::Core::Status loadStatus = CT::Conversion::LoadDescriptorConfig(*descriptorConfig, limits, descriptor);
+        !loadStatus)
+    {
+      PrintStatusError("identify", loadStatus);
+      return 2;
+    }
+    options.descriptor = std::move(descriptor);
+  }
+  for (const std::string& path : additionalDescriptors)
+  {
+    CT::Conversion::ConversionDescriptor descriptor;
+    if (CT::Core::Status loadStatus = CT::Conversion::LoadDescriptorConfig(path, limits, descriptor); !loadStatus)
+    {
+      PrintStatusError("identify", loadStatus);
+      return 2;
+    }
+    options.additionalDescriptors.push_back(std::move(descriptor));
+  }
+  CT::Conversion::ROMIdentification identification;
+  const CT::Core::Status status = CT::Conversion::IdentifyROMPath(*romPath, limits, options, identification);
   if (!status)
   {
     PrintStatusError("identify", status);
     return 1;
   }
-  std::println("status {}", CT::Conversion::ToString(identification.status));
-  std::println("supported {}", identification.supported ? "true" : "false");
-  std::println("size {}", identification.size);
-  std::println("sha256 {}", identification.sha256);
-  std::println("legacyDigest {}", identification.legacyDigest);
-  std::println("crc32 {}", HexCrc(identification.checksum));
-  std::println("mapMode {}", HexByte(identification.mapMode));
-  std::println("chipType {}", HexByte(identification.chipType));
-  std::println("revision {}", HexByte(identification.revision));
-  std::println("developer {}", HexByte(identification.developer));
-  std::println("complement {}", HexWord(identification.storedComplement));
-  std::println("checksum {}", HexWord(identification.storedChecksum));
-  if (!identification.detail.empty())
-    std::println("detail {}", identification.detail);
-  return identification.supported ? 0 : 3;
+  std::println("status {}", CT::Conversion::ToString(identification.compatibility.status));
+  std::println("compatible {}", identification.compatibility.structurallyCompatible ? "true" : "false");
+  std::println("knownIdentity {}", CT::Conversion::ToString(identification.knownIdentity));
+  std::println("descriptor {}", identification.compatibility.descriptorName);
+  std::println("formatFamily {}", identification.compatibility.formatFamily);
+  std::println("size {}", identification.source.size);
+  std::println("sha256 {}", identification.source.sha256);
+  std::println("legacyDigest {}", identification.source.legacyDigest);
+  std::println("crc32 {}", HexCrc(identification.source.crc32));
+  std::println("mapMode {}", HexByte(identification.source.mapMode));
+  std::println("chipType {}", HexByte(identification.source.chipType));
+  std::println("revision {}", HexByte(identification.source.revision));
+  std::println("developer {}", HexByte(identification.source.developer));
+  std::println("complement {}", HexWord(identification.source.storedComplement));
+  std::println("checksum {}", HexWord(identification.source.storedChecksum));
+  if (!identification.compatibility.candidates.empty())
+  {
+    std::string candidates;
+    for (const std::string& candidate : identification.compatibility.candidates)
+    {
+      if (!candidates.empty())
+        candidates += ",";
+      candidates += candidate;
+    }
+    std::println("candidates {}", candidates);
+  }
+  if (!identification.compatibility.detail.empty())
+    std::println("detail {}", identification.compatibility.detail);
+  return identification.compatibility.structurallyCompatible ? 0 : 3;
 }
 
 int ConvertCommand(const std::vector<std::string>& arguments)
 {
   std::optional<std::string> romPath;
   std::optional<std::string> outPath;
+  std::optional<std::string> descriptorName;
+  std::optional<std::string> descriptorConfig;
+  std::vector<std::string> additionalDescriptors;
   bool replaceExisting = false;
+  bool strict = false;
   for (std::size_t index = 0; index < arguments.size(); ++index)
     if (arguments[index] == "--rom" && index + 1u < arguments.size() && !romPath.has_value())
       romPath = arguments[++index];
     else if (arguments[index] == "--out" && index + 1u < arguments.size() && !outPath.has_value())
       outPath = arguments[++index];
+    else if (arguments[index] == "--descriptor" && index + 1u < arguments.size() && !descriptorName.has_value())
+      descriptorName = arguments[++index];
+    else if (arguments[index] == "--descriptor-config" && index + 1u < arguments.size() &&
+             !descriptorConfig.has_value())
+      descriptorConfig = arguments[++index];
+    else if (arguments[index] == "--additional-descriptor" && index + 1u < arguments.size())
+      additionalDescriptors.push_back(arguments[++index]);
     else if (arguments[index] == "--replace" && !replaceExisting)
       replaceExisting = true;
+    else if (arguments[index] == "--strict" && !strict)
+      strict = true;
     else
       return 2;
-  if (!romPath.has_value() || !outPath.has_value())
+  if (!romPath.has_value() || !outPath.has_value() || (descriptorName.has_value() && descriptorConfig.has_value()))
     return 2;
   CT::Conversion::ConversionLimits limits;
+  CT::Conversion::ConversionOptions options;
+  options.allowPartialConversion = !strict;
+  if (descriptorName.has_value() && !SelectBuiltinDescriptor(*descriptorName, options, "convert"))
+    return 2;
+  if (descriptorConfig.has_value())
+  {
+    CT::Conversion::ConversionDescriptor descriptor;
+    if (CT::Core::Status loadStatus = CT::Conversion::LoadDescriptorConfig(*descriptorConfig, limits, descriptor);
+        !loadStatus)
+    {
+      PrintStatusError("convert", loadStatus);
+      return 2;
+    }
+    options.descriptor = std::move(descriptor);
+  }
+  for (const std::string& path : additionalDescriptors)
+  {
+    CT::Conversion::ConversionDescriptor descriptor;
+    if (CT::Core::Status loadStatus = CT::Conversion::LoadDescriptorConfig(path, limits, descriptor); !loadStatus)
+    {
+      PrintStatusError("convert", loadStatus);
+      return 2;
+    }
+    options.additionalDescriptors.push_back(std::move(descriptor));
+  }
   CT::Conversion::ConversionOutcome outcome;
   const CT::Core::Status status =
-    CT::Conversion::ConvertROMToDirectory(*romPath, *outPath, replaceExisting, limits, outcome);
+    CT::Conversion::ConvertROMToDirectory(*romPath, *outPath, replaceExisting, limits, outcome, options);
   const CT::Conversion::ConverterPublicationResult& publication = outcome.publication;
   std::println("converted {}", publication.newArtifactPublished ? "true" : "false");
   PrintPublication(publication);
   if (publication.newArtifactPublished)
   {
+    std::println("descriptor {}", outcome.descriptorName);
+    std::println("compatibility {}", CT::Conversion::ToString(outcome.identification.compatibility.status));
+    std::println("knownIdentity {}", CT::Conversion::ToString(outcome.identification.knownIdentity));
     std::println("revision {}", outcome.report.revisionSHA256);
     std::println("converter {}", outcome.report.converterVersion);
     std::println("files {}", outcome.outputFiles.size());

@@ -122,8 +122,10 @@ struct ConversionFaultInjector final
 /// @brief Complete result of one conversion or validation operation.
 struct ConversionOutcome final
 {
-  /// @brief Input identity record when a source image was examined.
-  RevisionIdentification identification{};
+  /// @brief Source identity and structural/final compatibility record.
+  ROMIdentification identification{};
+  /// @brief Selected descriptor identifier when structural compatibility succeeded.
+  std::string descriptorName{};
   /// @brief Provenance, coverage, diagnostic and artifact-hash metadata.
   ConversionReport report{};
   /// @brief Resolved native campaign content, when validation completed.
@@ -141,31 +143,24 @@ struct ConversionOutcome final
 /// @brief Reports whether a generated relative output path is safe and portable.
 [[nodiscard]] bool IsSafeOutputRelativePath(std::string_view relativePath) noexcept;
 
-/// @brief Extracts supported semantic families from one verified source image.
+/// @brief Extracts supported semantic families from one verified source image using its descriptor.
 [[nodiscard]] Core::Status ExtractSemantics(const ROMReader& reader, ConversionLimits limits, SemanticModel& out,
                                             ConversionReport& report);
 
 /// @brief Emits deterministic native package files and provenance from a semantic model.
-[[nodiscard]] Core::Status EmitNativeContent(const SemanticModel& model, ConversionLimits limits,
-                                             ConversionReport& report, std::map<std::string, std::string>& outFiles);
+[[nodiscard]] Core::Status EmitNativeContent(const SemanticModel& model, const ConversionDescriptor& descriptor,
+                                             ConversionLimits limits, ConversionReport& report,
+                                             std::map<std::string, std::string>& outFiles);
 
 /// @brief Validates an emitted native content directory without access to a source image.
 [[nodiscard]] Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, ConversionLimits limits,
                                                      ConversionOutcome& out);
 
-/// @brief Converts the authorized local image into a staged, validated, published output directory.
+/// @brief Converts a structurally compatible local image into a staged, validated, published directory.
 [[nodiscard]] Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath,
                                                  const std::filesystem::path& outRoot, bool replaceExisting,
                                                  ConversionLimits limits, ConversionOutcome& out,
-                                                 const ConversionFaultInjector& faults = {});
-/// @brief Converts an image verified against an explicit revision catalog through the same pipeline.
-///
-/// The command-line converter always uses the production catalog containing the single authorized US
-/// revision. This overload exists for independently authored synthetic fixtures and explicit verification.
-[[nodiscard]] Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath,
-                                                 const std::filesystem::path& outRoot, bool replaceExisting,
-                                                 ConversionLimits limits, ConversionOutcome& out,
-                                                 std::span<const ROMRevisionSpec> catalog,
+                                                 const ConversionOptions& options = {},
                                                  const ConversionFaultInjector& faults = {});
 
 } // namespace CT::Conversion

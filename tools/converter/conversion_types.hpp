@@ -20,14 +20,11 @@ inline constexpr std::string_view ProvenanceSchemaVersion = "ct-conversion-prove
 inline constexpr std::string_view CoverageSchemaVersion = "ct-conversion-coverage-v1";
 /// @brief Converter diagnostic report schema version token.
 inline constexpr std::string_view DiagnosticsSchemaVersion = "ct-conversion-diagnostics-v1";
-/// @brief Stable native namespace root for converted definitions.
-inline constexpr std::string_view NativeNamespaceRoot = "ct.us";
-
 /// @brief Explicit defensive bounds for untrusted source input and conversion work.
 struct ConversionLimits final
 {
   /// @brief Maximum accepted input file size.
-  std::size_t maxInputBytes{4u * 1024u * 1024u};
+  std::size_t maxInputBytes{8u * 1024u * 1024u};
   /// @brief Maximum compressed input bytes examined for one stream.
   std::size_t maxCompressedInputBytes{256u * 1024u};
   /// @brief Maximum decompressed output bytes for one stream.

@@ -27,7 +27,6 @@ using CT::Conversion::ConversionLimits;
 using CT::Conversion::ConversionOutcome;
 using CT::Conversion::ConversionReport;
 using CT::Conversion::ROMReader;
-using CT::Conversion::ROMRevisionSpec;
 using CT::Conversion::SemanticModel;
 using CT::Core::ErrorCategory;
 using CT::Core::Status;
@@ -111,16 +110,15 @@ int main(int argc, char** argv)
     const std::uint64_t buildStart = NowMicros();
     const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
     const std::uint64_t buildElapsed = NowMicros() - buildStart;
-    const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-    const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
     ConversionLimits limits;
 
     const std::uint64_t identifyStart = NowMicros();
-    const CT::Conversion::RevisionIdentification identification =
-      CT::Conversion::IdentifyROMBytes(image.bytes, catalog);
+    CT::Conversion::ROMIdentification identification;
+    const Status syntheticIdentifyStatus = CT::Conversion::IdentifyROMBytes(image.bytes, limits, identification);
     const std::uint64_t identifyElapsed = NowMicros() - identifyStart;
     std::println("m10-budget synthetic-fixture bytes={} micros={}", image.bytes.size(), buildElapsed);
-    std::println("m10-budget synthetic-identification supported={} micros={}", identification.supported ? 1 : 0,
+    std::println("m10-budget synthetic-identification supported={} micros={}",
+                 (syntheticIdentifyStatus && identification.compatibility.structurallyCompatible) ? 1 : 0,
                  identifyElapsed);
 
     ROMReader reader;
@@ -140,7 +138,7 @@ int main(int argc, char** argv)
 
     SemanticModel model;
     ConversionReport report;
-    report.revisionSHA256 = identification.sha256;
+    report.revisionSHA256 = identification.source.sha256;
     report.converterVersion = std::string(CT::Conversion::ConverterVersion);
     const std::uint64_t extractStart = NowMicros();
     const Status extractStatus = CT::Conversion::ExtractSemantics(reader, limits, model, report);
@@ -154,7 +152,7 @@ int main(int argc, char** argv)
 
     std::map<std::string, std::string> files;
     const std::uint64_t emitStart = NowMicros();
-    const Status emitStatus = CT::Conversion::EmitNativeContent(model, limits, report, files);
+    const Status emitStatus = CT::Conversion::EmitNativeContent(model, reader.Descriptor(), limits, report, files);
     const std::uint64_t emitElapsed = NowMicros() - emitStart;
     std::size_t emittedBytes = 0;
     for (const auto& [path, content] : files)
@@ -198,11 +196,11 @@ int main(int argc, char** argv)
     ConversionOutcome secondOutcome;
     const std::uint64_t convertStart = NowMicros();
     const Status firstConvert =
-      CT::Conversion::ConvertROMToDirectory(syntheticImagePath, firstRoot, false, limits, firstOutcome, catalog);
+      CT::Conversion::ConvertROMToDirectory(syntheticImagePath, firstRoot, false, limits, firstOutcome);
     const std::uint64_t firstConvertElapsed = NowMicros() - convertStart;
     const std::uint64_t convertSecondStart = NowMicros();
     const Status secondConvert =
-      CT::Conversion::ConvertROMToDirectory(syntheticImagePath, secondRoot, false, limits, secondOutcome, catalog);
+      CT::Conversion::ConvertROMToDirectory(syntheticImagePath, secondRoot, false, limits, secondOutcome);
     const std::uint64_t secondConvertElapsed = NowMicros() - convertSecondStart;
     const std::map<std::string, std::string> firstTree = ReadTree(firstRoot);
     const std::map<std::string, std::string> secondTree = ReadTree(secondRoot);
@@ -243,8 +241,8 @@ int main(int argc, char** argv)
     tight.maxOutputBytes = 100u;
     ConversionOutcome tightOutcome;
     const std::uint64_t tightStart = NowMicros();
-    const Status tightStatus = CT::Conversion::ConvertROMToDirectory(syntheticImagePath, temporaryRoot / "tight", false,
-                                                                     tight, tightOutcome, catalog);
+    const Status tightStatus =
+      CT::Conversion::ConvertROMToDirectory(syntheticImagePath, temporaryRoot / "tight", false, tight, tightOutcome);
     const std::uint64_t tightElapsed = NowMicros() - tightStart;
     const bool tightRejected = !tightStatus && !tightStatus.Diagnostics().empty() &&
                                tightStatus.Diagnostics().front().category == ErrorCategory::ResourceExhausted;
@@ -260,11 +258,12 @@ int main(int argc, char** argv)
   if (!romPath.empty())
   {
     const std::uint64_t identifyStart = NowMicros();
-    CT::Conversion::RevisionIdentification identification;
-    const Status identifyStatus = CT::Conversion::IdentifyROMPath(romPath, identification);
+    CT::Conversion::ROMIdentification identification;
+    const Status identifyStatus = CT::Conversion::IdentifyROMPath(romPath, ConversionLimits{}, identification);
     const std::uint64_t identifyElapsed = NowMicros() - identifyStart;
     std::println("m10-budget actual-identification ok={} size={} micros={}",
-                 (identifyStatus && identification.supported) ? 1 : 0, identification.size, identifyElapsed);
+                 (identifyStatus && identification.compatibility.structurallyCompatible) ? 1 : 0,
+                 identification.source.size, identifyElapsed);
     CT::Conversion::ConversionOutcome identificationOutcome;
     const Status convertStatus = CT::Conversion::ConvertROMToDirectory(romPath, temporaryRoot / "actual", false,
                                                                        ConversionLimits{}, identificationOutcome);

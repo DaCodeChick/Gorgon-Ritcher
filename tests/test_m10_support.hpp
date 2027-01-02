@@ -244,19 +244,6 @@ inline SyntheticImage MakeSyntheticImageWithLayout(const std::vector<std::uint8_
   return image;
 }
 
-inline CT::Conversion::ROMRevisionSpec MakeSyntheticSpec(const SyntheticImage& image)
-{
-  return CT::Conversion::ROMRevisionSpec{image.digest,
-                                         0x31u,
-                                         0x02u,
-                                         0x33u,
-                                         0x00u,
-                                         image.checksum,
-                                         image.complement,
-                                         CT::Conversion::AuthorizedRevisionBytes,
-                                         "synthetic supported revision"};
-}
-
 inline bool WriteFile(const std::filesystem::path& path, std::span<const std::uint8_t> bytes)
 {
   std::ofstream output(path, std::ios::binary | std::ios::trunc);

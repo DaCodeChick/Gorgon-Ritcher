@@ -32,6 +32,7 @@
 namespace
 {
 
+using CT::Conversion::CompatibilityStatus;
 using CT::Conversion::ConversionLimits;
 using CT::Conversion::ConversionOutcome;
 using CT::Conversion::ConversionReport;
@@ -39,11 +40,10 @@ using CT::Conversion::CoverageRow;
 using CT::Conversion::DiagnosticCategory;
 using CT::Conversion::DiagnosticEntry;
 using CT::Conversion::IsSafeOutputRelativePath;
+using CT::Conversion::KnownSourceIdentity;
 using CT::Conversion::ProvenanceEntry;
-using CT::Conversion::RevisionIdentification;
-using CT::Conversion::RevisionStatus;
+using CT::Conversion::ROMIdentification;
 using CT::Conversion::ROMReader;
-using CT::Conversion::ROMRevisionSpec;
 using CT::Conversion::SemanticModel;
 using CT::Core::ErrorCategory;
 using CT::Core::Status;
@@ -272,62 +272,64 @@ int TestIdentification()
          "CRC-32 known vector");
 
   const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
-  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
-
-  const RevisionIdentification defaultIdentification = CT::Conversion::IdentifyROMBytes(image.bytes);
-  Expect(defaultIdentification.status == RevisionStatus::UnknownRevision, "default catalog refuses synthetic digest");
-  Expect(!defaultIdentification.supported, "default identification unsupported flag");
-  Expect(defaultIdentification.size == image.bytes.size(), "identification size");
-  Expect(defaultIdentification.sha256 == image.digest, "identification digest");
-
-  const RevisionIdentification syntheticIdentification = CT::Conversion::IdentifyROMBytes(image.bytes, catalog);
-  Expect(syntheticIdentification.status == RevisionStatus::Supported, "explicit catalog identifies synthetic revision");
-  Expect(syntheticIdentification.supported, "synthetic identification supported flag");
-  Expect(syntheticIdentification.mapMode == 0x31u && syntheticIdentification.chipType == 0x02u &&
-           syntheticIdentification.developer == 0x33u && syntheticIdentification.revision == 0x00u,
+  ConversionLimits limits;
+  const auto diagnose = [&](std::span<const std::uint8_t> bytes)
+  {
+    ROMIdentification result;
+    const Status status = CT::Conversion::IdentifyROMBytes(bytes, limits, result);
+    Expect(static_cast<bool>(status), "in-memory identification returns status");
+    return result;
+  };
+  const ROMIdentification syntheticIdentification = diagnose(image.bytes);
+  Expect(syntheticIdentification.compatibility.status == CompatibilityStatus::Compatible,
+         "unknown digest is structurally compatible");
+  Expect(syntheticIdentification.compatibility.structurallyCompatible, "structural compatibility flag");
+  Expect(syntheticIdentification.compatibility.descriptorName == "ct-us-retail-v1", "selected builtin descriptor");
+  Expect(syntheticIdentification.knownIdentity == KnownSourceIdentity::Unknown, "synthetic is not known retail");
+  Expect(syntheticIdentification.source.size == image.bytes.size(), "identification size");
+  Expect(syntheticIdentification.source.sha256 == image.digest, "identification digest");
+  Expect(syntheticIdentification.source.mapMode == 0x31u && syntheticIdentification.source.chipType == 0x02u &&
+           syntheticIdentification.source.developer == 0x33u && syntheticIdentification.source.revision == 0x00u,
          "synthetic identification header fields");
-  RecordReference("identification-supported", std::string(CT::Conversion::ToString(syntheticIdentification.status)) +
-                                                "|" + syntheticIdentification.sha256);
+  RecordReference("identification-supported",
+                  std::string(CT::Conversion::ToString(syntheticIdentification.compatibility.status)) + "|" +
+                    syntheticIdentification.source.sha256);
 
   std::vector<std::uint8_t> truncated(image.bytes.begin(), image.bytes.end() - 1u);
-  Expect(CT::Conversion::IdentifyROMBytes(truncated).status == RevisionStatus::TruncatedImage, "truncated image");
+  Expect(diagnose(truncated).compatibility.status == CompatibilityStatus::MalformedInput, "truncated image");
   std::vector<std::uint8_t> oversized = image.bytes;
   oversized.push_back(0u);
-  Expect(CT::Conversion::IdentifyROMBytes(oversized).status == RevisionStatus::InvalidImage, "oversized image");
+  Expect(diagnose(oversized).compatibility.status == CompatibilityStatus::UnsupportedFormat, "oversized image");
   std::vector<std::uint8_t> copier(CT::Conversion::AuthorizedRevisionBytes + 512u, 0u);
-  Expect(CT::Conversion::IdentifyROMBytes(copier).status == RevisionStatus::UnexpectedCopierHeader,
-         "copier header refused");
+  Expect(diagnose(copier).compatibility.status == CompatibilityStatus::UnexpectedCopierHeader, "copier header refused");
   std::vector<std::uint8_t> badMapping = image.bytes;
   badMapping[0xFFC0u + 0x15u] = 0x20u;
-  Expect(CT::Conversion::IdentifyROMBytes(badMapping).status == RevisionStatus::UnsupportedMapping,
-         "unsupported mapping");
+  Expect(diagnose(badMapping).compatibility.status == CompatibilityStatus::UnsupportedMapping, "unsupported mapping");
   std::vector<std::uint8_t> badComplement = image.bytes;
   CT::ConversionTest::WriteU16(badComplement, 0xFFC0u + 0x1Cu, 0x1111u);
-  Expect(CT::Conversion::IdentifyROMBytes(badComplement).status == RevisionStatus::HeaderInconsistency,
+  Expect(diagnose(badComplement).compatibility.status == CompatibilityStatus::MalformedInput,
          "header complement inconsistency");
   std::vector<std::uint8_t> otherRevision = image.bytes;
   otherRevision[0xFFC0u + 0x1Bu] = 0x01u;
-  Expect(CT::Conversion::IdentifyROMBytes(otherRevision).status == RevisionStatus::UnsupportedRevision,
-         "recognized unsupported revision");
+  Expect(diagnose(otherRevision).compatibility.status == CompatibilityStatus::Compatible,
+         "revision metadata alone is compatible");
   std::vector<std::uint8_t> unknownHeader = image.bytes;
   unknownHeader[0xFFC0u + 0x1Au] = 0x22u;
-  Expect(CT::Conversion::IdentifyROMBytes(unknownHeader).status == RevisionStatus::UnknownRevision,
-         "unknown revision family");
-  ROMRevisionSpec wrongSpec = spec;
-  wrongSpec.checksum = 0x0102u;
-  wrongSpec.complement = 0xFEFDu;
-  Expect(CT::Conversion::IdentifyROMBytes(image.bytes, std::span<const ROMRevisionSpec>(&wrongSpec, 1u)).status ==
-           RevisionStatus::HeaderInconsistency,
-         "catalog field mismatch");
+  Expect(diagnose(unknownHeader).compatibility.status == CompatibilityStatus::Compatible,
+         "unknown developer metadata is compatible");
+  std::vector<std::uint8_t> badChecksum = image.bytes;
+  CT::ConversionTest::WriteU16(badChecksum, 0xFFC0u + 0x1Eu, 0x0102u);
+  Expect(diagnose(badChecksum).compatibility.status == CompatibilityStatus::MalformedInput,
+         "checksum complement invariant");
   RecordReference("identification-unsupported",
-                  std::string(CT::Conversion::ToString(RevisionStatus::UnsupportedRevision)) + "|" +
-                    std::to_string(otherRevision.size()));
+                  std::string(CT::Conversion::ToString(CompatibilityStatus::UnsupportedMapping)) + "|" +
+                    std::to_string(badMapping.size()));
 
-  RevisionIdentification pathIdentification;
-  const Status missingStatus =
-    CT::Conversion::IdentifyROMPath(std::filesystem::path("/nonexistent/ct-m10-missing-image.bin"), pathIdentification);
-  Expect(!missingStatus && pathIdentification.status == RevisionStatus::IOError, "missing input path");
+  ROMIdentification pathIdentification;
+  const Status missingStatus = CT::Conversion::IdentifyROMPath(
+    std::filesystem::path("/nonexistent/ct-m10-missing-image.bin"), limits, pathIdentification);
+  Expect(!missingStatus && pathIdentification.compatibility.status == CompatibilityStatus::IOError,
+         "missing input path");
   Check::CheckError(missingStatus, ErrorCategory::Validation, "conversion.input_io", "missing identification status",
                     __FILE__, __LINE__);
   return failures;
@@ -450,30 +452,25 @@ int TestDefensiveReadingAndDecompression()
 int TestSyntheticConversion()
 {
   const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
-  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
   const TestSupport::TemporaryDirectory temporary("ct_m10_converter", "synthetic");
   const std::filesystem::path imagePath = temporary.path / "input" / "synthetic.bin";
   std::filesystem::create_directories(imagePath.parent_path());
   Expect(CT::ConversionTest::WriteFile(imagePath, image.bytes), "write synthetic image");
 
   ConversionLimits limits;
-  ConversionOutcome refused;
-  const Status defaultRefused =
-    CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "refused", false, limits, refused);
-  Expect(!defaultRefused, "default production catalog refuses synthetic image");
-  Check::CheckError(defaultRefused, ErrorCategory::Validation, "conversion.revision_unsupported",
-                    "production revision refusal code", __FILE__, __LINE__);
-  Expect(!std::filesystem::exists(temporary.path / "refused"), "refused conversion publishes no output");
-
   const std::filesystem::path firstRoot = temporary.path / "first";
   ConversionOutcome first;
   const auto startTime = std::chrono::steady_clock::now();
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, firstRoot, false, limits, first, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, firstRoot, false, limits, first),
                  "synthetic conversion", __FILE__, __LINE__);
   const auto endTime = std::chrono::steady_clock::now();
   const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(endTime - startTime).count();
-  Expect(first.identification.supported, "synthetic conversion identification");
+  Expect(first.identification.compatibility.structurallyCompatible, "synthetic conversion identification");
+  Expect(first.identification.knownIdentity == KnownSourceIdentity::Unknown,
+         "synthetic conversion has unknown retail identity");
+  Expect(first.identification.compatibility.status == CompatibilityStatus::CompatibleWithUnsupportedConstructs,
+         "synthetic conversion final compatibility");
+  Expect(first.descriptorName == "ct-us-retail-v1", "synthetic conversion descriptor");
   Expect(first.resolvedContent != nullptr, "synthetic conversion resolved content");
   Expect(first.nativeIDs.count("ct.us.core:campaign.definition/us_reference") == 1u, "native campaign identity");
   Expect(first.nativeIDs.count("ct.us.presentation.text_00:presentation.text/dialogue_list00_entry0000") == 1u,
@@ -539,7 +536,7 @@ int TestSyntheticConversion()
 
   const std::filesystem::path secondRoot = temporary.path / "second";
   ConversionOutcome second;
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, secondRoot, false, limits, second, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, secondRoot, false, limits, second),
                  "second synthetic conversion", __FILE__, __LINE__);
   const std::map<std::string, std::string> secondTree = ReadTree(secondRoot);
   Expect(firstTree == secondTree, "deterministic synthetic conversion output");
@@ -757,8 +754,6 @@ int TestUnknownConstructsAndMalformedFamilies()
 int TestEditingRoundTripAndRuntime()
 {
   const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
-  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
   const TestSupport::TemporaryDirectory temporary("ct_m10_converter", "editing");
   const std::filesystem::path imagePath = temporary.path / "input" / "synthetic.bin";
   std::filesystem::create_directories(imagePath.parent_path());
@@ -767,9 +762,8 @@ int TestEditingRoundTripAndRuntime()
   const std::filesystem::path editedRoot = temporary.path / "edited";
   ConversionLimits limits;
   ConversionOutcome originalOutcome;
-  Check::CheckOk(
-    CT::Conversion::ConvertROMToDirectory(imagePath, originalRoot, false, limits, originalOutcome, catalog),
-    "editing conversion", __FILE__, __LINE__);
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, originalRoot, false, limits, originalOutcome),
+                 "editing conversion", __FILE__, __LINE__);
   CT::ContentIO::AuthoredContentSet originalSet;
   Check::CheckOk(CT::ContentIO::IngestAuthoredContentDirectory(originalRoot, originalSet), "edited source ingest",
                  __FILE__, __LINE__);
@@ -953,8 +947,6 @@ int TestEditingRoundTripAndRuntime()
 int TestProvenanceAndResolutionFailures()
 {
   const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
-  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
   const TestSupport::TemporaryDirectory temporary("ct_m10_converter", "provenance");
   const std::filesystem::path imagePath = temporary.path / "input" / "synthetic.bin";
   std::filesystem::create_directories(imagePath.parent_path());
@@ -962,7 +954,7 @@ int TestProvenanceAndResolutionFailures()
   const std::filesystem::path goodRoot = temporary.path / "good";
   ConversionLimits limits;
   ConversionOutcome good;
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, goodRoot, false, limits, good, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, goodRoot, false, limits, good),
                  "provenance base conversion", __FILE__, __LINE__);
   ConversionOutcome validation;
   Check::CheckOk(CT::Conversion::ValidateNativeContentRoot(goodRoot, limits, validation), "provenance base validate",
@@ -1035,8 +1027,8 @@ int TestProvenanceAndResolutionFailures()
                                                         ? std::string()
                                                         : invalidRangeStatus.Diagnostics().front().code);
 
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, goodRoot, true, limits, good, catalog),
-                 "restore good root", __FILE__, __LINE__);
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, goodRoot, true, limits, good), "restore good root",
+                 __FILE__, __LINE__);
 
   copyAndValidate(
     "missing-provenance",
@@ -1373,8 +1365,6 @@ int TestLayoutStructuralValidation()
 int TestPublicationFaultInjection()
 {
   const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
-  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
   const TestSupport::TemporaryDirectory temporary("ct_m10_converter", "publication_faults");
   const std::filesystem::path imagePath = temporary.path / "input" / "synthetic.bin";
   std::filesystem::create_directories(imagePath.parent_path());
@@ -1382,7 +1372,7 @@ int TestPublicationFaultInjection()
   ConversionLimits limits;
   const std::filesystem::path baselineRoot = temporary.path / "baseline";
   ConversionOutcome baseline;
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, baselineRoot, false, limits, baseline, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, baselineRoot, false, limits, baseline),
                  "publication fault baseline conversion", __FILE__, __LINE__);
   Expect(baseline.publication.disposition == CT::Conversion::ConverterPublicationDisposition::Published &&
            baseline.publication.newArtifactPublished && baseline.publication.cleanupComplete &&
@@ -1395,7 +1385,7 @@ int TestPublicationFaultInjection()
   {
     CT::Conversion::ConversionFaultInjector injector;
     injector.faults = {fault};
-    return CT::Conversion::ConvertROMToDirectory(imagePath, destination, replace, limits, outcome, catalog, injector);
+    return CT::Conversion::ConvertROMToDirectory(imagePath, destination, replace, limits, outcome, {}, injector);
   };
   const auto prepare = [&](const std::string& name)
   {
@@ -1454,8 +1444,7 @@ int TestPublicationFaultInjection()
     ConversionLimits oneDefinition = limits;
     oneDefinition.maxNativeDefinitionsTotal = 1u;
     ConversionOutcome outcome;
-    const Status status =
-      CT::Conversion::ConvertROMToDirectory(imagePath, destination, true, oneDefinition, outcome, catalog);
+    const Status status = CT::Conversion::ConvertROMToDirectory(imagePath, destination, true, oneDefinition, outcome);
     Check::CheckError(status, ErrorCategory::ResourceExhausted, "conversion.native_total_limit",
                       "validation failure before publication", __FILE__, __LINE__);
     Expect(outcome.publication.disposition ==
@@ -1581,7 +1570,7 @@ int TestPublicationFaultInjection()
                        CT::Conversion::ConversionFault::CleanupStaging};
     ConversionOutcome outcome;
     const Status status =
-      CT::Conversion::ConvertROMToDirectory(imagePath, destination, true, limits, outcome, catalog, injector);
+      CT::Conversion::ConvertROMToDirectory(imagePath, destination, true, limits, outcome, {}, injector);
     Expect(!status, "staging cleanup failure refusal");
     Expect(outcome.publication.disposition ==
                CT::Conversion::ConverterPublicationDisposition::FailedBeforeDestinationModified &&
@@ -1662,8 +1651,6 @@ int TestPublicationAndLimits()
   Expect(!IsSafeOutputRelativePath(std::string(129u, 'a')), "long path refused");
 
   const CT::ConversionTest::SyntheticImage image = CT::ConversionTest::MakeSyntheticImage();
-  const ROMRevisionSpec spec = CT::ConversionTest::MakeSyntheticSpec(image);
-  const std::span<const ROMRevisionSpec> catalog(&spec, 1u);
   const TestSupport::TemporaryDirectory temporary("ct_m10_converter", "publish");
   const std::filesystem::path imagePath = temporary.path / "input" / "synthetic.bin";
   std::filesystem::create_directories(imagePath.parent_path());
@@ -1671,13 +1658,12 @@ int TestPublicationAndLimits()
   ConversionLimits limits;
   const std::filesystem::path outputPath = temporary.path / "out";
   ConversionOutcome first;
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, false, limits, first, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, false, limits, first),
                  "publication first conversion", __FILE__, __LINE__);
   const std::map<std::string, std::string> firstTree = ReadTree(outputPath);
 
   ConversionOutcome collision;
-  const Status collisionStatus =
-    CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, false, limits, collision, catalog);
+  const Status collisionStatus = CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, false, limits, collision);
   Check::CheckError(collisionStatus, ErrorCategory::Refused, "conversion.output_exists", "existing output collision",
                     __FILE__, __LINE__);
   Expect(collision.publication.disposition == CT::Conversion::ConverterPublicationDisposition::RefusedBeforeStaging &&
@@ -1694,7 +1680,7 @@ int TestPublicationAndLimits()
   const std::filesystem::path fileDestination = temporary.path / "destination_file";
   CT::ConversionTest::WriteTextFile(fileDestination, "keep");
   ConversionOutcome fileOutcome;
-  Expect(!CT::Conversion::ConvertROMToDirectory(imagePath, fileDestination, false, limits, fileOutcome, catalog),
+  Expect(!CT::Conversion::ConvertROMToDirectory(imagePath, fileDestination, false, limits, fileOutcome),
          "regular file destination refused");
   Expect(ReadBinaryFile(fileDestination) == "keep", "regular file destination unchanged");
 
@@ -1703,7 +1689,7 @@ int TestPublicationAndLimits()
   std::filesystem::create_directories(repository / ".git");
   ConversionOutcome repoOutcome;
   const Status repoStatus =
-    CT::Conversion::ConvertROMToDirectory(imagePath, repository / "converted", false, limits, repoOutcome, catalog);
+    CT::Conversion::ConvertROMToDirectory(imagePath, repository / "converted", false, limits, repoOutcome);
   Check::CheckError(repoStatus, ErrorCategory::Refused, "conversion.destination_in_repository",
                     "repository destination refused", __FILE__, __LINE__);
 
@@ -1714,12 +1700,12 @@ int TestPublicationAndLimits()
   Expect(CT::ConversionTest::WriteFile(inputPath, image.bytes), "write local input");
   ConversionOutcome containingOutcome;
   const Status containingStatus =
-    CT::Conversion::ConvertROMToDirectory(inputPath, temporary.path, false, limits, containingOutcome, catalog);
+    CT::Conversion::ConvertROMToDirectory(inputPath, temporary.path, false, limits, containingOutcome);
   Check::CheckError(containingStatus, ErrorCategory::Refused, "conversion.destination_contains_input",
                     "destination containing source directory refused", __FILE__, __LINE__);
   ConversionOutcome sameDirectoryOutcome;
   const Status sameDirectoryStatus =
-    CT::Conversion::ConvertROMToDirectory(inputPath, inputDirectory, false, limits, sameDirectoryOutcome, catalog);
+    CT::Conversion::ConvertROMToDirectory(inputPath, inputDirectory, false, limits, sameDirectoryOutcome);
   Check::CheckError(sameDirectoryStatus, ErrorCategory::Refused, "conversion.destination_contains_input",
                     "destination equal to source directory refused", __FILE__, __LINE__);
 
@@ -1727,7 +1713,7 @@ int TestPublicationAndLimits()
   const std::filesystem::path symlinkDestination = temporary.path / "symlink_out";
   std::filesystem::create_directory_symlink(outputPath, symlinkDestination);
   ConversionOutcome symlinkOutcome;
-  Expect(!CT::Conversion::ConvertROMToDirectory(imagePath, symlinkDestination, true, limits, symlinkOutcome, catalog),
+  Expect(!CT::Conversion::ConvertROMToDirectory(imagePath, symlinkDestination, true, limits, symlinkOutcome),
          "symlink destination refused");
 
   // Staging retry ignores a stale stage directory and never promotes it.
@@ -1737,7 +1723,7 @@ int TestPublicationAndLimits()
   CT::ConversionTest::WriteTextFile(staleStage / "stale.txt", "stale");
   const std::filesystem::path retryOutput = temporary.path / "retry_out";
   ConversionOutcome retry;
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, retryOutput, false, limits, retry, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, retryOutput, false, limits, retry),
                  "staging retry conversion", __FILE__, __LINE__);
   Expect(std::filesystem::exists(staleStage / "stale.txt"), "stale stage preserved but not promoted");
   Expect(!std::filesystem::exists(retryOutput / "stale.txt"), "stale stage not published");
@@ -1746,7 +1732,7 @@ int TestPublicationAndLimits()
   // Replacement publishes the new validated tree and removes its backup.
   CT::ConversionTest::WriteTextFile(outputPath / "user_note.txt", "old");
   ConversionOutcome replacement;
-  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, true, limits, replacement, catalog),
+  Check::CheckOk(CT::Conversion::ConvertROMToDirectory(imagePath, outputPath, true, limits, replacement),
                  "replacement conversion", __FILE__, __LINE__);
   Expect(!std::filesystem::exists(outputPath / "user_note.txt"), "replacement removes old tree");
   Expect(ReadTree(outputPath) == firstTree, "replacement matches clean tree");
@@ -1766,8 +1752,7 @@ int TestPublicationAndLimits()
   impossible.maxNativeDefinitionsTotal = 1u;
   const std::filesystem::path failedOutput = temporary.path / "failed_out";
   ConversionOutcome failed;
-  const Status failedStatus =
-    CT::Conversion::ConvertROMToDirectory(imagePath, failedOutput, false, impossible, failed, catalog);
+  const Status failedStatus = CT::Conversion::ConvertROMToDirectory(imagePath, failedOutput, false, impossible, failed);
   Check::CheckError(failedStatus, ErrorCategory::ResourceExhausted, "conversion.native_total_limit",
                     "failed total limit conversion", __FILE__, __LINE__);
   recordResourceFailure(failedStatus);
@@ -1777,43 +1762,43 @@ int TestPublicationAndLimits()
   ConversionLimits tinyInput = limits;
   tinyInput.maxInputBytes = 1024u;
   ConversionOutcome limitOutcome;
-  const Status inputLimitStatus = CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_input",
-                                                                        false, tinyInput, limitOutcome, catalog);
+  const Status inputLimitStatus =
+    CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_input", false, tinyInput, limitOutcome);
   Check::CheckError(inputLimitStatus, ErrorCategory::ResourceExhausted, "conversion.input_limit",
                     "conversion input limit", __FILE__, __LINE__);
   recordResourceFailure(inputLimitStatus);
   ConversionLimits tinyPointers = limits;
   tinyPointers.maxPointerEntries = 1u;
   const Status pointerLimitStatus = CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_pointer",
-                                                                          false, tinyPointers, limitOutcome, catalog);
+                                                                          false, tinyPointers, limitOutcome);
   Check::CheckError(pointerLimitStatus, ErrorCategory::ResourceExhausted, "conversion.limit_exceeded",
                     "conversion pointer limit", __FILE__, __LINE__);
   recordResourceFailure(pointerLimitStatus);
   ConversionLimits tinySource = limits;
   tinySource.maxGeneratedSourceBytes = 8u;
-  const Status sourceLimitStatus = CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_source",
-                                                                         false, tinySource, limitOutcome, catalog);
+  const Status sourceLimitStatus =
+    CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_source", false, tinySource, limitOutcome);
   Check::CheckError(sourceLimitStatus, ErrorCategory::ResourceExhausted, "conversion.generated_source_limit",
                     "conversion source limit", __FILE__, __LINE__);
   recordResourceFailure(sourceLimitStatus);
   ConversionLimits tinyOutput = limits;
   tinyOutput.maxOutputFiles = 2u;
-  const Status fileLimitStatus = CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_files", false,
-                                                                       tinyOutput, limitOutcome, catalog);
+  const Status fileLimitStatus =
+    CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_files", false, tinyOutput, limitOutcome);
   Check::CheckError(fileLimitStatus, ErrorCategory::ResourceExhausted, "conversion.output_file_limit",
                     "conversion output file limit", __FILE__, __LINE__);
   recordResourceFailure(fileLimitStatus);
   ConversionLimits tinyBytes = limits;
   tinyBytes.maxOutputBytes = 100u;
-  const Status bytesLimitStatus = CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_bytes",
-                                                                        false, tinyBytes, limitOutcome, catalog);
+  const Status bytesLimitStatus =
+    CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_bytes", false, tinyBytes, limitOutcome);
   Check::CheckError(bytesLimitStatus, ErrorCategory::ResourceExhausted, "conversion.output_bytes_limit",
                     "conversion output byte limit", __FILE__, __LINE__);
   recordResourceFailure(bytesLimitStatus);
   ConversionLimits tinyPackage = limits;
   tinyPackage.maxNativeDefinitionsPerPackage = 1u;
   const Status packageLimitStatus = CT::Conversion::ConvertROMToDirectory(imagePath, temporary.path / "limit_package",
-                                                                          false, tinyPackage, limitOutcome, catalog);
+                                                                          false, tinyPackage, limitOutcome);
   Check::CheckError(packageLimitStatus, ErrorCategory::ResourceExhausted, "conversion.native_package_limit",
                     "conversion package definition limit", __FILE__, __LINE__);
   recordResourceFailure(packageLimitStatus);
@@ -1846,8 +1831,8 @@ int TestPublicationAndLimits()
 int VerifyReferences()
 {
   static const std::map<std::string, std::string> Expected = {
-    {"identification-supported", "3933ba7f29414677b1360850a05b37a50086f30c135a7fcf612afab48e5936f4"},
-    {"identification-unsupported", "454539f0ccd1930461a0e860628804755a9453da72439e89121b8dd1579a695f"},
+    {"identification-supported", "dea4ba1b8a6d03848d0c74c014370ba397f94cebfe0c6fce56b414c29a9daed6"},
+    {"identification-unsupported", "a1e719dc68424761a95ebb485bfe524cc8dbe7567c37bb88748dceb441d8c18f"},
     {"decompression-supported", "df0d77e861255cc4bf83cda8dd9d8bc305a3945c582200893988c494ef8037e0"},
     {"synthetic-conversion-summary", "9236c634b9e029f95bc7b220dd6fb10b3e177e93ecb02a9f4305d9c921a9b564"},
     {"synthetic-provenance", "b783a1eb0a03e1deb904251545b2489596ec853f847a511b0af041f2f00f3afe"},

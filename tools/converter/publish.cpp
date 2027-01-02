@@ -389,9 +389,22 @@ Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, Conver
     return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.native_total_limit",
                 "native definition count exceeds the configured limit");
   CT::Content::ContentID campaignID;
-  if (Core::Status status = CT::Content::ContentID::Parse("ct.us.core:campaign.definition/us_reference", campaignID);
-      !status)
-    return status;
+  std::size_t campaignCount = 0;
+  for (const CT::ContentIO::AuthoredContentFile& file : content.files)
+  {
+    for (const CT::Content::ContentDefinition& definition : file.package.definitions)
+    {
+      const CT::Content::ContentID& id = CT::Content::DefinitionID(definition);
+      if (id.Family().Value() == "campaign.definition" && id.LocalName().Value() == "us_reference")
+      {
+        campaignID = id;
+        ++campaignCount;
+      }
+    }
+  }
+  if (campaignCount != 1u)
+    return Fail(Core::ErrorCategory::Validation, "conversion.campaign_identity",
+                "native package set must declare exactly one converted campaign definition");
   std::shared_ptr<const CT::Content::ResolvedContent> resolvedContent;
   if (Core::Status status = CT::ContentIO::ResolveAuthoredCampaign(content.catalog, campaignID, resolvedContent);
       !status)
@@ -482,14 +495,7 @@ Core::Status ValidateNativeContentRoot(const std::filesystem::path& root, Conver
 
 Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const std::filesystem::path& outRoot,
                                    bool replaceExisting, ConversionLimits limits, ConversionOutcome& out,
-                                   const ConversionFaultInjector& faults)
-{
-  return ConvertROMToDirectory(romPath, outRoot, replaceExisting, limits, out, SupportedRevisions(), faults);
-}
-
-Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const std::filesystem::path& outRoot,
-                                   bool replaceExisting, ConversionLimits limits, ConversionOutcome& out,
-                                   std::span<const ROMRevisionSpec> catalog, const ConversionFaultInjector& faults)
+                                   const ConversionOptions& options, const ConversionFaultInjector& faults)
 {
   out = ConversionOutcome{};
   std::filesystem::path destination;
@@ -537,22 +543,50 @@ Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const s
     return RemoveDirectory(stagePath);
   };
 
-  RevisionIdentification identification;
+  ROMIdentification identification;
   ROMReader reader;
-  if (Core::Status status = ROMReader::OpenAuthorized(romPath, limits, identification, reader, catalog); !status)
+  if (Core::Status status = ROMReader::Open(romPath, limits, options, identification, reader); !status)
   {
     out.identification = identification;
     return failBeforeDestinationModified(status);
   }
   out.identification = identification;
+  out.descriptorName = reader.Descriptor().name;
   SemanticModel model;
   ConversionReport report;
-  report.revisionSHA256 = identification.sha256;
+  report.revisionSHA256 = identification.source.sha256;
   report.converterVersion = std::string(ConverterVersion);
   if (Core::Status status = ExtractSemantics(reader, limits, model, report); !status)
     return failBeforeDestinationModified(status);
+  CompatibilityStatus finalStatus = CompatibilityStatus::Compatible;
+  {
+    bool partial = false;
+    bool unsupported = false;
+    for (const DiagnosticEntry& entry : report.diagnostics)
+      if (entry.category == DiagnosticCategory::MalformedInput ||
+          entry.category == DiagnosticCategory::UnresolvedReference ||
+          entry.category == DiagnosticCategory::ResourceExhausted)
+        partial = true;
+      else if (entry.category == DiagnosticCategory::KnownUnsupportedConstruct ||
+               entry.category == DiagnosticCategory::UnknownSourceConstruct ||
+               entry.category == DiagnosticCategory::MissingSemanticMapping ||
+               entry.category == DiagnosticCategory::MissingNativeCapability ||
+               entry.category == DiagnosticCategory::UnsupportedRevision)
+        unsupported = true;
+    for (const CoverageRow& row : report.coverage)
+      if (row.refused > 0u || row.unsupported > 0u)
+        unsupported = true;
+    if (partial)
+      finalStatus = CompatibilityStatus::PartiallyCompatible;
+    else if (unsupported)
+      finalStatus = CompatibilityStatus::CompatibleWithUnsupportedConstructs;
+  }
+  out.identification.compatibility.status = finalStatus;
+  if (!options.allowPartialConversion && finalStatus != CompatibilityStatus::Compatible)
+    return failBeforeDestinationModified(Fail(Core::ErrorCategory::Validation, "conversion.partial_refused",
+                                              "strict conversion refused unsupported or partial content constructs"));
   std::map<std::string, std::string> files;
-  if (Core::Status status = EmitNativeContent(model, limits, report, files); !status)
+  if (Core::Status status = EmitNativeContent(model, reader.Descriptor(), limits, report, files); !status)
     return failBeforeDestinationModified(status);
   std::string provenanceText;
   std::string coverageText;
@@ -653,6 +687,9 @@ Core::Status ConvertROMToDirectory(const std::filesystem::path& romPath, const s
 
   const auto populateOutcome = [&]()
   {
+    out.identification = identification;
+    out.identification.compatibility.status = finalStatus;
+    out.descriptorName = reader.Descriptor().name;
     out.report = std::move(validation.report);
     out.report.artifactHashes = std::move(artifactHashes);
     out.resolvedContent = std::move(validation.resolvedContent);

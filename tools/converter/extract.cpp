@@ -19,44 +19,6 @@ namespace CT::Conversion
 namespace
 {
 
-constexpr std::uint64_t PlaceTableOffset = 0x360000u;
-constexpr std::size_t PlaceCount = 512u;
-constexpr std::size_t PlaceRecordBytes = 14u;
-constexpr std::uint32_t ExitIndexAddress = 0xE50000u;
-constexpr std::uint64_t ExitDataOffset = 0x250000u;
-constexpr std::uint32_t ChestIndexAddress = 0xF5F000u;
-constexpr std::uint64_t ChestDataOffset = 0x350000u;
-constexpr std::uint32_t LayoutPointerTable = 0xF61E00u;
-constexpr std::size_t LayoutCount = 201u;
-constexpr std::uint64_t PaletteTableOffset = 0x3624C0u;
-constexpr std::uint32_t ScriptPointerTable = 0xFCF9F0u;
-constexpr std::size_t ScriptCount = 513u;
-constexpr std::uint64_t EnemyTableOffset = 0x0C4700u;
-constexpr std::size_t EnemyCount = 256u;
-constexpr std::size_t EnemyRecordBytes = 23u;
-constexpr std::uint64_t LootTableOffset = 0x0C5E00u;
-constexpr std::size_t LootRecordBytes = 7u;
-constexpr std::uint64_t SongCountOffset = 0x70AE9u;
-constexpr std::uint32_t SongPointerTable = 0xC70D18u;
-constexpr std::uint32_t EffectSetAddress = 0xC74309u;
-constexpr std::uint32_t CommonWordTable = 0xDEFA00u;
-constexpr std::size_t PaletteBytes = 210u;
-constexpr std::size_t CommonWordLimit = 256u;
-
-struct TextListAddress final
-{
-  std::uint32_t address;
-  std::uint16_t count;
-};
-
-constexpr std::array<TextListAddress, 26> TextLists = {{
-  {0xD8D000u, 78u},  {0xD8DD80u, 254u}, {0xDEC000u, 187u}, {0xDEE300u, 145u}, {0xF6A000u, 106u}, {0xF6B230u, 144u},
-  {0xF70000u, 217u}, {0xF701B2u, 110u}, {0xF70290u, 128u}, {0xF74900u, 240u}, {0xF74AE0u, 178u}, {0xF74C44u, 179u},
-  {0xF74DAAu, 187u}, {0xF74F20u, 244u}, {0xF75108u, 175u}, {0xF84650u, 247u}, {0xF84850u, 256u}, {0xF84A50u, 166u},
-  {0xF9B000u, 197u}, {0xF9B18Au, 247u}, {0xFCBA00u, 203u}, {0xFCBB96u, 196u}, {0xFF4460u, 81u},  {0xFF5860u, 85u},
-  {0xFF6B00u, 186u}, {0xFF8400u, 39u},
-}};
-
 constexpr std::array<std::string_view, 84> GlyphMap = {
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U",
   "V", "W", "X", "Y", "Z", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p",
@@ -191,18 +153,20 @@ Core::Status ReadCommonWords(const ROMReader& reader, ConversionLimits limits,
                              std::vector<std::vector<std::uint8_t>>& out)
 {
   out.clear();
-  const std::uint32_t bank = CommonWordTable & 0xFF0000u;
+  const ConversionDescriptor& descriptor = reader.Descriptor();
+  const std::uint32_t commonWordTable = descriptor.commonWordTableAddress;
+  const std::uint32_t bank = commonWordTable & 0xFF0000u;
   std::uint32_t first = 0x10000u;
   const std::size_t maxEntries =
-    std::min<std::size_t>({limits.maxPointerEntries, limits.maxFamilyRecords, CommonWordLimit});
+    std::min<std::size_t>({limits.maxPointerEntries, limits.maxFamilyRecords, descriptor.commonWordLimit});
   for (std::size_t index = 0; index < maxEntries; ++index)
   {
-    const std::uint32_t tableOffset = (CommonWordTable & 0xFFFFu) + static_cast<std::uint32_t>(index * 2u);
+    const std::uint32_t tableOffset = (commonWordTable & 0xFFFFu) + static_cast<std::uint32_t>(index * 2u);
     if (tableOffset >= first)
       break;
     std::uint16_t pointer = 0;
     if (Core::Status status =
-          reader.ReadAddressU16LE(CommonWordTable + static_cast<std::uint32_t>(index * 2u), pointer);
+          reader.ReadAddressU16LE(commonWordTable + static_cast<std::uint32_t>(index * 2u), pointer);
         !status)
       return status;
     if (pointer < first)
@@ -389,15 +353,17 @@ Core::Status ExtractTexts(const ROMReader& reader, ConversionLimits limits, Sema
   std::vector<std::vector<std::uint8_t>> commonWords;
   if (Core::Status status = ReadCommonWords(reader, limits, commonWords); !status)
     return status;
+  const ConversionDescriptor& descriptor = reader.Descriptor();
+  const auto& textLists = descriptor.textLists;
   CoverageRow* listsRow = FindCoverageRow(report, "dialogue_lists");
   CoverageRow* textsRow = FindCoverageRow(report, "dialogue_texts");
   std::uint32_t examined = 0;
   std::uint32_t converted = 0;
   std::uint32_t refused = 0;
   std::uint32_t unsupported = 0;
-  for (std::size_t listIndex = 0; listIndex < TextLists.size(); ++listIndex)
+  for (std::size_t listIndex = 0; listIndex < textLists.size(); ++listIndex)
   {
-    const TextListAddress list = TextLists[listIndex];
+    const TextListSpec list = textLists[listIndex];
     std::vector<std::uint16_t> pointers;
     if (Core::Status status = reader.ReadU16Table(list.address, list.count, limits.maxPointerEntries, pointers);
         !status)
@@ -405,7 +371,7 @@ Core::Status ExtractTexts(const ROMReader& reader, ConversionLimits limits, Sema
     ++examined;
     if (listsRow != nullptr)
     {
-      listsRow->discovered = TextLists.size();
+      listsRow->discovered = textLists.size();
       listsRow->examined = examined;
       listsRow->supported = examined;
       listsRow->converted = examined;
@@ -484,13 +450,26 @@ Core::Status ExtractTexts(const ROMReader& reader, ConversionLimits limits, Sema
 Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, SemanticModel& model,
                           ConversionReport& report)
 {
-  std::span<const std::uint8_t> placeSpan;
-  if (Core::Status status = reader.ReadSpan(PlaceTableOffset, PlaceCount * PlaceRecordBytes, placeSpan); !status)
+  const ConversionDescriptor& descriptor = reader.Descriptor();
+  const std::size_t placeCount = descriptor.placeCount;
+  const std::size_t placeRecordBytes = descriptor.placeRecordBytes;
+  const std::size_t layoutCount = descriptor.layoutCount;
+  std::uint64_t placeTableFileOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.placeTableAddress, placeTableFileOffset); !status)
     return status;
-  model.places.resize(PlaceCount);
-  for (std::size_t index = 0; index < PlaceCount; ++index)
+  std::uint64_t exitDataFileOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.exitDataAddress, exitDataFileOffset); !status)
+    return status;
+  std::uint64_t chestDataFileOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.chestDataAddress, chestDataFileOffset); !status)
+    return status;
+  std::span<const std::uint8_t> placeSpan;
+  if (Core::Status status = reader.ReadSpan(placeTableFileOffset, placeCount * placeRecordBytes, placeSpan); !status)
+    return status;
+  model.places.resize(placeCount);
+  for (std::size_t index = 0; index < placeCount; ++index)
   {
-    const std::uint8_t* record = placeSpan.data() + index * PlaceRecordBytes;
+    const std::uint8_t* record = placeSpan.data() + index * placeRecordBytes;
     PlaceModel& place = model.places[index];
     place.index = static_cast<std::uint16_t>(index);
     place.extra = record[0];
@@ -507,19 +486,19 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     place.valid = false;
     place.passable = false;
     model.placesDiscovered += 1;
-    if (place.layoutIndex >= LayoutCount)
+    if (place.layoutIndex >= layoutCount)
       AddFieldDiagnostic(
         report, limits, "field_places",
         "place_" + std::string(3 - std::min<std::size_t>(3, Number(index).size()), '0') + Number(index), true,
-        PlaceTableOffset + index * PlaceRecordBytes, PlaceRecordBytes, DiagnosticCategory::UnresolvedReference,
+        placeTableFileOffset + index * placeRecordBytes, placeRecordBytes, DiagnosticCategory::UnresolvedReference,
         "field_extract", "place references a layout index outside the recovered layout table",
         "layout_reference_bounds");
   }
   std::set<std::uint16_t> usedLayouts;
   for (const PlaceModel& place : model.places)
-    if (place.layoutIndex < LayoutCount)
+    if (place.layoutIndex < layoutCount)
       usedLayouts.insert(place.layoutIndex);
-  model.layouts.resize(LayoutCount);
+  model.layouts.resize(layoutCount);
   CoverageRow* layoutsRow = FindCoverageRow(report, "field_layouts");
   std::uint32_t layoutSupported = 0;
   std::uint32_t layoutRefused = 0;
@@ -531,8 +510,9 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     const std::string recordName =
       "layout_" + std::string(3 - std::min<std::size_t>(3, Number(layoutIndex).size()), '0') + Number(layoutIndex);
     std::uint32_t pointer = 0;
-    const std::size_t maxEntries = std::min<std::size_t>(LayoutCount, limits.maxPointerEntries);
-    Core::Status status = reader.ReadPointerTableEntry(LayoutPointerTable, layoutIndex, maxEntries, pointer);
+    const std::size_t maxEntries = std::min<std::size_t>(layoutCount, limits.maxPointerEntries);
+    Core::Status status =
+      reader.ReadPointerTableEntry(descriptor.layoutPointerTableAddress, layoutIndex, maxEntries, pointer);
     if (!status)
     {
       if (IsResourceExhausted(status))
@@ -577,7 +557,7 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
   std::uint32_t placeUnsupported = 0;
   for (PlaceModel& place : model.places)
   {
-    if (place.layoutIndex < LayoutCount && model.layouts[place.layoutIndex].valid)
+    if (place.layoutIndex < layoutCount && model.layouts[place.layoutIndex].valid)
     {
       place.valid = true;
       place.passable = model.layouts[place.layoutIndex].unsupportedGroundCells <
@@ -602,8 +582,8 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
   CoverageRow* placesRow = FindCoverageRow(report, "field_places");
   if (placesRow != nullptr)
   {
-    placesRow->discovered = PlaceCount;
-    placesRow->examined = PlaceCount;
+    placesRow->discovered = placeCount;
+    placesRow->examined = placeCount;
     placesRow->supported = placeSupported;
     placesRow->converted = 0;
     placesRow->refused = 0;
@@ -614,12 +594,12 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
   CoverageRow* exitsRow = FindCoverageRow(report, "field_exits");
   std::vector<std::uint16_t> exitStarts;
   if (Core::Status status =
-        reader.ReadU16Table(ExitIndexAddress, PlaceCount + 1u, limits.maxPointerEntries, exitStarts);
+        reader.ReadU16Table(descriptor.exitIndexAddress, placeCount + 1u, limits.maxPointerEntries, exitStarts);
       !status)
     return status;
   std::uint32_t exitDiscovered = 0;
   std::uint32_t exitRefused = 0;
-  for (std::size_t placeIndex = 0; placeIndex < PlaceCount; ++placeIndex)
+  for (std::size_t placeIndex = 0; placeIndex < placeCount; ++placeIndex)
   {
     const std::uint32_t start = exitStarts[placeIndex];
     const std::uint32_t end = exitStarts[placeIndex + 1u];
@@ -636,7 +616,7 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
       if (static_cast<std::uint32_t>(end - at) < 7u)
       {
         ++exitRefused;
-        AddFieldDiagnostic(report, limits, "field_exits", "place_" + Number(placeIndex), true, ExitDataOffset + at,
+        AddFieldDiagnostic(report, limits, "field_exits", "place_" + Number(placeIndex), true, exitDataFileOffset + at,
                            end - at, DiagnosticCategory::MalformedInput, "field_extract", "exit record is truncated",
                            "exit_record_bounds");
         break;
@@ -645,10 +625,10 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
         return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.exit_record_limit",
                     "exit record count exceeds the configured limit");
       std::span<const std::uint8_t> bytes;
-      if (Core::Status status = reader.ReadSpan(ExitDataOffset + at, 7u, bytes); !status)
+      if (Core::Status status = reader.ReadSpan(exitDataFileOffset + at, 7u, bytes); !status)
         return status;
       ExitModel exit;
-      exit.sourceOffset = ExitDataOffset + at;
+      exit.sourceOffset = exitDataFileOffset + at;
       exit.placeIndex = static_cast<std::uint16_t>(placeIndex);
       exit.recordIndex = static_cast<std::uint16_t>(exitDiscovered);
       exit.column = bytes[0];
@@ -679,13 +659,13 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
   CoverageRow* chestsRow = FindCoverageRow(report, "field_chests");
   std::vector<std::uint16_t> chestStarts;
   if (Core::Status status =
-        reader.ReadU16Table(ChestIndexAddress, PlaceCount + 1u, limits.maxPointerEntries, chestStarts);
+        reader.ReadU16Table(descriptor.chestIndexAddress, placeCount + 1u, limits.maxPointerEntries, chestStarts);
       !status)
     return status;
   std::uint32_t chestDiscovered = 0;
   std::uint32_t chestUnsupported = 0;
   std::uint32_t chestRefused = 0;
-  for (std::size_t placeIndex = 0; placeIndex < PlaceCount; ++placeIndex)
+  for (std::size_t placeIndex = 0; placeIndex < placeCount; ++placeIndex)
   {
     std::uint32_t start = chestStarts[placeIndex];
     const std::uint32_t end = chestStarts[placeIndex + 1u];
@@ -700,7 +680,7 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
     if (start == end)
       continue;
     std::span<const std::uint8_t> firstRecord;
-    if (Core::Status status = reader.ReadSpan(ChestDataOffset + start, 4u, firstRecord); !status)
+    if (Core::Status status = reader.ReadSpan(chestDataFileOffset + start, 4u, firstRecord); !status)
     {
       ++chestRefused;
       AddFieldDiagnostic(report, limits, "field_chests", "place_" + Number(placeIndex), false, 0, 0,
@@ -715,8 +695,8 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
       ++chestDiscovered;
       ++chestUnsupported;
       AddFieldDiagnostic(report, limits, "field_chests", "alias_place_" + Number(placeIndex), true,
-                         ChestDataOffset + start, 4u, DiagnosticCategory::KnownUnsupportedConstruct, "field_extract",
-                         "aliased chest list is refused instead of duplicated", "chest_alias_refused");
+                         chestDataFileOffset + start, 4u, DiagnosticCategory::KnownUnsupportedConstruct,
+                         "field_extract", "aliased chest list is refused instead of duplicated", "chest_alias_refused");
       continue;
     }
     for (std::uint32_t at = start; at < end;)
@@ -724,16 +704,16 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
       if (static_cast<std::uint32_t>(end - at) < 4u)
       {
         ++chestRefused;
-        AddFieldDiagnostic(report, limits, "field_chests", "place_" + Number(placeIndex), true, ChestDataOffset + at,
-                           end - at, DiagnosticCategory::MalformedInput, "field_extract", "chest record is truncated",
-                           "chest_record_bounds");
+        AddFieldDiagnostic(report, limits, "field_chests", "place_" + Number(placeIndex), true,
+                           chestDataFileOffset + at, end - at, DiagnosticCategory::MalformedInput, "field_extract",
+                           "chest record is truncated", "chest_record_bounds");
         break;
       }
       if (chestDiscovered >= limits.maxFamilyRecords)
         return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.chest_record_limit",
                     "chest record count exceeds the configured limit");
       std::span<const std::uint8_t> bytes;
-      if (Core::Status status = reader.ReadSpan(ChestDataOffset + at, 4u, bytes); !status)
+      if (Core::Status status = reader.ReadSpan(chestDataFileOffset + at, 4u, bytes); !status)
         return status;
       const std::uint16_t position =
         static_cast<std::uint16_t>(bytes[0] | (static_cast<std::uint16_t>(bytes[1]) << 8u));
@@ -743,12 +723,12 @@ Core::Status ExtractField(const ROMReader& reader, ConversionLimits limits, Sema
         ++chestDiscovered;
         ++chestUnsupported;
         AddFieldDiagnostic(report, limits, "field_chests", "alias_place_" + Number(placeIndex), true,
-                           ChestDataOffset + at, 4u, DiagnosticCategory::KnownUnsupportedConstruct, "field_extract",
+                           chestDataFileOffset + at, 4u, DiagnosticCategory::KnownUnsupportedConstruct, "field_extract",
                            "mid-list chest alias marker is refused", "chest_alias_refused");
         break;
       }
       ChestModel chest;
-      chest.sourceOffset = ChestDataOffset + at;
+      chest.sourceOffset = chestDataFileOffset + at;
       chest.placeIndex = static_cast<std::uint16_t>(placeIndex);
       chest.column = static_cast<std::uint8_t>(position & 0xFFu);
       chest.row = static_cast<std::uint8_t>(position >> 8u);
@@ -800,17 +780,22 @@ void RefuseScriptOperation(ConversionReport& report, ConversionLimits limits, co
 Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, SemanticModel& model,
                             ConversionReport& report)
 {
+  const ConversionDescriptor& descriptor = reader.Descriptor();
+  const std::size_t scriptCount = descriptor.scriptCount;
+  const auto& textLists = descriptor.textLists;
   std::vector<std::uint32_t> pointers;
-  pointers.reserve(ScriptCount);
-  const std::size_t pointerBound = std::min<std::size_t>(ScriptCount, limits.maxPointerEntries);
-  for (std::size_t index = 0; index < ScriptCount; ++index)
+  pointers.reserve(scriptCount);
+  const std::size_t pointerBound = std::min<std::size_t>(scriptCount, limits.maxPointerEntries);
+  for (std::size_t index = 0; index < scriptCount; ++index)
   {
     std::uint32_t pointer = 0;
-    if (Core::Status status = reader.ReadPointerTableEntry(ScriptPointerTable, index, pointerBound, pointer); !status)
+    if (Core::Status status =
+          reader.ReadPointerTableEntry(descriptor.scriptPointerTableAddress, index, pointerBound, pointer);
+        !status)
       return status;
     pointers.push_back(pointer);
   }
-  model.scriptPointerCount = static_cast<std::uint32_t>(ScriptCount);
+  model.scriptPointerCount = static_cast<std::uint32_t>(scriptCount);
   std::set<std::uint16_t> usedScripts;
   for (const PlaceModel& place : model.places)
     usedScripts.insert(place.scriptNumber);
@@ -820,7 +805,7 @@ Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, Se
   {
     if (Skipped.count(scriptNumber) != 0u)
       continue;
-    if (scriptNumber >= ScriptCount)
+    if (scriptNumber >= scriptCount)
     {
       AddFieldDiagnostic(report, limits, "field_event_scripts",
                          "script_" + std::string(3 - std::min<std::size_t>(3, Number(scriptNumber).size()), '0') +
@@ -895,8 +880,8 @@ Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, Se
       const std::uint32_t listAddress = static_cast<std::uint32_t>(scriptData[scan + 1u]) |
                                         (static_cast<std::uint32_t>(scriptData[scan + 2u]) << 8u) |
                                         (static_cast<std::uint32_t>(scriptData[scan + 3u]) << 16u);
-      for (std::size_t index = 0; index < TextLists.size(); ++index)
-        if (TextLists[index].address == listAddress)
+      for (std::size_t index = 0; index < textLists.size(); ++index)
+        if (textLists[index].address == listAddress)
         {
           scriptTextLists.insert(static_cast<std::uint8_t>(index));
           break;
@@ -984,8 +969,8 @@ Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, Se
                                             (static_cast<std::uint32_t>(scriptData[position + 2u]) << 8u) |
                                             (static_cast<std::uint32_t>(scriptData[position + 3u]) << 16u);
           std::optional<std::uint8_t> foundList;
-          for (std::size_t index = 0; index < TextLists.size(); ++index)
-            if (TextLists[index].address == listAddress)
+          for (std::size_t index = 0; index < textLists.size(); ++index)
+            if (textLists[index].address == listAddress)
             {
               foundList = static_cast<std::uint8_t>(index);
               break;
@@ -1017,7 +1002,7 @@ Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, Se
                                   "text display operation has a truncated operand", "operand_bounds", refused);
             break;
           }
-          if (!hasList || currentList >= TextLists.size())
+          if (!hasList || currentList >= textLists.size())
           {
             RefuseScriptOperation(report, limits, functionRecord, 0, 0, DiagnosticCategory::UnresolvedReference,
                                   "text display operation has no preceding text-list selection", "text_list_reference",
@@ -1025,7 +1010,7 @@ Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, Se
             break;
           }
           const std::uint8_t textIndex = scriptData[position + 1u];
-          if (textIndex >= TextLists[currentList].count)
+          if (textIndex >= textLists[currentList].count)
           {
             RefuseScriptOperation(report, limits, functionRecord, 0, 0, DiagnosticCategory::UnresolvedReference,
                                   "text display index is outside the selected dialogue list", "text_index_reference",
@@ -1164,14 +1149,24 @@ Core::Status ExtractScripts(const ROMReader& reader, ConversionLimits limits, Se
 Core::Status ExtractBattle(const ROMReader& reader, ConversionLimits limits, SemanticModel& model,
                            ConversionReport& report)
 {
+  const ConversionDescriptor& descriptor = reader.Descriptor();
+  const std::size_t enemyCount = descriptor.enemyCount;
+  const std::size_t enemyRecordBytes = descriptor.enemyRecordBytes;
+  const std::size_t lootRecordBytes = descriptor.lootRecordBytes;
+  std::uint64_t enemyTableFileOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.enemyTableAddress, enemyTableFileOffset); !status)
+    return status;
+  std::uint64_t lootTableFileOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.lootTableAddress, lootTableFileOffset); !status)
+    return status;
   CoverageRow* enemiesRow = FindCoverageRow(report, "enemy_records");
   CoverageRow* lootRow = FindCoverageRow(report, "enemy_loot");
   std::span<const std::uint8_t> span;
-  if (Core::Status status = reader.ReadSpan(EnemyTableOffset, EnemyCount * EnemyRecordBytes, span); !status)
+  if (Core::Status status = reader.ReadSpan(enemyTableFileOffset, enemyCount * enemyRecordBytes, span); !status)
     return status;
-  for (std::size_t index = 0; index < EnemyCount; ++index)
+  for (std::size_t index = 0; index < enemyCount; ++index)
   {
-    const std::uint8_t* record = span.data() + index * EnemyRecordBytes;
+    const std::uint8_t* record = span.data() + index * enemyRecordBytes;
     EnemyModel enemy;
     enemy.index = static_cast<std::uint16_t>(index);
     enemy.hitPoints = static_cast<std::uint16_t>(record[0] | (static_cast<std::uint16_t>(record[1]) << 8u));
@@ -1187,30 +1182,30 @@ Core::Status ExtractBattle(const ROMReader& reader, ConversionLimits limits, Sem
     model.enemies.push_back(enemy);
   }
   std::span<const std::uint8_t> lootSpan;
-  if (Core::Status status = reader.ReadSpan(LootTableOffset, EnemyCount * LootRecordBytes, lootSpan); !status)
+  if (Core::Status status = reader.ReadSpan(lootTableFileOffset, enemyCount * lootRecordBytes, lootSpan); !status)
     return status;
   if (enemiesRow != nullptr)
   {
-    enemiesRow->discovered = EnemyCount;
-    enemiesRow->examined = EnemyCount;
-    enemiesRow->supported = EnemyCount;
-    enemiesRow->converted = EnemyCount;
+    enemiesRow->discovered = enemyCount;
+    enemiesRow->examined = enemyCount;
+    enemiesRow->supported = enemyCount;
+    enemiesRow->converted = enemyCount;
     enemiesRow->refused = 0;
     enemiesRow->unsupported = 0;
     enemiesRow->unexamined = 0;
   }
   if (lootRow != nullptr)
   {
-    lootRow->discovered = EnemyCount;
-    lootRow->examined = EnemyCount;
+    lootRow->discovered = enemyCount;
+    lootRow->examined = enemyCount;
     lootRow->supported = 0;
     lootRow->converted = 0;
     lootRow->refused = 0;
-    lootRow->unsupported = EnemyCount;
+    lootRow->unsupported = enemyCount;
     lootRow->unexamined = 0;
   }
-  AddFieldDiagnostic(report, limits, "enemy_loot", "loot_table", true, LootTableOffset, EnemyCount * LootRecordBytes,
-                     DiagnosticCategory::KnownUnsupportedConstruct, "battle_extract",
+  AddFieldDiagnostic(report, limits, "enemy_loot", "loot_table", true, lootTableFileOffset,
+                     enemyCount * lootRecordBytes, DiagnosticCategory::KnownUnsupportedConstruct, "battle_extract",
                      "reward fields are structurally bounded but their semantics remain unmapped",
                      "loot_rewards_deferred");
   return Core::Status::Ok();
@@ -1219,8 +1214,12 @@ Core::Status ExtractBattle(const ROMReader& reader, ConversionLimits limits, Sem
 Core::Status ExtractAudio(const ROMReader& reader, ConversionLimits limits, SemanticModel& model,
                           ConversionReport& report)
 {
+  const ConversionDescriptor& descriptor = reader.Descriptor();
+  std::uint64_t songCountOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.songCountAddress, songCountOffset); !status)
+    return status;
   std::uint8_t songCountByte = 0;
-  if (Core::Status status = reader.ReadU8(SongCountOffset, songCountByte); !status)
+  if (Core::Status status = reader.ReadU8(songCountOffset, songCountByte); !status)
     return status;
   const std::size_t songCount = songCountByte;
   if (songCount > limits.maxFamilyRecords || songCount > limits.maxPointerEntries)
@@ -1234,7 +1233,7 @@ Core::Status ExtractAudio(const ROMReader& reader, ConversionLimits limits, Sema
   {
     std::uint32_t pointer = 0;
     Core::Status status = reader.ReadPointerTableEntry(
-      SongPointerTable, index, std::min<std::size_t>(songCount, limits.maxPointerEntries), pointer);
+      descriptor.songPointerTableAddress, index, std::min<std::size_t>(songCount, limits.maxPointerEntries), pointer);
     if (!status)
     {
       if (IsResourceExhausted(status))
@@ -1298,7 +1297,7 @@ Core::Status ExtractAudio(const ROMReader& reader, ConversionLimits limits, Sema
 
   CoverageRow* effectsRow = FindCoverageRow(report, "audio_effects");
   std::uint64_t effectPointerOffset = 0;
-  if (Core::Status status = reader.TranslateAddress(EffectSetAddress, effectPointerOffset); !status)
+  if (Core::Status status = reader.TranslateAddress(descriptor.effectSetAddress, effectPointerOffset); !status)
     return status;
   std::uint16_t effectLength = 0;
   if (Core::Status status = reader.ReadU16LE(effectPointerOffset, effectLength); !status)
@@ -1366,18 +1365,22 @@ Core::Status ExtractPalettes(const ROMReader& reader, ConversionLimits limits, S
       maxColours = place.colours;
       anyColours = true;
     }
+  const ConversionDescriptor& descriptor = reader.Descriptor();
   const std::size_t paletteCount = anyColours ? static_cast<std::size_t>(maxColours) + 1u : 0u;
   if (paletteCount > limits.maxFamilyRecords)
     return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.palette_limit",
                 "palette set count exceeds the configured record limit");
+  std::uint64_t paletteTableFileOffset = 0;
+  if (Core::Status status = reader.TranslateAddress(descriptor.paletteTableAddress, paletteTableFileOffset); !status)
+    return status;
   model.palettesCount = static_cast<std::uint32_t>(paletteCount);
   CoverageRow* row = FindCoverageRow(report, "field_palettes");
   std::uint32_t converted = 0;
   for (std::size_t index = 0; index < paletteCount; ++index)
   {
-    const std::uint64_t offset = PaletteTableOffset + index * PaletteBytes;
+    const std::uint64_t offset = paletteTableFileOffset + index * descriptor.paletteBytes;
     std::span<const std::uint8_t> bytes;
-    if (Core::Status status = reader.ReadSpan(offset, PaletteBytes, bytes); !status)
+    if (Core::Status status = reader.ReadSpan(offset, descriptor.paletteBytes, bytes); !status)
       return status;
     VisualPaletteModel palette;
     palette.coloursIndex = static_cast<std::uint8_t>(index);
@@ -1385,7 +1388,8 @@ Core::Status ExtractPalettes(const ROMReader& reader, ConversionLimits limits, S
     palette.height = 16;
     for (const PlaceModel& place : model.places)
     {
-      if (place.colours == index && place.layoutIndex < LayoutCount && model.layouts[place.layoutIndex].valid)
+      if (place.colours == index && place.layoutIndex < descriptor.layoutCount &&
+          model.layouts[place.layoutIndex].valid)
       {
         palette.width = model.layouts[place.layoutIndex].width * 16u;
         palette.height = model.layouts[place.layoutIndex].height * 16u;

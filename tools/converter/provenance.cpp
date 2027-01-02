@@ -547,8 +547,8 @@ Core::Status ValidateProvenanceCoverage(const ConversionReport& report, const st
                     "source provenance must carry a source byte range");
       if (entry.source.hasRange)
       {
-        if (entry.source.size == 0 || entry.source.offset > AuthorizedRevisionBytes ||
-            entry.source.size > AuthorizedRevisionBytes - entry.source.offset)
+        if (entry.source.size == 0 || entry.source.offset > limits.maxInputBytes ||
+            entry.source.size > limits.maxInputBytes - entry.source.offset)
           return Fail(Core::ErrorCategory::Validation, "conversion.provenance_range",
                       "provenance source range is outside the identified image");
       }

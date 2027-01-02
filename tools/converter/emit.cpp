@@ -17,13 +17,6 @@ namespace CT::Conversion
 namespace
 {
 
-constexpr std::uint64_t PlaceTableFileOffset = 0x360000u;
-constexpr std::size_t PlaceRecordBytes = 14u;
-constexpr std::uint64_t LayoutPointerFileOffset = 0x361E00u;
-constexpr std::uint64_t PaletteTableFileOffset = 0x3624C0u;
-constexpr std::uint64_t EnemyTableFileOffset = 0x0C4700u;
-constexpr std::size_t EnemyRecordBytes = 23u;
-constexpr std::uint64_t ScriptPointerFileOffset = 0x3CF9F0u;
 constexpr std::size_t MaxPlacesPerWorld = 64u;
 constexpr std::size_t MaxLayoutsPerWorld = 32u;
 constexpr std::size_t MaxChestsPerWorld = 240u;
@@ -121,29 +114,36 @@ void AppendDescription(PackageText& package, const std::string& description)
   AppendLine(package, line);
 }
 
+std::uint64_t MappedOffset(const ConversionDescriptor& descriptor, std::uint32_t address)
+{
+  std::uint64_t offset = 0;
+  const Core::Status status = FileOffsetForAddress(descriptor, address, offset);
+  return status ? offset : 0u;
+}
+
 std::string WorldLocalName(std::uint64_t index)
 {
   return "places_" + PadNumber(index, 3);
 }
 
-std::string WorldNamespace(std::uint64_t index)
+std::string WorldNamespace(const ConversionDescriptor& descriptor, std::uint64_t index)
 {
-  return std::string(NativeNamespaceRoot) + ".field.world_" + PadNumber(index, 3);
+  return descriptor.nativeNamespace + ".field.world_" + PadNumber(index, 3);
 }
 
-std::string WorldID(std::uint64_t index)
+std::string WorldID(const ConversionDescriptor& descriptor, std::uint64_t index)
 {
-  return WorldNamespace(index) + ":field.world/" + WorldLocalName(index);
+  return WorldNamespace(descriptor, index) + ":field.world/" + WorldLocalName(index);
 }
 
-std::string PresentationFontID()
+std::string PresentationFontID(const ConversionDescriptor& descriptor)
 {
-  return std::string(NativeNamespaceRoot) + ".presentation.font:presentation.font/us_dialogue";
+  return descriptor.nativeNamespace + ".presentation.font:presentation.font/us_dialogue";
 }
 
-std::string TextNamespace(std::uint8_t listIndex)
+std::string TextNamespace(const ConversionDescriptor& descriptor, std::uint8_t listIndex)
 {
-  return std::string(NativeNamespaceRoot) + ".presentation.text_" + PadNumber(listIndex, 2);
+  return descriptor.nativeNamespace + ".presentation.text_" + PadNumber(listIndex, 2);
 }
 
 std::string PlaceLocalName(std::uint64_t index)
@@ -214,9 +214,9 @@ std::string TextLocalName(std::uint8_t listIndex, std::uint16_t entryIndex)
 {
   return "dialogue_list" + PadNumber(listIndex, 2) + "_entry" + PadNumber(entryIndex, 4);
 }
-std::string TextNamespaceID(std::uint8_t listIndex, std::uint16_t entryIndex)
+std::string TextNamespaceID(const ConversionDescriptor& descriptor, std::uint8_t listIndex, std::uint16_t entryIndex)
 {
-  return TextNamespace(listIndex) + ":presentation.text/" + TextLocalName(listIndex, entryIndex);
+  return TextNamespace(descriptor, listIndex) + ":presentation.text/" + TextLocalName(listIndex, entryIndex);
 }
 
 std::string TextToken(std::uint8_t listIndex, std::uint16_t entryIndex)
@@ -238,16 +238,19 @@ std::string BuildFunctionSource(const ScriptFunctionModel& function)
   return source;
 }
 
-void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, ConversionReport& report,
-                      std::vector<std::pair<std::string, PackageText>>& packages)
+Core::Status EmitFieldPackage(const SemanticModel& model, const ConversionDescriptor& descriptor,
+                              ConversionLimits limits, ConversionReport& report,
+                              std::vector<std::pair<std::string, PackageText>>& packages)
 {
-  std::vector<std::vector<const ChestModel*>> chestsByPlace(512);
-  std::vector<std::vector<const ExitModel*>> exitsByPlace(512);
+  const std::string packagePrefix = NativeNamespaceToken(descriptor);
+  const std::size_t placeCount = model.places.size();
+  std::vector<std::vector<const ChestModel*>> chestsByPlace(placeCount);
+  std::vector<std::vector<const ExitModel*>> exitsByPlace(placeCount);
   for (const ChestModel& chest : model.chests)
-    if (chest.placeIndex < 512u)
+    if (chest.placeIndex < placeCount)
       chestsByPlace[chest.placeIndex].push_back(&chest);
   for (const ExitModel& exit : model.exits)
-    if (exit.placeIndex < 512u)
+    if (exit.placeIndex < placeCount)
       exitsByPlace[exit.placeIndex].push_back(&exit);
 
   std::vector<WorldGroup> worlds;
@@ -280,7 +283,7 @@ void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, Conve
   for (std::size_t worldIndex = 0; worldIndex < worlds.size(); ++worldIndex)
   {
     const WorldGroup& group = worlds[worldIndex];
-    const std::string worldID = WorldID(worldIndex);
+    const std::string worldID = WorldID(descriptor, worldIndex);
     std::set<std::uint16_t> placeSet;
     for (const std::size_t placeIndex : group.places)
       placeSet.insert(static_cast<std::uint16_t>(placeIndex));
@@ -314,8 +317,8 @@ void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, Conve
     }
 
     PackageText package;
-    const std::string fieldPackageName = "ct_us_field_world_" + PadNumber(worldIndex, 3);
-    StartPackage(package, fieldPackageName, WorldNamespace(worldIndex), {});
+    const std::string fieldPackageName = packagePrefix + "_field_world_" + PadNumber(worldIndex, 3);
+    StartPackage(package, fieldPackageName, WorldNamespace(descriptor, worldIndex), {});
     std::vector<std::vector<ConnectionModel>> connections(group.places.size());
     for (std::size_t localIndex = 0; localIndex < group.places.size(); ++localIndex)
     {
@@ -429,8 +432,9 @@ void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, Conve
       AddProvenance(report, limits,
                     MakeDerivedProvenance(worldID, "field.world", "layout_coarse_grid_v1", "geometry", "E4_rom_backed",
                                           "field_layout", "layout_" + PadNumber(layoutIndex, 3),
-                                          LayoutPointerFileOffset + static_cast<std::uint64_t>(layoutIndex) * 3u, 3u,
-                                          "layout_pointer_table", "layout_stream",
+                                          MappedOffset(descriptor, descriptor.layoutPointerTableAddress) +
+                                            static_cast<std::uint64_t>(layoutIndex) * 3u,
+                                          3u, "layout_pointer_table", "layout_stream",
                                           "coarse_grid_geometry_not_original_collision"));
     }
     for (std::size_t localIndex = 0; localIndex < group.places.size(); ++localIndex)
@@ -447,10 +451,11 @@ void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, Conve
       AppendLine(package, "end");
       ++placeConverted;
       AddProvenance(report, limits,
-                    MakeSourceProvenance(worldID, "field.world", "place_map_v1", "placement", "E4_rom_backed",
-                                         "field_place", "place_" + PadNumber(placeIndex, 3),
-                                         PlaceTableFileOffset + placeIndex * PlaceRecordBytes, PlaceRecordBytes, "", "",
-                                         "coarse_cell_passability_and_scaffolding"));
+                    MakeSourceProvenance(
+                      worldID, "field.world", "place_map_v1", "placement", "E4_rom_backed", "field_place",
+                      "place_" + PadNumber(placeIndex, 3),
+                      MappedOffset(descriptor, descriptor.placeTableAddress) + placeIndex * descriptor.placeRecordBytes,
+                      descriptor.placeRecordBytes, "", "", "coarse_cell_passability_and_scaffolding"));
     }
     AppendLine(package, "actor hero");
     AppendLine(package, "  label \"Converted leader placeholder\"");
@@ -496,7 +501,7 @@ void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, Conve
   }
   if (CoverageRow* row = FindCoverageRow(report, "field_places"); row != nullptr)
   {
-    const std::uint64_t total = 512u;
+    const std::uint64_t total = placeCount;
     row->converted = placeConverted;
     row->refused = 0;
     row->unsupported = total > placeConverted ? total - placeConverted : 0u;
@@ -531,15 +536,18 @@ void EmitFieldPackage(const SemanticModel& model, ConversionLimits limits, Conve
     row->provenanceCovered = chestConverted;
     row->validated = chestConverted;
   }
+  return Core::Status::Ok();
 }
 
-void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limits, ConversionReport& report,
-                              PackageText& fontPackage, PackageText& presentationPackage,
-                              std::vector<std::pair<std::string, PackageText>>& textPackages, std::string& firstTextID,
-                              std::string& firstVisualID)
+Core::Status EmitPresentationPackages(const SemanticModel& model, const ConversionDescriptor& descriptor,
+                                      ConversionLimits limits, ConversionReport& report, PackageText& fontPackage,
+                                      PackageText& presentationPackage,
+                                      std::vector<std::pair<std::string, PackageText>>& textPackages,
+                                      std::string& firstTextID, std::string& firstVisualID)
 {
+  const std::string packagePrefix = NativeNamespaceToken(descriptor);
   PackageText& package = presentationPackage;
-  const std::string fontID = PresentationFontID();
+  const std::string fontID = PresentationFontID(descriptor);
   StartDefinition(fontPackage, fontID);
   AppendLabel(fontPackage, "Converted dialogue coverage font");
   AppendDescription(
@@ -575,7 +583,7 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
     if (!palette.converted)
       continue;
     const std::string local = "palette_" + PadNumber(palette.coloursIndex, 3);
-    const std::string visualID = std::string(NativeNamespaceRoot) + ".presentation:presentation.visual/" + local;
+    const std::string visualID = descriptor.nativeNamespace + ".presentation:presentation.visual/" + local;
     visuals.push_back(visualID);
     StartDefinition(package, visualID);
     AppendLabel(package, "Converted palette surface " + PadNumber(palette.coloursIndex, 3));
@@ -594,8 +602,9 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
       report, limits,
       MakeDerivedProvenance(visualID, "presentation.visual", "palette_visual_v1", "palette_metadata", "E4_rom_backed",
                             "field_palette", "palette_" + PadNumber(palette.coloursIndex, 3),
-                            PaletteTableFileOffset + static_cast<std::uint64_t>(palette.coloursIndex) * 210u, 210u,
-                            "palette_table", "", "palette_values_only_no_pixels_or_tiles"));
+                            MappedOffset(descriptor, descriptor.paletteTableAddress) +
+                              static_cast<std::uint64_t>(palette.coloursIndex) * descriptor.paletteBytes,
+                            descriptor.paletteBytes, "palette_table", "", "palette_values_only_no_pixels_or_tiles"));
   }
   if (!visuals.empty())
     firstVisualID = visuals.front();
@@ -613,14 +622,14 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
     if (!text.converted)
       continue;
     const std::string local = TextLocalName(text.listIndex, text.entryIndex);
-    const std::string textID = TextNamespaceID(text.listIndex, text.entryIndex);
+    const std::string textID = TextNamespaceID(descriptor, text.listIndex, text.entryIndex);
     texts.push_back(textID);
     auto iterator = textPackagesByList.find(text.listIndex);
     if (iterator == textPackagesByList.end())
     {
       PackageText splitPackage;
-      StartPackage(splitPackage, "ct_us_presentation_text_" + PadNumber(text.listIndex, 2),
-                   TextNamespace(text.listIndex), {{"ct_us_presentation_font", "1.0.0"}});
+      StartPackage(splitPackage, packagePrefix + "_presentation_text_" + PadNumber(text.listIndex, 2),
+                   TextNamespace(descriptor, text.listIndex), {{packagePrefix + "_presentation_font", "1.0.0"}});
       iterator = textPackagesByList.emplace(text.listIndex, std::move(splitPackage)).first;
     }
     PackageText& textPackage = iterator->second;
@@ -651,7 +660,7 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
                     "plain_text_subset_no_control_sequences"));
   }
   for (auto& [listIndex, textPackage] : textPackagesByList)
-    textPackages.emplace_back("ct_us_presentation_text_" + PadNumber(listIndex, 2), std::move(textPackage));
+    textPackages.emplace_back(packagePrefix + "_presentation_text_" + PadNumber(listIndex, 2), std::move(textPackage));
   if (!texts.empty())
     firstTextID = texts.front();
   if (CoverageRow* row = FindCoverageRow(report, "dialogue_texts"); row != nullptr)
@@ -664,7 +673,7 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
   for (const AudioSongModel& song : model.songs)
   {
     const std::string local = "song_" + PadNumber(song.index, 3);
-    const std::string audioID = std::string(NativeNamespaceRoot) + ".presentation:presentation.audio/" + local;
+    const std::string audioID = descriptor.nativeNamespace + ".presentation:presentation.audio/" + local;
     StartDefinition(package, audioID);
     AppendLabel(package, "Converted music resource " + PadNumber(song.index, 3));
     AppendDescription(package,
@@ -688,7 +697,7 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
   for (const AudioEffectModel& effect : model.effects)
   {
     const std::string local = "effect_" + PadNumber(effect.index, 3);
-    const std::string audioID = std::string(NativeNamespaceRoot) + ".presentation:presentation.audio/" + local;
+    const std::string audioID = descriptor.nativeNamespace + ".presentation:presentation.audio/" + local;
     StartDefinition(package, audioID);
     AppendLabel(package, "Converted sound resource " + PadNumber(effect.index, 3));
     AppendDescription(package,
@@ -712,10 +721,10 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
 
   if (!texts.empty() && !visuals.empty())
   {
-    const std::string sceneID = std::string(NativeNamespaceRoot) + ".presentation:presentation.scene/converted_stage";
-    const std::string uiID = std::string(NativeNamespaceRoot) + ".presentation:presentation.ui/converted_dialogue";
-    const std::string cueID = std::string(NativeNamespaceRoot) + ".presentation:presentation.cue/converted_audio";
-    const std::string showID = std::string(NativeNamespaceRoot) + ".presentation:presentation.show/us_preview";
+    const std::string sceneID = descriptor.nativeNamespace + ".presentation:presentation.scene/converted_stage";
+    const std::string uiID = descriptor.nativeNamespace + ".presentation:presentation.ui/converted_dialogue";
+    const std::string cueID = descriptor.nativeNamespace + ".presentation:presentation.cue/converted_audio";
+    const std::string showID = descriptor.nativeNamespace + ".presentation:presentation.show/us_preview";
     StartDefinition(package, sceneID);
     AppendLabel(package, "Converted presentation stage");
     AppendDescription(package, "Generated logical presentation scene for converted native content.");
@@ -780,15 +789,17 @@ void EmitPresentationPackages(const SemanticModel& model, ConversionLimits limit
                                           "presentation_binding", "E3_authored_scaffold",
                                           "synthetic_integration_scaffold_not_original_scene"));
   }
+  return Core::Status::Ok();
 }
 
-Core::Status EmitBattlePackage(const SemanticModel& model, ConversionLimits limits, ConversionReport& report,
-                               PackageText& package, std::map<std::string, std::string>& outFiles)
+Core::Status EmitBattlePackage(const SemanticModel& model, const ConversionDescriptor& descriptor,
+                               ConversionLimits limits, ConversionReport& report, PackageText& package,
+                               std::map<std::string, std::string>& outFiles)
 {
-  const std::string scriptID = std::string(NativeNamespaceRoot) + ".battle:script.definition/rules";
-  const std::string profileID = std::string(NativeNamespaceRoot) + ".battle:battle.profile/ct_us_modeled";
-  const std::string attributePrefix = std::string(NativeNamespaceRoot) + ".battle:battle.attribute/";
-  const std::string actionID = std::string(NativeNamespaceRoot) + ".battle:battle.action/converted_probe";
+  const std::string scriptID = descriptor.nativeNamespace + ".battle:script.definition/rules";
+  const std::string profileID = descriptor.nativeNamespace + ".battle:battle.profile/ct_us_modeled";
+  const std::string attributePrefix = descriptor.nativeNamespace + ".battle:battle.attribute/";
+  const std::string actionID = descriptor.nativeNamespace + ".battle:battle.action/converted_probe";
 
   std::string rules =
     "-- Generated native battle rule callbacks for the modeled converted profile.\n"
@@ -909,7 +920,7 @@ Core::Status EmitBattlePackage(const SemanticModel& model, ConversionLimits limi
   AppendLine(package, "end");
   for (const EnemyModel& enemy : model.enemies)
   {
-    AppendLine(package, "character " + std::string(NativeNamespaceRoot) + ".battle:battle.character/enemy_" +
+    AppendLine(package, "character " + descriptor.nativeNamespace + ".battle:battle.character/enemy_" +
                           PadNumber(enemy.index, 3));
     AppendLine(package, "  label \"Converted enemy " + PadNumber(enemy.index, 3) + "\"");
     const std::pair<const char*, std::uint32_t> values[10] = {
@@ -925,12 +936,13 @@ Core::Status EmitBattlePackage(const SemanticModel& model, ConversionLimits limi
     AppendLine(package, "  action " + actionID);
     AppendLine(package, "  tag converted_enemy");
     AppendLine(package, "end");
-    AddProvenance(
-      report, limits,
-      MakeDerivedProvenance(profileID, "battle.profile", "enemy_core_attributes_v1", "core_attributes", "E4_rom_backed",
-                            "enemy_record", "enemy_" + PadNumber(enemy.index, 3),
-                            EnemyTableFileOffset + static_cast<std::uint64_t>(enemy.index) * EnemyRecordBytes,
-                            EnemyRecordBytes, "enemy_table", "", "modeled_core_attributes_not_original_formula"));
+    AddProvenance(report, limits,
+                  MakeDerivedProvenance(profileID, "battle.profile", "enemy_core_attributes_v1", "core_attributes",
+                                        "E4_rom_backed", "enemy_record", "enemy_" + PadNumber(enemy.index, 3),
+                                        MappedOffset(descriptor, descriptor.enemyTableAddress) +
+                                          static_cast<std::uint64_t>(enemy.index) * descriptor.enemyRecordBytes,
+                                        descriptor.enemyRecordBytes, "enemy_table", "",
+                                        "modeled_core_attributes_not_original_formula"));
   }
   EndDefinition(package);
   AddProvenance(report, limits,
@@ -945,8 +957,9 @@ Core::Status EmitBattlePackage(const SemanticModel& model, ConversionLimits limi
   return Core::Status::Ok();
 }
 
-Core::Status EmitScriptPackage(const SemanticModel& model, ConversionLimits limits, ConversionReport& report,
-                               PackageText& package, std::map<std::string, std::string>& outFiles)
+Core::Status EmitScriptPackage(const SemanticModel& model, const ConversionDescriptor& descriptor,
+                               ConversionLimits limits, ConversionReport& report, PackageText& package,
+                               std::map<std::string, std::string>& outFiles)
 {
   const std::string header = "-- Generated native event functions from the supported dialogue subset.\n";
   std::size_t fileIndex = 0;
@@ -975,8 +988,8 @@ Core::Status EmitScriptPackage(const SemanticModel& model, ConversionLimits limi
     }
     currentSource += body;
     const std::string name = FunctionName(function.scriptNumber, function.entryOffset);
-    const std::string scriptID = std::string(NativeNamespaceRoot) + ".scripts:script.definition/" + name;
-    const std::string eventID = std::string(NativeNamespaceRoot) + ".scripts:event.definition/" + name;
+    const std::string scriptID = descriptor.nativeNamespace + ".scripts:script.definition/" + name;
+    const std::string eventID = descriptor.nativeNamespace + ".scripts:event.definition/" + name;
     StartDefinition(package, scriptID);
     AppendLabel(package,
                 "Converted event function " + PadNumber(function.scriptNumber, 3) + " " + Hex4(function.entryOffset));
@@ -999,7 +1012,8 @@ Core::Status EmitScriptPackage(const SemanticModel& model, ConversionLimits limi
     AppendLine(package, "context campaign");
     AppendLine(package, "script " + scriptID);
     EndDefinition(package);
-    const std::uint64_t rangeOffset = ScriptPointerFileOffset + static_cast<std::uint64_t>(function.scriptNumber) * 3u;
+    const std::uint64_t rangeOffset = MappedOffset(descriptor, descriptor.scriptPointerTableAddress) +
+                                      static_cast<std::uint64_t>(function.scriptNumber) * 3u;
     const std::string sourceRecord =
       "script_" + PadNumber(function.scriptNumber, 3) + "_entry_" + Hex4(function.entryOffset);
     AddProvenance(report, limits,
@@ -1031,23 +1045,28 @@ Core::Status EmitScriptPackage(const SemanticModel& model, ConversionLimits limi
 
 } // namespace
 
-Core::Status EmitNativeContent(const SemanticModel& model, ConversionLimits limits, ConversionReport& report,
+Core::Status EmitNativeContent(const SemanticModel& model, const ConversionDescriptor& descriptor,
+                               ConversionLimits limits, ConversionReport& report,
                                std::map<std::string, std::string>& outFiles)
 {
+  if (Core::Status status = ValidateDescriptor(descriptor, ConversionLimits{}); !status)
+    return status;
   InitializeCoverageRows(report);
   outFiles.clear();
+  const std::string nativeNamespace = descriptor.nativeNamespace;
+  const std::string packagePrefix = NativeNamespaceToken(descriptor);
 
   PackageText base;
-  const std::string campaignID = std::string(NativeNamespaceRoot) + ".core:campaign.definition/us_reference";
-  const std::string bootstrapID = std::string(NativeNamespaceRoot) + ".core:campaign.bootstrap/start";
-  const std::string stageID = std::string(NativeNamespaceRoot) + ".core:campaign.stage/exploration";
-  const std::string counterID = std::string(NativeNamespaceRoot) + ".core:campaign.counter/progress";
-  const std::string flagID = std::string(NativeNamespaceRoot) + ".core:campaign.flag/started";
+  const std::string campaignID = nativeNamespace + ".core:campaign.definition/us_reference";
+  const std::string bootstrapID = nativeNamespace + ".core:campaign.bootstrap/start";
+  const std::string stageID = nativeNamespace + ".core:campaign.stage/exploration";
+  const std::string counterID = nativeNamespace + ".core:campaign.counter/progress";
+  const std::string flagID = nativeNamespace + ".core:campaign.flag/started";
   StartDefinition(base, campaignID);
   AppendLabel(base, "Converted US reference campaign");
   AppendDescription(base, "Generated native campaign binding for converted content and integration scaffolding.");
-  AppendLine(base, "profile \"ct_us_converted\"");
-  AppendLine(base, "root ct_us_base");
+  AppendLine(base, "profile \"" + packagePrefix + "_converted\"");
+  AppendLine(base, "root " + packagePrefix + "_base");
   AppendLine(base, "bootstrap " + bootstrapID);
   EndDefinition(base);
   StartDefinition(base, bootstrapID);
@@ -1056,13 +1075,13 @@ Core::Status EmitNativeContent(const SemanticModel& model, ConversionLimits limi
   const bool hasWorlds = std::any_of(model.places.begin(), model.places.end(),
                                      [&model](const PlaceModel& place) { return PlaceHasPassableCell(model, place); });
   if (hasWorlds)
-    AppendLine(base, "field " + WorldID(0));
+    AppendLine(base, "field " + WorldID(descriptor, 0));
   const bool hasConvertedText =
     std::any_of(model.texts.begin(), model.texts.end(), [](const TextModel& text) { return text.converted; });
   const bool hasConvertedPalette = std::any_of(model.palettes.begin(), model.palettes.end(),
                                                [](const VisualPaletteModel& palette) { return palette.converted; });
   if (hasConvertedText && hasConvertedPalette)
-    AppendLine(base, "presentation " + std::string(NativeNamespaceRoot) + ".presentation:presentation.show/us_preview");
+    AppendLine(base, "presentation " + nativeNamespace + ".presentation:presentation.show/us_preview");
   AppendLine(base, "initial_counter " + counterID + " 0");
   AppendLine(base, "initial_flag " + flagID + " false");
   EndDefinition(base);
@@ -1096,53 +1115,60 @@ Core::Status EmitNativeContent(const SemanticModel& model, ConversionLimits limi
                                         "E3_authored_scaffold", "generated_flag_not_original_story"));
 
   std::vector<std::pair<std::string, PackageText>> fieldPackages;
-  EmitFieldPackage(model, limits, report, fieldPackages);
+  if (Core::Status status = EmitFieldPackage(model, descriptor, limits, report, fieldPackages); !status)
+    return status;
 
   PackageText fontPackage;
-  StartPackage(fontPackage, "ct_us_presentation_font", "ct.us.presentation.font", {});
-  std::vector<std::pair<std::string, std::string>> presentationDependencies = {{"ct_us_presentation_font", "1.0.0"}};
+  StartPackage(fontPackage, packagePrefix + "_presentation_font", nativeNamespace + ".presentation.font", {});
+  std::vector<std::pair<std::string, std::string>> presentationDependencies = {
+    {packagePrefix + "_presentation_font", "1.0.0"}};
   std::set<std::uint8_t> convertedTextLists;
   for (const TextModel& text : model.texts)
     if (text.converted)
       convertedTextLists.insert(text.listIndex);
   for (const std::uint8_t listIndex : convertedTextLists)
-    presentationDependencies.emplace_back("ct_us_presentation_text_" + PadNumber(listIndex, 2), "1.0.0");
+    presentationDependencies.emplace_back(packagePrefix + "_presentation_text_" + PadNumber(listIndex, 2), "1.0.0");
   PackageText presentation;
-  StartPackage(presentation, "ct_us_presentation", "ct.us.presentation", presentationDependencies);
+  StartPackage(presentation, packagePrefix + "_presentation", nativeNamespace + ".presentation",
+               presentationDependencies);
   std::vector<std::pair<std::string, PackageText>> textPackages;
   std::string firstTextID;
   std::string firstVisualID;
-  EmitPresentationPackages(model, limits, report, fontPackage, presentation, textPackages, firstTextID, firstVisualID);
+  if (Core::Status status = EmitPresentationPackages(model, descriptor, limits, report, fontPackage, presentation,
+                                                     textPackages, firstTextID, firstVisualID);
+      !status)
+    return status;
 
   PackageText battle;
-  StartPackage(battle, "ct_us_battle", "ct.us.battle", {});
-  if (Core::Status status = EmitBattlePackage(model, limits, report, battle, outFiles); !status)
+  StartPackage(battle, packagePrefix + "_battle", nativeNamespace + ".battle", {});
+  if (Core::Status status = EmitBattlePackage(model, descriptor, limits, report, battle, outFiles); !status)
     return status;
 
   PackageText scripts;
-  StartPackage(scripts, "ct_us_scripts", "ct.us.scripts", {});
-  if (Core::Status status = EmitScriptPackage(model, limits, report, scripts, outFiles); !status)
+  StartPackage(scripts, packagePrefix + "_scripts", nativeNamespace + ".scripts", {});
+  if (Core::Status status = EmitScriptPackage(model, descriptor, limits, report, scripts, outFiles); !status)
     return status;
 
   std::vector<std::pair<std::string, std::string>> baseDependencies;
   for (const auto& [fieldPackageName, fieldPackage] : fieldPackages)
     baseDependencies.emplace_back(fieldPackageName, "1.0.0");
-  baseDependencies.emplace_back("ct_us_presentation", "1.0.0");
-  baseDependencies.emplace_back("ct_us_battle", "1.0.0");
-  baseDependencies.emplace_back("ct_us_scripts", "1.0.0");
+  baseDependencies.emplace_back(packagePrefix + "_presentation", "1.0.0");
+  baseDependencies.emplace_back(packagePrefix + "_battle", "1.0.0");
+  baseDependencies.emplace_back(packagePrefix + "_scripts", "1.0.0");
   PackageText baseManifest;
-  StartPackage(baseManifest, "ct_us_base", "ct.us.core", baseDependencies, "ct_us_converted");
+  StartPackage(baseManifest, packagePrefix + "_base", nativeNamespace + ".core", baseDependencies,
+               packagePrefix + "_converted");
   base.text = baseManifest.text + base.text;
 
-  outFiles["ct_us_base.ctpkg"] = base.text;
+  outFiles[packagePrefix + "_base.ctpkg"] = base.text;
   for (const auto& [fieldPackageName, fieldPackage] : fieldPackages)
     outFiles[fieldPackageName + ".ctpkg"] = fieldPackage.text;
-  outFiles["ct_us_presentation_font.ctpkg"] = fontPackage.text;
-  outFiles["ct_us_presentation.ctpkg"] = presentation.text;
+  outFiles[packagePrefix + "_presentation_font.ctpkg"] = fontPackage.text;
+  outFiles[packagePrefix + "_presentation.ctpkg"] = presentation.text;
   for (const auto& [textPackageName, textPackage] : textPackages)
     outFiles[textPackageName + ".ctpkg"] = textPackage.text;
-  outFiles["ct_us_battle.ctpkg"] = battle.text;
-  outFiles["ct_us_scripts.ctpkg"] = scripts.text;
+  outFiles[packagePrefix + "_battle.ctpkg"] = battle.text;
+  outFiles[packagePrefix + "_scripts.ctpkg"] = scripts.text;
 
   std::size_t totalDefinitions =
     base.definitions + fontPackage.definitions + presentation.definitions + battle.definitions + scripts.definitions;

@@ -13,8 +13,6 @@ namespace CT::Conversion
 namespace
 {
 
-constexpr std::size_t HeaderOffset = 0xFFC0u;
-
 std::uint32_t RotateLeft(std::uint32_t value, unsigned count) noexcept
 {
   return (value << count) | (value >> (32u - count));
@@ -49,42 +47,195 @@ std::string EncodeHex(std::span<const std::uint8_t> bytes)
   return out;
 }
 
-constexpr std::array<ROMRevisionSpec, 1> ProductionRevisions = {{
-  ROMRevisionSpec{AuthorizedRevisionSHA256, 0x31u, 0x02u, 0x33u, 0x00u, 0x788Cu, 0x8773u, AuthorizedRevisionBytes,
-                  "authorized US revision identified"},
-}};
+struct CandidateResult final
+{
+  bool plausible{false};
+  CompatibilityStatus status{CompatibilityStatus::MalformedInput};
+  std::string detail{};
+};
+
+CandidateResult CheckTableRangeAgainstImage(const ConversionDescriptor& descriptor, std::uint32_t address,
+                                            std::uint64_t length, std::uint64_t imageBytes, const char* label)
+{
+  std::uint64_t offset = 0;
+  if (Core::Status status = TranslateImageAddress(descriptor, address, imageBytes, offset); !status)
+    return {false, CompatibilityStatus::MalformedInput, std::string(label) + " table is outside the image"};
+  if (length == 0u)
+    return {true, CompatibilityStatus::Compatible, {}};
+  if (address > std::numeric_limits<std::uint32_t>::max() - length)
+    return {false, CompatibilityStatus::MalformedInput, std::string(label) + " table arithmetic overflow"};
+  std::uint64_t endOffset = 0;
+  if (Core::Status status =
+        TranslateImageAddress(descriptor, address + static_cast<std::uint32_t>(length) - 1u, imageBytes, endOffset);
+      !status)
+    return {false, CompatibilityStatus::MalformedInput, std::string(label) + " table crosses the image boundary"};
+  if (endOffset != offset + length - 1u)
+    return {false, CompatibilityStatus::MalformedInput,
+            std::string(label) + " table is not contiguous under the descriptor mapping"};
+  return {true, CompatibilityStatus::Compatible, {}};
+}
+
+CandidateResult EvaluateDescriptorStructure(const ConversionDescriptor& descriptor, std::span<const std::uint8_t> input,
+                                            ConversionLimits limits)
+{
+  if (input.size() < descriptor.minImageBytes)
+    return {false, CompatibilityStatus::MalformedInput, "input is shorter than the descriptor minimum image size"};
+  if (input.size() > descriptor.maxImageBytes)
+  {
+    if (input.size() == descriptor.maxImageBytes + 512u)
+      return {false, CompatibilityStatus::UnexpectedCopierHeader, "input has an unexpected leading copier header"};
+    return {false, CompatibilityStatus::UnsupportedFormat, "input exceeds the descriptor maximum image size"};
+  }
+  if (descriptor.headerOffset > input.size() || input.size() - descriptor.headerOffset < 0x20u)
+    return {false, CompatibilityStatus::MalformedInput, "input is shorter than the header window"};
+  if (input[descriptor.headerOffset + 0x15u] != descriptor.headerMapMode)
+    return {false, CompatibilityStatus::UnsupportedMapping, "internal map mode does not match the descriptor"};
+  const std::uint16_t complement = ReadWordAt(input, descriptor.headerOffset + 0x1Cu);
+  const std::uint16_t checksum = ReadWordAt(input, descriptor.headerOffset + 0x1Eu);
+  if (static_cast<std::uint16_t>(complement ^ 0xFFFFu) != checksum)
+    return {false, CompatibilityStatus::MalformedInput,
+            "internal checksum complement is not the inverse of the checksum"};
+  const std::uint64_t imageBytes = static_cast<std::uint64_t>(input.size());
+  const auto check = [&](std::uint32_t address, std::uint64_t length, const char* label) -> CandidateResult
+  { return CheckTableRangeAgainstImage(descriptor, address, length, imageBytes, label); };
+  CandidateResult result =
+    check(descriptor.placeTableAddress, static_cast<std::uint64_t>(descriptor.placeCount) * descriptor.placeRecordBytes,
+          "place");
+  if (!result.plausible)
+    return result;
+  result =
+    check(descriptor.exitIndexAddress, static_cast<std::uint64_t>(descriptor.placeCount + 1u) * 2u, "exit index");
+  if (!result.plausible)
+    return result;
+  result =
+    check(descriptor.chestIndexAddress, static_cast<std::uint64_t>(descriptor.placeCount + 1u) * 2u, "chest index");
+  if (!result.plausible)
+    return result;
+  result = check(descriptor.layoutPointerTableAddress, static_cast<std::uint64_t>(descriptor.layoutCount) * 3u,
+                 "layout pointer");
+  if (!result.plausible)
+    return result;
+  result = check(descriptor.scriptPointerTableAddress, static_cast<std::uint64_t>(descriptor.scriptCount) * 3u,
+                 "script pointer");
+  if (!result.plausible)
+    return result;
+  result = check(descriptor.enemyTableAddress,
+                 static_cast<std::uint64_t>(descriptor.enemyCount) * descriptor.enemyRecordBytes, "enemy");
+  if (!result.plausible)
+    return result;
+  result = check(descriptor.lootTableAddress,
+                 static_cast<std::uint64_t>(descriptor.enemyCount) * descriptor.lootRecordBytes, "loot");
+  if (!result.plausible)
+    return result;
+  result = check(descriptor.commonWordTableAddress, static_cast<std::uint64_t>(descriptor.commonWordLimit) * 2u,
+                 "common word");
+  if (!result.plausible)
+    return result;
+  result = check(descriptor.paletteTableAddress, descriptor.paletteBytes, "palette");
+  if (!result.plausible)
+    return result;
+  for (const TextListSpec& list : descriptor.textLists)
+  {
+    result = check(list.address, static_cast<std::uint64_t>(list.count) * 2u, "text list");
+    if (!result.plausible)
+      return result;
+  }
+  std::uint64_t ignored = 0;
+  if (Core::Status status = TranslateImageAddress(descriptor, descriptor.songCountAddress, imageBytes, ignored);
+      !status)
+    return {false, CompatibilityStatus::MalformedInput, "song count address is outside the image"};
+  const std::uint8_t songCount = input[static_cast<std::size_t>(ignored)];
+  if (static_cast<std::size_t>(songCount) > limits.maxPointerEntries)
+    return {false, CompatibilityStatus::ResourceLimitExceeded,
+            "song pointer count exceeds the configured pointer-table limit"};
+  if (songCount > 0u)
+  {
+    result = check(descriptor.songPointerTableAddress, static_cast<std::uint64_t>(songCount) * 3u, "song pointer");
+    if (!result.plausible)
+      return result;
+  }
+  if (Core::Status status = TranslateImageAddress(descriptor, descriptor.effectSetAddress, imageBytes, ignored);
+      !status)
+    return {false, CompatibilityStatus::MalformedInput, "effect set address is outside the image"};
+  if (ignored + 2u > imageBytes)
+    return {false, CompatibilityStatus::MalformedInput, "effect set header crosses the image boundary"};
+  return {true, CompatibilityStatus::Compatible, "structurally compatible input"};
+}
+
+Core::Status ReadBoundedInputFile(const std::filesystem::path& path, ConversionLimits limits,
+                                  std::vector<std::uint8_t>& out, bool& overLimit)
+{
+  out.clear();
+  overLimit = false;
+  if (path.empty())
+    return Fail(Core::ErrorCategory::Validation, "conversion.invalid_input_path", "input path must not be empty");
+  std::error_code ec;
+  const std::filesystem::file_status status = std::filesystem::status(path, ec);
+  if (ec || !std::filesystem::exists(status))
+    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input file is missing or unreadable");
+  if (!std::filesystem::is_regular_file(status))
+    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input path is not a regular file");
+  const std::uintmax_t size = std::filesystem::file_size(path, ec);
+  if (ec)
+    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input size cannot be read");
+  if (size > limits.maxInputBytes)
+  {
+    overLimit = true;
+    return Core::Status::Ok();
+  }
+  std::ifstream stream(path, std::ios::binary);
+  if (!stream)
+    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input file cannot be opened");
+  out.resize(static_cast<std::size_t>(size));
+  if (!out.empty())
+  {
+    stream.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
+    if (stream.gcount() != static_cast<std::streamsize>(out.size()) || stream.bad())
+      return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input file read did not complete");
+  }
+  return Core::Status::Ok();
+}
 
 } // namespace
 
-std::span<const ROMRevisionSpec> SupportedRevisions() noexcept
+const char* ToString(KnownSourceIdentity identity) noexcept
 {
-  return std::span<const ROMRevisionSpec>(ProductionRevisions.data(), ProductionRevisions.size());
+  switch (identity)
+  {
+    case KnownSourceIdentity::Unknown:
+      return "unknown";
+    case KnownSourceIdentity::AuthorizedUSRetail:
+      return "authorized_us_retail";
+  }
+  return "unknown";
 }
 
-const char* ToString(RevisionStatus status) noexcept
+const char* ToString(CompatibilityStatus status) noexcept
 {
   switch (status)
   {
-    case RevisionStatus::Supported:
-      return "supported";
-    case RevisionStatus::UnsupportedRevision:
-      return "unsupported_revision";
-    case RevisionStatus::UnknownRevision:
-      return "unknown_revision";
-    case RevisionStatus::InvalidImage:
-      return "invalid_image";
-    case RevisionStatus::TruncatedImage:
-      return "truncated_image";
-    case RevisionStatus::UnexpectedCopierHeader:
-      return "unexpected_copier_header";
-    case RevisionStatus::HeaderInconsistency:
-      return "header_inconsistency";
-    case RevisionStatus::UnsupportedMapping:
+    case CompatibilityStatus::Compatible:
+      return "compatible";
+    case CompatibilityStatus::CompatibleWithUnsupportedConstructs:
+      return "compatible_with_unsupported_constructs";
+    case CompatibilityStatus::PartiallyCompatible:
+      return "partially_compatible";
+    case CompatibilityStatus::AmbiguousFormat:
+      return "ambiguous_format";
+    case CompatibilityStatus::UnsupportedMapping:
       return "unsupported_mapping";
-    case RevisionStatus::IOError:
+    case CompatibilityStatus::UnsupportedFormat:
+      return "unsupported_format";
+    case CompatibilityStatus::UnexpectedCopierHeader:
+      return "unexpected_copier_header";
+    case CompatibilityStatus::MalformedInput:
+      return "malformed_input";
+    case CompatibilityStatus::ResourceLimitExceeded:
+      return "resource_limit_exceeded";
+    case CompatibilityStatus::IOError:
       return "io_error";
   }
-  return "invalid_image";
+  return "malformed_input";
 }
 
 std::string CalculateSHA256(std::span<const std::uint8_t> input)
@@ -267,159 +418,175 @@ std::uint32_t CalculateCRC32(std::span<const std::uint8_t> input)
   return ~crc;
 }
 
-RevisionIdentification IdentifyROMBytes(std::span<const std::uint8_t> input)
+Core::Status ResolveROMFormat(std::span<const std::uint8_t> input, ConversionLimits limits,
+                              const ConversionOptions& options, ROMIdentification& out, ConversionDescriptor* selected)
 {
-  return IdentifyROMBytes(input, SupportedRevisions());
-}
-
-RevisionIdentification IdentifyROMBytes(std::span<const std::uint8_t> input, std::span<const ROMRevisionSpec> catalog)
-{
-  RevisionIdentification result;
-  result.size = static_cast<std::uint64_t>(input.size());
-  result.sha256 = CalculateSHA256(input);
-  result.legacyDigest = CalculateLegacyDigest(input);
-  result.checksum = CalculateCRC32(input);
-  const std::size_t expectedSize = catalog.empty() ? AuthorizedRevisionBytes : catalog.front().size;
-  if (input.size() == expectedSize + 512u)
+  out = ROMIdentification{};
+  out.source.size = static_cast<std::uint64_t>(input.size());
+  if (selected != nullptr)
+    *selected = DefaultDescriptor();
+  if (input.size() > limits.maxInputBytes)
   {
-    result.status = RevisionStatus::UnexpectedCopierHeader;
-    result.detail = "input has an unexpected leading copier header";
-    return result;
-  }
-  if (input.size() < expectedSize)
-  {
-    result.status = RevisionStatus::TruncatedImage;
-    result.detail = "input is shorter than the expected image size";
-    return result;
-  }
-  if (input.size() > expectedSize)
-  {
-    result.status = RevisionStatus::InvalidImage;
-    result.detail = "input is larger than the expected image size";
-    return result;
-  }
-
-  result.mapMode = ReadByteAt(input, HeaderOffset + 0x15u);
-  result.chipType = ReadByteAt(input, HeaderOffset + 0x16u);
-  result.developer = ReadByteAt(input, HeaderOffset + 0x1Au);
-  result.revision = ReadByteAt(input, HeaderOffset + 0x1Bu);
-  result.storedComplement = ReadWordAt(input, HeaderOffset + 0x1Cu);
-  result.storedChecksum = ReadWordAt(input, HeaderOffset + 0x1Eu);
-
-  if (result.mapMode != 0x31u)
-  {
-    result.status = RevisionStatus::UnsupportedMapping;
-    result.detail = "internal map mode is not the supported HiROM mode";
-    return result;
-  }
-  if ((result.storedComplement ^ 0xFFFFu) != result.storedChecksum)
-  {
-    result.status = RevisionStatus::HeaderInconsistency;
-    result.detail = "internal checksum complement is not the inverse of the checksum";
-    return result;
-  }
-  for (const ROMRevisionSpec& spec : catalog)
-  {
-    if (result.sha256 == spec.sha256)
-    {
-      if (result.mapMode != spec.mapMode || result.chipType != spec.chipType || result.developer != spec.developer ||
-          result.revision != spec.revision || result.storedChecksum != spec.checksum ||
-          result.storedComplement != spec.complement)
-      {
-        result.status = RevisionStatus::HeaderInconsistency;
-        result.detail = "matching digest has inconsistent expected header fields";
-        return result;
-      }
-      result.status = RevisionStatus::Supported;
-      result.supported = true;
-      result.detail = std::string(spec.detail);
-      return result;
-    }
-  }
-  const ROMRevisionSpec* expected = catalog.empty() ? nullptr : &catalog.front();
-  const std::uint8_t expectedChip = expected == nullptr ? 0x02u : expected->chipType;
-  const std::uint8_t expectedDeveloper = expected == nullptr ? 0x33u : expected->developer;
-  const std::uint8_t expectedRevision = expected == nullptr ? 0x00u : expected->revision;
-  if (result.chipType != expectedChip || result.developer != expectedDeveloper)
-  {
-    result.status = RevisionStatus::UnknownRevision;
-    result.detail = "image header does not identify the supported revision family";
-    return result;
-  }
-  if (result.revision != expectedRevision)
-  {
-    result.status = RevisionStatus::UnsupportedRevision;
-    result.detail = "image identifies a different revision that is not authorized";
-    return result;
-  }
-  result.status = RevisionStatus::UnknownRevision;
-  result.detail = "image digest is not a supported revision";
-  return result;
-}
-
-Core::Status IdentifyROMPath(const std::filesystem::path& path, RevisionIdentification& out)
-{
-  return IdentifyROMPath(path, out, SupportedRevisions());
-}
-
-Core::Status IdentifyROMPath(const std::filesystem::path& path, RevisionIdentification& out,
-                             std::span<const ROMRevisionSpec> catalog)
-{
-  out = RevisionIdentification{};
-  if (path.empty())
-    return Fail(Core::ErrorCategory::Validation, "conversion.invalid_input_path", "input path must not be empty");
-  std::error_code ec;
-  const std::filesystem::file_status status = std::filesystem::status(path, ec);
-  if (ec || !std::filesystem::exists(status))
-  {
-    out.status = RevisionStatus::IOError;
-    out.detail = "input file is missing or unreadable";
-    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", out.detail);
-  }
-  if (!std::filesystem::is_regular_file(status))
-  {
-    out.status = RevisionStatus::IOError;
-    out.detail = "input path is not a regular file";
-    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", out.detail);
-  }
-  const std::uintmax_t size = std::filesystem::file_size(path, ec);
-  if (ec)
-  {
-    out.status = RevisionStatus::IOError;
-    out.detail = "input size cannot be read";
-    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", out.detail);
-  }
-  constexpr std::uintmax_t ReadBound = static_cast<std::uintmax_t>(AuthorizedRevisionBytes) + 513u;
-  if (size > ReadBound)
-  {
-    out.status = RevisionStatus::InvalidImage;
-    out.size = static_cast<std::uint64_t>(size);
-    out.detail = "input is larger than the bounded identification window";
+    out.compatibility.status = CompatibilityStatus::ResourceLimitExceeded;
+    out.compatibility.detail = "input image exceeds the configured input byte limit";
     return Core::Status::Ok();
   }
-  std::ifstream stream(path, std::ios::binary);
-  if (!stream)
+  out.source.sha256 = CalculateSHA256(input);
+  out.source.legacyDigest = CalculateLegacyDigest(input);
+  out.source.crc32 = CalculateCRC32(input);
+  if (input.size() >= 0xFFC0u + 0x20u)
   {
-    out.status = RevisionStatus::IOError;
-    out.detail = "input file cannot be opened";
-    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", out.detail);
+    out.source.mapMode = ReadByteAt(input, 0xFFC0u + 0x15u);
+    out.source.chipType = ReadByteAt(input, 0xFFC0u + 0x16u);
+    out.source.developer = ReadByteAt(input, 0xFFC0u + 0x1Au);
+    out.source.revision = ReadByteAt(input, 0xFFC0u + 0x1Bu);
+    out.source.storedComplement = ReadWordAt(input, 0xFFC0u + 0x1Cu);
+    out.source.storedChecksum = ReadWordAt(input, 0xFFC0u + 0x1Eu);
   }
-  std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
-  if (!bytes.empty())
+  if (out.source.sha256 == AuthorizedRevisionSHA256 && input.size() == AuthorizedRevisionBytes)
+    out.knownIdentity = KnownSourceIdentity::AuthorizedUSRetail;
+
+  std::vector<ConversionDescriptor> candidates;
+  if (options.descriptor.has_value())
   {
-    stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    if (stream.gcount() != static_cast<std::streamsize>(bytes.size()) || stream.bad())
+    if (Core::Status status = ValidateDescriptor(*options.descriptor, limits); !status)
+      return status;
+    candidates.push_back(*options.descriptor);
+  }
+  else
+  {
+    const std::span<const ConversionDescriptor> builtins = BuiltinDescriptors();
+    candidates.assign(builtins.begin(), builtins.end());
+    for (const ConversionDescriptor& descriptor : options.additionalDescriptors)
     {
-      out.status = RevisionStatus::IOError;
-      out.detail = "input file read did not complete";
-      return Fail(Core::ErrorCategory::Validation, "conversion.input_io", out.detail);
+      if (Core::Status status = ValidateDescriptor(descriptor, limits); !status)
+        return status;
+      candidates.push_back(descriptor);
     }
   }
-  out = IdentifyROMBytes(bytes, catalog);
+
+  struct Candidate final
+  {
+    const ConversionDescriptor* descriptor{nullptr};
+    CandidateResult result{};
+  };
+  std::vector<Candidate> plausible;
+  std::vector<Candidate> failures;
+  for (const ConversionDescriptor& candidate : candidates)
+  {
+    CandidateResult result = EvaluateDescriptorStructure(candidate, input, limits);
+    if (result.plausible)
+      plausible.push_back(Candidate{&candidate, result});
+    else
+      failures.push_back(Candidate{&candidate, result});
+  }
+  if (options.descriptor.has_value())
+  {
+    out.compatibility.descriptorName = options.descriptor->name;
+    out.compatibility.formatFamily = options.descriptor->formatFamily;
+    if (!plausible.empty())
+    {
+      out.compatibility.status = CompatibilityStatus::Compatible;
+      out.compatibility.structurallyCompatible = true;
+      out.compatibility.detail = plausible.front().result.detail;
+      if (selected != nullptr)
+        *selected = *options.descriptor;
+    }
+    else if (!failures.empty())
+    {
+      out.compatibility.status = failures.front().result.status;
+      out.compatibility.detail = failures.front().result.detail;
+    }
+    return Core::Status::Ok();
+  }
+  if (plausible.size() > 1u)
+  {
+    out.compatibility.status = CompatibilityStatus::AmbiguousFormat;
+    out.compatibility.detail = "multiple descriptors match the input structure";
+    for (const Candidate& candidate : plausible)
+      out.compatibility.candidates.push_back(candidate.descriptor->name);
+    std::sort(out.compatibility.candidates.begin(), out.compatibility.candidates.end());
+    return Core::Status::Ok();
+  }
+  if (plausible.size() == 1u)
+  {
+    out.compatibility.status = CompatibilityStatus::Compatible;
+    out.compatibility.descriptorName = plausible.front().descriptor->name;
+    out.compatibility.formatFamily = plausible.front().descriptor->formatFamily;
+    out.compatibility.structurallyCompatible = true;
+    out.compatibility.detail = plausible.front().result.detail;
+    if (selected != nullptr)
+      *selected = *plausible.front().descriptor;
+    return Core::Status::Ok();
+  }
+  const auto pick = [&](CompatibilityStatus wanted) -> const CandidateResult*
+  {
+    for (const Candidate& candidate : failures)
+      if (candidate.result.status == wanted)
+        return &candidate.result;
+    return nullptr;
+  };
+  const CandidateResult* chosen = pick(CompatibilityStatus::ResourceLimitExceeded);
+  if (chosen == nullptr)
+    chosen = pick(CompatibilityStatus::UnexpectedCopierHeader);
+  if (chosen == nullptr)
+    chosen = pick(CompatibilityStatus::UnsupportedMapping);
+  if (chosen == nullptr)
+    chosen = pick(CompatibilityStatus::UnsupportedFormat);
+  if (chosen == nullptr && !failures.empty())
+    chosen = &failures.front().result;
+  if (chosen != nullptr)
+  {
+    out.compatibility.status = chosen->status;
+    out.compatibility.detail = chosen->detail;
+  }
   return Core::Status::Ok();
 }
 
-Core::Status ROMReader::Create(std::span<const std::uint8_t> bytes, ConversionLimits limits, ROMReader& out)
+Core::Status IdentifyROMBytes(std::span<const std::uint8_t> input, ConversionLimits limits, ROMIdentification& out)
+{
+  return ResolveROMFormat(input, limits, ConversionOptions{}, out);
+}
+
+Core::Status IdentifyROMBytes(std::span<const std::uint8_t> input, ConversionLimits limits,
+                              const ConversionOptions& options, ROMIdentification& out)
+{
+  return ResolveROMFormat(input, limits, options, out);
+}
+
+Core::Status IdentifyROMPath(const std::filesystem::path& path, ConversionLimits limits, ROMIdentification& out)
+{
+  return IdentifyROMPath(path, limits, ConversionOptions{}, out);
+}
+
+Core::Status IdentifyROMPath(const std::filesystem::path& path, ConversionLimits limits,
+                             const ConversionOptions& options, ROMIdentification& out)
+{
+  out = ROMIdentification{};
+  std::vector<std::uint8_t> bytes;
+  bool overLimit = false;
+  std::error_code sizeError;
+  const std::uintmax_t fileSize =
+    std::filesystem::exists(path, sizeError) && !sizeError ? std::filesystem::file_size(path, sizeError) : 0u;
+  if (Core::Status status = ReadBoundedInputFile(path, limits, bytes, overLimit); !status)
+  {
+    out.compatibility.status = CompatibilityStatus::IOError;
+    out.compatibility.detail =
+      status.Diagnostics().empty() ? "input file cannot be read" : status.Diagnostics().front().message;
+    return status;
+  }
+  if (overLimit)
+  {
+    out.source.size = static_cast<std::uint64_t>(fileSize);
+    out.compatibility.status = CompatibilityStatus::ResourceLimitExceeded;
+    out.compatibility.detail = "input image exceeds the configured input byte limit";
+    return Core::Status::Ok();
+  }
+  return ResolveROMFormat(bytes, limits, options, out);
+}
+
+Core::Status ROMReader::Create(std::span<const std::uint8_t> bytes, ConversionLimits limits,
+                               const ConversionDescriptor& descriptor, ROMReader& out)
 {
   if (bytes.size() > limits.maxInputBytes)
     return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.input_limit",
@@ -427,34 +594,82 @@ Core::Status ROMReader::Create(std::span<const std::uint8_t> bytes, ConversionLi
   ROMReader result;
   result.bytes_.assign(bytes.begin(), bytes.end());
   result.limits_ = limits;
+  result.descriptor_ = descriptor;
   out = std::move(result);
   return Core::Status::Ok();
 }
 
-Core::Status ROMReader::OpenAuthorized(const std::filesystem::path& path, ConversionLimits limits,
-                                       RevisionIdentification& identification, ROMReader& out)
+Core::Status ROMReader::Create(std::span<const std::uint8_t> bytes, ConversionLimits limits, ROMReader& out)
 {
-  return OpenAuthorized(path, limits, identification, out, SupportedRevisions());
+  return Create(bytes, limits, DefaultDescriptor(), out);
 }
 
-Core::Status ROMReader::OpenAuthorized(const std::filesystem::path& path, ConversionLimits limits,
-                                       RevisionIdentification& identification, ROMReader& out,
-                                       std::span<const ROMRevisionSpec> catalog)
+Core::Status ROMReader::Open(const std::filesystem::path& path, ConversionLimits limits,
+                             const ConversionOptions& options, ROMIdentification& identification, ROMReader& out)
 {
-  Core::Status status = IdentifyROMPath(path, identification, catalog);
-  if (!status)
+  std::vector<std::uint8_t> bytes;
+  bool overLimit = false;
+  std::error_code sizeError;
+  const std::uintmax_t fileSize =
+    std::filesystem::exists(path, sizeError) && !sizeError ? std::filesystem::file_size(path, sizeError) : 0u;
+  if (Core::Status status = ReadBoundedInputFile(path, limits, bytes, overLimit); !status)
+  {
+    identification = ROMIdentification{};
+    identification.compatibility.status = CompatibilityStatus::IOError;
+    identification.compatibility.detail =
+      status.Diagnostics().empty() ? "input file cannot be read" : status.Diagnostics().front().message;
     return status;
-  if (!identification.supported)
-    return Fail(Core::ErrorCategory::Validation, "conversion.revision_unsupported",
-                std::string("input revision refused: ") + ToString(identification.status));
-  std::ifstream stream(path, std::ios::binary);
-  if (!stream)
-    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input file cannot be opened");
-  std::vector<std::uint8_t> bytes(static_cast<std::size_t>(identification.size));
-  stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-  if (stream.gcount() != static_cast<std::streamsize>(bytes.size()) || stream.bad())
-    return Fail(Core::ErrorCategory::Validation, "conversion.input_io", "input file read did not complete");
-  return Create(bytes, limits, out);
+  }
+  if (overLimit)
+  {
+    identification = ROMIdentification{};
+    identification.source.size = static_cast<std::uint64_t>(fileSize);
+    identification.compatibility.status = CompatibilityStatus::ResourceLimitExceeded;
+    identification.compatibility.detail = "input image exceeds the configured input byte limit";
+    return Fail(Core::ErrorCategory::ResourceExhausted, "conversion.input_limit",
+                "input image exceeds the configured input byte limit");
+  }
+  ConversionDescriptor descriptor;
+  if (Core::Status status = ResolveROMFormat(bytes, limits, options, identification, &descriptor); !status)
+    return status;
+  if (!identification.compatibility.structurallyCompatible)
+  {
+    Core::ErrorCategory category = Core::ErrorCategory::Validation;
+    std::string code = "conversion.format_incompatible";
+    switch (identification.compatibility.status)
+    {
+      case CompatibilityStatus::AmbiguousFormat:
+        code = "conversion.descriptor_ambiguous";
+        break;
+      case CompatibilityStatus::UnsupportedMapping:
+        code = "conversion.unsupported_mapping";
+        break;
+      case CompatibilityStatus::UnsupportedFormat:
+        code = "conversion.unsupported_format";
+        break;
+      case CompatibilityStatus::UnexpectedCopierHeader:
+        code = "conversion.unexpected_copier_header";
+        break;
+      case CompatibilityStatus::MalformedInput:
+        category = Core::ErrorCategory::MalformedInput;
+        code = "conversion.malformed_input";
+        break;
+      case CompatibilityStatus::ResourceLimitExceeded:
+        category = Core::ErrorCategory::ResourceExhausted;
+        code = "conversion.input_limit";
+        break;
+      default:
+        break;
+    }
+    return Fail(category, code, identification.compatibility.detail);
+  }
+  return Create(bytes, limits, descriptor, out);
+}
+
+Core::Status ROMReader::Open(const std::filesystem::path& path, ConversionLimits limits,
+                             ROMIdentification& identification, ROMReader& out)
+{
+  return Open(path, limits, ConversionOptions{}, identification, out);
 }
 
 Core::Status ROMReader::ReadSpan(std::uint64_t offset, std::size_t length, std::span<const std::uint8_t>& out) const
@@ -525,15 +740,7 @@ Core::Status ROMReader::ReadText(std::uint64_t offset, std::size_t length, std::
 
 Core::Status ROMReader::TranslateAddress(std::uint32_t address, std::uint64_t& outOffset) const
 {
-  if (address < 0xC00000u || address > 0xFFFFFFu)
-    return Fail(Core::ErrorCategory::Validation, "conversion.invalid_address",
-                "source address is outside the supported canonical bank range");
-  const std::uint64_t offset = static_cast<std::uint64_t>(address - 0xC00000u);
-  if (offset >= static_cast<std::uint64_t>(bytes_.size()))
-    return Fail(Core::ErrorCategory::MalformedInput, "conversion.address_out_of_range",
-                "source address is outside the identified image");
-  outOffset = offset;
-  return Core::Status::Ok();
+  return TranslateImageAddress(descriptor_, address, static_cast<std::uint64_t>(bytes_.size()), outOffset);
 }
 
 Core::Status ROMReader::ReadAddressU8(std::uint32_t address, std::uint8_t& out) const
