@@ -16,12 +16,12 @@ namespace
 
 Core::Status ValidateReferenceShape(const ContentReference& reference, const ContentLimits& limits)
 {
-  if (!Detail::ReferenceFamilyShapeValid(reference, limits))
+  if (!ReferenceFamilyShapeValid(reference, limits))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Content reference has an invalid expected family");
   }
-  if (!Detail::ReferenceTargetShapeValid(reference, limits))
+  if (!ReferenceTargetShapeValid(reference, limits))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Content reference has an invalid target identity");
@@ -105,10 +105,10 @@ std::string_view DefinitionFamilyName(const ContentDefinition& definition) noexc
 
 Core::Status ValidateContentLabel(std::string_view label, const ContentLimits& limits)
 {
-  if (label.empty() || label.size() > limits.maxLabelLength || Detail::HasAsciiControl(label))
+  if (label.empty() || label.size() > limits.maxLabelLength || HasAsciiControl(label))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_label",
-                               "Invalid content label '" + Detail::DiagnosticExcerpt(label) +
+                               "Invalid content label '" + DiagnosticExcerpt(label) +
                                  "': expected non-empty text without ASCII control bytes, within " +
                                  std::to_string(limits.maxLabelLength) + " bytes");
   }

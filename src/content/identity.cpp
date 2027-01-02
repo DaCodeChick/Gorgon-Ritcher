@@ -31,7 +31,7 @@ bool ParseComponent(std::string_view text, std::uint64_t& out) noexcept
 Core::Status InvalidNamespace(std::string_view text, const ContentLimits& limits)
 {
   return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_namespace",
-                             "Invalid content namespace '" + Detail::DiagnosticExcerpt(text) +
+                             "Invalid content namespace '" + DiagnosticExcerpt(text) +
                                "': expected dot-separated lowercase ASCII tokens " + "starting with a letter, within " +
                                std::to_string(limits.maxNamespaceLength) + " bytes");
 }
@@ -40,7 +40,7 @@ Core::Status InvalidNamespace(std::string_view text, const ContentLimits& limits
 
 Core::Status ParseContentNamespace(std::string_view text, ContentNamespace& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.maxNamespaceLength || !Detail::ValidDottedTokens(text))
+  if (text.size() > limits.maxNamespaceLength || !ValidDottedTokens(text))
     return InvalidNamespace(text, limits);
   out = ContentNamespace(std::string(text));
   return Core::Status::Ok();
@@ -48,10 +48,10 @@ Core::Status ParseContentNamespace(std::string_view text, ContentNamespace& out,
 
 Core::Status ParseContentFamily(std::string_view text, ContentFamily& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.maxFamilyLength || !Detail::ValidDottedTokens(text))
+  if (text.size() > limits.maxFamilyLength || !ValidDottedTokens(text))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_family",
-                               "Invalid content family '" + Detail::DiagnosticExcerpt(text) +
+                               "Invalid content family '" + DiagnosticExcerpt(text) +
                                  "': expected dot-separated lowercase ASCII tokens " +
                                  "starting with a letter, within " + std::to_string(limits.maxFamilyLength) + " bytes");
   }
@@ -61,10 +61,10 @@ Core::Status ParseContentFamily(std::string_view text, ContentFamily& out, const
 
 Core::Status ParseContentLocalName(std::string_view text, ContentLocalName& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.maxLocalNameLength || !Detail::ValidLowerToken(text, false))
+  if (text.size() > limits.maxLocalNameLength || !ValidLowerToken(text, false))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_local_name",
-                               "Invalid content local name '" + Detail::DiagnosticExcerpt(text) +
+                               "Invalid content local name '" + DiagnosticExcerpt(text) +
                                  "': expected a single lowercase ASCII token " + "starting with a letter, within " +
                                  std::to_string(limits.maxLocalNameLength) + " bytes");
   }
@@ -78,14 +78,14 @@ Core::Status ContentID::Parse(std::string_view text, ContentID& out, const Conte
   if (text.empty() || colon == std::string_view::npos || text.find(':', colon + 1u) != std::string_view::npos)
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
-                               "Invalid content identity '" + Detail::DiagnosticExcerpt(text) +
+                               "Invalid content identity '" + DiagnosticExcerpt(text) +
                                  "': expected <namespace>:<family>/<local-name> with exactly one ':'");
   }
   const std::size_t slash = text.find('/', colon + 1u);
   if (slash == std::string_view::npos || text.find('/', slash + 1u) != std::string_view::npos)
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
-                               "Invalid content identity '" + Detail::DiagnosticExcerpt(text) +
+                               "Invalid content identity '" + DiagnosticExcerpt(text) +
                                  "': expected <namespace>:<family>/<local-name> with exactly one '/' after ':'");
   }
 
@@ -115,10 +115,10 @@ Core::Status ContentID::Parse(std::string_view text, ContentID& out, const Conte
 
 Core::Status ParsePackageID(std::string_view text, PackageID& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.maxPackageIDLength || !Detail::ValidLowerToken(text, false))
+  if (text.size() > limits.maxPackageIDLength || !ValidLowerToken(text, false))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_package_id",
-                               "Invalid package identifier '" + Detail::DiagnosticExcerpt(text) +
+                               "Invalid package identifier '" + DiagnosticExcerpt(text) +
                                  "': expected a single lowercase ASCII token " + "starting with a letter, within " +
                                  std::to_string(limits.maxPackageIDLength) + " bytes");
   }
@@ -128,10 +128,10 @@ Core::Status ParsePackageID(std::string_view text, PackageID& out, const Content
 
 Core::Status ParseContributorID(std::string_view text, ContributorID& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.maxContributorIDLength || !Detail::ValidLowerToken(text, false))
+  if (text.size() > limits.maxContributorIDLength || !ValidLowerToken(text, false))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_contributor",
-                               "Invalid contributor identifier '" + Detail::DiagnosticExcerpt(text) +
+                               "Invalid contributor identifier '" + DiagnosticExcerpt(text) +
                                  "': expected a single lowercase ASCII token " + "starting with a letter, within " +
                                  std::to_string(limits.maxContributorIDLength) + " bytes");
   }
@@ -145,7 +145,7 @@ Core::Status PackageVersion::Parse(std::string_view text, PackageVersion& out, c
   {
     return Core::Status::Error(
       Core::ErrorCategory::Validation, "content.invalid_version",
-      "Invalid package version '" + Detail::DiagnosticExcerpt(text) +
+      "Invalid package version '" + DiagnosticExcerpt(text) +
         "': expected major.minor.patch using unsigned 64-bit decimal components without leading zeros, within " +
         std::to_string(limits.maxVersionLength) + " bytes");
   };
@@ -236,7 +236,7 @@ Core::Status ParseVersionConstraint(std::string_view text, VersionConstraint& ou
   {
     return Core::Status::Error(
       Core::ErrorCategory::Validation, "content.invalid_version_constraint",
-      "Invalid version constraint '" + Detail::DiagnosticExcerpt(text) +
+      "Invalid version constraint '" + DiagnosticExcerpt(text) +
         "': expected 'any', a major.minor.patch version, or one of =, >, >=, <, <= directly followed by a version");
   };
   if (text == "any")
@@ -288,11 +288,10 @@ Core::Status ParseVersionConstraint(std::string_view text, VersionConstraint& ou
 
 Core::Status ValidateSourceOrigin(const SourceOrigin& origin, const ContentLimits& limits)
 {
-  if (origin.kind.empty() || origin.kind.size() > limits.maxOriginKindLength ||
-      !Detail::ValidLowerToken(origin.kind, true))
+  if (origin.kind.empty() || origin.kind.size() > limits.maxOriginKindLength || !ValidLowerToken(origin.kind, true))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_origin",
-                               "Invalid source origin kind '" + Detail::DiagnosticExcerpt(origin.kind) +
+                               "Invalid source origin kind '" + DiagnosticExcerpt(origin.kind) +
                                  "': expected a lowercase ASCII token starting with a letter, within " +
                                  std::to_string(limits.maxOriginKindLength) + " bytes");
   }
@@ -313,7 +312,7 @@ Core::Status ValidateSourceOrigin(const SourceOrigin& origin, const ContentLimit
     bool segmentOk = !segment.empty() && segment != "." && segment != "..";
     for (const char character : segment)
     {
-      const bool allowed = Detail::IsPathSegmentChar(character);
+      const bool allowed = IsPathSegmentChar(character);
       if (!allowed)
       {
         segmentOk = false;
@@ -324,7 +323,7 @@ Core::Status ValidateSourceOrigin(const SourceOrigin& origin, const ContentLimit
     {
       return Core::Status::Error(
         Core::ErrorCategory::Validation, "content.invalid_origin",
-        "Unsafe source origin locator '" + Detail::DiagnosticExcerpt(origin.locator) +
+        "Unsafe source origin locator '" + DiagnosticExcerpt(origin.locator) +
           "': expected a relative forward-slash path with non-empty segments that are not '.' or '..'");
     }
     if (slash == std::string::npos)

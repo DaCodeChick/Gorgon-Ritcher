@@ -2,7 +2,7 @@
 
 #include "entity_store_internal.hpp"
 
-namespace CT::Sim::Detail
+namespace CT::Sim
 {
 
 entt::registry& EntityStoreAccess::Registry(EntityStore& store) noexcept
@@ -25,4 +25,4 @@ Core::Status EntityStoreAccess::Resolve(const EntityStore& store, EntityID id, e
   return Core::Status::Ok();
 }
 
-} // namespace CT::Sim::Detail
+} // namespace CT::Sim

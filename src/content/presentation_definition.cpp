@@ -28,7 +28,7 @@ Core::Status PresentationError(std::string message)
 
 Core::Status LimitError(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return Detail::ContentLimitError("Presentation", what, count, limit);
+  return ContentLimitError("Presentation", what, count, limit);
 }
 
 bool ValidLocalToken(std::string_view text, const ContentLimits& limits) noexcept
@@ -38,7 +38,7 @@ bool ValidLocalToken(std::string_view text, const ContentLimits& limits) noexcep
 
 bool ValidDotted(std::string_view text, const ContentLimits& limits) noexcept
 {
-  return Detail::ValidDottedTokens(text) && text.size() <= limits.maxFamilyLength * 2u;
+  return ValidDottedTokens(text) && text.size() <= limits.maxFamilyLength * 2u;
 }
 
 bool ValidLocaleShape(std::string_view locale) noexcept
@@ -120,7 +120,7 @@ void NormalizeRequirements(std::vector<PresentationCapabilityRequirement>& requi
 Core::Status CheckReference(const ContentReference& reference, std::string_view expectedFamily,
                             std::string_view fieldName, const ContentLimits& limits)
 {
-  if (!Detail::ReferenceShapeValid(reference, limits) || reference.expectedFamily.Value() != expectedFamily ||
+  if (!ReferenceShapeValid(reference, limits) || reference.expectedFamily.Value() != expectedFamily ||
       reference.target.Family().Value() != expectedFamily)
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
@@ -137,7 +137,7 @@ Core::Status ValidateBoundedText(std::string_view text, std::string_view what, c
     return PresentationError(std::string(what) + " must not be empty");
   if (text.size() > limits.maxPresentationTextLength)
     return LimitError(what, text.size(), limits.maxPresentationTextLength);
-  if (Detail::HasAsciiControl(text))
+  if (HasAsciiControl(text))
     return PresentationError(std::string(what) + " must not contain ASCII control bytes");
   return Core::Status::Ok();
 }
@@ -761,7 +761,7 @@ Core::Status ValidatePresentationLocale(std::string_view locale, const ContentLi
   if (locale.empty() || locale.size() > limits.maxFamilyLength || !ValidLocaleShape(locale))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_presentation_locale",
-                               "Invalid presentation locale token '" + Detail::DiagnosticExcerpt(locale) +
+                               "Invalid presentation locale token '" + DiagnosticExcerpt(locale) +
                                  "': expected a lowercase locale token such as 'en' or 'fr-ca'");
   }
   return Core::Status::Ok();
@@ -772,8 +772,7 @@ Core::Status ValidatePresentationColor(std::string_view color, const ContentLimi
   if (color.size() > limits.maxFamilyLength || !ValidColorShape(color))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_presentation_color",
-                               "Invalid presentation color token '" + Detail::DiagnosticExcerpt(color) +
-                                 "': expected rrggbb");
+                               "Invalid presentation color token '" + DiagnosticExcerpt(color) + "': expected rrggbb");
   }
   return Core::Status::Ok();
 }
@@ -931,7 +930,7 @@ Core::Status ValidatePresentationShowPayload(const PresentationShowDefinition& p
 Core::Status ValidateNewPresentationDefinition(const PresentationVisualDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationVisualFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationVisualFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateVisual(definition, limits);
@@ -940,7 +939,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationVisualDefinitio
 Core::Status ValidateNewPresentationDefinition(const PresentationAnimationDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationAnimationFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationAnimationFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateAnimation(definition, limits);
@@ -949,7 +948,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationAnimationDefini
 Core::Status ValidateNewPresentationDefinition(const PresentationSceneDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationSceneFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationSceneFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateScene(definition, limits);
@@ -958,7 +957,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationSceneDefinition
 Core::Status ValidateNewPresentationDefinition(const PresentationFontDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationFontFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationFontFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateFont(definition, limits);
@@ -967,7 +966,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationFontDefinition&
 Core::Status ValidateNewPresentationDefinition(const PresentationTextDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationTextFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationTextFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateText(definition, limits);
@@ -975,7 +974,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationTextDefinition&
 
 Core::Status ValidateNewPresentationDefinition(const PresentationUIDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationUIFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationUIFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateUI(definition, limits);
@@ -984,7 +983,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationUIDefinition& d
 Core::Status ValidateNewPresentationDefinition(const PresentationAudioDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationAudioFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationAudioFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateAudio(definition, limits);
@@ -992,7 +991,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationAudioDefinition
 
 Core::Status ValidateNewPresentationDefinition(const PresentationCueDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationCueFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationCueFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCue(definition, limits);
@@ -1001,7 +1000,7 @@ Core::Status ValidateNewPresentationDefinition(const PresentationCueDefinition& 
 Core::Status ValidateNewPresentationDefinition(const PresentationShowDefinition& definition,
                                                const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationShowFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, PresentationShowFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateShow(definition, limits);

@@ -117,7 +117,7 @@ struct BattleStateComponent final
   bool completed{false};
 };
 
-using ComponentRegistry = Sim::Detail::EntityStoreAccess;
+using ComponentRegistry = Sim::EntityStoreAccess;
 
 template <typename Definition>
 const Definition* FindDefinition(const std::vector<Definition>& definitions, const Content::ContentID& id) noexcept
@@ -211,18 +211,17 @@ struct BattleSession::Impl final
 
   entt::registry& Registry() noexcept
   {
-    return ComponentRegistry::Registry(Sim::Detail::SimulationAccess::Entities(simulation));
+    return ComponentRegistry::Registry(Sim::SimulationAccess::Entities(simulation));
   }
   const entt::registry& Registry() const noexcept
   {
-    return ComponentRegistry::Registry(
-      Sim::Detail::SimulationAccess::Entities(const_cast<Sim::Simulation&>(simulation)));
+    return ComponentRegistry::Registry(Sim::SimulationAccess::Entities(const_cast<Sim::Simulation&>(simulation)));
   }
 
   Core::Status ResolveParticipant(Sim::EntityID handle, entt::entity& out) const
   {
-    return ComponentRegistry::Resolve(Sim::Detail::SimulationAccess::Entities(const_cast<Sim::Simulation&>(simulation)),
-                                      handle, out);
+    return ComponentRegistry::Resolve(Sim::SimulationAccess::Entities(const_cast<Sim::Simulation&>(simulation)), handle,
+                                      out);
   }
 
   std::vector<entt::entity> SortedParticipants(entt::registry& reg) const

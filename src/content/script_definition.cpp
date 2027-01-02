@@ -25,7 +25,7 @@ Core::Status CheckIdentityFamily(const ContentID& id, std::string_view family)
 std::string TokenExcerpt(std::string_view token)
 {
   std::string result;
-  const std::size_t limit = std::min(token.size(), Detail::DiagnosticExcerptLimit);
+  const std::size_t limit = std::min(token.size(), DiagnosticExcerptLimit);
   for (std::size_t index = 0; index < limit; ++index)
   {
     const unsigned char value = static_cast<unsigned char>(token[index]);
@@ -79,7 +79,7 @@ Core::Status ValidateScriptSourcePath(std::string_view source, const ContentLimi
     }
     for (const char character : component)
     {
-      if (!Detail::IsPathSegmentChar(character))
+      if (!IsPathSegmentChar(character))
       {
         return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_source",
                                    "Script source path '" + TokenExcerpt(source) + "' contains a disallowed character");
@@ -142,7 +142,7 @@ Core::Status ValidateCapabilityToken(std::string_view token, const ContentLimits
   {
     const std::size_t dot = token.find('.', start);
     const std::size_t end = dot == std::string_view::npos ? token.size() : dot;
-    if (!Detail::ValidLowerToken(token.substr(start, end - start), false))
+    if (!ValidLowerToken(token.substr(start, end - start), false))
     {
       return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_capability_token",
                                  "Invalid capability token '" + TokenExcerpt(token) + "'");
@@ -168,7 +168,7 @@ Core::Status ValidateEventTrigger(std::string_view trigger, const ContentLimits&
                                "Event trigger '" + TokenExcerpt(trigger) +
                                  "' must start with a lowercase ASCII letter");
   }
-  if (!Detail::ValidLowerToken(trigger, false))
+  if (!ValidLowerToken(trigger, false))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_event_trigger",
                                "Event trigger '" + TokenExcerpt(trigger) + "' contains a disallowed character");

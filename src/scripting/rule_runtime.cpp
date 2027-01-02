@@ -30,11 +30,6 @@ namespace CT::Scripting
 {
 namespace
 {
-using Detail::CompileLuauSource;
-using Detail::CreateSandboxedLuauVM;
-using Detail::LuauBoundedExcerpt;
-using Detail::LuauResourceError;
-using Detail::LuauValidationError;
 
 enum class AbortReason : std::uint8_t
 {
@@ -58,7 +53,7 @@ struct RuleRuntime::Impl final
   const Content::ResolvedContent* resolved{nullptr};
   Content::ContentID scriptID{};
   RuleHookLimits limits{};
-  Detail::LuauAllocState alloc{};
+  LuauAllocState alloc{};
   lua_State* vm{nullptr};
   lua_State* thread{nullptr};
   int threadRef{LUA_NOREF};
@@ -100,8 +95,8 @@ struct RuleRuntime::Impl final
 
   Core::Status InitializeVM()
   {
-    return CreateSandboxedLuauVM(
-      alloc, Detail::LuauVMSetup{limits.execution.maxMemoryBytes, this, &Impl::InterruptCallback}, vm);
+    return CreateSandboxedLuauVM(alloc, LuauVMSetup{limits.execution.maxMemoryBytes, this, &Impl::InterruptCallback},
+                                 vm);
   }
 
   Core::Status LoadScript(const Content::ScriptDefinition& scriptValue,

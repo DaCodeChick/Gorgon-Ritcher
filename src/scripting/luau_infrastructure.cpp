@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace CT::Scripting::Detail
+namespace CT::Scripting
 {
 
 void* LuauTrackedAlloc(void* userdata, void* pointer, std::size_t oldSize, std::size_t newSize) noexcept
@@ -186,4 +186,4 @@ Core::Status CompileLuauSource(std::string_view source, const ExecutionLimits& l
   return Core::Status::Ok();
 }
 
-} // namespace CT::Scripting::Detail
+} // namespace CT::Scripting

@@ -2,7 +2,7 @@
 
 // Internal simulation-only access boundary for native systems that need direct
 // EnTT registry/views/component access without exposing EnTT in public headers.
-// This header is not installed or part of the public CT::sim include surface.
+// This header is not installed or part of the public CT::Sim include surface.
 
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
@@ -10,7 +10,7 @@
 #include <entt/entt.hpp>
 
 /// @brief Internal simulation implementation details not part of the public API.
-namespace CT::Sim::Detail
+namespace CT::Sim
 {
 
 /// @brief Friend-mediated internal access to an `EntityStore`'s EnTT registry.
@@ -59,4 +59,4 @@ public:
   [[nodiscard]] static EntityStore& Entities(Simulation& simulation) noexcept { return simulation.entities_; }
 };
 
-} // namespace CT::Sim::Detail
+} // namespace CT::Sim

@@ -25,7 +25,7 @@ Core::Status FieldError(std::string message)
 
 Core::Status LimitError(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return Detail::ContentLimitError("Field", what, count, limit);
+  return ContentLimitError("Field", what, count, limit);
 }
 
 bool ValidName(std::string_view name, const ContentLimits& limits)
@@ -69,7 +69,7 @@ bool PassableAt(const FieldMapDefinition& map, std::int32_t x, std::int32_t y) n
 
 Core::Status ValidateReference(const ContentReference& reference, const ContentLimits& limits)
 {
-  if (!Detail::ReferenceShapeValid(reference, limits) || reference.expectedFamily.Value() != EventDefinitionFamily ||
+  if (!ReferenceShapeValid(reference, limits) || reference.expectedFamily.Value() != EventDefinitionFamily ||
       reference.target.Family().Value() != EventDefinitionFamily)
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
@@ -339,7 +339,7 @@ Core::Status ValidateFieldWorldPayload(const FieldWorldDefinition& payload, cons
 
 Core::Status ValidateNewFieldWorldDefinition(const FieldWorldDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, FieldWorldFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, FieldWorldFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateWorld(definition, limits);

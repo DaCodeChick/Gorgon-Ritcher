@@ -9,7 +9,7 @@
 #include <vector>
 
 /// @brief Internal simulation implementation details not part of the public API.
-namespace CT::Sim::Detail
+namespace CT::Sim
 {
 
 /// @brief EnTT component recording an entity's position in the explicit deterministic
@@ -60,4 +60,4 @@ struct EntityStoreState final
   }
 };
 
-} // namespace CT::Sim::Detail
+} // namespace CT::Sim

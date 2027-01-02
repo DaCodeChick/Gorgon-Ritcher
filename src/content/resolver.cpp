@@ -1451,11 +1451,11 @@ Core::Status ResolveContent(const PackageCatalog& catalog, const ContentProfile&
                             std::shared_ptr<const ResolvedContent>& out, const ResolutionOptions& options)
 {
   const ContentLimits& limits = options.limits;
-  if (!Detail::ValidProfileName(profile.name, limits))
+  if (!ValidProfileName(profile.name, limits))
   {
     return Core::Status::Error(
       Core::ErrorCategory::Validation, "content.invalid_profile",
-      "Invalid resolution profile name '" + Detail::DiagnosticExcerpt(profile.name) +
+      "Invalid resolution profile name '" + DiagnosticExcerpt(profile.name) +
         "': expected a lowercase ASCII letter followed by lowercase letters, digits, '_', '-' or '.', within " +
         std::to_string(limits.maxProfileNameLength) + " bytes");
   }

@@ -19,7 +19,7 @@ static_assert(entt::entt_traits<entt::entity>::version_mask == EntityVersionMask
 static_assert(static_cast<std::uint32_t>(
                 entt::entt_traits<entt::entity>::to_integral(static_cast<entt::entity>(entt::null))) == 0xFFFFFFFFu);
 
-EntityStore::EntityStore() : impl_(std::make_unique<Detail::EntityStoreState>()) {}
+EntityStore::EntityStore() : impl_(std::make_unique<EntityStoreState>()) {}
 
 EntityStore::~EntityStore() = default;
 EntityStore::EntityStore(EntityStore&&) noexcept = default;
@@ -57,7 +57,7 @@ Core::Status EntityStore::Create(EntityID& out)
   const entt::entity entity = impl_->registry.create();
   const EntityID id{impl_->ownerToken, impl_->restoreEpoch, static_cast<std::uint32_t>(entt::to_integral(entity))};
   const std::size_t position = impl_->orderedLive.size();
-  impl_->registry.emplace<Detail::LivePosition>(entity, Detail::LivePosition{position});
+  impl_->registry.emplace<LivePosition>(entity, LivePosition{position});
   impl_->orderedLive.push_back(id);
   out = id;
   return Core::Status::Ok();
@@ -70,7 +70,7 @@ Core::Status EntityStore::Destroy(EntityID id)
     return validation;
 
   const entt::entity entity = static_cast<entt::entity>(id.entityBits_);
-  const std::size_t position = impl_->registry.get<Detail::LivePosition>(entity).index;
+  const std::size_t position = impl_->registry.get<LivePosition>(entity).index;
   if (position >= impl_->orderedLive.size() || !(impl_->orderedLive[position] == id))
     return Core::Status::Error(Core::ErrorCategory::InternalDefect, "entity.internal_inconsistency",
                                "Entity live-order invariant is inconsistent");
@@ -81,7 +81,7 @@ Core::Status EntityStore::Destroy(EntityID id)
     const EntityID moved = impl_->orderedLive[last];
     impl_->orderedLive[position] = moved;
     const entt::entity movedEntity = static_cast<entt::entity>(moved.entityBits_);
-    impl_->registry.get<Detail::LivePosition>(movedEntity).index = position;
+    impl_->registry.get<LivePosition>(movedEntity).index = position;
   }
   impl_->orderedLive.pop_back();
   impl_->registry.destroy(entity);
@@ -201,7 +201,7 @@ Core::Status EntityStore::Restore(const EntityStoreSnapshot& snapshot)
     const entt::entity entity = impl_->registry.create();
     const EntityID id{impl_->ownerToken, impl_->restoreEpoch, static_cast<std::uint32_t>(entt::to_integral(entity))};
     const std::size_t position = impl_->orderedLive.size();
-    impl_->registry.emplace<Detail::LivePosition>(entity, Detail::LivePosition{position});
+    impl_->registry.emplace<LivePosition>(entity, LivePosition{position});
     if (record.payload.has_value())
       impl_->registry.emplace<EntityPayload>(entity, *record.payload);
     impl_->orderedLive.push_back(id);

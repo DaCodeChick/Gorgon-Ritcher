@@ -14,7 +14,7 @@
 /// This header is not part of the public include hierarchy. It centralizes mechanisms
 /// that are identical across the event and rule-hook runtimes while leaving sandbox
 /// policy, context lifecycle, execution scheduling and interrupt budgets runtime-owned.
-namespace CT::Scripting::Detail
+namespace CT::Scripting
 {
 
 /// @brief Tracking allocator state for one Luau VM heap.
@@ -97,4 +97,4 @@ struct LuauVMSetup final
 [[nodiscard]] Core::Status CompileLuauSource(std::string_view source, const ExecutionLimits& limits,
                                              std::vector<char>& bytecode);
 
-} // namespace CT::Scripting::Detail
+} // namespace CT::Scripting

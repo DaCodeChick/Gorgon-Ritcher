@@ -14,11 +14,8 @@ namespace CT::Sim
 {
 
 /// @brief Internal implementation types not part of the public simulation API.
-namespace Detail
-{
 class EntityStoreAccess;
 struct EntityStoreState;
-} // namespace Detail
 
 /// @brief Mask selecting the 20-bit EnTT entity index (`0xFFFFF` = 1,048,575 indices).
 ///
@@ -84,7 +81,7 @@ private:
   std::uint32_t entityBits_{InvalidEntityBits};
 
   friend class EntityStore;
-  friend class Detail::EntityStoreAccess;
+  friend class EntityStoreAccess;
 };
 
 /// @brief Synthetic component used to exercise entity storage and state capture.
@@ -211,9 +208,9 @@ public:
 private:
   [[nodiscard]] Core::Status ValidateHandle(EntityID id) const noexcept;
 
-  std::unique_ptr<Detail::EntityStoreState> impl_;
+  std::unique_ptr<EntityStoreState> impl_;
 
-  friend class Detail::EntityStoreAccess;
+  friend class EntityStoreAccess;
 };
 
 } // namespace CT::Sim

@@ -23,11 +23,7 @@ namespace CT::Sim
 {
 
 class Simulation;
-
-namespace Detail
-{
 class SimulationAccess;
-}
 
 /// @brief Short-lived view passed to a registered simulation system during one phase.
 ///
@@ -366,7 +362,7 @@ private:
   bool executingTick_{false};
 
   friend class SimulationContext;
-  friend class Detail::SimulationAccess;
+  friend class SimulationAccess;
 };
 
 } // namespace CT::Sim

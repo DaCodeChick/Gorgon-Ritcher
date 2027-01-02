@@ -243,7 +243,7 @@ struct FieldRuntime::Impl final
 
   Core::Status ResolveEntity(const Sim::EntityStore& store, Sim::EntityID handle, entt::entity& out) const
   {
-    return Sim::Detail::EntityStoreAccess::Resolve(store, handle, out);
+    return Sim::EntityStoreAccess::Resolve(store, handle, out);
   }
 
   const FieldActorDefinition* ActorDefinition(std::string_view name) const
@@ -286,7 +286,7 @@ struct FieldRuntime::Impl final
     }
     try
     {
-      entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+      entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
       FieldActorComponent actor;
       actor.name = definition.name;
       actor.role = definition.role;
@@ -337,7 +337,7 @@ struct FieldRuntime::Impl final
     }
     try
     {
-      entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+      entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
       FieldObjectComponent object;
       object.name = definition.name;
       object.authoredBlocking = definition.blocking;
@@ -491,7 +491,7 @@ struct FieldRuntime::Impl final
     entt::entity entity = entt::null;
     if (Core::Status status = ResolveEntity(store, leaderEntity, entity); !status)
       return status;
-    const entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+    const entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
     if (!registry.all_of<FieldActorComponent, FieldPositionComponent>(entity))
       return Core::Status::Error(Core::ErrorCategory::InternalDefect, "field.internal_defect",
                                  "Field leader entity is missing native components");
@@ -605,7 +605,7 @@ struct FieldRuntime::Impl final
     entt::entity leader = entt::null;
     if (Core::Status status = ResolveEntity(store, leaderEntity, leader); !status)
       return status;
-    entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+    entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
     FieldPositionComponent& position = registry.get<FieldPositionComponent>(leader);
     FieldActorComponent& actor = registry.get<FieldActorComponent>(leader);
     const std::int32_t tx = position.x + DxFor(pendingCommand.direction);
@@ -1013,7 +1013,7 @@ struct FieldRuntime::Impl final
 
   Core::Status RestoreSnapshotContent(const FieldSnapshot& snapshot)
   {
-    Sim::EntityStore& store = Sim::Detail::SimulationAccess::Entities(*simulation);
+    Sim::EntityStore& store = Sim::SimulationAccess::Entities(*simulation);
     const auto actorPayload = [this](const std::string& name) -> std::optional<std::int64_t>
     {
       const auto iterator = actorPayloadValues.find(name);
@@ -1090,7 +1090,7 @@ struct FieldRuntime::Impl final
 
     try
     {
-      entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+      entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
       for (const FieldActorSnapshot& record : snapshot.actors)
       {
         const FieldActorDefinition* definition = ActorDefinition(record.id.Value());
@@ -1336,7 +1336,7 @@ Core::Status FieldRuntime::PopulateInitialScene()
   if (impl_->activeMap == nullptr)
     return Core::Status::Error(Core::ErrorCategory::Validation, "field.invalid_world",
                                "Field world start place map is unavailable");
-  Sim::EntityStore& store = Sim::Detail::SimulationAccess::Entities(*impl_->simulation);
+  Sim::EntityStore& store = Sim::SimulationAccess::Entities(*impl_->simulation);
   if (Core::Status status =
         impl_->SpawnActor(store, *impl_->leaderDefinition, impl_->world->startX, impl_->world->startY,
                           impl_->leaderDefinition->facing, 0, impl_->leaderEntity);
@@ -1546,7 +1546,7 @@ Core::Status FieldRuntime::ObjectSolid(std::string_view object, bool& out) const
   const Sim::EntityStore& constStore = impl_->simulation->Entities();
   if (Core::Status status = impl_->ResolveEntity(constStore, handle, entity); !status)
     return status;
-  const entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(constStore);
+  const entt::registry& registry = Sim::EntityStoreAccess::Registry(constStore);
   if (!registry.all_of<FieldBlockingComponent>(entity))
     return Core::Status::Error(Core::ErrorCategory::InternalDefect, "field.internal_defect",
                                "Field object entity is missing blocking component");
@@ -1586,10 +1586,10 @@ Core::Status FieldRuntime::SetObjectSolid(std::string_view object, bool solid)
   if (Core::Status status = impl_->FindActiveObjectEntity(object, handle); !status)
     return status;
   entt::entity entity = entt::null;
-  Sim::EntityStore& store = Sim::Detail::SimulationAccess::Entities(*impl_->simulation);
+  Sim::EntityStore& store = Sim::SimulationAccess::Entities(*impl_->simulation);
   if (Core::Status status = impl_->ResolveEntity(store, handle, entity); !status)
     return status;
-  entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+  entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
   if (!registry.all_of<FieldObjectComponent, FieldBlockingComponent, FieldPositionComponent>(entity))
     return Core::Status::Error(Core::ErrorCategory::InternalDefect, "field.internal_defect",
                                "Field object entity is missing native components");
@@ -1621,7 +1621,7 @@ Core::Status FieldRuntime::CaptureSnapshot(FieldSnapshot& out) const
   snapshot.place = RestoreID<FieldPlaceID>(impl_->activePlace);
   snapshot.leader = FieldLeaderSnapshot{leaderX, leaderY, facing, steps};
   const Sim::EntityStore& store = impl_->simulation->Entities();
-  const entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+  const entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
   for (const auto& [name, handle] : impl_->activeActors)
   {
     entt::entity entity = entt::null;
@@ -1749,7 +1749,7 @@ void FieldRuntime::AppendSemanticText(std::string& out) const
            std::to_string(steps) + "\n";
   }
   const Sim::EntityStore& store = impl_->simulation->Entities();
-  const entt::registry& registry = Sim::Detail::EntityStoreAccess::Registry(store);
+  const entt::registry& registry = Sim::EntityStoreAccess::Registry(store);
   for (const auto& [name, handle] : impl_->activeActors)
   {
     entt::entity entity = entt::null;

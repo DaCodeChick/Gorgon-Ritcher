@@ -18,7 +18,7 @@ namespace
 Core::Status CheckReference(const ContentReference& reference, std::string_view requiredFamily, std::string_view field,
                             const ContentLimits& limits)
 {
-  if (!Detail::ReferenceShapeValid(reference, limits))
+  if (!ReferenceShapeValid(reference, limits))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Field '" + std::string(field) + "' has an invalid or missing content reference");
@@ -37,7 +37,7 @@ Core::Status CheckReference(const ContentReference& reference, std::string_view 
 
 Core::Status LimitError(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return Detail::ContentLimitError("Campaign", what, count, limit);
+  return ContentLimitError("Campaign", what, count, limit);
 }
 
 Core::Status ValidateTransition(const CampaignTransition& transition, std::size_t index, const ContentLimits& limits)
@@ -96,7 +96,7 @@ Core::Status ValidateTransition(const CampaignTransition& transition, std::size_
                                    " requires value 0 or 1");
     }
   }
-  if (!Detail::ReferenceShapeValid(transition.target, limits))
+  if (!ReferenceShapeValid(transition.target, limits))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Transition '" + transition.input + "' has an invalid or missing target reference");
@@ -153,10 +153,10 @@ const char* ToString(CampaignEffectKind kind) noexcept
 
 Core::Status ValidateContentDescription(std::string_view description, const ContentLimits& limits)
 {
-  if (description.size() > limits.maxDescriptionLength || Detail::HasAsciiControl(description))
+  if (description.size() > limits.maxDescriptionLength || HasAsciiControl(description))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_description",
-                               "Invalid content description '" + Detail::DiagnosticExcerpt(description) +
+                               "Invalid content description '" + DiagnosticExcerpt(description) +
                                  "': expected text without ASCII control bytes, within " +
                                  std::to_string(limits.maxDescriptionLength) + " bytes");
   }
@@ -165,10 +165,10 @@ Core::Status ValidateContentDescription(std::string_view description, const Cont
 
 Core::Status ValidateCampaignInput(std::string_view input, const ContentLimits& limits)
 {
-  if (!Detail::ValidLowerToken(input, false) || input.size() > limits.maxInputNameLength)
+  if (!ValidLowerToken(input, false) || input.size() > limits.maxInputNameLength)
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
-                               "Invalid campaign input '" + Detail::DiagnosticExcerpt(input) +
+                               "Invalid campaign input '" + DiagnosticExcerpt(input) +
                                  "': expected lowercase letter followed by lowercase letters, digits or underscores, "
                                  "within " +
                                  std::to_string(limits.maxInputNameLength) + " bytes");
@@ -186,10 +186,10 @@ Core::Status ValidateCampaignDefinitionPayload(std::string_view label, std::stri
   status = ValidateContentDescription(description, limits);
   if (!status)
     return status;
-  if (!Detail::ValidProfileName(profileName, limits))
+  if (!ValidProfileName(profileName, limits))
   {
     return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_profile",
-                               "Invalid campaign profile name '" + Detail::DiagnosticExcerpt(profileName) +
+                               "Invalid campaign profile name '" + DiagnosticExcerpt(profileName) +
                                  "': expected a lowercase ASCII letter followed by lowercase letters, digits, '_', "
                                  "'-' or '.', within " +
                                  std::to_string(limits.maxProfileNameLength) + " bytes");
@@ -356,7 +356,7 @@ Core::Status ValidateCampaignOutcomePayload(std::string_view label, std::string_
 
 Core::Status ValidateNewCampaignDefinition(const CampaignDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignDefinitionFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, CampaignDefinitionFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCampaignDefinitionPayload(definition.label, definition.description, definition.profileName,
@@ -365,7 +365,7 @@ Core::Status ValidateNewCampaignDefinition(const CampaignDefinition& definition,
 
 Core::Status ValidateNewCampaignDefinition(const CampaignBootstrapDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignBootstrapFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, CampaignBootstrapFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCampaignBootstrapPayload(definition.label, definition.initialStage, definition.initialCounters,
@@ -375,7 +375,7 @@ Core::Status ValidateNewCampaignDefinition(const CampaignBootstrapDefinition& de
 
 Core::Status ValidateNewCampaignDefinition(const CampaignCounterDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignCounterFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, CampaignCounterFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCampaignCounterPayload(definition.label, definition.minimum, definition.maximum,
@@ -384,7 +384,7 @@ Core::Status ValidateNewCampaignDefinition(const CampaignCounterDefinition& defi
 
 Core::Status ValidateNewCampaignDefinition(const CampaignFlagDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignFlagFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, CampaignFlagFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCampaignFlagPayload(definition.label, limits);
@@ -392,7 +392,7 @@ Core::Status ValidateNewCampaignDefinition(const CampaignFlagDefinition& definit
 
 Core::Status ValidateNewCampaignDefinition(const CampaignStageDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignStageFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, CampaignStageFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCampaignStagePayload(definition.label, definition.description, definition.transitions, limits);
@@ -400,7 +400,7 @@ Core::Status ValidateNewCampaignDefinition(const CampaignStageDefinition& defini
 
 Core::Status ValidateNewCampaignDefinition(const CampaignOutcomeDefinition& definition, const ContentLimits& limits)
 {
-  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignOutcomeFamily);
+  const Core::Status identityStatus = CheckDefinitionFamily(definition.id, CampaignOutcomeFamily);
   if (!identityStatus)
     return identityStatus;
   return ValidateCampaignOutcomePayload(definition.label, definition.description, limits);

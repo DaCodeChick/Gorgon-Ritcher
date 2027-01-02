@@ -37,11 +37,6 @@ namespace CT::Scripting
 
 namespace
 {
-using Detail::CompileLuauSource;
-using Detail::CreateSandboxedLuauVM;
-using Detail::LuauBoundedExcerpt;
-using Detail::LuauResourceError;
-using Detail::LuauValidationError;
 
 struct CapabilityName final
 {
@@ -217,7 +212,7 @@ struct EventRuntime::Impl final
   Sim::Simulation* simulation{nullptr};
   HostCallbacks host{};
   ExecutionLimits limits{};
-  Detail::LuauAllocState alloc{};
+  LuauAllocState alloc{};
   lua_State* vm{nullptr};
   std::shared_ptr<Lifetime> lifetime{};
   std::map<std::string, const Content::EventDefinition*> events{};
@@ -375,7 +370,7 @@ struct EventRuntime::Impl final
 
   Core::Status InitializeVM()
   {
-    return CreateSandboxedLuauVM(alloc, Detail::LuauVMSetup{limits.maxMemoryBytes, this, &Impl::InterruptCallback}, vm);
+    return CreateSandboxedLuauVM(alloc, LuauVMSetup{limits.maxMemoryBytes, this, &Impl::InterruptCallback}, vm);
   }
 
   std::string ErrorMessage(lua_State* l) const
