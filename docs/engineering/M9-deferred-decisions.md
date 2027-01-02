@@ -45,7 +45,7 @@ contracts and may evolve under future owner-authorized milestones.
 | Field pending command, pending interaction observation, active handover | `CampaignSession` / `FieldRuntime` | Boundary-restricted; refuse capture |
 | Completed/cancelled/failed/invalidated event context metadata and next context identity | `EventRuntime` | Durable diagnostic execution history; no VM threads or continuations |
 | Queued/running/waiting event contexts, suspended coroutines, pending host continuations | `EventRuntime` | Explicit refusal (`campaign.execution_state_unsupported`) |
-| Active battle session, pending battle actions, active battle handover | `BattleSession` / `CampaignSession` | Explicit refusal (`batch active state`/`campaign.battle_active`); completed outcome state is durable |
+| Active battle session, pending battle actions, active battle handover | `BattleSession` / `CampaignSession` | Explicit refusal (`campaign.battle_active` for battle handover, `campaign.execution_state_unsupported` for active event execution); completed outcome state is durable |
 | Presentation locale, logical focus, show identity, reconstructed scene/UI/cue state | `PresentationSession` / `CampaignSession` | Durable settings and reconstructed frame; provider frames, GPU/audio handles and frame history are transient |
 | Namespaced package state sections | `Persistence` host state owned by content package namespace | Durable versioned state with ownership, schema, retention and migration contracts |
 | Trace event buffer, provider recording history, last field interaction presentation cue | Runtime diagnostics/transient | Excluded from durable save; traces are cleared by simulation restore |
@@ -133,10 +133,13 @@ Lifecycle policy:
 - **Reinstallation:** when a selected package again owns the namespace, an inactive
   retained section is reactivated only after schema validation/migration succeeds; an
   incompatible reinstall keeps it inactive with diagnostics.
-- **Replacement:** a destination package may declare an explicit replacement record for an
-  absent saved package ID and exact saved version, authorizing transfer from the old
-  namespace to a namespace it owns. The section is transferred only through a declared
-  migration chain; otherwise evaluation refuses.
+- **Replacement:** a selected destination package may declare
+  `persistence_replacement <replaced-package> <replaced-version> <source-namespace>
+  <target-namespace>` for an absent saved package ID and exact saved version, authorizing
+  transfer from the old namespace to a namespace it owns. The section is transferred only
+  through a declared migration chain owned by the destination namespace; otherwise
+  evaluation refuses (`AmbiguousMigration` when multiple declarations match,
+  `MissingMigration` when no authorized chain exists).
 - **Namespace changes / profile transitions:** profile identity/version changes and
   undeclared namespace changes are refused (`UnsupportedProfileTransition` or
   `MissingRequiredContent`/`IncompatibleVersion`); there is no permissive fallback.
@@ -193,63 +196,82 @@ accepted failure policy and gain no unconditional rollback.
 
 ## 8. Storage publication, recovery and faults
 
-`SaveStore` uses a trusted host save root and validated slot tokens
-(`[a-z0-9][a-z0-9_-]{0,63}`). Artifacts stay inside the root. Slot identity is never derived
-from untrusted paths. Symlinked roots/artifacts are refused where detectable; residual
-TOCTOU limitations of non-confined local filesystems are documented.
+`CT::Persistence` storage functions (`SaveToSlot`, `LoadFromSlot`, `InspectSlot`,
+`RecoverSlot`) use a trusted host save root and validated slot tokens
+(`[a-z0-9][a-z0-9_-]*`, length 1..48). Artifacts live under
+`<root>/campaigns/<hex(namespace)>/<hex(package)>/<hex(local)>/slot-<slot>` where the
+campaign `ContentID` components are hex-encoded; the slot identity is never derived from
+untrusted paths. Symlinked roots, slot directories, lock files and artifacts are refused
+where detectable through `lstat` and `O_NOFOLLOW`; residual TOCTOU limitations of
+non-confined local filesystems are documented.
 
 Publication protocol (same filesystem only):
 
-1. Validate slot, document and serialized size; create an exclusive collision-resistant
-   staging file in the save root; write bounded bytes.
-2. Flush and synchronize the staging file (`fsync` where supported); close.
-3. Re-open and validate staged bytes (parse + integrity + structural validation).
-4. Assign/verify a generation greater than all known valid generations; if an active save
-   exists, atomically rename it to the previous-generation backup.
-5. Atomically rename the validated staging file to the active save path.
-6. Synchronize directory metadata where supported; clean stale staging artifacts within
-   bounds; retain the backup until a later successful publication.
+1. Validate slot, campaign identity, document and serialized size; create the slot
+directory as needed; clean abandoned staging files within bounds; acquire the slot
+advisory lock.
+2. Create a collision-resistant staging file (`.stage-<pid>-<seq>.tmp` with exclusive
+   creation); write bounded bytes.
+3. Flush and synchronize the staging file (`fsync` where supported); close.
+4. Re-open and validate staged bytes (parse + integrity + structural validation + equality
+   with the requested document).
+5. Assign the next monotonic generation greater than known valid current/previous
+   generations; if a valid active save exists, atomically rename it to `previous.save`.
+6. Atomically rename the validated staging file to `current.save`.
+7. Synchronize slot directory metadata where supported (unsupported directory fsync is
+   treated as a documented platform limitation rather than a failed write); retain
+   `previous.save` until a later successful publication replaces it.
 
 Atomic visibility is provided by same-filesystem rename on supported platforms. Process
 interruption is handled by deterministic recovery using validated envelope generations.
 Filesystem durability relies on explicit file and directory synchronization where the
 platform supports it. Power-loss durability is not claimed universally; platform/driver
-and filesystem limitations are reported. Windows behavior is not verified by M9.
+and filesystem limitations are reported. Windows behavior is not verified by M9. A
+directory-sync failure after the publish rename returns `save.directory_sync_failed`
+while the new current save is already visible and the previous backup remains valid.
 
 Recovery classification uses validated save contents, never modification timestamps:
 
-- Valid active save: current; uncommitted staging artifacts are cleaned and never
-  promoted. A valid backup with generation newer than active is ambiguous and causes
-  refusal without mutation.
-- Invalid/missing active with exactly one valid backup: the backup is atomically restored
-  to active; corrupt artifacts are quarantined/removed within bounded artifact counts.
-- No valid active or backup: refusal `save.no_valid_save`; uncommitted staging is not
-  promoted.
-- Invalid staging: ignored and cleaned; current active remains valid.
+- Staging artifacts over `SaveLimits::maxRecoveryArtifacts` cause `save.limit_exceeded`
+  before mutation.
+- Valid active save: current is authoritative. If a valid backup also exists with a newer
+  generation, or with the same generation and different bytes, recovery refuses with
+  `save.recovery_ambiguous` without mutation. Otherwise abandoned staging artifacts are
+  cleaned and never promoted; a cleanup failure reports `save.cleanup_failed` with
+  `cleanupComplete=false` after the valid current save is already confirmed.
+- Invalid/missing active with a valid backup: the backup bytes are written to a new
+  recovery staging file, re-read and validated against the backup, then atomically
+  renamed to `current.save`; directory sync and staging cleanup follow. The previous
+  backup is retained. Valid or corrupt staging files are never promoted.
+- No valid active or backup: existing artifacts are left untouched. Valid uncommitted
+  staging alone returns `save.uncommitted_staging_only`; other existing invalid artifacts
+  return `save.no_valid_save`; an empty slot returns `save.missing_save`. Corrupt
+  artifacts are not quarantined or removed by recovery.
 - Recovery is deterministic and idempotent under supported conditions; repeated recovery
   causes no additional state loss.
 
-Fault-injection seam: a bounded injector callback receives storage operation points
-(staging creation, write chunk/partial write, write completion, flush, staged validation,
-backup rename, publication rename, directory sync, staging cleanup, backup cleanup,
-recovery artifact operations). Injection returns a structured status and lets tests mutate
-only isolated test directories. Injected failures do not establish real power-loss
-behavior.
+Fault-injection seam: `StorageFault` with `StorageFaultInjector` selects one fault point
+from `CreateStaging`, `PartialWrite` (bounded `partialBytes` prefix), `Write`, `SyncFile`,
+`BackupRename`, `PublishRename`, `Cleanup`, `InvalidStagedData` and `DirectorySync`.
+Injection returns structured storage statuses and is applied at the corresponding
+operations of publication and recovery; tests use isolated independently authored test
+directories. Injected failures do not establish real power-loss behavior.
 
-Concurrency: single-writer per slot is supported and enforced with an exclusive advisory
-lock where supported; a busy slot returns `save.slot_busy`. Readers observe the atomically
-visible active file. Multiple concurrent writers are not supported. Independent campaigns,
-slots, sessions and migration operations are isolated; migration of one slot cannot modify
-another.
+Concurrency: one exclusive non-blocking advisory `flock` (`.lock`) serializes slot
+operations; a busy slot returns `save.slot_locked` for both readers and writers because
+read/inspect/recover also take the lock. Single-writer per slot is supported; simultaneous
+writers are not supported. Readers observe the atomically visible active file when they
+hold the lock. Independent campaigns, slots, sessions and migration operations are
+isolated; migration of one slot cannot modify another.
 
 ## 9. Defensive parsing and security limits
 
-Default `SaveLimits` bound total file bytes, line bytes, envelope/package records, sections,
-fields per section, total fields, string bytes, collection items, required references,
-event contexts, migration operations, migration chain length, total migration work,
-recovery artifacts per slot, and diagnostic bytes. Limits are configurable by trusted
-hosts and are not derived from original-game capacities. Arithmetic is checked; lengths are
-checked before allocation; unknown/duplicate constructs, malformed UTF-8/escapes, invalid
+Default `SaveLimits` bound total file bytes, line bytes, package records, sections, fields
+per section, total fields, string bytes, collection items, required references, event
+contexts, migration operations, migration chain length, total migration work, recovery
+artifacts per slot, and diagnostic bytes. Limits are configurable by trusted hosts and are
+not derived from original-game capacities. Arithmetic is checked; lengths are checked
+before allocation; unknown/duplicate constructs, malformed UTF-8/escapes, invalid
 identities, invalid slots, path traversal and detected symlinks are rejected. Tokens and
 message excerpts are bounded. The parser does not claim cryptographic authenticity or
 OS-level hostile-local-process isolation.

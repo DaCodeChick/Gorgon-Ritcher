@@ -20,8 +20,8 @@ replaceable gameplay rules, including the authorized engineering consolidation, 
 DRY review gate and first-party C++ naming migration, was accepted by the owner on
 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5` (see
 [M8 owner acceptance](docs/engineering/M8-owner-acceptance.md)). M9 — Semantic Persistence,
-Profile Compatibility and Migration is authorized and in progress; M10–M13 and R7 remain
-unauthorized. No production rendering, audio, converter, editor or Chrono Trigger profile
+Profile Compatibility and Migration implementation, verification and documentation are complete;
+M9 formal acceptance remains an owner decision, and M10–M13 and R7 remain unauthorized. No production rendering, audio, converter, editor or Chrono Trigger profile
 systems exist yet. M2 provides the reusable deterministic simulation foundation; M3 adds the reusable
 content identity, resolution, composition and immutable resolved-content foundation with
 synthetic verification fixtures; M4 adds typed campaign content, editable ROM-free
@@ -36,7 +36,11 @@ deterministic capability negotiation, logical text/UI/audio timelines and a repl
 headless provider seam for the independently authored presentation slice campaign; M8 adds
 a generic native EnTT battle simulation, replaceable typed gameplay rules profiles, a pure
 capability-mediated Luau rule-hook host API v4 capability, campaign/field/presentation
-integration, two independently authored battle slices and measured capacity/budget evidence.
+integration, two independently authored battle slices and measured capacity/budget evidence; M9 adds provisional canonical semantic saves, versioned
+namespaced package state, explicit compatibility and bounded transactional migrations, staged slot
+publication/recovery with fault injection, semantic campaign/field/battle/presentation/RNG
+integration, two-profile and authored-extension demonstrations, headless persistence commands and
+resource calibration.
 
 **License:** AGPL-3.0 (see [LICENSE](LICENSE)). Third-party dependency notices are in
 [third_party/README.md](third_party/README.md) and `third_party/licenses/`.
@@ -290,6 +294,21 @@ owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; M9 is authori
 progress. No final universal rules API, converter, editor or original-game profile is
 implemented.
 
+M9 persistence is implemented and verified on the Apple Silicon macOS scope. Headless semantic save
+demonstrations use `build/dev-debug/bin/gorgon-ritcher-persistence` commands `create`, `inspect`,
+`load`, `continue`, `compatibility`, `migrate`, `recover` and `diagnostics` over independently
+authored ROM-free fixtures (`campaigns/persistence_ct_slice`, `persistence_civic_slice`,
+`persistence_field_slice`, `persistence_presentation_slice`, `persistence_migration_v1`/
+`persistence_migration_v3`). Exact commands, expected outcomes, fixture identities, output sizes and
+SHA-256 reference hashes are documented in sections 56–57 and 70 of the
+[M9 semantic persistence report](docs/engineering/M9-semantic-persistence.md); deterministic
+headless references are checked by CTest `ct_m9_headless_reproducibility`, focused positive,
+negative, lifecycle, isolation and fault-injection tests by `ct_m9_persistence`, and resource
+calibration by `ct_m9_budget`. The provisional M9-local resolution of R6-DEC-016 is in
+[M9 deferred decisions](docs/engineering/M9-deferred-decisions.md); the format is not declared a
+final permanent production save format. M9 formal acceptance remains an owner decision; M10–M13
+and R7 remain unauthorized.
+
 Bounded performance/scalability observations (Release build, synthetic scenarios, no
 acceptance thresholds): `./build/dev-release/bin/ct_m2_perf_check`; CTest runs the quick
 smoke check as `ct_m2_perf_smoke`. Ordinary simulation ticks perform no full-state
@@ -482,7 +501,12 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   Accepted by the owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`;
   see [docs/engineering/M8-owner-acceptance.md](docs/engineering/M8-owner-acceptance.md).
 - **M9 — Semantic Persistence, Profile Compatibility and Migration:** authorized by the
-  owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; implementation is in
-  progress under the frozen R6 baseline. The milestone-local resolution of R6-DEC-016 is
-  recorded in [docs/engineering/M9-deferred-decisions.md](docs/engineering/M9-deferred-decisions.md).
+  owner on 2027-01-02 at `7a1348f7436f7de24a12a879a2783c0e80a1c1a5`; implementation, verification and
+  completion documentation are complete under the frozen R6 baseline. Provisional semantic save
+  representation `ct-save-v1`, namespaced state lifecycle, compatibility/migration contracts,
+  staged publication/recovery, independent profile and migration fixtures, headless commands,
+  deterministic references, verification evidence, limitations and the milestone-local resolution
+  of R6-DEC-016 are recorded in
+  [docs/engineering/M9-semantic-persistence.md](docs/engineering/M9-semantic-persistence.md) and
+  [docs/engineering/M9-deferred-decisions.md](docs/engineering/M9-deferred-decisions.md).
   M9 formal acceptance remains an owner decision; M10–M13 and R7 remain unauthorized.
