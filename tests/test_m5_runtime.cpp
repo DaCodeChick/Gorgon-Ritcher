@@ -15,10 +15,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <initializer_list>
-#include <iostream>
 #include <map>
 #include <memory>
 #include <optional>
+#include <print>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -148,8 +148,8 @@ Fixture MakeFixture(const std::vector<ScriptSpec>& scripts, const std::vector<Ev
   status = catalog.Add(package);
   if (!status)
   {
-    std::cerr << "fixture package error: " << status.Diagnostics().front().code << ": "
-              << status.Diagnostics().front().message << '\n';
+    std::println(stderr, "fixture package error: {}: {}", status.Diagnostics().front().code,
+                 status.Diagnostics().front().message);
     std::abort();
   }
   ContentProfile profile;
@@ -158,8 +158,8 @@ Fixture MakeFixture(const std::vector<ScriptSpec>& scripts, const std::vector<Ev
   status = CT::Content::ResolveContent(catalog, profile, fixture.content);
   if (!status)
   {
-    std::cerr << "fixture resolve error: " << status.Diagnostics().front().code << ": "
-              << status.Diagnostics().front().message << '\n';
+    std::println(stderr, "fixture resolve error: {}: {}", status.Diagnostics().front().code,
+                 status.Diagnostics().front().message);
     std::abort();
   }
   return fixture;
@@ -257,8 +257,8 @@ bool ReportFailure(const char* stage, const Status& status)
 {
   if (status)
     return true;
-  std::cerr << "FAIL " << stage << ": " << status.Diagnostics().front().code << ": "
-            << status.Diagnostics().front().message << '\n';
+  std::println(stderr, "FAIL {}: {}: {}", stage, status.Diagnostics().front().code,
+               status.Diagnostics().front().message);
   return false;
 }
 
@@ -1685,6 +1685,6 @@ int main()
     return 1;
   if (!TestDeterminismTracingAndCapabilityTokens())
     return 1;
-  std::cout << "m5-runtime: all checks passed\n";
+  std::println("m5-runtime: all checks passed");
   return 0;
 }

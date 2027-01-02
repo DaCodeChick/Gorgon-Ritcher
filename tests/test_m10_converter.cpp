@@ -19,9 +19,9 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <iostream>
 #include <iterator>
 #include <map>
+#include <print>
 #include <set>
 #include <span>
 #include <string>
@@ -67,7 +67,7 @@ void RecordReference(const std::string& label, std::string_view text)
     std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
   References()[label] = digest;
   if (std::getenv("CT_M10_PRINT_REFERENCES") != nullptr)
-    std::cout << "m10-reference " << label << " " << digest << "\n";
+    std::println("m10-reference {} {}", label, digest);
 }
 
 std::string ShellQuote(std::string_view value)
@@ -82,16 +82,43 @@ std::string ShellQuote(std::string_view value)
   return out;
 }
 
+class ProcessPipe
+{
+public:
+  explicit ProcessPipe(std::FILE* file) : file_(file) {}
+
+  ~ProcessPipe()
+  {
+    if (file_ != nullptr)
+      pclose(file_);
+  }
+
+  ProcessPipe(const ProcessPipe&) = delete;
+  ProcessPipe& operator=(const ProcessPipe&) = delete;
+
+  std::FILE* Get() const { return file_; }
+
+  int Close()
+  {
+    std::FILE* const file = file_;
+    file_ = nullptr;
+    return pclose(file);
+  }
+
+private:
+  std::FILE* file_ = nullptr;
+};
+
 int RunCommand(const std::string& command, std::string& output)
 {
   output.clear();
-  FILE* pipe = popen(command.c_str(), "r");
-  if (pipe == nullptr)
+  ProcessPipe pipe(popen(command.c_str(), "r"));
+  if (pipe.Get() == nullptr)
     return -1;
   char buffer[4096];
-  while (std::fgets(buffer, sizeof(buffer), pipe) != nullptr)
+  while (std::fgets(buffer, sizeof(buffer), pipe.Get()) != nullptr)
     output += buffer;
-  const int status = pclose(pipe);
+  const int status = pipe.Close();
   if (status == -1)
     return -1;
   if ((status & 0x7F) == 0)
@@ -224,7 +251,7 @@ void Expect(bool condition, std::string_view message)
   if (!condition)
   {
     ++failures;
-    std::cerr << "FAIL " << message << "\n";
+    std::println(stderr, "FAIL {}", message);
   }
 }
 
@@ -624,7 +651,7 @@ int TestSyntheticConversion()
   Expect(script != nullptr && script->source == "scripts/field_events_00.luau" && script->entry == "field_000_0020",
          "synthetic script definition semantics");
 
-  std::cout << "calibration synthetic-conversion-ms=" << elapsed / 1000 << "\n";
+  std::println("calibration synthetic-conversion-ms={}", elapsed / 1000);
   return failures;
 }
 
@@ -1871,12 +1898,12 @@ int main()
   VerifyReferences();
   if (failures != 0)
   {
-    std::cerr << "m10-converter: " << failures << " checks failed\n";
+    std::println(stderr, "m10-converter: {} checks failed", failures);
     return 1;
   }
-  std::cout << "m10-converter: all checks passed\n";
+  std::println("m10-converter: all checks passed");
   if (std::getenv("CT_M10_PRINT_REFERENCES") != nullptr)
     for (const auto& [label, digest] : References())
-      std::cout << "m10-reference-final " << label << " " << digest << "\n";
+      std::println("m10-reference-final {} {}", label, digest);
   return 0;
 }

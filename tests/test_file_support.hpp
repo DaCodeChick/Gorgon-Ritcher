@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
-#include <sstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -48,9 +48,7 @@ struct TemporaryDirectory final
 inline std::string ReadText(const std::filesystem::path& path)
 {
   std::ifstream stream(path, std::ios::binary);
-  std::ostringstream buffer;
-  buffer << stream.rdbuf();
-  return buffer.str();
+  return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
 }
 
 /// @brief Writes binary text, creating parent directories as needed.

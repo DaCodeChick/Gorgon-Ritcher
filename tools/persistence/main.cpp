@@ -16,12 +16,13 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -60,19 +61,20 @@ struct Options final
   std::vector<CT::Scripting::CapabilityGrant> grants{};
 };
 
-void PrintUsage(std::ostream& out)
+void PrintUsage(std::FILE* out)
 {
-  out << "Usage: gorgon-ritcher-persistence --command COMMAND [options]\n"
-      << "  create        --campaign-root DIR --campaign-id ID [--seed N] [--advance N]\n"
-      << "                [--section PACKAGE:NAMESPACE]... [--field NAMESPACE:NAME=VALUE]...\n"
-      << "                [--grant SCRIPT_ID=CAP,...]... [--out FILE] [--root DIR --slot NAME]\n"
-      << "  inspect       (--save FILE | --root DIR --campaign-id ID --slot NAME)\n"
-      << "  load          --campaign-root DIR --campaign-id ID --save FILE\n"
-      << "  continue      --campaign-root DIR --campaign-id ID --save FILE [--advance N]\n"
-      << "  compatibility --campaign-root DIR --campaign-id ID --save FILE\n"
-      << "  migrate       --campaign-root DIR --campaign-id ID --save FILE [--out FILE]\n"
-      << "  recover       --root DIR --campaign-id ID --slot NAME\n"
-      << "  diagnostics   --root DIR --campaign-id ID --slot NAME\n";
+  std::println(out,
+               "Usage: gorgon-ritcher-persistence --command COMMAND [options]\n"
+               "  create        --campaign-root DIR --campaign-id ID [--seed N] [--advance N]\n"
+               "                [--section PACKAGE:NAMESPACE]... [--field NAMESPACE:NAME=VALUE]...\n"
+               "                [--grant SCRIPT_ID=CAP,...]... [--out FILE] [--root DIR --slot NAME]\n"
+               "  inspect       (--save FILE | --root DIR --campaign-id ID --slot NAME)\n"
+               "  load          --campaign-root DIR --campaign-id ID --save FILE\n"
+               "  continue      --campaign-root DIR --campaign-id ID --save FILE [--advance N]\n"
+               "  compatibility --campaign-root DIR --campaign-id ID --save FILE\n"
+               "  migrate       --campaign-root DIR --campaign-id ID --save FILE [--out FILE]\n"
+               "  recover       --root DIR --campaign-id ID --slot NAME\n"
+               "  diagnostics   --root DIR --campaign-id ID --slot NAME");
 }
 
 bool ParseU64(std::string_view text, std::uint64_t& out)
@@ -133,26 +135,25 @@ bool ReportStatus(const Status& status, std::string_view context)
   if (status.IsOk())
     return true;
   const CT::Core::Diagnostic& diagnostic = status.Diagnostics().front();
-  std::cerr << "gorgon-ritcher-persistence: " << context << ": " << CT::Core::ToString(diagnostic.category) << '/'
-            << diagnostic.code << ": " << diagnostic.message << '\n';
+  std::println(stderr, "gorgon-ritcher-persistence: {}: {}/{}: {}", context, CT::Core::ToString(diagnostic.category),
+               diagnostic.code, diagnostic.message);
   return false;
 }
 
 void PrintDiagnostic(const CT::Core::Diagnostic& diagnostic)
 {
-  std::cout << "diagnostic category=" << CT::Core::ToString(diagnostic.category) << " code=" << diagnostic.code
-            << " message=" << diagnostic.message << '\n';
+  std::println("diagnostic category={} code={} message={}", CT::Core::ToString(diagnostic.category), diagnostic.code,
+               diagnostic.message);
 }
 
 void PrintPublication(const PublicationResult& publication)
 {
-  std::cout << "publication disposition=" << CT::Persistence::ToString(publication.disposition)
-            << " boundary_crossed=" << (publication.boundaryCrossed ? "1" : "0")
-            << " generation=" << publication.generation
-            << " synchronization=" << CT::Persistence::ToString(publication.synchronization)
-            << " previous_recoverable=" << (publication.previousRecoverable ? "1" : "0")
-            << " recovery_recommended=" << (publication.recoveryRecommended ? "1" : "0")
-            << " retry_new_generation=" << (publication.retryMayPublishAnotherGeneration ? "1" : "0") << '\n';
+  std::println(
+    "publication disposition={} boundary_crossed={} generation={} synchronization={} "
+    "previous_recoverable={} recovery_recommended={} retry_new_generation={}",
+    CT::Persistence::ToString(publication.disposition), publication.boundaryCrossed ? 1 : 0, publication.generation,
+    CT::Persistence::ToString(publication.synchronization), publication.previousRecoverable ? 1 : 0,
+    publication.recoveryRecommended ? 1 : 0, publication.retryMayPublishAnotherGeneration ? 1 : 0);
   if (!publication.status.IsOk())
     PrintDiagnostic(publication.status.Diagnostics().front());
 }
@@ -251,7 +252,7 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
     FieldOverride overrideValue;
     if (!ParseOverride(spec, overrideValue))
     {
-      std::cerr << "gorgon-ritcher-persistence: invalid --field value: " << spec << '\n';
+      std::println(stderr, "gorgon-ritcher-persistence: invalid --field value: {}", spec);
       return false;
     }
     overrides.push_back(std::move(overrideValue));
@@ -262,7 +263,7 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
     const std::size_t colon = spec.find(':');
     if (colon == std::string::npos)
     {
-      std::cerr << "gorgon-ritcher-persistence: invalid --section value: " << spec << '\n';
+      std::println(stderr, "gorgon-ritcher-persistence: invalid --section value: {}", spec);
       return false;
     }
     CT::Content::PackageID owner;
@@ -273,7 +274,7 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
     const CT::Content::ContentPackage* package = catalog.Find(owner);
     if (package == nullptr)
     {
-      std::cerr << "gorgon-ritcher-persistence: unknown section owner package: " << owner.Value() << '\n';
+      std::println(stderr, "gorgon-ritcher-persistence: unknown section owner package: {}", owner.Value());
       return false;
     }
     const std::uint32_t version = CT::Persistence::LatestSchemaVersion(*package, nameSpace);
@@ -281,7 +282,7 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
       version == 0u ? nullptr : CT::Persistence::FindSchema(*package, nameSpace, version);
     if (schema == nullptr)
     {
-      std::cerr << "gorgon-ritcher-persistence: no schema for section namespace: " << nameSpace.Value() << '\n';
+      std::println(stderr, "gorgon-ritcher-persistence: no schema for section namespace: {}", nameSpace.Value());
       return false;
     }
     std::vector<NamespaceField> fields;
@@ -308,7 +309,7 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
           {
             if (!ParseI64(value, parsed))
             {
-              std::cerr << "gorgon-ritcher-persistence: invalid integer field value: " << value << '\n';
+              std::println(stderr, "gorgon-ritcher-persistence: invalid integer field value: {}", value);
               return false;
             }
           }
@@ -326,7 +327,7 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
               parsed = false;
             else
             {
-              std::cerr << "gorgon-ritcher-persistence: invalid boolean field value: " << value << '\n';
+              std::println(stderr, "gorgon-ritcher-persistence: invalid boolean field value: {}", value);
               return false;
             }
           }
@@ -341,8 +342,8 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
           ContentID parsed;
           if (!overridden || !ContentID::Parse(value, parsed))
           {
-            std::cerr << "gorgon-ritcher-persistence: reference field requires --field " << nameSpace.Value() << ':'
-                      << field.name << "=CONTENT_ID\n";
+            std::println(stderr, "gorgon-ritcher-persistence: reference field requires --field {}:{}=CONTENT_ID",
+                         nameSpace.Value(), field.name);
             return false;
           }
           entry.value = parsed;
@@ -361,8 +362,8 @@ bool BuildSections(const Options& options, const CT::Content::ResolvedContent& r
   for (std::size_t index = 0; index < overrides.size(); ++index)
     if (!used[index])
     {
-      std::cerr << "gorgon-ritcher-persistence: --field does not match a selected section field: "
-                << overrides[index].nameSpace << ':' << overrides[index].name << '\n';
+      std::println(stderr, "gorgon-ritcher-persistence: --field does not match a selected section field: {}:{}",
+                   overrides[index].nameSpace, overrides[index].name);
       return false;
     }
   return true;
@@ -385,7 +386,7 @@ bool LoadDocumentSource(const Options& options, SaveDocument& out)
     std::string text;
     if (!ReadFileText(options.savePath, text))
     {
-      std::cerr << "gorgon-ritcher-persistence: cannot read save file\n";
+      std::println(stderr, "gorgon-ritcher-persistence: cannot read save file");
       return false;
     }
     return ReportStatus(CT::Persistence::ParseSaveDocument(text, out), "parse save");
@@ -398,54 +399,51 @@ bool LoadDocumentSource(const Options& options, SaveDocument& out)
 
 void PrintSection(const NamespaceSection& section)
 {
-  std::cout << "section namespace=" << section.nameSpace.Value() << " owner=" << section.ownerPackage.Value()
-            << " owner_version="
-            << (section.ownerPackageVersion.has_value() ? section.ownerPackageVersion->Canonical() : "unknown")
-            << " schema=" << section.schemaVersion << " state=" << CT::Persistence::ToString(section.state)
-            << " fields=" << section.fields.size() << '\n';
+  std::println("section namespace={} owner={} owner_version={} schema={} state={} fields={}", section.nameSpace.Value(),
+               section.ownerPackage.Value(),
+               section.ownerPackageVersion.has_value() ? section.ownerPackageVersion->Canonical() : "unknown",
+               section.schemaVersion, CT::Persistence::ToString(section.state), section.fields.size());
   for (const NamespaceField& field : section.fields)
-  {
-    std::cout << "field namespace=" << section.nameSpace.Value() << " name=" << field.name << " type=";
     if (const auto* integerValue = std::get_if<std::int64_t>(&field.value))
-      std::cout << "integer value=" << *integerValue << '\n';
+      std::println("field namespace={} name={} type=integer value={}", section.nameSpace.Value(), field.name,
+                   *integerValue);
     else if (const auto* booleanValue = std::get_if<bool>(&field.value))
-      std::cout << "boolean value=" << (*booleanValue ? "1" : "0") << '\n';
+      std::println("field namespace={} name={} type=boolean value={}", section.nameSpace.Value(), field.name,
+                   *booleanValue ? 1 : 0);
     else if (const auto* textValue = std::get_if<std::string>(&field.value))
-      std::cout << "text value=" << *textValue << '\n';
+      std::println("field namespace={} name={} type=text value={}", section.nameSpace.Value(), field.name, *textValue);
     else if (const auto* referenceValue = std::get_if<ContentID>(&field.value))
-      std::cout << "reference value=" << referenceValue->Canonical() << '\n';
-  }
+      std::println("field namespace={} name={} type=reference value={}", section.nameSpace.Value(), field.name,
+                   referenceValue->Canonical());
 }
 
 void PrintDocument(const SaveDocument& document, std::string_view prefix)
 {
   const CT::Persistence::SaveEnvelope& envelope = document.envelope;
-  std::cout << prefix << " format=" << CT::Persistence::SaveFormatToken << " save_schema=" << envelope.saveSchemaVersion
-            << " campaign_state_schema=" << envelope.campaignStateSchemaVersion
-            << " engine_version=" << envelope.engineVersion << " campaign=" << envelope.campaignID.Canonical()
-            << " profile=" << envelope.profileName << " profile_version=" << envelope.profileVersion
-            << " content_revision=" << envelope.contentRevision
-            << " content_fingerprint=" << CT::Core::HexU64(envelope.contentFingerprint)
-            << " generation=" << envelope.generation << " packages=" << envelope.packages.size()
-            << " sections=" << document.sections.size() << " required_refs=" << envelope.requiredReferences.size()
-            << '\n';
+  std::println(
+    "{} format={} save_schema={} campaign_state_schema={} engine_version={} campaign={} profile={} "
+    "profile_version={} content_revision={} content_fingerprint={} generation={} packages={} sections={} "
+    "required_refs={}",
+    prefix, CT::Persistence::SaveFormatToken, envelope.saveSchemaVersion, envelope.campaignStateSchemaVersion,
+    envelope.engineVersion, envelope.campaignID.Canonical(), envelope.profileName, envelope.profileVersion,
+    envelope.contentRevision, CT::Core::HexU64(envelope.contentFingerprint), envelope.generation,
+    envelope.packages.size(), document.sections.size(), envelope.requiredReferences.size());
   for (const auto& package : envelope.packages)
-    std::cout << prefix << "_package id=" << package.id.Value() << " version=" << package.version.Canonical() << '\n';
+    std::println("{}_package id={} version={}", prefix, package.id.Value(), package.version.Canonical());
   for (const auto& reference : envelope.requiredReferences)
-    std::cout << prefix << "_required_ref family=" << reference.expectedFamily.Value()
-              << " target=" << reference.target.Canonical() << '\n';
+    std::println("{}_required_ref family={} target={}", prefix, reference.expectedFamily.Value(),
+                 reference.target.Canonical());
   for (const NamespaceSection& section : document.sections)
     PrintSection(section);
 }
 
 void PrintReport(const CompatibilityReport& report)
 {
-  std::cout << "compatibility disposition=" << CT::Persistence::ToString(report.disposition)
-            << " loadable=" << (report.loadable ? "1" : "0") << " migrated=" << (report.migrated ? "1" : "0")
-            << " inactive_retained=" << (report.inactiveRetained ? "1" : "0")
-            << " steps=" << report.migrationSteps.size() << '\n';
+  std::println("compatibility disposition={} loadable={} migrated={} inactive_retained={} steps={}",
+               CT::Persistence::ToString(report.disposition), report.loadable ? 1 : 0, report.migrated ? 1 : 0,
+               report.inactiveRetained ? 1 : 0, report.migrationSteps.size());
   for (const std::string& step : report.migrationSteps)
-    std::cout << "migration_step " << step << '\n';
+    std::println("migration_step {}", step);
   for (const CT::Core::Diagnostic& diagnostic : report.diagnostics)
     PrintDiagnostic(diagnostic);
 }
@@ -484,7 +482,7 @@ int RunCreate(const Options& options)
   {
     if (options.root.empty() || options.slot.empty())
     {
-      std::cerr << "gorgon-ritcher-persistence: publication requires both --root and --slot\n";
+      std::println(stderr, "gorgon-ritcher-persistence: publication requires both --root and --slot");
       return 1;
     }
     const PublicationResult publication = CT::Persistence::SaveToSlot(options.root, campaign, options.slot, document);
@@ -506,15 +504,14 @@ int RunCreate(const Options& options)
       return 1;
     if (!WriteFileText(options.outPath, text))
     {
-      std::cerr << "gorgon-ritcher-persistence: cannot write output save\n";
+      std::println(stderr, "gorgon-ritcher-persistence: cannot write output save");
       return 1;
     }
   }
   PrintDocument(document, "create");
-  std::cout << "create_boundary lifecycle=" << CT::Campaign::ToString(session->Lifecycle())
-            << " ticks=" << session->Simulation().CurrentTick()
-            << " fingerprint=" << CT::Core::HexU64(session->SemanticFingerprint())
-            << " rng_streams=" << session->Simulation().RNG().StreamCount() << '\n';
+  std::println("create_boundary lifecycle={} ticks={} fingerprint={} rng_streams={}",
+               CT::Campaign::ToString(session->Lifecycle()), session->Simulation().CurrentTick(),
+               CT::Core::HexU64(session->SemanticFingerprint()), session->Simulation().RNG().StreamCount());
   return 0;
 }
 
@@ -526,10 +523,9 @@ int RunInspect(const Options& options)
   if (!ReportStatus(CT::Persistence::ValidateSaveDocument(document), "validate"))
     return 1;
   PrintDocument(document, "inspect");
-  std::cout << "inspect_valid=1 lifecycle=" << CT::Campaign::ToString(document.campaign.lifecycle)
-            << " ticks=" << document.campaign.simulation.completedTicks
-            << " rng_streams=" << document.campaign.simulation.rngStreams.size()
-            << " event_contexts=" << document.campaign.eventRuntime.contexts.size() << '\n';
+  std::println("inspect_valid=1 lifecycle={} ticks={} rng_streams={} event_contexts={}",
+               CT::Campaign::ToString(document.campaign.lifecycle), document.campaign.simulation.completedTicks,
+               document.campaign.simulation.rngStreams.size(), document.campaign.eventRuntime.contexts.size());
   return 0;
 }
 
@@ -572,10 +568,8 @@ int RunCompatibility(const Options& options, bool restore, bool continuation, bo
   }
   if (session == nullptr)
     return 1;
-  std::cout << "loaded lifecycle=" << CT::Campaign::ToString(session->Lifecycle())
-            << " ticks=" << session->Simulation().CurrentTick()
-            << " fingerprint=" << CT::Core::HexU64(session->SemanticFingerprint()) << " sections=" << sections.size()
-            << '\n';
+  std::println("loaded lifecycle={} ticks={} fingerprint={} sections={}", CT::Campaign::ToString(session->Lifecycle()),
+               session->Simulation().CurrentTick(), CT::Core::HexU64(session->SemanticFingerprint()), sections.size());
   if (migrate)
   {
     SaveDocument migrated;
@@ -590,7 +584,7 @@ int RunCompatibility(const Options& options, bool restore, bool continuation, bo
         return 1;
       if (!WriteFileText(options.outPath, text))
       {
-        std::cerr << "gorgon-ritcher-persistence: cannot write migrated save\n";
+        std::println(stderr, "gorgon-ritcher-persistence: cannot write migrated save");
         return 1;
       }
     }
@@ -604,10 +598,9 @@ int RunCompatibility(const Options& options, bool restore, bool continuation, bo
         return 1;
     for (const NamespaceSection& section : sections)
       PrintSection(section);
-    std::cout << "continuation advances=" << steps << " before_fingerprint=" << CT::Core::HexU64(before)
-              << " after_fingerprint=" << CT::Core::HexU64(session->SemanticFingerprint())
-              << " ticks=" << session->Simulation().CurrentTick()
-              << " rng_streams=" << session->Simulation().RNG().StreamCount() << '\n';
+    std::println("continuation advances={} before_fingerprint={} after_fingerprint={} ticks={} rng_streams={}", steps,
+                 CT::Core::HexU64(before), CT::Core::HexU64(session->SemanticFingerprint()),
+                 session->Simulation().CurrentTick(), session->Simulation().RNG().StreamCount());
   }
   return 0;
 }
@@ -619,13 +612,12 @@ int RunRecover(const Options& options)
     return 1;
   RecoveryReport report;
   const Status status = CT::Persistence::RecoverSlot(options.root, campaign, options.slot, report);
-  std::cout << "recover action=" << static_cast<unsigned>(report.action)
-            << " recovered=" << (report.recovered ? "1" : "0") << " generation=" << report.generation
-            << " cleanup_complete=" << (report.cleanupComplete ? "1" : "0") << " artifacts=" << report.artifacts.size()
-            << '\n';
+  std::println("recover action={} recovered={} generation={} cleanup_complete={} artifacts={}",
+               static_cast<unsigned>(report.action), report.recovered ? 1 : 0, report.generation,
+               report.cleanupComplete ? 1 : 0, report.artifacts.size());
   PrintPublication(report.publication);
   for (const std::string& artifact : report.artifacts)
-    std::cout << "artifact name=" << artifact << '\n';
+    std::println("artifact name={}", artifact);
   for (const CT::Core::Diagnostic& diagnostic : report.diagnostics)
     PrintDiagnostic(diagnostic);
   if (!status.IsOk())
@@ -644,17 +636,15 @@ int RunDiagnostics(const Options& options)
   CT::Persistence::SlotInspection inspection;
   if (!ReportStatus(CT::Persistence::InspectSlot(options.root, campaign, options.slot, inspection), "inspect slot"))
     return 1;
-  std::cout << "diagnostics has_current=" << (inspection.hasCurrent ? "1" : "0")
-            << " current_valid=" << (inspection.currentValid ? "1" : "0")
-            << " has_previous=" << (inspection.hasPrevious ? "1" : "0")
-            << " previous_valid=" << (inspection.previousValid ? "1" : "0") << " generation=" << inspection.generation
-            << " campaign=" << inspection.campaignID.Canonical() << " profile=" << inspection.profileName
-            << " profile_version=" << inspection.profileVersion << " content_revision=" << inspection.contentRevision
-            << " size_bytes=" << inspection.sizeBytes << '\n';
+  std::println(
+    "diagnostics has_current={} current_valid={} has_previous={} previous_valid={} generation={} "
+    "campaign={} profile={} profile_version={} content_revision={} size_bytes={}",
+    inspection.hasCurrent ? 1 : 0, inspection.currentValid ? 1 : 0, inspection.hasPrevious ? 1 : 0,
+    inspection.previousValid ? 1 : 0, inspection.generation, inspection.campaignID.Canonical(), inspection.profileName,
+    inspection.profileVersion, inspection.contentRevision, inspection.sizeBytes);
   for (const CT::Persistence::SlotArtifactInfo& artifact : inspection.artifacts)
-    std::cout << "artifact name=" << artifact.name << " kind=" << artifact.kind
-              << " valid=" << (artifact.valid ? "1" : "0") << " symlink=" << (artifact.symlink ? "1" : "0")
-              << " generation=" << artifact.generation << " code=" << artifact.code << '\n';
+    std::println("artifact name={} kind={} valid={} symlink={} generation={} code={}", artifact.name, artifact.kind,
+                 artifact.valid ? 1 : 0, artifact.symlink ? 1 : 0, artifact.generation, artifact.code);
   for (const CT::Core::Diagnostic& diagnostic : inspection.diagnostics)
     PrintDiagnostic(diagnostic);
   return 0;
@@ -670,7 +660,7 @@ int main(int argc, char** argv)
     const std::string argument = argv[index];
     if (argument == "--help" || argument == "-h")
     {
-      PrintUsage(std::cout);
+      PrintUsage(stdout);
       return 0;
     }
     if (argument == "--command" || argument == "--root" || argument == "--slot" || argument == "--campaign-root" ||
@@ -679,8 +669,8 @@ int main(int argc, char** argv)
     {
       if (index + 1 >= argc)
       {
-        std::cerr << "gorgon-ritcher-persistence: missing value for " << argument << '\n';
-        PrintUsage(std::cerr);
+        std::println(stderr, "gorgon-ritcher-persistence: missing value for {}", argument);
+        PrintUsage(stderr);
         return 2;
       }
       const std::string value = argv[++index];
@@ -702,7 +692,7 @@ int main(int argc, char** argv)
       {
         if (!ParseU64(value, options.seed))
         {
-          std::cerr << "gorgon-ritcher-persistence: invalid --seed value\n";
+          std::println(stderr, "gorgon-ritcher-persistence: invalid --seed value");
           return 2;
         }
       }
@@ -710,7 +700,7 @@ int main(int argc, char** argv)
       {
         if (!ParseU64(value, options.advance))
         {
-          std::cerr << "gorgon-ritcher-persistence: invalid --advance value\n";
+          std::println(stderr, "gorgon-ritcher-persistence: invalid --advance value");
           return 2;
         }
         options.advanceGiven = true;
@@ -724,15 +714,15 @@ int main(int argc, char** argv)
         CT::Scripting::CapabilityGrant grant;
         if (!SplitGrant(value, grant))
         {
-          std::cerr << "gorgon-ritcher-persistence: invalid --grant value\n";
+          std::println(stderr, "gorgon-ritcher-persistence: invalid --grant value");
           return 2;
         }
         options.grants.push_back(std::move(grant));
       }
       continue;
     }
-    std::cerr << "gorgon-ritcher-persistence: unknown argument " << argument << '\n';
-    PrintUsage(std::cerr);
+    std::println(stderr, "gorgon-ritcher-persistence: unknown argument {}", argument);
+    PrintUsage(stderr);
     return 2;
   }
   if (options.command == "create")
@@ -751,7 +741,7 @@ int main(int argc, char** argv)
     return RunRecover(options);
   if (options.command == "diagnostics")
     return RunDiagnostics(options);
-  std::cerr << "gorgon-ritcher-persistence: unknown or missing --command\n";
-  PrintUsage(std::cerr);
+  std::println(stderr, "gorgon-ritcher-persistence: unknown or missing --command");
+  PrintUsage(stderr);
   return 2;
 }

@@ -14,6 +14,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -927,6 +928,6 @@ int main()
     return 1;
   if (!TestAuthoredEditsWithoutRecompilation())
     return 1;
-  std::cout << "m6-field: all checks passed\n";
+  std::println("m6-field: all checks passed");
   return 0;
 }

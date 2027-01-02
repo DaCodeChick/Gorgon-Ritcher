@@ -17,9 +17,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <iomanip>
-#include <iostream>
 #include <memory>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -56,8 +55,8 @@ bool Check(const Status& status, std::string_view context)
   if (status.IsOk())
     return true;
   const CT::Core::Diagnostic& diagnostic = status.Diagnostics().front();
-  std::cerr << "m9-budget: " << context << ": " << CT::Core::ToString(diagnostic.category) << '/' << diagnostic.code
-            << ": " << diagnostic.message << '\n';
+  std::println(stderr, "m9-budget: {}: {}/{}: {}", context, CT::Core::ToString(diagnostic.category), diagnostic.code,
+               diagnostic.message);
   return false;
 }
 
@@ -79,7 +78,7 @@ ContentID ParseOrDie(std::string_view text)
 {
   ContentID value;
   if (!ContentID::Parse(text, value))
-    std::cerr << "m9-budget: invalid fixture content identity " << text << '\n';
+    std::println(stderr, "m9-budget: invalid fixture content identity {}", text);
   return value;
 }
 
@@ -132,9 +131,8 @@ bool MeasureRoster(const SaveDocument& base, const CT::Content::ResolvedContent&
     if (!Check(CT::Persistence::ParseSaveDocument(text, parsed), "parse roster"))
       return false;
     const double parseMs = ElapsedMs(parseStart);
-    std::cout << "roster count=" << count << " serialized_bytes=" << text.size()
-              << " required_refs=" << document.envelope.requiredReferences.size() << " serialize_ms=" << std::fixed
-              << std::setprecision(3) << serializeMs << " parse_ms=" << parseMs << '\n';
+    std::println("roster count={} serialized_bytes={} required_refs={} serialize_ms={:.3f} parse_ms={:.3f}", count,
+                 text.size(), document.envelope.requiredReferences.size(), serializeMs, parseMs);
   }
   return true;
 }
@@ -178,9 +176,8 @@ bool MeasureWorld(const SaveDocument& base)
     if (!Check(CT::Persistence::ParseSaveDocument(text, parsed), "parse world"))
       return false;
     const double parseMs = ElapsedMs(parseStart);
-    std::cout << "world entities_each=" << count << " total_entities=" << (count * 2u)
-              << " serialized_bytes=" << text.size() << " serialize_ms=" << serializeMs << " parse_ms=" << parseMs
-              << '\n';
+    std::println("world entities_each={} total_entities={} serialized_bytes={} serialize_ms={:.3f} parse_ms={:.3f}",
+                 count, count * 2u, text.size(), serializeMs, parseMs);
   }
   return true;
 }
@@ -209,8 +206,8 @@ bool MeasureSections(const SaveDocument& base)
     if (!Check(CT::Persistence::ParseSaveDocument(text, parsed), "parse sections"))
       return false;
     const double parseMs = ElapsedMs(parseStart);
-    std::cout << "sections count=" << count << " serialized_bytes=" << text.size() << " serialize_ms=" << serializeMs
-              << " parse_ms=" << parseMs << '\n';
+    std::println("sections count={} serialized_bytes={} serialize_ms={:.3f} parse_ms={:.3f}", count, text.size(),
+                 serializeMs, parseMs);
   }
   return true;
 }
@@ -239,8 +236,8 @@ bool MeasurePayload(const SaveDocument& base)
     if (!Check(CT::Persistence::ParseSaveDocument(text, parsed), "parse payload"))
       return false;
     const double parseMs = ElapsedMs(parseStart);
-    std::cout << "payload sections=" << count << " bytes=" << text.size() << " serialize_ms=" << serializeMs
-              << " parse_ms=" << parseMs << '\n';
+    std::println("payload sections={} bytes={} serialize_ms={:.3f} parse_ms={:.3f}", count, text.size(), serializeMs,
+                 parseMs);
   }
   return true;
 }
@@ -270,8 +267,8 @@ bool MeasureReferences(const SaveDocument& base)
     if (!Check(CT::Persistence::ParseSaveDocument(text, parsed), "parse references"))
       return false;
     const double parseMs = ElapsedMs(parseStart);
-    std::cout << "references count=" << count << " serialized_bytes=" << text.size() << " serialize_ms=" << serializeMs
-              << " parse_ms=" << parseMs << '\n';
+    std::println("references count={} serialized_bytes={} serialize_ms={:.3f} parse_ms={:.3f}", count, text.size(),
+                 serializeMs, parseMs);
   }
   return true;
 }
@@ -338,13 +335,12 @@ bool MeasureMigrationChains(bool& rejectedOverBound)
     {
       if (status.IsOk() || report.disposition != CT::Persistence::CompatibilityDisposition::MigrationResourceExhausted)
       {
-        std::cerr << "m9-budget: migration chain " << versions << " was not rejected at configured bound\n";
+        std::println(stderr, "m9-budget: migration chain {} was not rejected at configured bound", versions);
         return false;
       }
       rejectedOverBound = true;
-      std::cout << "migration_chain versions=" << versions << " edges=" << (versions - 1u)
-                << " rejected=1 disposition=" << CT::Persistence::ToString(report.disposition)
-                << " elapsed_ms=" << elapsed << '\n';
+      std::println("migration_chain versions={} edges={} rejected=1 disposition={} elapsed_ms={:.3f}", versions,
+                   versions - 1u, CT::Persistence::ToString(report.disposition), elapsed);
       continue;
     }
     if (!Check(status, "migration chain") ||
@@ -354,11 +350,11 @@ bool MeasureMigrationChains(bool& rejectedOverBound)
         std::get<std::int64_t>(candidate.sections.front().fields.front().value) !=
           static_cast<std::int64_t>(versions - 1u))
     {
-      std::cerr << "m9-budget: migration chain " << versions << " produced unexpected result\n";
+      std::println(stderr, "m9-budget: migration chain {} produced unexpected result", versions);
       return false;
     }
-    std::cout << "migration_chain versions=" << versions << " edges=" << (versions - 1u)
-              << " steps=" << report.migrationSteps.size() << " elapsed_ms=" << elapsed << " rejected=0\n";
+    std::println("migration_chain versions={} edges={} steps={} elapsed_ms={:.3f} rejected=0", versions, versions - 1u,
+                 report.migrationSteps.size(), elapsed);
   }
   return true;
 }
@@ -424,9 +420,10 @@ bool MeasureRepeatedLoad(const SaveDocument& base, const std::shared_ptr<const C
     textBytes = text.size();
   }
   const double elapsed = ElapsedMs(start);
-  std::cout << "repeated_save_load iterations=50 payload_bytes=" << textBytes << " elapsed_ms=" << elapsed
-            << " per_iteration_ms=" << (elapsed / 50.0) << " fingerprint=" << std::hex << std::uppercase << fingerprint
-            << std::dec << '\n';
+  std::println(
+    "repeated_save_load iterations=50 payload_bytes={} elapsed_ms={:.3f} per_iteration_ms={:.3f} "
+    "fingerprint={:X}",
+    textBytes, elapsed, elapsed / 50.0, fingerprint);
   return true;
 }
 
@@ -461,28 +458,28 @@ bool MeasureRecovery(const SaveDocument& base, bool& rejectedOverBound)
     {
       if (status.IsOk() || report.diagnostics.empty() || report.diagnostics.front().code != "save.limit_exceeded")
       {
-        std::cerr << "m9-budget: recovery artifact bound did not reject " << count << " artifacts\n";
+        std::println(stderr, "m9-budget: recovery artifact bound did not reject {} artifacts", count);
         return false;
       }
       rejectedOverBound = true;
-      std::cout << "recovery artifacts=" << count << " rejected=1 elapsed_ms=" << elapsed << '\n';
+      std::println("recovery artifacts={} rejected=1 elapsed_ms={:.3f}", count, elapsed);
       continue;
     }
     if (!Check(status, "recovery clean") || report.action != CT::Persistence::RecoveryReport::Action::CleanedStaging ||
         report.artifacts.size() != count)
     {
-      std::cerr << "m9-budget: recovery cleaning failed for " << count << " artifacts\n";
+      std::println(stderr, "m9-budget: recovery cleaning failed for {} artifacts", count);
       return false;
     }
     CT::Persistence::RecoveryReport repeated;
     if (!Check(CT::Persistence::RecoverSlot(root, base.campaign.campaignID, "slot", repeated), "recovery repeat") ||
         repeated.action != CT::Persistence::RecoveryReport::Action::None || repeated.recovered)
     {
-      std::cerr << "m9-budget: repeated recovery was not idempotent\n";
+      std::println(stderr, "m9-budget: repeated recovery was not idempotent");
       return false;
     }
-    std::cout << "recovery artifacts=" << count << " cleaned=" << report.artifacts.size() << " elapsed_ms=" << elapsed
-              << " rejected=0\n";
+    std::println("recovery artifacts={} cleaned={} elapsed_ms={:.3f} rejected=0", count, report.artifacts.size(),
+                 elapsed);
   }
   return true;
 }
@@ -546,7 +543,7 @@ bool MeasureBounds(const SaveDocument& base)
         ++rejected;
     }
   }
-  std::cout << "bounds configured_rejections=" << rejected << " expected=5\n";
+  std::println("bounds configured_rejections={} expected=5", rejected);
   return rejected == 5u;
 }
 
@@ -576,14 +573,14 @@ int main()
       !MeasureRepeatedLoad(base, resolved, set.catalog) || !MeasureRecovery(base, recoveryRejected) ||
       !MeasureBounds(base) || !migrationRejected || !recoveryRejected)
   {
-    std::cerr << "m9-budget: measurement verification failed\n";
+    std::println(stderr, "m9-budget: measurement verification failed");
     return 1;
   }
 #if defined(__APPLE__) || defined(__linux__)
   struct rusage usage{};
   if (::getrusage(RUSAGE_SELF, &usage) == 0)
-    std::cout << "process max_rss_raw=" << usage.ru_maxrss << '\n';
+    std::println("process max_rss_raw={}", usage.ru_maxrss);
 #endif
-  std::cout << "m9-budget: all measurements completed\n";
+  std::println("m9-budget: all measurements completed");
   return 0;
 }

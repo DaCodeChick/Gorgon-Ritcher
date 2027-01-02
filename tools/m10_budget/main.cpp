@@ -9,8 +9,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <map>
+#include <print>
 #include <set>
 #include <span>
 #include <string>
@@ -59,9 +59,9 @@ std::map<std::string, std::string> ReadTree(const std::filesystem::path& root)
   return files;
 }
 
-void PrintUsage(std::ostream& out)
+void PrintUsage(std::FILE* out)
 {
-  out << "Usage: gorgon-ritcher-m10-budget [--rom PATH]\n";
+  std::println(out, "Usage: gorgon-ritcher-m10-budget [--rom PATH]");
 }
 
 std::uint64_t PeakResidentValue()
@@ -82,7 +82,7 @@ int main(int argc, char** argv)
     const std::string argument = argv[index];
     if (argument == "--help" || argument == "-h")
     {
-      PrintUsage(std::cout);
+      PrintUsage(stdout);
       return 0;
     }
     if (argument == "--rom" && index + 1 < argc)
@@ -90,8 +90,8 @@ int main(int argc, char** argv)
       romPath = argv[++index];
       continue;
     }
-    std::cerr << "gorgon-ritcher-m10-budget: unknown or incomplete argument\n";
-    PrintUsage(std::cerr);
+    std::println(stderr, "gorgon-ritcher-m10-budget: unknown or incomplete argument");
+    PrintUsage(stderr);
     return 2;
   }
 
@@ -102,7 +102,7 @@ int main(int argc, char** argv)
   std::filesystem::create_directories(temporaryRoot, cleanupError);
   if (cleanupError)
   {
-    std::cerr << "gorgon-ritcher-m10-budget: cannot create temporary directory\n";
+    std::println(stderr, "gorgon-ritcher-m10-budget: cannot create temporary directory");
     return 1;
   }
 
@@ -119,24 +119,24 @@ int main(int argc, char** argv)
     const CT::Conversion::RevisionIdentification identification =
       CT::Conversion::IdentifyROMBytes(image.bytes, catalog);
     const std::uint64_t identifyElapsed = NowMicros() - identifyStart;
-    std::cout << "m10-budget synthetic-fixture bytes=" << image.bytes.size() << " micros=" << buildElapsed << "\n";
-    std::cout << "m10-budget synthetic-identification supported=" << (identification.supported ? 1 : 0)
-              << " micros=" << identifyElapsed << "\n";
+    std::println("m10-budget synthetic-fixture bytes={} micros={}", image.bytes.size(), buildElapsed);
+    std::println("m10-budget synthetic-identification supported={} micros={}", identification.supported ? 1 : 0,
+                 identifyElapsed);
 
     ROMReader reader;
     const std::uint64_t readerStart = NowMicros();
     const Status readerStatus = ROMReader::Create(image.bytes, limits, reader);
     const std::uint64_t readerElapsed = NowMicros() - readerStart;
-    std::cout << "m10-budget bounded-reader ok=" << (readerStatus ? 1 : 0) << " bytes=" << image.bytes.size()
-              << " micros=" << readerElapsed << "\n";
+    std::println("m10-budget bounded-reader ok={} bytes={} micros={}", readerStatus ? 1 : 0, image.bytes.size(),
+                 readerElapsed);
 
     std::vector<std::uint8_t> decoded;
     std::size_t consumed = 0;
     const std::uint64_t decompressStart = NowMicros();
     const Status decompressStatus = CT::Conversion::DecompressAt(reader, 0xF00000u, limits, decoded, consumed);
     const std::uint64_t decompressElapsed = NowMicros() - decompressStart;
-    std::cout << "m10-budget decompression ok=" << (decompressStatus ? 1 : 0) << " decoded=" << decoded.size()
-              << " consumed=" << consumed << " micros=" << decompressElapsed << "\n";
+    std::println("m10-budget decompression ok={} decoded={} consumed={} micros={}", decompressStatus ? 1 : 0,
+                 decoded.size(), consumed, decompressElapsed);
 
     SemanticModel model;
     ConversionReport report;
@@ -145,12 +145,12 @@ int main(int argc, char** argv)
     const std::uint64_t extractStart = NowMicros();
     const Status extractStatus = CT::Conversion::ExtractSemantics(reader, limits, model, report);
     const std::uint64_t extractElapsed = NowMicros() - extractStart;
-    std::cout << "m10-budget extraction ok=" << (extractStatus ? 1 : 0) << " places=" << model.places.size()
-              << " layouts=" << model.layouts.size() << " texts=" << model.texts.size()
-              << " scripts=" << model.scriptFunctions.size() << " enemies=" << model.enemies.size()
-              << " songs=" << model.songs.size() << " effects=" << model.effects.size()
-              << " palettes=" << model.palettes.size() << " diagnostics=" << report.diagnostics.size()
-              << " micros=" << extractElapsed << "\n";
+    std::println(
+      "m10-budget extraction ok={} places={} layouts={} texts={} scripts={} enemies={} songs={} effects={} "
+      "palettes={} diagnostics={} micros={}",
+      extractStatus ? 1 : 0, model.places.size(), model.layouts.size(), model.texts.size(),
+      model.scriptFunctions.size(), model.enemies.size(), model.songs.size(), model.effects.size(),
+      model.palettes.size(), report.diagnostics.size(), extractElapsed);
 
     std::map<std::string, std::string> files;
     const std::uint64_t emitStart = NowMicros();
@@ -162,9 +162,8 @@ int main(int argc, char** argv)
       static_cast<void>(path);
       emittedBytes += content.size();
     }
-    std::cout << "m10-budget emission ok=" << (emitStatus ? 1 : 0) << " files=" << files.size()
-              << " bytes=" << emittedBytes << " provenance=" << report.provenance.size() << " micros=" << emitElapsed
-              << "\n";
+    std::println("m10-budget emission ok={} files={} bytes={} provenance={} micros={}", emitStatus ? 1 : 0,
+                 files.size(), emittedBytes, report.provenance.size(), emitElapsed);
 
     std::string provenanceText;
     std::string coverageText;
@@ -185,9 +184,10 @@ int main(int argc, char** argv)
     const bool metadataOk = serializeStatus && coverageSerializeStatus && diagnosticsSerializeStatus &&
                             provenanceParseStatus && coverageParseStatus && diagnosticsParseStatus &&
                             provenanceValidateStatus;
-    std::cout << "m10-budget provenance-validation ok=" << (metadataOk ? 1 : 0)
-              << " provenance_bytes=" << provenanceText.size() << " coverage_bytes=" << coverageText.size()
-              << " diagnostics_bytes=" << diagnosticsText.size() << " micros=" << metadataElapsed << "\n";
+    std::println(
+      "m10-budget provenance-validation ok={} provenance_bytes={} coverage_bytes={} diagnostics_bytes={} "
+      "micros={}",
+      metadataOk ? 1 : 0, provenanceText.size(), coverageText.size(), diagnosticsText.size(), metadataElapsed);
 
     const std::filesystem::path syntheticImagePath = temporaryRoot / "input" / "synthetic.bin";
     std::filesystem::create_directories(syntheticImagePath.parent_path());
@@ -213,10 +213,11 @@ int main(int argc, char** argv)
       static_cast<void>(path);
       outputBytes += content.size();
     }
-    std::cout << "m10-budget synthetic-conversion ok=" << ((firstConvert && secondConvert) ? 1 : 0)
-              << " deterministic=" << (deterministic ? 1 : 0) << " files=" << firstTree.size()
-              << " bytes=" << outputBytes << " first_micros=" << firstConvertElapsed
-              << " second_micros=" << secondConvertElapsed << " identities=" << firstOutcome.nativeIDs.size() << "\n";
+    std::println(
+      "m10-budget synthetic-conversion ok={} deterministic={} files={} bytes={} first_micros={} "
+      "second_micros={} identities={}",
+      (firstConvert && secondConvert) ? 1 : 0, deterministic ? 1 : 0, firstTree.size(), outputBytes,
+      firstConvertElapsed, secondConvertElapsed, firstOutcome.nativeIDs.size());
 
     // Malformed stream rejection calibration.
     std::vector<std::uint8_t> malformed = image.bytes;
@@ -234,8 +235,8 @@ int main(int argc, char** argv)
         ++rejectedCount;
     }
     const std::uint64_t rejectionElapsed = NowMicros() - rejectionStart;
-    std::cout << "m10-budget malformed-rejection ok=" << ((malformedReaderStatus && rejectedCount == 100u) ? 1 : 0)
-              << " rejected=" << rejectedCount << " iterations=100 micros=" << rejectionElapsed << "\n";
+    std::println("m10-budget malformed-rejection ok={} rejected={} iterations=100 micros={}",
+                 (malformedReaderStatus && rejectedCount == 100u) ? 1 : 0, rejectedCount, rejectionElapsed);
 
     // Tight limit rejection calibration.
     ConversionLimits tight = limits;
@@ -247,9 +248,8 @@ int main(int argc, char** argv)
     const std::uint64_t tightElapsed = NowMicros() - tightStart;
     const bool tightRejected = !tightStatus && !tightStatus.Diagnostics().empty() &&
                                tightStatus.Diagnostics().front().category == ErrorCategory::ResourceExhausted;
-    std::cout << "m10-budget limit-rejection ok=" << (tightRejected ? 1 : 0) << " micros=" << tightElapsed
-              << " code=" << (tightStatus.Diagnostics().empty() ? "none" : tightStatus.Diagnostics().front().code)
-              << "\n";
+    std::println("m10-budget limit-rejection ok={} micros={} code={}", tightRejected ? 1 : 0, tightElapsed,
+                 tightStatus.Diagnostics().empty() ? "none" : tightStatus.Diagnostics().front().code);
     const bool allOk = firstConvert && secondConvert && deterministic && metadataOk && readerStatus &&
                        decompressStatus && extractStatus && emitStatus && firstOutcome.nativeIDs.size() > 0u;
     return allOk ? 0 : 1;
@@ -263,8 +263,8 @@ int main(int argc, char** argv)
     CT::Conversion::RevisionIdentification identification;
     const Status identifyStatus = CT::Conversion::IdentifyROMPath(romPath, identification);
     const std::uint64_t identifyElapsed = NowMicros() - identifyStart;
-    std::cout << "m10-budget actual-identification ok=" << ((identifyStatus && identification.supported) ? 1 : 0)
-              << " size=" << identification.size << " micros=" << identifyElapsed << "\n";
+    std::println("m10-budget actual-identification ok={} size={} micros={}",
+                 (identifyStatus && identification.supported) ? 1 : 0, identification.size, identifyElapsed);
     CT::Conversion::ConversionOutcome identificationOutcome;
     const Status convertStatus = CT::Conversion::ConvertROMToDirectory(romPath, temporaryRoot / "actual", false,
                                                                        ConversionLimits{}, identificationOutcome);
@@ -283,38 +283,34 @@ int main(int argc, char** argv)
       static_cast<void>(path);
       actualBytes += content.size();
     }
-    std::cout << "m10-budget actual-conversion ok=" << ((identifyStatus && convertStatus) ? 1 : 0)
-              << " files=" << actualTree.size() << " bytes=" << actualBytes
-              << " native_definitions=" << identificationOutcome.nativeIDs.size()
-              << " provenance_records=" << identificationOutcome.report.provenance.size()
-              << " diagnostics=" << identificationOutcome.report.diagnostics.size()
-              << " coverage_rows=" << coverage.size() << " discovered_records=" << discoveredRecords
-              << " converted_records=" << convertedRecords << "\n";
+    std::println(
+      "m10-budget actual-conversion ok={} files={} bytes={} native_definitions={} provenance_records={} "
+      "diagnostics={} coverage_rows={} discovered_records={} converted_records={}",
+      (identifyStatus && convertStatus) ? 1 : 0, actualTree.size(), actualBytes, identificationOutcome.nativeIDs.size(),
+      identificationOutcome.report.provenance.size(), identificationOutcome.report.diagnostics.size(), coverage.size(),
+      discoveredRecords, convertedRecords);
     const Status validateStatus =
       CT::Conversion::ValidateNativeContentRoot(temporaryRoot / "actual", ConversionLimits{}, identificationOutcome);
-    std::cout << "m10-budget actual-validation ok=" << (validateStatus ? 1 : 0) << "\n";
+    std::println("m10-budget actual-validation ok={}", validateStatus ? 1 : 0);
   }
 
-  std::cout << "m10-budget observed-maxrss-value=" << PeakResidentValue() << " note=platform_getrusage_ru_maxrss\n";
-  std::cout << "m10-budget configured-limits input=" << ConversionLimits{}.maxInputBytes
-            << " compressed_input=" << ConversionLimits{}.maxCompressedInputBytes
-            << " decompressed=" << ConversionLimits{}.maxDecompressedBytes
-            << " pointer_entries=" << ConversionLimits{}.maxPointerEntries
-            << " family_records=" << ConversionLimits{}.maxFamilyRecords
-            << " text_bytes=" << ConversionLimits{}.maxTextBytes
-            << " script_instructions=" << ConversionLimits{}.maxScriptInstructions
-            << " provenance=" << ConversionLimits{}.maxProvenanceRecords
-            << " diagnostics=" << ConversionLimits{}.maxDiagnostics
-            << " output_files=" << ConversionLimits{}.maxOutputFiles
-            << " output_bytes=" << ConversionLimits{}.maxOutputBytes
-            << " generated_source_bytes=" << ConversionLimits{}.maxGeneratedSourceBytes << "\n";
+  std::println("m10-budget observed-maxrss-value={} note=platform_getrusage_ru_maxrss", PeakResidentValue());
+  std::println(
+    "m10-budget configured-limits input={} compressed_input={} decompressed={} pointer_entries={} "
+    "family_records={} text_bytes={} script_instructions={} provenance={} diagnostics={} output_files={} "
+    "output_bytes={} generated_source_bytes={}",
+    ConversionLimits{}.maxInputBytes, ConversionLimits{}.maxCompressedInputBytes,
+    ConversionLimits{}.maxDecompressedBytes, ConversionLimits{}.maxPointerEntries, ConversionLimits{}.maxFamilyRecords,
+    ConversionLimits{}.maxTextBytes, ConversionLimits{}.maxScriptInstructions, ConversionLimits{}.maxProvenanceRecords,
+    ConversionLimits{}.maxDiagnostics, ConversionLimits{}.maxOutputFiles, ConversionLimits{}.maxOutputBytes,
+    ConversionLimits{}.maxGeneratedSourceBytes);
 
   std::filesystem::remove_all(temporaryRoot, cleanupError);
   if (!syntheticOk || cleanupError)
   {
-    std::cerr << "gorgon-ritcher-m10-budget: measurement failed\n";
+    std::println(stderr, "gorgon-ritcher-m10-budget: measurement failed");
     return 1;
   }
-  std::cout << "m10-budget: all measurements completed\n";
+  std::println("m10-budget: all measurements completed");
   return 0;
 }

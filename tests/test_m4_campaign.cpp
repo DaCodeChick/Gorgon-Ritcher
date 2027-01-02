@@ -17,6 +17,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -96,8 +97,7 @@ bool SubmitSequence(CampaignSession& session, std::initializer_list<std::string_
     if (!status)
     {
       const auto& diagnostic = status.Diagnostics().front();
-      std::cerr << "FAIL submit_sequence input '" << input << "': " << diagnostic.code << ": " << diagnostic.message
-                << '\n';
+      std::println(stderr, "FAIL submit_sequence input '{}': {}: {}", input, diagnostic.code, diagnostic.message);
       return false;
     }
   }
@@ -718,6 +718,6 @@ int main()
     return 1;
   if (!TestDeterminismTraceAndFingerprints())
     return 1;
-  std::cout << "m4-campaign: all checks passed\n";
+  std::println("m4-campaign: all checks passed");
   return 0;
 }

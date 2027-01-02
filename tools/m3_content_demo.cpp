@@ -8,9 +8,9 @@
 #include <ct/core/text.hpp>
 
 #include <cstdint>
-#include <iostream>
 #include <memory>
 #include <optional>
+#include <print>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -175,58 +175,55 @@ bool BuildDemoCatalog(PackageCatalog& catalog)
 
 void PrintResolved(const ResolvedContent& content)
 {
-  std::cout << "m3-content-demo: resolved\n";
-  std::cout << "profile=" << content.ProfileName() << '\n';
-  std::cout << "revision=" << content.Revision() << '\n';
-  std::cout << "semantic_fingerprint=" << CT::Core::HexU64(content.SemanticFingerprint()) << '\n';
-  std::cout << "provenance_fingerprint=" << CT::Core::HexU64(content.ProvenanceFingerprint()) << '\n';
+  std::println("m3-content-demo: resolved");
+  std::println("profile={}", content.ProfileName());
+  std::println("revision={}", content.Revision());
+  std::println("semantic_fingerprint={}", CT::Core::HexU64(content.SemanticFingerprint()));
+  std::println("provenance_fingerprint={}", CT::Core::HexU64(content.ProvenanceFingerprint()));
 
   for (const auto& package : content.Packages())
   {
-    std::cout << "package id=" << package.id.Value() << " version=" << package.version.Canonical()
-              << " contributor=" << package.contributor.Value() << " namespaces=";
+    std::print("package id={} version={} contributor={} namespaces=", package.id.Value(), package.version.Canonical(),
+               package.contributor.Value());
     for (std::size_t index = 0; index < package.ownedNamespaces.size(); ++index)
     {
       if (index != 0u)
-        std::cout << ',';
-      std::cout << package.ownedNamespaces[index].Value();
+        std::print(",");
+      std::print("{}", package.ownedNamespaces[index].Value());
     }
-    std::cout << '\n';
+    std::println("");
   }
 
   for (const auto& record : content.Definitions())
   {
-    std::cout << "definition id=" << CT::Content::DefinitionID(record.definition).Canonical()
-              << " family=" << CT::Content::DefinitionFamilyName(record.definition);
+    std::print("definition id={} family={}", CT::Content::DefinitionID(record.definition).Canonical(),
+               CT::Content::DefinitionFamilyName(record.definition));
     if (const auto* traitValue = std::get_if<SyntheticTraitDefinition>(&record.definition))
-    {
-      std::cout << " label=" << traitValue->label << " magnitude=" << traitValue->magnitude;
-    }
+      std::print(" label={} magnitude={}", traitValue->label, traitValue->magnitude);
     else
     {
       const auto& optionValue = std::get<SyntheticOptionDefinition>(record.definition);
-      std::cout << " label=" << optionValue.label << " value=" << optionValue.value << " trait=";
+      std::print(" label={} value={} trait=", optionValue.label, optionValue.value);
       if (optionValue.trait.has_value())
-        std::cout << optionValue.trait->target.Canonical();
+        std::print("{}", optionValue.trait->target.Canonical());
       else
-        std::cout << "none";
+        std::print("none");
     }
-    std::cout << '\n';
+    std::println("");
   }
 
   for (const auto& record : content.ProvenanceRecords())
   {
-    std::cout << "provenance id=" << record.id.Canonical() << " status=" << CT::Content::ToString(record.status)
-              << " history=";
+    std::print("provenance id={} status={} history=", record.id.Canonical(), CT::Content::ToString(record.status));
     for (std::size_t index = 0; index < record.history.size(); ++index)
     {
       if (index != 0u)
-        std::cout << ';';
+        std::print(";");
       const auto& entry = record.history[index];
-      std::cout << index << ':' << CT::Content::ToString(entry.operation) << ':' << entry.contributor.Value() << ':'
-                << entry.package.Value() << '@' << entry.version.Canonical();
+      std::print("{}:{}:{}:{}@{}", index, CT::Content::ToString(entry.operation), entry.contributor.Value(),
+                 entry.package.Value(), entry.version.Canonical());
     }
-    std::cout << '\n';
+    std::println("");
   }
 }
 
@@ -239,7 +236,7 @@ bool ShowRefusals(PackageCatalog& catalog, std::shared_ptr<const ResolvedContent
     const CT::Core::Status status = ContentID::Parse("Bad Namespace:synthetic.trait/ember", invalid);
     if (status || status.Diagnostics().empty() || status.Diagnostics().front().code != "content.invalid_namespace")
       return false;
-    std::cout << "refused_identity=" << status.Diagnostics().front().code << '\n';
+    std::println("refused_identity={}", status.Diagnostics().front().code);
   }
 
   ContentPackage rogue = MakePackage("rogue_patch", "1.0.0", "rogue_author", "starlight.rogue");
@@ -260,8 +257,8 @@ bool ShowRefusals(PackageCatalog& catalog, std::shared_ptr<const ResolvedContent
     return false;
   if (result.get() != pointerBefore || result->Revision() != revisionBefore)
     return false;
-  std::cout << "refused_conflict=" << conflict.Diagnostics().front().code << '\n';
-  std::cout << "preserved_revision=" << result->Revision() << '\n';
+  std::println("refused_conflict={}", conflict.Diagnostics().front().code);
+  std::println("preserved_revision={}", result->Revision());
 
   ContentPackage broken = MakePackage("broken_reference", "1.0.0", "reference_author", "starlight.bad");
   broken.definitions.push_back(ContentDefinition{Option("starlight.bad:synthetic.option/broken", "Broken", 1,
@@ -274,7 +271,7 @@ bool ShowRefusals(PackageCatalog& catalog, std::shared_ptr<const ResolvedContent
   if (referenceStatus || referenceStatus.Diagnostics().empty() ||
       referenceStatus.Diagnostics().front().code != "content.reference_unresolved" || brokenResult != nullptr)
     return false;
-  std::cout << "refused_reference=" << referenceStatus.Diagnostics().front().code << '\n';
+  std::println("refused_reference={}", referenceStatus.Diagnostics().front().code);
   published = std::move(result);
   return true;
 }
@@ -293,7 +290,7 @@ int main()
               "resolve demo profile");
     if (content == nullptr || content->Packages().size() != 3u || content->DefinitionCount() != 6u)
     {
-      std::cerr << "m3-content-demo: unexpected resolved shape\n";
+      std::println(stderr, "m3-content-demo: unexpected resolved shape");
       return 1;
     }
     const auto* ember = content->FindTrait(IDOf("starlight.core:synthetic.trait/ember"));
@@ -302,7 +299,7 @@ int main()
         strike->label != "Strike Prime" || strike->value != 8 || !strike->trait.has_value() ||
         strike->trait->target != IDOf("starlight.core:synthetic.trait/aegis"))
     {
-      std::cerr << "m3-content-demo: unexpected composed values\n";
+      std::println(stderr, "m3-content-demo: unexpected composed values");
       return 1;
     }
     const auto* emberProvenance = content->Provenance(IDOf("starlight.core:synthetic.trait/ember"));
@@ -311,22 +308,22 @@ int main()
         emberProvenance->history[1].contributor != ContributorOf("mod_team") ||
         emberProvenance->history[2].contributor != ContributorOf("art_team"))
     {
-      std::cerr << "m3-content-demo: unexpected contributor history\n";
+      std::println(stderr, "m3-content-demo: unexpected contributor history");
       return 1;
     }
 
     PrintResolved(*content);
     if (!ShowRefusals(catalog, content))
     {
-      std::cerr << "m3-content-demo: refusal demonstration failed\n";
+      std::println(stderr, "m3-content-demo: refusal demonstration failed");
       return 1;
     }
-    std::cout << "m3-content-demo: complete\n";
+    std::println("m3-content-demo: complete");
     return 0;
   }
   catch (const std::exception& error)
   {
-    std::cerr << "m3-content-demo: " << error.what() << '\n';
+    std::println(stderr, "m3-content-demo: {}", error.what());
     return 1;
   }
 }

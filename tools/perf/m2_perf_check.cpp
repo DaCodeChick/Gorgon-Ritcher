@@ -18,10 +18,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <iomanip>
-#include <iostream>
 #include <memory>
 #include <new>
+#include <print>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -217,7 +216,7 @@ std::shared_ptr<const CT::Content::ResolvedContent> MakePerfContent()
     if (!status)
     {
       const auto& diagnostic = status.Diagnostics().front();
-      std::cerr << "ct_m2_perf_check: fixture " << diagnostic.code << ": " << diagnostic.message << '\n';
+      std::println(stderr, "ct_m2_perf_check: fixture {}: {}", diagnostic.code, diagnostic.message);
     }
     return nullptr;
   };
@@ -286,8 +285,8 @@ bool ReportStatus(const Status& status, std::string_view context)
   const auto diagnostic = status.Diagnostics().empty() ? CT::Core::Diagnostic{CT::Core::ErrorCategory::InternalDefect,
                                                                               "perf.status", "unknown error"}
                                                        : status.Diagnostics().front();
-  std::cerr << "ct_m2_perf_check: " << context << " failed: " << CT::Core::ToString(diagnostic.category) << '/'
-            << diagnostic.code << ": " << diagnostic.message << '\n';
+  std::println(stderr, "ct_m2_perf_check: {} failed: {}/{}: {}", context, CT::Core::ToString(diagnostic.category),
+               diagnostic.code, diagnostic.message);
   return false;
 }
 
@@ -335,15 +334,18 @@ bool ConfigureTraceForPerf(Simulation& simulation, bool enabled, std::size_t max
 void PrintRow(std::string_view scenario, std::uint64_t entities, std::uint64_t ticks, std::uint64_t operations,
               std::string_view traceLabel, const Measurement& measurement, std::size_t traceEvents, std::size_t dropped)
 {
-  std::cout << "scenario=" << scenario << " entities=" << entities << " ticks=" << ticks << " ops=" << operations
-            << " trace_mode=" << traceLabel << " elapsed_us=" << std::fixed << std::setprecision(1)
-            << measurement.elapsedMicroseconds << " allocations=";
   if (measurement.allocationCounting)
-    std::cout << measurement.allocations;
+    std::println(
+      "scenario={} entities={} ticks={} ops={} trace_mode={} elapsed_us={:.1f} allocations={} trace_events={} "
+      "trace_dropped={} ordinary_tick_snapshot={}",
+      scenario, entities, ticks, operations, traceLabel, measurement.elapsedMicroseconds, measurement.allocations,
+      traceEvents, dropped, OrdinaryTickSnapshot());
   else
-    std::cout << "n/a";
-  std::cout << " trace_events=" << traceEvents << " trace_dropped=" << dropped
-            << " ordinary_tick_snapshot=" << OrdinaryTickSnapshot() << '\n';
+    std::println(
+      "scenario={} entities={} ticks={} ops={} trace_mode={} elapsed_us={:.1f} allocations=n/a trace_events={} "
+      "trace_dropped={} ordinary_tick_snapshot={}",
+      scenario, entities, ticks, operations, traceLabel, measurement.elapsedMicroseconds, traceEvents, dropped,
+      OrdinaryTickSnapshot());
 }
 
 bool RunEmptyTicks(std::uint64_t tickCount, bool traceEnabled, std::size_t traceLimit)
@@ -365,7 +367,7 @@ bool RunEmptyTicks(std::uint64_t tickCount, bool traceEnabled, std::size_t trace
     });
   if (failed)
   {
-    std::cerr << "ct_m2_perf_check: empty tick failed\n";
+    std::println(stderr, "ct_m2_perf_check: empty tick failed");
     return false;
   }
   PrintRow("empty_ticks", 0u, simulation.CurrentTick(), 0u, TraceMode(traceEnabled), measurement,
@@ -459,7 +461,7 @@ bool RunRepeatedTicks(std::uint64_t tickCount, std::uint64_t entityCount, bool t
     });
   if (failed)
   {
-    std::cerr << "ct_m2_perf_check: repeated tick failed\n";
+    std::println(stderr, "ct_m2_perf_check: repeated tick failed");
     return false;
   }
   PrintRow("repeated_ticks", entityCount, tickCount, 0u, TraceMode(traceEnabled), measurement,
@@ -510,7 +512,7 @@ bool RunEntityScaling(std::uint64_t tickCount, std::uint64_t entityCount)
     });
   if (failed)
   {
-    std::cerr << "ct_m2_perf_check: scaling tick failed\n";
+    std::println(stderr, "ct_m2_perf_check: scaling tick failed");
     return false;
   }
   PrintRow("entity_scaling", simulation.Entities().AliveCount(), tickCount, 0u, TraceMode(false), measurement,
@@ -561,7 +563,7 @@ bool RunCreateDestroyReuse(std::uint64_t count)
 
   if (failed || store.AliveCount() != static_cast<std::size_t>(count))
   {
-    std::cerr << "ct_m2_perf_check: create/destroy/reuse failed\n";
+    std::println(stderr, "ct_m2_perf_check: create/destroy/reuse failed");
     return false;
   }
   PrintRow("create_destroy_reuse", count, 0u, count * 3u, "off", measurement, 0u, 0u);
@@ -590,7 +592,7 @@ bool RunNamedRNGDraws(std::uint64_t drawCount)
     });
   if (failed)
   {
-    std::cerr << "ct_m2_perf_check: named rng draw failed\n";
+    std::println(stderr, "ct_m2_perf_check: named rng draw failed");
     return false;
   }
   PrintRow("named_rng_draws", 0u, 0u, drawCount, "off", measurement, 0u, 0u);
@@ -635,7 +637,7 @@ bool RunSnapshotRestore(std::uint64_t entityCount, std::uint64_t iterations)
     });
   if (failed || !(restored == baseline))
   {
-    std::cerr << "ct_m2_perf_check: snapshot/restore failed\n";
+    std::println(stderr, "ct_m2_perf_check: snapshot/restore failed");
     return false;
   }
   PrintRow("snapshot_restore", entityCount, 0u, iterations * 2u, "off", measurement, simulation.Trace().size(),
@@ -659,10 +661,10 @@ int main(int argc, char** argv)
     }
     if (argument == "--help" || argument == "-h")
     {
-      std::cout << "Usage: ct_m2_perf_check [--quick] [--help]\n";
+      std::println("Usage: ct_m2_perf_check [--quick] [--help]");
       return 0;
     }
-    std::cerr << "ct_m2_perf_check: unknown option: " << argument << '\n';
+    std::println(stderr, "ct_m2_perf_check: unknown option: {}", argument);
     return 2;
   }
 
@@ -674,14 +676,13 @@ int main(int argc, char** argv)
   const std::uint64_t snapshotIterations = options.quick ? 5u : 200u;
   const std::size_t traceLimit = 1024u;
 
-  std::cout << "ct_m2_perf_check: configuration build="
+  std::println("ct_m2_perf_check: configuration build={} allocation_counting={} quick={}",
 #if defined(NDEBUG)
-            << "Release"
+               "Release",
 #else
-            << "non-Release"
+               "non-Release",
 #endif
-            << " allocation_counting=" << (AllocationCountingEnabled() ? "enabled" : "disabled")
-            << " quick=" << (options.quick ? "yes" : "no") << '\n';
+               AllocationCountingEnabled() ? "enabled" : "disabled", options.quick ? "yes" : "no");
 
   if (!RunEmptyTicks(ticks, false, traceLimit))
     return 1;
@@ -708,6 +709,6 @@ int main(int argc, char** argv)
   if (!RunSnapshotRestore(snapshotEntities, snapshotIterations))
     return 1;
 
-  std::cout << "summary=ok\n";
+  std::println("summary=ok");
   return 0;
 }

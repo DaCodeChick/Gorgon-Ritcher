@@ -1,8 +1,9 @@
 #include "converter_internal.hpp"
 
 #include <algorithm>
-#include <iomanip>
-#include <sstream>
+#include <array>
+#include <charconv>
+#include <format>
 
 namespace CT::Conversion
 {
@@ -143,26 +144,24 @@ ProvenanceEntry MakeGeneratedProvenance(std::string nativeID, std::string native
 
 std::string Hex4(std::uint32_t value)
 {
-  std::ostringstream stream;
-  stream << std::uppercase << std::hex << std::setw(4) << std::setfill('0') << (value & 0xFFFFu);
-  return stream.str();
+  return std::format("{:04X}", value & 0xFFFFu);
 }
 
 std::string Hex6(std::uint32_t value)
 {
-  std::ostringstream stream;
-  stream << std::uppercase << std::hex << std::setw(6) << std::setfill('0') << (value & 0xFFFFFFu);
-  return stream.str();
+  return std::format("{:06X}", value & 0xFFFFFFu);
 }
 
 std::string Number(std::uint64_t value)
 {
-  return std::to_string(value);
+  std::array<char, 32> buffer{};
+  const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+  return std::string(buffer.data(), result.ptr);
 }
 
 std::string PadNumber(std::uint64_t value, std::size_t width)
 {
-  std::string text = std::to_string(value);
+  std::string text = Number(value);
   if (text.size() < width)
     text.insert(0, width - text.size(), '0');
   return text;

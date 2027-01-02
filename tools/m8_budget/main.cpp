@@ -9,9 +9,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <memory>
-#include <sstream>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -106,8 +105,8 @@ bool Report(const Status& status, std::string_view context)
   if (status)
     return true;
   const auto& diagnostic = status.Diagnostics().front();
-  std::cerr << context << ": " << CT::Core::ToString(diagnostic.category) << '/' << diagnostic.code << ": "
-            << diagnostic.message << '\n';
+  std::println(stderr, "{}: {}/{}: {}", context, CT::Core::ToString(diagnostic.category), diagnostic.code,
+               diagnostic.message);
   return false;
 }
 
@@ -126,7 +125,7 @@ bool MeasureProfile(const char* name, const std::filesystem::path& root, std::st
     return false;
   if (!Drive(*plain, 200) || !Drive(*traced, 200))
   {
-    std::cerr << "profile did not complete\n";
+    std::println(stderr, "profile did not complete");
     return false;
   }
   const auto stats = plain->HookStats();
@@ -135,18 +134,17 @@ bool MeasureProfile(const char* name, const std::filesystem::path& root, std::st
   const std::size_t traceBytes = traced->Simulation().TraceText().size();
   const bool invariant = plain->SemanticFingerprint() == traced->SemanticFingerprint() &&
                          plain->Outcome() == traced->Outcome() && plain->Simulation().Trace().empty();
-  std::cout << "budget profile=" << name << " participants=" << plain->ParticipantCount() << " ticks=" << plain->Tick()
-            << " actions_resolved="
-            << static_cast<std::size_t>(std::count_if(plain->Observations().begin(), plain->Observations().end(),
-                                                      [](const auto& value)
-                                                      { return value.kind == "battle.action_resolved"; }))
-            << " hook_invocations=" << stats.invocations << " host_calls=0 safepoints=" << stats.safepointsTotal
-            << " vm_bytes=" << stats.vmMemoryBytes << " vm_peak_bytes=" << stats.vmPeakMemoryBytes
-            << " compiled_bytes=" << stats.compiledBytes << " observations=" << plain->Observations().size()
-            << " semantic_bytes=" << semanticBytes << " untraced_events=0 traced_events=" << traceEvents
-            << " traced_bytes=" << traceBytes << " trace_invariance=" << (invariant ? 1 : 0)
-            << " rng_streams=" << plain->Simulation().RNG().StreamCount() << " fingerprint=" << std::hex
-            << std::uppercase << plain->SemanticFingerprint() << std::dec << '\n';
+  std::println(
+    "budget profile={} participants={} ticks={} actions_resolved={} hook_invocations={} host_calls=0 "
+    "safepoints={} vm_bytes={} vm_peak_bytes={} compiled_bytes={} observations={} semantic_bytes={} "
+    "untraced_events=0 traced_events={} traced_bytes={} trace_invariance={} rng_streams={} "
+    "fingerprint={:X}",
+    name, plain->ParticipantCount(), plain->Tick(),
+    static_cast<std::size_t>(std::count_if(plain->Observations().begin(), plain->Observations().end(),
+                                           [](const auto& value) { return value.kind == "battle.action_resolved"; })),
+    stats.invocations, stats.safepointsTotal, stats.vmMemoryBytes, stats.vmPeakMemoryBytes, stats.compiledBytes,
+    plain->Observations().size(), semanticBytes, traceEvents, traceBytes, invariant ? 1 : 0,
+    plain->Simulation().RNG().StreamCount(), plain->SemanticFingerprint());
   return invariant;
 }
 
@@ -181,7 +179,7 @@ bool MeasureCapacity()
                     "    slot weapon\n    tag hostile");
   if (pkg.empty())
   {
-    std::cerr << "capacity fixture replacement failed\n";
+    std::println(stderr, "capacity fixture replacement failed");
     return false;
   }
   WriteText(pkgPath, pkg);
@@ -204,10 +202,11 @@ bool MeasureCapacity()
     if (session->SubmitAction(participant.handle, guard, participant.handle))
       ++pending;
   const auto stats = session->HookStats();
-  std::cout << "budget capacity participants=" << session->ParticipantCount() << " pending=" << pending
-            << " hook_invocations=" << stats.invocations << " safepoints=" << stats.safepointsTotal
-            << " vm_bytes=" << stats.vmMemoryBytes << " vm_peak_bytes=" << stats.vmPeakMemoryBytes
-            << " encounter_participants=" << session->Profile().encounters[0].participants.size() << '\n';
+  std::println(
+    "budget capacity participants={} pending={} hook_invocations={} safepoints={} vm_bytes={} "
+    "vm_peak_bytes={} encounter_participants={}",
+    session->ParticipantCount(), pending, stats.invocations, stats.safepointsTotal, stats.vmMemoryBytes,
+    stats.vmPeakMemoryBytes, session->Profile().encounters[0].participants.size());
   return session->ParticipantCount() == 64u && pending == 64u;
 }
 
@@ -246,7 +245,7 @@ bool MeasureStatusGrowth()
                 "    action battle.ct:battle.action/strike\n" + loadout + "    action battle.ct:battle.action/lunge");
   if (pkg.empty())
   {
-    std::cerr << "status growth fixture replacement failed\n";
+    std::println(stderr, "status growth fixture replacement failed");
     return false;
   }
   WriteText(pkgPath, pkg);
@@ -293,10 +292,11 @@ bool MeasureStatusGrowth()
     if (observation.kind == "battle.status_changed")
       ++changedEvents;
   const auto stats = session->HookStats();
-  std::cout << "budget status_growth participants=" << session->ParticipantCount() << " active_statuses=" << maxStatuses
-            << " status_changed_events=" << changedEvents
-            << " status_limit=" << CT::Battle::BattleLimits{}.maxStatusesPerParticipant
-            << " hook_invocations=" << stats.invocations << " safepoints=" << stats.safepointsTotal << '\n';
+  std::println(
+    "budget status_growth participants={} active_statuses={} status_changed_events={} status_limit={} "
+    "hook_invocations={} safepoints={}",
+    session->ParticipantCount(), maxStatuses, changedEvents, CT::Battle::BattleLimits{}.maxStatusesPerParticipant,
+    stats.invocations, stats.safepointsTotal);
   return maxStatuses == 16u && changedEvents >= 16u;
 }
 
@@ -317,12 +317,12 @@ int main()
   if (!MeasureStatusGrowth())
     return 1;
   const CT::Battle::BattleLimits limits;
-  std::cout << "budget limits participants=" << limits.maxParticipants
-            << " statuses=" << limits.maxStatusesPerParticipant << " actions=" << limits.maxActionsPerParticipant
-            << " attributes=" << limits.maxAttributesPerParticipant << " pending=" << limits.maxPendingActions
-            << " ticks=" << limits.maxTicks << " hook_calls_per_tick=" << limits.maxHookCallsPerTick
-            << " deltas_per_hook_output=" << limits.maxDeltasPerHookOutput
-            << " rule_hook_calls=" << CT::Scripting::RuleHookLimits{}.maxHookCalls << '\n';
-  std::cout << "m8-budget: all measurements completed\n";
+  std::println(
+    "budget limits participants={} statuses={} actions={} attributes={} pending={} ticks={} "
+    "hook_calls_per_tick={} deltas_per_hook_output={} rule_hook_calls={}",
+    limits.maxParticipants, limits.maxStatusesPerParticipant, limits.maxActionsPerParticipant,
+    limits.maxAttributesPerParticipant, limits.maxPendingActions, limits.maxTicks, limits.maxHookCallsPerTick,
+    limits.maxDeltasPerHookOutput, CT::Scripting::RuleHookLimits{}.maxHookCalls);
+  std::println("m8-budget: all measurements completed");
   return 0;
 }

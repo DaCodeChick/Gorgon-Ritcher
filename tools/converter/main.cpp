@@ -4,12 +4,12 @@
 #include <ct/core/status.hpp>
 
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
-#include <iomanip>
-#include <iostream>
+#include <format>
 #include <map>
 #include <optional>
-#include <sstream>
+#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,60 +17,54 @@
 namespace
 {
 
-void PrintUsage(std::ostream& output)
+void PrintUsage(std::FILE* output)
 {
-  output << "usage:\n";
-  output << "  gorgon-ritcher-converter identify --rom <path>\n";
-  output << "  gorgon-ritcher-converter convert --rom <path> --out <directory> [--replace]\n";
-  output << "  gorgon-ritcher-converter validate --content <directory>\n";
-  output << "  gorgon-ritcher-converter provenance --content <directory> [--list]\n";
-  output << "  gorgon-ritcher-converter coverage --content <directory>\n";
-  output << "  gorgon-ritcher-converter diagnostics --content <directory>\n";
+  std::println(output,
+               "usage:\n"
+               "  gorgon-ritcher-converter identify --rom <path>\n"
+               "  gorgon-ritcher-converter convert --rom <path> --out <directory> [--replace]\n"
+               "  gorgon-ritcher-converter validate --content <directory>\n"
+               "  gorgon-ritcher-converter provenance --content <directory> [--list]\n"
+               "  gorgon-ritcher-converter coverage --content <directory>\n"
+               "  gorgon-ritcher-converter diagnostics --content <directory>");
 }
 
 std::string HexByte(std::uint32_t value)
 {
-  std::ostringstream stream;
-  stream << "0x" << std::uppercase << std::hex << std::setw(2) << std::setfill('0') << (value & 0xFFu);
-  return stream.str();
+  return std::format("0x{:02X}", value & 0xFFu);
 }
 
 std::string HexWord(std::uint32_t value)
 {
-  std::ostringstream stream;
-  stream << "0x" << std::uppercase << std::hex << std::setw(4) << std::setfill('0') << (value & 0xFFFFu);
-  return stream.str();
+  return std::format("0x{:04X}", value & 0xFFFFu);
 }
 
 std::string HexCrc(std::uint32_t value)
 {
-  std::ostringstream stream;
-  stream << std::uppercase << std::hex << std::setw(8) << std::setfill('0') << value;
-  return stream.str();
+  return std::format("{:08X}", value);
 }
 
-void PrintStatusError(const std::string& operation, const CT::Core::Status& status)
+void PrintStatusError(std::string_view operation, const CT::Core::Status& status)
 {
   for (const CT::Core::Diagnostic& diagnostic : status.Diagnostics())
-    std::cerr << operation << ": " << diagnostic.code << ": " << diagnostic.message << "\n";
+    std::println(stderr, "{}: {}: {}", operation, diagnostic.code, diagnostic.message);
 }
 
 void PrintPublication(const CT::Conversion::ConverterPublicationResult& publication)
 {
-  std::cout << "publication disposition=" << CT::Conversion::ToString(publication.disposition)
-            << " published=" << (publication.newArtifactPublished ? "1" : "0")
-            << " previous_moved=" << (publication.previousMoved ? "1" : "0")
-            << " previous_restored=" << (publication.previousRestored ? "1" : "0")
-            << " previous_at_destination=" << (publication.previousAtDestination ? "1" : "0")
-            << " previous_recoverable=" << (publication.previousRecoverable ? "1" : "0")
-            << " cleanup_complete=" << (publication.cleanupComplete ? "1" : "0")
-            << " staging_artifacts_remain=" << (publication.stagingArtifactsRemain ? "1" : "0")
-            << " recovery_recommended=" << (publication.recoveryRecommended ? "1" : "0")
-            << " retry_may_overwrite_recoverable=" << (publication.retryMayOverwriteRecoverable ? "1" : "0") << "\n";
+  std::println(
+    "publication disposition={} published={} previous_moved={} previous_restored={} "
+    "previous_at_destination={} previous_recoverable={} cleanup_complete={} staging_artifacts_remain={} "
+    "recovery_recommended={} retry_may_overwrite_recoverable={}",
+    CT::Conversion::ToString(publication.disposition), publication.newArtifactPublished ? 1 : 0,
+    publication.previousMoved ? 1 : 0, publication.previousRestored ? 1 : 0, publication.previousAtDestination ? 1 : 0,
+    publication.previousRecoverable ? 1 : 0, publication.cleanupComplete ? 1 : 0,
+    publication.stagingArtifactsRemain ? 1 : 0, publication.recoveryRecommended ? 1 : 0,
+    publication.retryMayOverwriteRecoverable ? 1 : 0);
   if (!publication.recoverableBackupPath.empty())
-    std::cout << "recovery_path " << publication.recoverableBackupPath << "\n";
+    std::println("recovery_path {}", publication.recoverableBackupPath);
   if (!publication.stagingPath.empty())
-    std::cout << "staging_path " << publication.stagingPath << "\n";
+    std::println("staging_path {}", publication.stagingPath);
 }
 
 bool ParseSinglePath(const std::vector<std::string>& arguments, std::string_view option,
@@ -94,20 +88,20 @@ int IdentifyCommand(const std::vector<std::string>& arguments)
     PrintStatusError("identify", status);
     return 1;
   }
-  std::cout << "status " << CT::Conversion::ToString(identification.status) << "\n";
-  std::cout << "supported " << (identification.supported ? "true" : "false") << "\n";
-  std::cout << "size " << identification.size << "\n";
-  std::cout << "sha256 " << identification.sha256 << "\n";
-  std::cout << "legacyDigest " << identification.legacyDigest << "\n";
-  std::cout << "crc32 " << HexCrc(identification.checksum) << "\n";
-  std::cout << "mapMode " << HexByte(identification.mapMode) << "\n";
-  std::cout << "chipType " << HexByte(identification.chipType) << "\n";
-  std::cout << "revision " << HexByte(identification.revision) << "\n";
-  std::cout << "developer " << HexByte(identification.developer) << "\n";
-  std::cout << "complement " << HexWord(identification.storedComplement) << "\n";
-  std::cout << "checksum " << HexWord(identification.storedChecksum) << "\n";
+  std::println("status {}", CT::Conversion::ToString(identification.status));
+  std::println("supported {}", identification.supported ? "true" : "false");
+  std::println("size {}", identification.size);
+  std::println("sha256 {}", identification.sha256);
+  std::println("legacyDigest {}", identification.legacyDigest);
+  std::println("crc32 {}", HexCrc(identification.checksum));
+  std::println("mapMode {}", HexByte(identification.mapMode));
+  std::println("chipType {}", HexByte(identification.chipType));
+  std::println("revision {}", HexByte(identification.revision));
+  std::println("developer {}", HexByte(identification.developer));
+  std::println("complement {}", HexWord(identification.storedComplement));
+  std::println("checksum {}", HexWord(identification.storedChecksum));
   if (!identification.detail.empty())
-    std::cout << "detail " << identification.detail << "\n";
+    std::println("detail {}", identification.detail);
   return identification.supported ? 0 : 3;
 }
 
@@ -132,29 +126,28 @@ int ConvertCommand(const std::vector<std::string>& arguments)
   const CT::Core::Status status =
     CT::Conversion::ConvertROMToDirectory(*romPath, *outPath, replaceExisting, limits, outcome);
   const CT::Conversion::ConverterPublicationResult& publication = outcome.publication;
-  std::cout << "converted " << (publication.newArtifactPublished ? "true" : "false") << "\n";
+  std::println("converted {}", publication.newArtifactPublished ? "true" : "false");
   PrintPublication(publication);
   if (publication.newArtifactPublished)
   {
-    std::cout << "revision " << outcome.report.revisionSHA256 << "\n";
-    std::cout << "converter " << outcome.report.converterVersion << "\n";
-    std::cout << "files " << outcome.outputFiles.size() << "\n";
+    std::println("revision {}", outcome.report.revisionSHA256);
+    std::println("converter {}", outcome.report.converterVersion);
+    std::println("files {}", outcome.outputFiles.size());
     for (const auto& [path, hash] : outcome.report.artifactHashes)
-      std::cout << "artifact " << path << " " << hash << "\n";
+      std::println("artifact {} {}", path, hash);
     for (const CT::Conversion::CoverageRow& row : outcome.report.coverage)
-      std::cout << "coverage " << row.family << " " << row.discovered << " " << row.examined << " " << row.supported
-                << " " << row.converted << " " << row.refused << " " << row.unsupported << " " << row.unexamined << " "
-                << row.nativeRecords << " " << row.provenanceCovered << " " << row.validated << " "
-                << row.classification << "\n";
-    std::cout << "diagnostics " << outcome.report.diagnostics.size() << "\n";
+      std::println("coverage {} {} {} {} {} {} {} {} {} {} {} {}", row.family, row.discovered, row.examined,
+                   row.supported, row.converted, row.refused, row.unsupported, row.unexamined, row.nativeRecords,
+                   row.provenanceCovered, row.validated, row.classification);
+    std::println("diagnostics {}", outcome.report.diagnostics.size());
   }
   if (!status)
   {
     PrintStatusError("convert", status);
     if (!publication.recoverableBackupPath.empty())
-      std::cerr << "convert: recoverable backup remains at " << publication.recoverableBackupPath << "\n";
+      std::println(stderr, "convert: recoverable backup remains at {}", publication.recoverableBackupPath);
     if (!publication.stagingPath.empty())
-      std::cerr << "convert: staging artifacts remain at " << publication.stagingPath << "\n";
+      std::println(stderr, "convert: staging artifacts remain at {}", publication.stagingPath);
     if (publication.newArtifactPublished)
       return 3;
     if (publication.previousRestored)
@@ -179,18 +172,18 @@ int ValidateCommand(const std::vector<std::string>& arguments)
     PrintStatusError("validate", status);
     return 1;
   }
-  std::cout << "valid true\n";
-  std::cout << "revision " << outcome.report.revisionSHA256 << "\n";
-  std::cout << "converter " << outcome.report.converterVersion << "\n";
-  std::cout << "nativeDefinitions " << outcome.nativeIDs.size() << "\n";
-  std::cout << "provenanceRecords " << outcome.report.provenance.size() << "\n";
-  std::cout << "coverageRows " << outcome.report.coverage.size() << "\n";
-  std::cout << "diagnostics " << outcome.report.diagnostics.size() << "\n";
-  std::cout << "authorModified " << (!outcome.modifiedArtifacts.empty() ? "true" : "false") << "\n";
-  std::cout << "modifiedArtifacts " << outcome.modifiedArtifacts.size() << "\n";
+  std::println("valid true");
+  std::println("revision {}", outcome.report.revisionSHA256);
+  std::println("converter {}", outcome.report.converterVersion);
+  std::println("nativeDefinitions {}", outcome.nativeIDs.size());
+  std::println("provenanceRecords {}", outcome.report.provenance.size());
+  std::println("coverageRows {}", outcome.report.coverage.size());
+  std::println("diagnostics {}", outcome.report.diagnostics.size());
+  std::println("authorModified {}", !outcome.modifiedArtifacts.empty() ? "true" : "false");
+  std::println("modifiedArtifacts {}", outcome.modifiedArtifacts.size());
   for (const CT::Conversion::ModifiedArtifact& modified : outcome.modifiedArtifacts)
-    std::cout << "modified " << modified.path << " " << modified.originalSHA256 << " "
-              << (modified.present ? modified.currentSHA256 : std::string("missing")) << "\n";
+    std::println("modified {} {} {}", modified.path, modified.originalSHA256,
+                 modified.present ? modified.currentSHA256 : std::string("missing"));
   return 0;
 }
 
@@ -225,20 +218,20 @@ int ProvenanceCommand(const std::vector<std::string>& arguments)
       ++derivedCount;
     else if (entry.origin == "generated")
       ++generatedCount;
-  std::cout << "valid true\n";
-  std::cout << "revision " << outcome.report.revisionSHA256 << "\n";
-  std::cout << "converter " << outcome.report.converterVersion << "\n";
-  std::cout << "records " << outcome.report.provenance.size() << "\n";
-  std::cout << "nativeIdentities " << outcome.nativeIDs.size() << "\n";
-  std::cout << "sourceOrigins " << sourceCount << "\n";
-  std::cout << "derivedOrigins " << derivedCount << "\n";
-  std::cout << "generatedOrigins " << generatedCount << "\n";
+  std::println("valid true");
+  std::println("revision {}", outcome.report.revisionSHA256);
+  std::println("converter {}", outcome.report.converterVersion);
+  std::println("records {}", outcome.report.provenance.size());
+  std::println("nativeIdentities {}", outcome.nativeIDs.size());
+  std::println("sourceOrigins {}", sourceCount);
+  std::println("derivedOrigins {}", derivedCount);
+  std::println("generatedOrigins {}", generatedCount);
   if (listEntries)
     for (const CT::Conversion::ProvenanceEntry& entry : outcome.report.provenance)
-      std::cout << "record " << entry.nativeID << " " << entry.origin << " " << entry.transformation << " "
-                << entry.component << " " << entry.evidence << " " << entry.source.family << " " << entry.source.record
-                << " " << (entry.source.hasRange ? "range" : "no_range") << " " << entry.source.offset << " "
-                << entry.source.size << " " << (entry.limitation.empty() ? "none" : entry.limitation) << "\n";
+      std::println("record {} {} {} {} {} {} {} {} {} {} {}", entry.nativeID, entry.origin, entry.transformation,
+                   entry.component, entry.evidence, entry.source.family, entry.source.record,
+                   entry.source.hasRange ? "range" : "no_range", entry.source.offset, entry.source.size,
+                   entry.limitation.empty() ? "none" : entry.limitation);
   return 0;
 }
 
@@ -255,13 +248,13 @@ int CoverageCommand(const std::vector<std::string>& arguments)
     PrintStatusError("coverage", status);
     return 1;
   }
-  std::cout << "family discovered examined supported converted refused unsupported unexamined native provenance "
-               "validated classification limitations\n";
+  std::println(
+    "family discovered examined supported converted refused unsupported unexamined native provenance "
+    "validated classification limitations");
   for (const CT::Conversion::CoverageRow& row : outcome.report.coverage)
-    std::cout << row.family << " " << row.discovered << " " << row.examined << " " << row.supported << " "
-              << row.converted << " " << row.refused << " " << row.unsupported << " " << row.unexamined << " "
-              << row.nativeRecords << " " << row.provenanceCovered << " " << row.validated << " " << row.classification
-              << " " << row.limitations << "\n";
+    std::println("{} {} {} {} {} {} {} {} {} {} {} {} {}", row.family, row.discovered, row.examined, row.supported,
+                 row.converted, row.refused, row.unsupported, row.unexamined, row.nativeRecords, row.provenanceCovered,
+                 row.validated, row.classification, row.limitations);
   return 0;
 }
 
@@ -278,13 +271,13 @@ int DiagnosticsCommand(const std::vector<std::string>& arguments)
     PrintStatusError("diagnostics", status);
     return 1;
   }
-  std::cout << "diagnostics " << outcome.report.diagnostics.size() << "\n";
+  std::println("diagnostics {}", outcome.report.diagnostics.size());
   for (const CT::Conversion::DiagnosticEntry& entry : outcome.report.diagnostics)
-    std::cout << "diagnostic " << entry.family << " " << entry.record << " " << (entry.hasRange ? "range" : "no_range")
-              << " " << entry.offset << " " << entry.size << " " << CT::Conversion::ToString(entry.category) << " "
-              << entry.stage << " " << (entry.nativeID.empty() ? "none" : entry.nativeID) << " "
-              << (entry.refused ? "true" : "false") << " " << entry.detail << " "
-              << (entry.limitation.empty() ? "none" : entry.limitation) << "\n";
+    std::println("diagnostic {} {} {} {} {} {} {} {} {} {} {}", entry.family, entry.record,
+                 entry.hasRange ? "range" : "no_range", entry.offset, entry.size,
+                 CT::Conversion::ToString(entry.category), entry.stage,
+                 entry.nativeID.empty() ? "none" : entry.nativeID, entry.refused ? "true" : "false", entry.detail,
+                 entry.limitation.empty() ? "none" : entry.limitation);
   return 0;
 }
 
@@ -294,13 +287,13 @@ int main(int argc, char** argv)
 {
   if (argc < 2)
   {
-    PrintUsage(std::cerr);
+    PrintUsage(stderr);
     return 2;
   }
   const std::string command = argv[1];
   if (command == "--help" || command == "-h")
   {
-    PrintUsage(std::cout);
+    PrintUsage(stdout);
     return 0;
   }
   std::vector<std::string> arguments;
@@ -320,6 +313,6 @@ int main(int argc, char** argv)
   else if (command == "diagnostics")
     result = DiagnosticsCommand(arguments);
   if (result == 2)
-    PrintUsage(std::cerr);
+    PrintUsage(stderr);
   return result;
 }

@@ -14,7 +14,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
-#include <sstream>
+#include <print>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -869,6 +869,6 @@ int main()
     return 1;
   if (!TestCampaignIntegrationScriptInvarianceAndEdits())
     return 1;
-  std::cout << "m7-presentation: all checks passed\n";
+  std::println("m7-presentation: all checks passed");
   return 0;
 }

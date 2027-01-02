@@ -17,7 +17,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
-#include <sstream>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -935,6 +935,6 @@ int main()
     return 1;
   if (!TestPresentationProviderInvariance())
     return 1;
-  std::cout << "m8-battle: all checks passed\n";
+  std::println("m8-battle: all checks passed");
   return 0;
 }

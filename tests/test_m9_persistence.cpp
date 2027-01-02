@@ -23,6 +23,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <sys/file.h>
@@ -2697,6 +2698,6 @@ int main()
   ok = TestProfilesAuthoredExtensibilityAndLifecycle() && ok;
   ok = TestRNGFailureAndActiveSessionIsolation() && ok;
   if (ok)
-    std::cout << "m9-persistence: all checks passed\n";
+    std::println("m9-persistence: all checks passed");
   return ok ? 0 : 1;
 }

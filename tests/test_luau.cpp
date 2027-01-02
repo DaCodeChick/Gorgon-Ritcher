@@ -2,10 +2,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <iostream>
 #include <lua.h>
 #include <luacode.h>
 #include <lualib.h>
+#include <print>
 
 namespace
 {
@@ -294,6 +294,6 @@ int main()
     return 3;
   if (!TestInterruptAbort())
     return 4;
-  std::cout << "m1-luau: all probes passed\n";
+  std::println("m1-luau: all probes passed");
   return 0;
 }

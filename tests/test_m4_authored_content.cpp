@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -542,6 +543,6 @@ int main()
     return 1;
   if (!TestIngestionSecurityAndLimits())
     return 1;
-  std::cout << "m4-authored-content: all checks passed\n";
+  std::println("m4-authored-content: all checks passed");
   return 0;
 }

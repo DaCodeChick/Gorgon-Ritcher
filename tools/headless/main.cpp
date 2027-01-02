@@ -13,11 +13,12 @@
 
 #include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
-#include <iostream>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -78,19 +79,21 @@ struct ScenarioResult final
   std::string traceText;
 };
 
-void PrintUsage(std::ostream& out)
+void PrintUsage(std::FILE* out)
 {
-  out
-    << "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n"
-    << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID [--seed N] [--grant SCRIPT_ID=CAP,...]...\n"
-       "              [--input TOKEN] [--event TRIGGER] [--event-actor TRIGGER] [--advance N]...\n"
-       "              [--field-move DIR] [--field-handover PLACE X Y] [--field-interact-actor NAME]\n"
-       "              [--field-interact-object NAME] [--field-leave-actor NAME] [--field-leave-object NAME]\n"
-       "              [--presentation-locale LOCALE] [--presentation-capability TOKEN@VERSION]...\n"
-       "              [--dump-presentation] [--dump-trace]\n"
-    << "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID --battle-provider ID --battle-encounter "
-       "ID\n"
-       "              [--seed N] [--battle-ticks N] [--grant SCRIPT_ID=CAP,...]... [--dump-trace]\n";
+  std::println(out,
+               "Usage: gorgon-ritcher-headless [--ticks N] [--seed N] [--dump-trace] [--help]\n"
+               "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID [--seed N] [--grant "
+               "SCRIPT_ID=CAP,...]...\n"
+               "              [--input TOKEN] [--event TRIGGER] [--event-actor TRIGGER] [--advance N]...\n"
+               "              [--field-move DIR] [--field-handover PLACE X Y] [--field-interact-actor NAME]\n"
+               "              [--field-interact-object NAME] [--field-leave-actor NAME] [--field-leave-object "
+               "NAME]\n"
+               "              [--presentation-locale LOCALE] [--presentation-capability TOKEN@VERSION]...\n"
+               "              [--dump-presentation] [--dump-trace]\n"
+               "       gorgon-ritcher-headless --campaign-root DIR --campaign-id ID --battle-provider ID "
+               "--battle-encounter ID\n"
+               "              [--seed N] [--battle-ticks N] [--grant SCRIPT_ID=CAP,...]... [--dump-trace]");
 }
 
 bool SplitGrant(std::string_view text, CT::Scripting::CapabilityGrant& out)
@@ -139,7 +142,7 @@ bool ReportStatus(const CT::Core::Status& status)
   if (status)
     return true;
   const auto& diagnostic = status.Diagnostics().front();
-  std::cerr << "gorgon-ritcher-headless: " << diagnostic.code << ": " << diagnostic.message << '\n';
+  std::println(stderr, "gorgon-ritcher-headless: {}: {}", diagnostic.code, diagnostic.message);
   return false;
 }
 
@@ -372,13 +375,13 @@ int RunCampaign(const Options& options)
       std::uint64_t version = 1;
       if (at != std::string::npos && !ParseU64(entry.substr(at + 1), version))
       {
-        std::cerr << "gorgon-ritcher-headless: invalid presentation capability: " << entry << '\n';
+        std::println(stderr, "gorgon-ritcher-headless: invalid presentation capability: {}", entry);
         return 2;
       }
       if (version == 0 || version > std::numeric_limits<std::uint32_t>::max() ||
           !CT::Presentation::ValidateCapabilityToken(token))
       {
-        std::cerr << "gorgon-ritcher-headless: invalid presentation capability: " << entry << '\n';
+        std::println(stderr, "gorgon-ritcher-headless: invalid presentation capability: {}", entry);
         return 2;
       }
       providerDeclaration.capabilities.push_back(
@@ -411,17 +414,17 @@ int RunCampaign(const Options& options)
       if (status)
       {
         ++acceptedInputs;
-        std::cout << "step=" << inputStep << " tick=" << tick << " input=" << action.text
-                  << " result=accepted stage=" << session->CurrentStage().Canonical() << " outcome="
-                  << (session->Outcome().has_value() ? session->Outcome()->Canonical() : std::string("none"))
-                  << " transitions=" << session->TransitionCount() << '\n';
+        std::println("step={} tick={} input={} result=accepted stage={} outcome={} transitions={}", inputStep, tick,
+                     action.text, session->CurrentStage().Canonical(),
+                     session->Outcome().has_value() ? session->Outcome()->Canonical() : std::string("none"),
+                     session->TransitionCount());
       }
       else
       {
         ++refusedInputs;
         const auto& diagnostic = status.Diagnostics().front();
-        std::cout << "step=" << inputStep << " tick=" << tick << " input=" << action.text
-                  << " result=refused code=" << diagnostic.code << " diagnostic=" << diagnostic.message << '\n';
+        std::println("step={} tick={} input={} result=refused code={} diagnostic={}", inputStep, tick, action.text,
+                     diagnostic.code, diagnostic.message);
       }
       continue;
     }
@@ -436,8 +439,7 @@ int RunCampaign(const Options& options)
           return 1;
         }
       }
-      std::cout << "advance count=" << action.count << " from_tick=" << tick
-                << " to_tick=" << session->Simulation().CurrentTick() << '\n';
+      std::println("advance count={} from_tick={} to_tick={}", action.count, tick, session->Simulation().CurrentTick());
       continue;
     }
     if (action.kind == Action::Kind::FieldMove)
@@ -456,24 +458,25 @@ int RunCampaign(const Options& options)
         valid = false;
       if (!valid)
       {
-        std::cout << "field_move direction=" << action.text << " result=refused code=field.invalid_direction\n";
+        std::println("field_move direction={} result=refused code=field.invalid_direction", action.text);
         continue;
       }
       const CT::Core::Status status = session->PrepareFieldMove(direction);
       if (!status)
       {
         const auto& diagnostic = status.Diagnostics().front();
-        std::cout << "field_move direction=" << action.text << " result=refused code=" << diagnostic.code
-                  << " diagnostic=\"" << diagnostic.message << "\"\n";
+        std::println("field_move direction={} result=refused code={} diagnostic=\"{}\"", action.text, diagnostic.code,
+                     diagnostic.message);
         continue;
       }
       if (!ReportStatus(session->Advance()))
         return 1;
       const CT::Field::FieldMoveOutcome& outcome = session->FieldRuntime()->LastMoveOutcome();
-      std::cout << "field_move direction=" << action.text << " result=" << outcome.reason
-                << " moved=" << (outcome.moved ? 1 : 0) << " transitioned=" << (outcome.transitioned ? 1 : 0)
-                << " place=" << outcome.place.Value() << " leader=" << outcome.x << ',' << outcome.y
-                << " facing=" << CT::Content::ToString(outcome.facing) << " steps=" << outcome.steps << '\n';
+      std::println(
+        "field_move direction={} result={} moved={} transitioned={} place={} leader={},{} facing={} "
+        "steps={}",
+        action.text, outcome.reason, outcome.moved ? 1 : 0, outcome.transitioned ? 1 : 0, outcome.place.Value(),
+        outcome.x, outcome.y, CT::Content::ToString(outcome.facing), outcome.steps);
       continue;
     }
     if (action.kind == Action::Kind::FieldHandover)
@@ -491,23 +494,22 @@ int RunCampaign(const Options& options)
         std::from_chars(action.text.data() + second + 1, action.text.data() + action.text.size(), y).ec == std::errc{};
       if (!valid || first == 0 || second == first + 1 || second + 1 >= action.text.size())
       {
-        std::cout << "field_handover result=refused code=field.invalid_identity\n";
+        std::println("field_handover result=refused code=field.invalid_identity");
         continue;
       }
       const CT::Core::Status status = session->PrepareFieldHandover(place, x, y);
       if (!status)
       {
         const auto& diagnostic = status.Diagnostics().front();
-        std::cout << "field_handover place=" << place.Value() << " at=" << x << ',' << y
-                  << " result=refused code=" << diagnostic.code << " diagnostic=\"" << diagnostic.message << "\"\n";
+        std::println("field_handover place={} at={},{} result=refused code={} diagnostic=\"{}\"", place.Value(), x, y,
+                     diagnostic.code, diagnostic.message);
         continue;
       }
       if (!ReportStatus(session->Advance()))
         return 1;
       const CT::Field::FieldHandoverOutcome& outcome = session->FieldRuntime()->LastHandoverOutcome();
-      std::cout << "field_handover source=" << outcome.source.Value() << " destination=" << outcome.destination.Value()
-                << " result=" << outcome.reason << " transitioned=" << (outcome.transitioned ? 1 : 0)
-                << " at=" << outcome.x << ',' << outcome.y << '\n';
+      std::println("field_handover source={} destination={} result={} transitioned={} at={},{}", outcome.source.Value(),
+                   outcome.destination.Value(), outcome.reason, outcome.transitioned ? 1 : 0, outcome.x, outcome.y);
       continue;
     }
     if (action.kind == Action::Kind::FieldInteractActor || action.kind == Action::Kind::FieldInteractObject)
@@ -531,15 +533,15 @@ int RunCampaign(const Options& options)
       if (status)
       {
         const CT::Field::FieldInteractionOutcome& outcome = session->LastFieldInteractionOutcome();
-        std::cout << "field_interact kind=" << (actorTarget ? "actor" : "object") << " target=" << action.text
-                  << " result=" << outcome.reason << " accepted=" << (outcome.accepted ? 1 : 0)
-                  << " context=" << outcome.context << '\n';
+        std::println("field_interact kind={} target={} result={} accepted={} context={}",
+                     actorTarget ? "actor" : "object", action.text, outcome.reason, outcome.accepted ? 1 : 0,
+                     outcome.context);
       }
       else
       {
         const auto& diagnostic = status.Diagnostics().front();
-        std::cout << "field_interact kind=" << (actorTarget ? "actor" : "object") << " target=" << action.text
-                  << " result=refused code=" << diagnostic.code << " diagnostic=\"" << diagnostic.message << "\"\n";
+        std::println("field_interact kind={} target={} result=refused code={} diagnostic=\"{}\"",
+                     actorTarget ? "actor" : "object", action.text, diagnostic.code, diagnostic.message);
       }
       continue;
     }
@@ -564,16 +566,15 @@ int RunCampaign(const Options& options)
       if (!status)
       {
         const auto& diagnostic = status.Diagnostics().front();
-        std::cout << "field_leave kind=" << (actorTarget ? "actor" : "object") << " target=" << action.text
-                  << " result=refused code=" << diagnostic.code << " diagnostic=\"" << diagnostic.message << "\"\n";
+        std::println("field_leave kind={} target={} result=refused code={} diagnostic=\"{}\"",
+                     actorTarget ? "actor" : "object", action.text, diagnostic.code, diagnostic.message);
         continue;
       }
       if (!ReportStatus(session->Advance()))
         return 1;
       const CT::Field::FieldRemovalOutcome& outcome = session->FieldRuntime()->LastRemovalOutcome();
-      std::cout << "field_leave kind=" << (actorTarget ? "actor" : "object") << " target=" << action.text
-                << " result=" << outcome.reason << " removed=" << (outcome.removed ? 1 : 0)
-                << " place=" << session->FieldRuntime()->ActivePlaceName() << '\n';
+      std::println("field_leave kind={} target={} result={} removed={} place={}", actorTarget ? "actor" : "object",
+                   action.text, outcome.reason, outcome.removed ? 1 : 0, session->FieldRuntime()->ActivePlaceName());
       continue;
     }
     std::optional<CT::Sim::EntityID> actor;
@@ -593,48 +594,45 @@ int RunCampaign(const Options& options)
     CT::Scripting::ContextID contextID = 0;
     const CT::Core::Status status = session->SubmitEvent(action.text, actor, &contextID);
     if (status)
-      std::cout << "event=" << action.text << " context=" << contextID << " result=accepted\n";
+      std::println("event={} context={} result=accepted", action.text, contextID);
     else
     {
       const auto& diagnostic = status.Diagnostics().front();
-      std::cout << "event=" << action.text << " result=refused code=" << diagnostic.code
-                << " diagnostic=" << diagnostic.message << '\n';
+      std::println("event={} result=refused code={} diagnostic={}", action.text, diagnostic.code, diagnostic.message);
     }
   }
 
-  std::cout << "gorgon-ritcher-headless: campaign"
-            << " campaign_id=" << session->CampaignID().Canonical()
-            << " content_revision=" << session->ContentRevision() << " seed=" << session->Seed()
-            << " lifecycle=" << CT::Campaign::ToString(session->Lifecycle())
-            << " stage=" << session->CurrentStage().Canonical()
-            << " outcome=" << (session->Outcome().has_value() ? session->Outcome()->Canonical() : std::string("none"))
-            << " outcome_success="
-            << (session->OutcomeSuccess().has_value() ? (*session->OutcomeSuccess() ? "true" : "false") : "none")
-            << " transitions=" << session->TransitionCount() << " accepted_inputs=" << acceptedInputs
-            << " refused_inputs=" << refusedInputs << " entities=" << session->Entities().AliveCount()
-            << " campaign_fingerprint=" << CT::Sim::HexU64(session->SemanticFingerprint())
-            << " simulation_fingerprint=" << CT::Sim::HexU64(session->Simulation().StateFingerprint())
-            << " trace_events=" << session->Trace().size() << " trace_dropped=" << session->Simulation().TraceDropped()
-            << " trace_fingerprint=" << CT::Sim::HexU64(session->TraceFingerprint()) << '\n';
+  const std::string outcomeSuccess =
+    session->OutcomeSuccess().has_value() ? (*session->OutcomeSuccess() ? "true" : "false") : "none";
+  std::println(
+    "gorgon-ritcher-headless: campaign campaign_id={} content_revision={} seed={} lifecycle={} stage={} "
+    "outcome={} outcome_success={} transitions={} accepted_inputs={} refused_inputs={} entities={} "
+    "campaign_fingerprint={} simulation_fingerprint={} trace_events={} trace_dropped={} trace_fingerprint={}",
+    session->CampaignID().Canonical(), session->ContentRevision(), session->Seed(),
+    CT::Campaign::ToString(session->Lifecycle()), session->CurrentStage().Canonical(),
+    session->Outcome().has_value() ? session->Outcome()->Canonical() : std::string("none"), outcomeSuccess,
+    session->TransitionCount(), acceptedInputs, refusedInputs, session->Entities().AliveCount(),
+    CT::Sim::HexU64(session->SemanticFingerprint()), CT::Sim::HexU64(session->Simulation().StateFingerprint()),
+    session->Trace().size(), session->Simulation().TraceDropped(), CT::Sim::HexU64(session->TraceFingerprint()));
   if (session->EventRuntime() != nullptr)
   {
     for (const CT::Scripting::EventContextInfo& context : session->EventContexts())
     {
-      std::cout << "event_context id=" << context.id << " state=" << CT::Scripting::ToString(context.state)
-                << " trigger=" << context.trigger << " event=" << context.eventID.Canonical()
-                << " script=" << context.scriptID.Canonical() << " actor_scope=" << (context.hasActor ? 1 : 0)
-                << " capabilities=" << context.capabilities << " resumes=" << context.resumes
-                << " host_calls=" << context.hostCalls << " safepoints=" << context.safepointsTotal
-                << " diagnostic_code=" << context.diagnosticCode << " diagnostic_line=" << context.diagnosticLine
-                << " diagnostic_message=\"" << context.diagnosticMessage << "\"\n";
+      std::println(
+        "event_context id={} state={} trigger={} event={} script={} actor_scope={} capabilities={} "
+        "resumes={} host_calls={} safepoints={} diagnostic_code={} diagnostic_line={} diagnostic_message=\"{}\"",
+        context.id, CT::Scripting::ToString(context.state), context.trigger, context.eventID.Canonical(),
+        context.scriptID.Canonical(), context.hasActor ? 1 : 0, context.capabilities, context.resumes,
+        context.hostCalls, context.safepointsTotal, context.diagnosticCode, context.diagnosticLine,
+        context.diagnosticMessage);
     }
   }
   if (session->EventRuntime() != nullptr || session->FieldRuntime() != nullptr)
   {
     for (const CT::Campaign::CampaignStateCounter& counter : session->Counters())
-      std::cout << "campaign_state counter=" << counter.id.Canonical() << " value=" << counter.value << '\n';
+      std::println("campaign_state counter={} value={}", counter.id.Canonical(), counter.value);
     for (const CT::Campaign::CampaignStateFlag& flag : session->Flags())
-      std::cout << "campaign_state flag=" << flag.id.Canonical() << " value=" << (flag.value ? 1 : 0) << '\n';
+      std::println("campaign_state flag={} value={}", flag.id.Canonical(), flag.value ? 1 : 0);
   }
   if (session->FieldRuntime() != nullptr)
   {
@@ -648,21 +646,20 @@ int RunCampaign(const Options& options)
       CT::Field::FieldSnapshot snapshot;
       if (!ReportStatus(runtime.CaptureSnapshot(snapshot)))
         return 1;
-      std::cout << "field_state place=" << runtime.ActivePlaceName() << " leader=" << leaderX << ',' << leaderY
-                << " facing=" << CT::Content::ToString(facing) << " steps=" << leaderSteps
-                << " field_fingerprint=" << CT::Sim::HexU64(runtime.SemanticFingerprint()) << '\n';
+      std::println("field_state place={} leader={},{} facing={} steps={} field_fingerprint={}",
+                   runtime.ActivePlaceName(), leaderX, leaderY, CT::Content::ToString(facing), leaderSteps,
+                   CT::Sim::HexU64(runtime.SemanticFingerprint()));
       for (const CT::Field::FieldActorSnapshot& actor : snapshot.actors)
-        std::cout << "field_actor id=" << actor.id.Value() << " x=" << actor.x << " y=" << actor.y
-                  << " facing=" << CT::Content::ToString(actor.facing) << " steps=" << actor.steps << '\n';
+        std::println("field_actor id={} x={} y={} facing={} steps={}", actor.id.Value(), actor.x, actor.y,
+                     CT::Content::ToString(actor.facing), actor.steps);
       for (const CT::Field::FieldObjectSnapshot& object : snapshot.objects)
-        std::cout << "field_object id=" << object.id.Value() << " x=" << object.x << " y=" << object.y
-                  << " solid=" << (object.solid ? 1 : 0) << '\n';
+        std::println("field_object id={} x={} y={} solid={}", object.id.Value(), object.x, object.y,
+                     object.solid ? 1 : 0);
       for (const CT::Field::FieldPersistentActorSnapshot& actor : snapshot.persistentActors)
-        std::cout << "field_retained_actor id=" << actor.id.Value() << " left_play=" << (actor.leftPlay ? 1 : 0)
-                  << '\n';
+        std::println("field_retained_actor id={} left_play={}", actor.id.Value(), actor.leftPlay ? 1 : 0);
       for (const CT::Field::FieldPersistentObjectSnapshot& object : snapshot.persistentObjects)
-        std::cout << "field_retained_object id=" << object.id.Value() << " solid=" << (object.solid ? 1 : 0)
-                  << " left_play=" << (object.leftPlay ? 1 : 0) << '\n';
+        std::println("field_retained_object id={} solid={} left_play={}", object.id.Value(), object.solid ? 1 : 0,
+                     object.leftPlay ? 1 : 0);
     }
   }
   if (session->PresentationSession() != nullptr)
@@ -673,65 +670,64 @@ int RunCampaign(const Options& options)
     for (const CT::Presentation::NegotiationEntry& entry : negotiation.entries)
       if (entry.status == CT::Presentation::NegotiationStatus::Fallback)
         ++fallbackCount;
-    std::cout << "presentation_negotiation provider=" << presentation.ProviderName()
-              << " accepted=" << (negotiation.accepted ? 1 : 0) << " locale=" << presentation.Locale()
-              << " requirements=" << negotiation.entries.size() << " fallbacks=" << fallbackCount
-              << " fingerprint=" << CT::Sim::HexU64(CT::Presentation::NegotiationFingerprint(negotiation)) << '\n';
+    std::println(
+      "presentation_negotiation provider={} accepted={} locale={} requirements={} fallbacks={} "
+      "fingerprint={}",
+      presentation.ProviderName(), negotiation.accepted ? 1 : 0, presentation.Locale(), negotiation.entries.size(),
+      fallbackCount, CT::Sim::HexU64(CT::Presentation::NegotiationFingerprint(negotiation)));
     for (const CT::Presentation::NegotiationEntry& entry : negotiation.entries)
-      std::cout << "presentation_capability capability=" << entry.requirement.capability
-                << " min=" << entry.requirement.minVersion << " status=" << CT::Presentation::ToString(entry.status)
-                << " resolved=" << (entry.resolvedToken.empty() ? std::string("none") : entry.resolvedToken)
-                << " version=" << entry.resolvedVersion << '\n';
+      std::println("presentation_capability capability={} min={} status={} resolved={} version={}",
+                   entry.requirement.capability, entry.requirement.minVersion, CT::Presentation::ToString(entry.status),
+                   entry.resolvedToken.empty() ? std::string("none") : entry.resolvedToken, entry.resolvedVersion);
     if (session->LastPresentationFrame().has_value())
     {
       const CT::Presentation::PresentationFrame& frame = *session->LastPresentationFrame();
-      std::cout << "presentation_frame tick=" << frame.presentationTick << " logical_tick=" << frame.logicalTick
-                << " scene=" << frame.scene << " scene_key=" << frame.sceneKey << " epoch=" << frame.sceneEpoch
-                << " items=" << frame.displayList.size() << " texts=" << frame.texts.size()
-                << " focus=" << (frame.ui.focus.empty() ? std::string("none") : frame.ui.focus)
-                << " music=" << (frame.audio.activeMusic.empty() ? std::string("none") : frame.audio.activeMusic)
-                << " sfx=" << (frame.audio.activeSfx.empty() ? std::string("none") : frame.audio.activeSfx)
-                << " signals=" << frame.signals.size()
-                << " frame_fingerprint=" << CT::Sim::HexU64(CT::Presentation::FrameFingerprint(frame)) << '\n';
+      std::println(
+        "presentation_frame tick={} logical_tick={} scene={} scene_key={} epoch={} items={} texts={} "
+        "focus={} music={} sfx={} signals={} frame_fingerprint={}",
+        frame.presentationTick, frame.logicalTick, frame.scene, frame.sceneKey, frame.sceneEpoch,
+        frame.displayList.size(), frame.texts.size(), frame.ui.focus.empty() ? std::string("none") : frame.ui.focus,
+        frame.audio.activeMusic.empty() ? std::string("none") : frame.audio.activeMusic,
+        frame.audio.activeSfx.empty() ? std::string("none") : frame.audio.activeSfx, frame.signals.size(),
+        CT::Sim::HexU64(CT::Presentation::FrameFingerprint(frame)));
       for (const CT::Presentation::ResolvedText& text : frame.texts)
-        std::cout << "presentation_text key=" << text.key << " family=" << text.family << " locale=" << text.locale
-                  << " fallback=" << (text.fallbackUsed ? 1 : 0) << " font_fallback=" << (text.fontFallbackUsed ? 1 : 0)
-                  << " lines=" << text.lines.size() << " value=\"" << text.text << "\"\n";
+        std::println("presentation_text key={} family={} locale={} fallback={} font_fallback={} lines={} value=\"{}\"",
+                     text.key, text.family, text.locale, text.fallbackUsed ? 1 : 0, text.fontFallbackUsed ? 1 : 0,
+                     text.lines.size(), text.text);
       for (const CT::Presentation::DisplayItem& item : frame.displayList)
         if (item.kind == CT::Presentation::DisplayItemKind::SceneLayer ||
             item.kind == CT::Presentation::DisplayItemKind::ObservationEntity)
-          std::cout << "presentation_item kind=" << CT::Presentation::ToString(item.kind) << " source=" << item.source
-                    << " order=" << item.order << " resource=" << item.resource << " x=" << item.position.x
-                    << " y=" << item.position.y << " visible=" << (item.visible ? 1 : 0)
-                    << " focused=" << (item.focused ? 1 : 0) << " frame=" << item.animationFrame << " state=\""
-                    << item.state << "\"\n";
+          std::println(
+            "presentation_item kind={} source={} order={} resource={} x={} y={} visible={} focused={} "
+            "frame={} state=\"{}\"",
+            CT::Presentation::ToString(item.kind), item.source, item.order, item.resource, item.position.x,
+            item.position.y, item.visible ? 1 : 0, item.focused ? 1 : 0, item.animationFrame, item.state);
       for (const CT::Presentation::AudioTimelineEvent& event : frame.timeline)
-        std::cout << "presentation_audio_cue tick=" << event.tick << " action=" << event.action
-                  << " audio=" << event.audio << " gain=" << event.gain << " applied=" << (event.applied ? 1 : 0)
-                  << '\n';
+        std::println("presentation_audio_cue tick={} action={} audio={} gain={} applied={}", event.tick, event.action,
+                     event.audio, event.gain, event.applied ? 1 : 0);
     }
-    std::cout << "presentation_retirements count=" << presentation.SceneHistory().size() << " fingerprint="
-              << CT::Sim::HexU64(CT::Presentation::RetirementFingerprint(presentation.SceneHistory())) << '\n';
-    std::cout << "presentation_provider frames=" << presentationProvider.Frames().size()
-              << " digest=" << CT::Sim::HexU64(presentationProvider.Digest()) << '\n';
+    std::println("presentation_retirements count={} fingerprint={}", presentation.SceneHistory().size(),
+                 CT::Sim::HexU64(CT::Presentation::RetirementFingerprint(presentation.SceneHistory())));
+    std::println("presentation_provider frames={} digest={}", presentationProvider.Frames().size(),
+                 CT::Sim::HexU64(presentationProvider.Digest()));
     if (options.dumpPresentation)
     {
-      std::cout << CT::Presentation::NegotiationText(negotiation);
+      std::print("{}", CT::Presentation::NegotiationText(negotiation));
       const auto& recorded = presentationProvider.Frames();
       for (std::size_t index = 0; index < recorded.size(); ++index)
       {
-        std::cout << "presentation_recorded index=" << index << '\n';
-        std::cout << CT::Presentation::FrameText(recorded[index]);
+        std::println("presentation_recorded index={}", index);
+        std::print("{}", CT::Presentation::FrameText(recorded[index]));
       }
-      std::cout << CT::Presentation::RetirementText(presentation.SceneHistory());
+      std::print("{}", CT::Presentation::RetirementText(presentation.SceneHistory()));
     }
   }
   else if (options.dumpPresentation)
   {
-    std::cout << "presentation_state none\n";
+    std::println("presentation_state none");
   }
   if (options.dumpTrace)
-    std::cout << session->TraceText();
+    std::print("{}", session->TraceText());
   return 0;
 }
 
@@ -765,17 +761,15 @@ int RunBattle(const Options& options)
   std::unique_ptr<CT::Battle::BattleSession> session;
   if (!ReportStatus(CT::Battle::BattleSession::Create(content, providerID, encounterID, battleOptions, session)))
     return 1;
-  std::cout << "battle_provider id=" << session->ProviderID().Canonical() << " version=" << session->ProviderVersion()
-            << " tag=" << session->ProviderTag() << " encounter=" << session->EncounterID().Canonical()
-            << " seed=" << options.seed << '\n';
+  std::println("battle_provider id={} version={} tag={} encounter={} seed={}", session->ProviderID().Canonical(),
+               session->ProviderVersion(), session->ProviderTag(), session->EncounterID().Canonical(), options.seed);
   for (const auto& participant : session->Participants())
-    std::cout << "battle_participant slot=" << participant.slot << " team=" << participant.team
-              << " controller=" << CT::Content::ToString(participant.controller)
-              << " character=" << participant.character.Canonical() << " x=" << participant.x << " y=" << participant.y
-              << " readiness=" << participant.readiness << '\n';
+    std::println("battle_participant slot={} team={} controller={} character={} x={} y={} readiness={}",
+                 participant.slot, participant.team, CT::Content::ToString(participant.controller),
+                 participant.character.Canonical(), participant.x, participant.y, participant.readiness);
   for (const auto& observation : session->Observations())
-    std::cout << "battle_observation kind=" << observation.kind << " subject=" << observation.subject
-              << " key=" << observation.key << " value=" << observation.value << '\n';
+    std::println("battle_observation kind={} subject={} key={} value={}", observation.kind, observation.subject,
+                 observation.key, observation.value);
   std::size_t printedObservations = session->Observations().size();
   for (std::size_t step = 0; step < options.battleTicks && session->Lifecycle() == CT::Battle::BattleLifecycle::Active;
        ++step)
@@ -791,49 +785,49 @@ int RunBattle(const Options& options)
     }
     if (!ReportStatus(session->AdvanceTick()))
       return 1;
-    std::cout << "battle_tick tick=" << session->Tick() << " round=" << session->Round()
-              << " lifecycle=" << CT::Battle::ToString(session->Lifecycle()) << '\n';
+    std::println("battle_tick tick={} round={} lifecycle={}", session->Tick(), session->Round(),
+                 CT::Battle::ToString(session->Lifecycle()));
     for (const auto& participant : session->Participants())
     {
-      std::cout << "battle_state slot=" << participant.slot << " alive=" << (participant.alive ? 1 : 0)
-                << " x=" << participant.x << " y=" << participant.y << " readiness=" << participant.readiness
-                << " acted=" << (participant.acted ? 1 : 0);
+      std::print("battle_state slot={} alive={} x={} y={} readiness={} acted={}", participant.slot,
+                 participant.alive ? 1 : 0, participant.x, participant.y, participant.readiness,
+                 participant.acted ? 1 : 0);
       for (const auto& attribute : participant.attributes)
-        std::cout << ' ' << attribute.id.LocalName().Value() << '=' << attribute.value;
+        std::print(" {}={}", attribute.id.LocalName().Value(), attribute.value);
       for (const auto& status : participant.statuses)
-        std::cout << " status_" << status.id.LocalName().Value() << '=' << status.remaining;
-      std::cout << '\n';
+        std::print(" status_{}={}", status.id.LocalName().Value(), status.remaining);
+      std::println("");
     }
     const auto& observations = session->Observations();
     for (; printedObservations < observations.size(); ++printedObservations)
     {
       const auto& observation = observations[printedObservations];
-      std::cout << "battle_observation kind=" << observation.kind << " subject=" << observation.subject
-                << " key=" << observation.key << " value=" << observation.value << '\n';
+      std::println("battle_observation kind={} subject={} key={} value={}", observation.kind, observation.subject,
+                   observation.key, observation.value);
     }
   }
   const CT::Scripting::RuleHookStats stats = session->HookStats();
-  std::cout << "battle_result lifecycle=" << CT::Battle::ToString(session->Lifecycle()) << " ticks=" << session->Tick()
-            << " round=" << session->Round() << " participants=" << session->ParticipantCount()
-            << " hook_calls=" << stats.invocations << " compiled_bytes=" << stats.compiledBytes
-            << " semantic_fingerprint=" << CT::Sim::HexU64(session->SemanticFingerprint()) << '\n';
+  std::println(
+    "battle_result lifecycle={} ticks={} round={} participants={} hook_calls={} compiled_bytes={} "
+    "semantic_fingerprint={}",
+    CT::Battle::ToString(session->Lifecycle()), session->Tick(), session->Round(), session->ParticipantCount(),
+    stats.invocations, stats.compiledBytes, CT::Sim::HexU64(session->SemanticFingerprint()));
   if (session->Outcome().has_value())
   {
     const auto& outcome = *session->Outcome();
-    std::cout << "battle_outcome token=" << outcome.outcome << " success=" << (outcome.success ? 1 : 0)
-              << " battle_token=" << outcome.battleToken << '\n';
+    std::println("battle_outcome token={} success={} battle_token={}", outcome.outcome, outcome.success ? 1 : 0,
+                 outcome.battleToken);
     for (const auto& reward : outcome.rewards)
-      std::cout << "battle_reward token=" << reward.token << " counter=" << reward.counter.target.Canonical()
-                << " amount=" << reward.amount << '\n';
+      std::println("battle_reward token={} counter={} amount={}", reward.token, reward.counter.target.Canonical(),
+                   reward.amount);
     for (const auto& consequence : outcome.consequences)
-      std::cout << "battle_consequence token=" << consequence.token << " flag=" << consequence.flag.target.Canonical()
-                << " value=" << (consequence.value ? 1 : 0) << '\n';
+      std::println("battle_consequence token={} flag={} value={}", consequence.token,
+                   consequence.flag.target.Canonical(), consequence.value ? 1 : 0);
     for (const auto& grant : outcome.progression)
-      std::cout << "battle_progression character=" << grant.character.Canonical() << " experience=" << grant.experience
-                << '\n';
+      std::println("battle_progression character={} experience={}", grant.character.Canonical(), grant.experience);
   }
   if (options.dumpTrace)
-    std::cout << session->Simulation().TraceText();
+    std::print("{}", session->Simulation().TraceText());
   return session->Lifecycle() == CT::Battle::BattleLifecycle::Completed ? 0 : 3;
 }
 
@@ -846,7 +840,7 @@ int main(int argc, char** argv)
     const std::string_view argument(argv[index]);
     if (argument == "--help" || argument == "-h")
     {
-      PrintUsage(std::cout);
+      PrintUsage(stdout);
       return 0;
     }
     if (argument == "--dump-trace")
@@ -863,8 +857,8 @@ int main(int argc, char** argv)
     {
       if (index + 3 >= argc)
       {
-        std::cerr << "gorgon-ritcher-headless: --field-handover requires PLACE X Y\n";
-        PrintUsage(std::cerr);
+        std::println(stderr, "gorgon-ritcher-headless: --field-handover requires PLACE X Y");
+        PrintUsage(stderr);
         return 2;
       }
       const std::string_view place(argv[++index]);
@@ -884,8 +878,8 @@ int main(int argc, char** argv)
     {
       if (index + 1 >= argc)
       {
-        std::cerr << "gorgon-ritcher-headless: missing value for " << argument << '\n';
-        PrintUsage(std::cerr);
+        std::println(stderr, "gorgon-ritcher-headless: missing value for {}", argument);
+        PrintUsage(stderr);
         return 2;
       }
       const std::string_view value(argv[++index]);
@@ -924,8 +918,8 @@ int main(int argc, char** argv)
         std::uint64_t parsedTicks = 0;
         if (!ParseU64(value, parsedTicks) || parsedTicks == 0 || parsedTicks > 100000)
         {
-          std::cerr << "gorgon-ritcher-headless: invalid value for --battle-ticks: " << value << '\n';
-          PrintUsage(std::cerr);
+          std::println(stderr, "gorgon-ritcher-headless: invalid value for --battle-ticks: {}", value);
+          PrintUsage(stderr);
           return 2;
         }
         options.battleTicks = parsedTicks;
@@ -977,8 +971,8 @@ int main(int argc, char** argv)
         CT::Scripting::CapabilityGrant grant;
         if (!SplitGrant(value, grant))
         {
-          std::cerr << "gorgon-ritcher-headless: invalid grant: " << value << '\n';
-          PrintUsage(std::cerr);
+          std::println(stderr, "gorgon-ritcher-headless: invalid grant: {}", value);
+          PrintUsage(stderr);
           return 2;
         }
         options.grants.push_back(std::move(grant));
@@ -987,8 +981,8 @@ int main(int argc, char** argv)
       std::uint64_t parsed = 0;
       if (!ParseU64(value, parsed))
       {
-        std::cerr << "gorgon-ritcher-headless: invalid value for " << argument << ": " << value << '\n';
-        PrintUsage(std::cerr);
+        std::println(stderr, "gorgon-ritcher-headless: invalid value for {}: {}", argument, value);
+        PrintUsage(stderr);
         return 2;
       }
       if (argument == "--ticks")
@@ -1007,8 +1001,8 @@ int main(int argc, char** argv)
       continue;
     }
 
-    std::cerr << "gorgon-ritcher-headless: unknown option: " << argument << '\n';
-    PrintUsage(std::cerr);
+    std::println(stderr, "gorgon-ritcher-headless: unknown option: {}", argument);
+    PrintUsage(stderr);
     return 2;
   }
 
@@ -1017,16 +1011,17 @@ int main(int argc, char** argv)
     if (options.battleProvider.empty() || options.battleEncounter.empty() || options.campaignRoot.empty() ||
         options.campaignID.empty())
     {
-      std::cerr << "gorgon-ritcher-headless: --battle-provider, --battle-encounter, --campaign-root and "
-                   "--campaign-id are required together\n";
-      PrintUsage(std::cerr);
+      std::println(stderr,
+                   "gorgon-ritcher-headless: --battle-provider, --battle-encounter, --campaign-root and "
+                   "--campaign-id are required together");
+      PrintUsage(stderr);
       return 2;
     }
     if (options.ticksGiven || !options.actions.empty() || options.dumpPresentation ||
         !options.presentationLocale.empty() || !options.presentationCapabilities.empty())
     {
-      std::cerr << "gorgon-ritcher-headless: battle options cannot be combined with campaign action options\n";
-      PrintUsage(std::cerr);
+      std::println(stderr, "gorgon-ritcher-headless: battle options cannot be combined with campaign action options");
+      PrintUsage(stderr);
       return 2;
     }
     return RunBattle(options);
@@ -1038,14 +1033,14 @@ int main(int argc, char** argv)
   {
     if (options.campaignRoot.empty() || options.campaignID.empty())
     {
-      std::cerr << "gorgon-ritcher-headless: --campaign-root and --campaign-id are required together\n";
-      PrintUsage(std::cerr);
+      std::println(stderr, "gorgon-ritcher-headless: --campaign-root and --campaign-id are required together");
+      PrintUsage(stderr);
       return 2;
     }
     if (options.ticksGiven)
     {
-      std::cerr << "gorgon-ritcher-headless: --ticks is not valid with campaign options\n";
-      PrintUsage(std::cerr);
+      std::println(stderr, "gorgon-ritcher-headless: --ticks is not valid with campaign options");
+      PrintUsage(stderr);
       return 2;
     }
     return RunCampaign(options);
@@ -1055,13 +1050,12 @@ int main(int argc, char** argv)
   if (!result.has_value())
     return 1;
 
-  std::cout << "gorgon-ritcher-headless: deterministic core"
-            << " content_revision=" << result->contentRevision << " ticks=" << result->ticks
-            << " trace_events=" << result->traceEvents << " trace_dropped=" << result->traceDropped
-            << " entities=" << result->entities << " counter=" << result->counter
-            << " state_fingerprint=" << CT::Sim::HexU64(result->stateFingerprint)
-            << " trace_fingerprint=" << CT::Sim::HexU64(result->traceFingerprint) << '\n';
+  std::println(
+    "gorgon-ritcher-headless: deterministic core content_revision={} ticks={} trace_events={} "
+    "trace_dropped={} entities={} counter={} state_fingerprint={} trace_fingerprint={}",
+    result->contentRevision, result->ticks, result->traceEvents, result->traceDropped, result->entities,
+    result->counter, CT::Sim::HexU64(result->stateFingerprint), CT::Sim::HexU64(result->traceFingerprint));
   if (options.dumpTrace)
-    std::cout << result->traceText;
+    std::print("{}", result->traceText);
   return 0;
 }

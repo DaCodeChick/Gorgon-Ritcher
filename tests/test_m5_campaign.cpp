@@ -13,6 +13,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -381,6 +382,6 @@ int main()
     return 1;
   if (!TestNonScriptedSessionUnchanged())
     return 1;
-  std::cout << "m5-campaign: all checks passed\n";
+  std::println("m5-campaign: all checks passed");
   return 0;
 }

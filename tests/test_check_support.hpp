@@ -2,7 +2,7 @@
 
 #include <ct/core/status.hpp>
 
-#include <iostream>
+#include <print>
 #include <string_view>
 
 /// @brief Shared assertion helpers for minimal first-party test harnesses.
@@ -19,7 +19,7 @@ inline bool Check(bool condition, const char* expression, const char* file, int 
 {
   if (condition)
     return true;
-  std::cerr << "FAIL " << file << ':' << line << ": " << expression << '\n';
+  std::println(stderr, "FAIL {}:{}: {}", file, line, expression);
   return false;
 }
 
@@ -34,8 +34,8 @@ inline bool CheckOk(const CT::Core::Status& status, const char* expression, cons
   if (status)
     return true;
   const auto& diagnostic = status.Diagnostics().front();
-  std::cerr << "FAIL " << file << ':' << line << ": " << expression << " returned error "
-            << CT::Core::ToString(diagnostic.category) << '/' << diagnostic.code << ": " << diagnostic.message << '\n';
+  std::println(stderr, "FAIL {}:{}: {} returned error {}/{}: {}", file, line, expression,
+               CT::Core::ToString(diagnostic.category), diagnostic.code, diagnostic.message);
   return false;
 }
 
@@ -52,22 +52,20 @@ inline bool CheckError(const CT::Core::Status& status, CT::Core::ErrorCategory c
 {
   if (status)
   {
-    std::cerr << "FAIL " << file << ':' << line << ": " << expression << " expected error " << code
-              << " but returned ok\n";
+    std::println(stderr, "FAIL {}:{}: {} expected error {} but returned ok", file, line, expression, code);
     return false;
   }
   if (status.Diagnostics().empty())
   {
-    std::cerr << "FAIL " << file << ':' << line << ": " << expression
-              << " returned an error status without a diagnostic\n";
+    std::println(stderr, "FAIL {}:{}: {} returned an error status without a diagnostic", file, line, expression);
     return false;
   }
   const auto& diagnostic = status.Diagnostics().front();
   if (diagnostic.category == category && diagnostic.code == code)
     return true;
-  std::cerr << "FAIL " << file << ':' << line << ": " << expression << " expected error "
-            << CT::Core::ToString(category) << '/' << code << " but got " << CT::Core::ToString(diagnostic.category)
-            << '/' << diagnostic.code << ": " << diagnostic.message << '\n';
+  std::println(stderr, "FAIL {}:{}: {} expected error {}/{} but got {}/{}: {}", file, line, expression,
+               CT::Core::ToString(category), code, CT::Core::ToString(diagnostic.category), diagnostic.code,
+               diagnostic.message);
   return false;
 }
 
@@ -83,14 +81,13 @@ inline bool CheckMessageContains(const CT::Core::Status& status, std::string_vie
 {
   if (status || status.Diagnostics().empty())
   {
-    std::cerr << "FAIL " << file << ':' << line << ": " << expression << " does not carry a diagnostic to inspect\n";
+    std::println(stderr, "FAIL {}:{}: {} does not carry a diagnostic to inspect", file, line, expression);
     return false;
   }
   const std::string& message = status.Diagnostics().front().message;
   if (message.find(needle) != std::string::npos)
     return true;
-  std::cerr << "FAIL " << file << ':' << line << ": " << expression << " diagnostic '" << message
-            << "' does not contain '" << needle << "'\n";
+  std::println(stderr, "FAIL {}:{}: {} diagnostic '{}' does not contain '{}'", file, line, expression, message, needle);
   return false;
 }
 
