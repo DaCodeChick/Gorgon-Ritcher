@@ -1,0 +1,303 @@
+format ct-authored-content-v1
+package battle_civic_slice
+version 1.0.0
+contributor battle_civic_team
+namespace battle.civic
+
+definition battle.civic:campaign.definition/council
+  label "Civic Council Synthetic Battle Slice"
+  description "Independent synthetic campaign with round initiative, distinct resources and negotiated outcomes."
+  profile "battle_civic_slice"
+  root battle_civic_slice
+  root mod_civic
+  bootstrap battle.civic:campaign.bootstrap/start
+end
+
+definition battle.civic:campaign.bootstrap/start
+  label "Council Start"
+  stage battle.civic:campaign.stage/chamber
+  field battle.civic:field.world/chamber
+  initial_counter battle.civic:campaign.counter/standing 0
+  initial_flag battle.civic:campaign.flag/motion_passed false
+end
+
+definition battle.civic:campaign.stage/chamber
+  label "Chamber"
+end
+
+definition battle.civic:campaign.counter/standing
+  label "Standing"
+  minimum 0
+  maximum 1000
+  initial 0
+end
+
+definition battle.civic:campaign.flag/motion_passed
+  label "Motion passed"
+end
+
+definition battle.civic:field.world/chamber
+  label "Council chamber"
+  description "Minimal handover field world for M9 battle persistence boundaries."
+  start chamber 1 1
+  leader speaker
+  map chamber_map
+    label "Chamber map"
+    width 5
+    height 3
+    row "#####"
+    row "#...#"
+    row "#####"
+  end
+  place chamber
+    label "Chamber"
+    map chamber_map
+  end
+  actor speaker
+    label "Speaker"
+    role leader
+    persistent true
+    place none
+    position none
+    facing east
+    interact none
+  end
+end
+
+definition battle.civic:script.definition/rules
+  label "Civic round rules"
+  description "Pure capability-mediated rule hooks for the round-initiative civic profile."
+  source "scripts/rules.luau"
+  entry "rules_main"
+  host_api 4
+  capability rules.hook
+end
+
+definition battle.civic:battle.profile/civic_round
+  label "Civic Round Rules"
+  description "Round-based initiative with distinct resources, resolved arguments and objective outcome."
+  version 1
+  script battle.civic:script.definition/rules
+  provider civic_round
+  player_team crew
+  scheduling round
+  ready_threshold 1
+  ready_reset 0
+  initial_readiness 0
+  party_max_active 4
+  progression_xp_per_level 50
+  progression_attribute battle.civic:battle.attribute/rank
+  hook attribute_final attribute_final
+  hook action_eligible action_eligible
+  hook select_targets select_targets
+  hook schedule_gain schedule_gain
+  hook resolve_action resolve_action
+  hook status_process status_process
+  hook movement_policy movement_policy
+  hook enemy_decision enemy_decision
+  hook victory_evaluate victory_evaluate
+  hook reward_calculate reward_calculate
+  hook campaign_consequence campaign_consequence
+  hook initialize initialize
+  outcome passed true
+  outcome walkout false
+
+  attribute battle.civic:battle.attribute/vitality
+    label "Composure"
+    range 0 9999
+    initial 0
+    defeat true
+  end
+  attribute battle.civic:battle.attribute/focus
+    label "Focus"
+    range 0 999
+    initial 0
+  end
+  attribute battle.civic:battle.attribute/resolve
+    label "Resolve"
+    range 0 999
+    initial 0
+  end
+  attribute battle.civic:battle.attribute/wit
+    label "Wit"
+    range 1 99
+    initial 1
+  end
+  attribute battle.civic:battle.attribute/poise
+    label "Poise"
+    range 0 99
+    initial 0
+  end
+  attribute battle.civic:battle.attribute/rank
+    label "Rank"
+    range 1 99
+    initial 1
+  end
+
+  status battle.civic:battle.status/doubt
+    label "Doubt"
+    duration 2
+    stacking stack
+    prevents false
+    modifier battle.civic:battle.attribute/poise -1
+  end
+  status battle.civic:battle.status/fortified
+    label "Fortified"
+    duration 2
+    stacking replace
+    prevents false
+    modifier battle.civic:battle.attribute/poise 3
+  end
+  status battle.civic:battle.status/awe
+    label "Awe"
+    duration 1
+    stacking refresh
+    prevents true
+  end
+
+  action battle.civic:battle.action/debate
+    label "Debate"
+    target enemy
+    cost battle.civic:battle.attribute/focus 1
+    roll 6
+    move 0 0
+  end
+  action battle.civic:battle.action/rally
+    label "Rally"
+    target ally
+    cost battle.civic:battle.attribute/focus 2
+    move 0 0
+  end
+  action battle.civic:battle.action/sabotage
+    label "Sabotage"
+    target enemy
+    cost battle.civic:battle.attribute/resolve 2
+    status battle.civic:battle.status/doubt 2
+    move 0 0
+  end
+  action battle.civic:battle.action/shieldwall
+    label "Shield Wall"
+    target self
+    cost battle.civic:battle.attribute/resolve 1
+    status battle.civic:battle.status/fortified 2
+    move 0 0
+  end
+  action battle.civic:battle.action/reposition
+    label "Reposition"
+    target self
+    cost battle.civic:battle.attribute/focus 1
+    move 0 1
+  end
+
+  equipment battle.civic:battle.equipment/ledger
+    label "Ledger"
+    slot tool
+    bonus battle.civic:battle.attribute/wit 2
+  end
+  equipment battle.civic:battle.equipment/badge
+    label "Badge"
+    slot insignia
+    bonus battle.civic:battle.attribute/poise 1
+  end
+  equipment battle.civic:battle.equipment/sash
+    label "Sash"
+    slot insignia
+    bonus battle.civic:battle.attribute/resolve 2
+  end
+
+  character battle.civic:battle.character/speaker
+    label "Speaker"
+    attribute battle.civic:battle.attribute/vitality 22
+    attribute battle.civic:battle.attribute/focus 12
+    attribute battle.civic:battle.attribute/resolve 5
+    attribute battle.civic:battle.attribute/wit 9
+    attribute battle.civic:battle.attribute/poise 3
+    action battle.civic:battle.action/debate
+    action battle.civic:battle.action/rally
+    action battle.civic:battle.action/sabotage
+    equipment battle.civic:battle.equipment/ledger
+    slot tool
+    slot insignia
+    tag voice
+  end
+  character battle.civic:battle.character/clerk
+    label "Clerk"
+    attribute battle.civic:battle.attribute/vitality 20
+    attribute battle.civic:battle.attribute/focus 14
+    attribute battle.civic:battle.attribute/resolve 6
+    attribute battle.civic:battle.attribute/wit 7
+    attribute battle.civic:battle.attribute/poise 2
+    action battle.civic:battle.action/debate
+    action battle.civic:battle.action/shieldwall
+    action battle.civic:battle.action/reposition
+    equipment battle.civic:battle.equipment/badge
+    slot tool
+    slot insignia
+    tag support
+  end
+  character battle.civic:battle.character/advocate
+    label "Advocate"
+    attribute battle.civic:battle.attribute/vitality 24
+    attribute battle.civic:battle.attribute/focus 10
+    attribute battle.civic:battle.attribute/resolve 8
+    attribute battle.civic:battle.attribute/wit 8
+    attribute battle.civic:battle.attribute/poise 4
+    action battle.civic:battle.action/debate
+    action battle.civic:battle.action/sabotage
+    equipment battle.civic:battle.equipment/sash
+    slot tool
+    slot insignia
+    tag field
+  end
+  character battle.civic:battle.character/heckler
+    label "Heckler"
+    attribute battle.civic:battle.attribute/vitality 18
+    attribute battle.civic:battle.attribute/focus 10
+    attribute battle.civic:battle.attribute/resolve 4
+    attribute battle.civic:battle.attribute/wit 6
+    attribute battle.civic:battle.attribute/poise 2
+    action battle.civic:battle.action/debate
+    slot tool
+    tag opposition
+  end
+
+  encounter battle.civic:battle.encounter/council
+    label "Council Hearing"
+    participant speaker battle.civic:battle.character/speaker crew manual 0 0
+    participant clerk battle.civic:battle.character/clerk crew manual 1 0
+    participant advocate battle.civic:battle.character/advocate crew manual 2 0
+    participant heckler1 battle.civic:battle.character/heckler opposition enemy 4 0
+    participant heckler2 battle.civic:battle.character/heckler opposition enemy 4 2
+    reward standing battle.civic:campaign.counter/standing 60 progress
+    consequence motion battle.civic:campaign.flag/motion_passed true
+  end
+end
+
+persistence_profile battle_civic_slice 1
+
+persistence_schema battle.civic 1
+  field integer favors 0 500
+end
+
+persistence_schema battle.civic 2
+  field integer favors 0 500
+  field bool ratified
+  field text motion 64
+end
+
+persistence_schema battle.civic 3
+  field integer favors 0 500
+  field bool ratified
+  field text motion_title 64
+  field integer amendments 0 50
+end
+
+persistence_migration battle.civic 1 battle.civic 2
+  add bool ratified false
+  add text motion "none" 64
+end
+
+persistence_migration battle.civic 2 battle.civic 3
+  rename motion motion_title
+  add integer amendments 0 0 50
+end

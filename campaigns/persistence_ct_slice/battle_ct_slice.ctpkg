@@ -1,0 +1,307 @@
+format ct-authored-content-v1
+package battle_ct_slice
+version 1.0.0
+contributor battle_ct_team
+namespace battle.ct
+
+definition battle.ct:campaign.definition/skirmish
+  label "CT-Compatible Synthetic Battle Slice"
+  description "Independent synthetic campaign demonstrating readiness scheduling and replaceable battle rules."
+  profile "battle_ct_slice"
+  root battle_ct_slice
+  root mod_ct
+  bootstrap battle.ct:campaign.bootstrap/start
+end
+
+definition battle.ct:campaign.bootstrap/start
+  label "Skirmish Start"
+  stage battle.ct:campaign.stage/outpost
+  field battle.ct:field.world/arena
+  initial_counter battle.ct:campaign.counter/xp 0
+  initial_counter battle.ct:campaign.counter/gold 0
+  initial_flag battle.ct:campaign.flag/cleared false
+end
+
+definition battle.ct:campaign.stage/outpost
+  label "Outpost"
+end
+
+definition battle.ct:campaign.counter/xp
+  label "Experience"
+  minimum 0
+  maximum 100000
+  initial 0
+end
+
+definition battle.ct:campaign.counter/gold
+  label "Gold"
+  minimum 0
+  maximum 100000
+  initial 0
+end
+
+definition battle.ct:campaign.flag/cleared
+  label "Skirmish cleared"
+end
+
+definition battle.ct:field.world/arena
+  label "Arena"
+  description "Minimal handover field world for M9 battle persistence boundaries."
+  start arena 1 1
+  leader hero
+  map arena_map
+    label "Arena map"
+    width 5
+    height 3
+    row "#####"
+    row "#...#"
+    row "#####"
+  end
+  place arena
+    label "Arena"
+    map arena_map
+  end
+  actor hero
+    label "Hero"
+    role leader
+    persistent true
+    place none
+    position none
+    facing east
+    interact none
+  end
+end
+
+definition battle.ct:script.definition/rules
+  label "CT-compatible synthetic rules"
+  description "Pure capability-mediated rule hooks for the synthetic readiness profile."
+  source "scripts/rules.luau"
+  entry "rules_main"
+  host_api 4
+  capability rules.hook
+end
+
+definition battle.ct:battle.profile/ct_compat
+  label "CT-Compatible Synthetic Rules"
+  description "Readiness-gauge scheduling with attribute, resource, status and position policies."
+  version 1
+  script battle.ct:script.definition/rules
+  provider ct_like
+  player_team party
+  scheduling atb
+  ready_threshold 100
+  ready_reset 0
+  initial_readiness 0
+  party_max_active 3
+  progression_xp_per_level 100
+  progression_attribute battle.ct:battle.attribute/level
+  hook attribute_final attribute_final
+  hook action_eligible action_eligible
+  hook select_targets select_targets
+  hook schedule_gain schedule_gain
+  hook resolve_action resolve_action
+  hook status_process status_process
+  hook movement_policy movement_policy
+  hook enemy_decision enemy_decision
+  hook victory_evaluate victory_evaluate
+  hook reward_calculate reward_calculate
+  hook campaign_consequence campaign_consequence
+  hook initialize initialize
+  outcome victory true
+  outcome defeat false
+
+  attribute battle.ct:battle.attribute/hp
+    label "Hit Points"
+    range 0 9999
+    initial 40
+    defeat true
+  end
+  attribute battle.ct:battle.attribute/mp
+    label "Skill Points"
+    range 0 999
+    initial 10
+  end
+  attribute battle.ct:battle.attribute/attack
+    label "Attack"
+    range 1 99
+    initial 10
+  end
+  attribute battle.ct:battle.attribute/defense
+    label "Defense"
+    range 0 99
+    initial 2
+  end
+  attribute battle.ct:battle.attribute/speed
+    label "Speed"
+    range 1 99
+    initial 10
+  end
+  attribute battle.ct:battle.attribute/level
+    label "Level"
+    range 1 99
+    initial 1
+  end
+
+  status battle.ct:battle.status/poison
+    label "Poison"
+    duration 3
+    stacking refresh
+    prevents false
+    periodic battle.ct:battle.attribute/hp -2
+  end
+  status battle.ct:battle.status/guard
+    label "Guard"
+    duration 2
+    stacking refresh
+    prevents false
+    modifier battle.ct:battle.attribute/defense 4
+  end
+  status battle.ct:battle.status/stun
+    label "Stun"
+    duration 1
+    stacking replace
+    prevents true
+  end
+
+  action battle.ct:battle.action/strike
+    label "Strike"
+    target enemy
+    cost battle.ct:battle.attribute/mp 1
+    roll 4
+    move 0 0
+  end
+  action battle.ct:battle.action/lunge
+    label "Lunge"
+    target enemy
+    cost battle.ct:battle.attribute/mp 2
+    roll 3
+    move 1 0
+  end
+  action battle.ct:battle.action/mend
+    label "Mend"
+    target ally
+    cost battle.ct:battle.attribute/mp 3
+    move 0 0
+  end
+  action battle.ct:battle.action/venom
+    label "Venom"
+    target enemy
+    cost battle.ct:battle.attribute/mp 4
+    status battle.ct:battle.status/poison 3
+    move 0 0
+  end
+  action battle.ct:battle.action/guard
+    label "Guard"
+    target self
+    cost battle.ct:battle.attribute/mp 1
+    status battle.ct:battle.status/guard 2
+    move 0 0
+  end
+
+  equipment battle.ct:battle.equipment/blade
+    label "Training Blade"
+    slot weapon
+    bonus battle.ct:battle.attribute/attack 3
+  end
+  equipment battle.ct:battle.equipment/vest
+    label "Padded Vest"
+    slot armor
+    bonus battle.ct:battle.attribute/defense 2
+  end
+  equipment battle.ct:battle.equipment/charm
+    label "Swift Charm"
+    slot accessory
+    bonus battle.ct:battle.attribute/speed 2
+  end
+
+  character battle.ct:battle.character/hero
+    label "Vanguard"
+    attribute battle.ct:battle.attribute/hp 40
+    attribute battle.ct:battle.attribute/mp 36
+    attribute battle.ct:battle.attribute/attack 12
+    attribute battle.ct:battle.attribute/defense 3
+    attribute battle.ct:battle.attribute/speed 12
+    action battle.ct:battle.action/strike
+    action battle.ct:battle.action/lunge
+    action battle.ct:battle.action/mend
+    equipment battle.ct:battle.equipment/blade
+    slot weapon
+    slot armor
+    slot accessory
+    tag vanguard
+  end
+  character battle.ct:battle.character/healer
+    label "Mender"
+    attribute battle.ct:battle.attribute/hp 32
+    attribute battle.ct:battle.attribute/mp 48
+    attribute battle.ct:battle.attribute/attack 8
+    attribute battle.ct:battle.attribute/defense 2
+    attribute battle.ct:battle.attribute/speed 9
+    action battle.ct:battle.action/strike
+    action battle.ct:battle.action/mend
+    action battle.ct:battle.action/venom
+    equipment battle.ct:battle.equipment/charm
+    slot weapon
+    slot armor
+    slot accessory
+    tag support
+  end
+  character battle.ct:battle.character/imp
+    label "Imp"
+    attribute battle.ct:battle.attribute/hp 24
+    attribute battle.ct:battle.attribute/mp 36
+    attribute battle.ct:battle.attribute/attack 8
+    attribute battle.ct:battle.attribute/defense 1
+    attribute battle.ct:battle.attribute/speed 8
+    action battle.ct:battle.action/strike
+    slot weapon
+    tag hostile
+  end
+
+  encounter battle.ct:battle.encounter/skirmish
+    label "Outpost Skirmish"
+    participant hero battle.ct:battle.character/hero party manual 0 0
+    participant healer battle.ct:battle.character/healer party manual 1 0
+    participant imp1 battle.ct:battle.character/imp hostiles enemy 3 0
+    participant imp2 battle.ct:battle.character/imp hostiles enemy 4 1
+    reward xp battle.ct:campaign.counter/xp 10 progress
+    reward gold battle.ct:campaign.counter/gold 5
+    consequence cleared battle.ct:campaign.flag/cleared true
+  end
+end
+
+persistence_profile battle_ct_slice 1
+
+persistence_schema battle.ct 1
+  field integer battles 0 100000
+  field bool cleared
+  field text last_place 64
+  field reference trophy battle.equipment
+end
+
+persistence_schema battle.ct 2
+  field integer battles 0 100000
+  field bool cleared
+  field text last_place 64
+  field reference trophy battle.equipment
+  field integer wins 0 100000
+end
+
+persistence_schema battle.ct 3
+  field integer battles 0 100000
+  field bool cleared
+  field text last_location 64
+  field reference trophy battle.equipment
+  field integer wins 0 50
+  field integer streak 0 100
+end
+
+persistence_migration battle.ct 1 battle.ct 2
+  add integer wins 5 0 100000
+end
+
+persistence_migration battle.ct 2 battle.ct 3
+  rename last_place last_location
+  add integer streak 0 0 100
+  transform clamp wins 0 50
+end

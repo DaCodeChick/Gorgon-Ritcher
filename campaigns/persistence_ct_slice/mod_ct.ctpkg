@@ -1,0 +1,20 @@
+format ct-authored-content-v1
+package mod_ct
+version 1.0.0
+contributor mod_ct_team
+namespace mod.ct
+
+persistence_schema mod.ct 1
+  field integer charge 0 100
+  field text note 64
+end
+
+persistence_schema mod.ct 2
+  field integer charge 0 100
+  field text note 64
+  field bool primed
+end
+
+persistence_migration mod.ct 1 mod.ct 2
+  add bool primed false
+end

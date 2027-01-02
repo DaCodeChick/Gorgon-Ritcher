@@ -1,0 +1,37 @@
+format ct-authored-content-v1
+package migration_pkg
+version 1.0.0
+contributor migration_author
+namespace migration.slice
+namespace migration.state
+
+definition migration.slice:campaign.definition/journey
+  label "Migration Journey"
+  description "Minimal independently authored campaign for legacy schema version one."
+  profile "migration_slice"
+  root migration_pkg
+  bootstrap migration.slice:campaign.bootstrap/start
+end
+
+definition migration.slice:campaign.bootstrap/start
+  label "Start"
+  stage migration.slice:campaign.stage/start
+  initial_counter migration.slice:campaign.counter/progress 0
+end
+
+definition migration.slice:campaign.stage/start
+  label "Start"
+end
+
+definition migration.slice:campaign.counter/progress
+  label "Progress"
+  minimum 0
+  maximum 1000
+  initial 0
+end
+
+persistence_profile migration_slice 1
+
+persistence_schema migration.state 1
+  field integer progress 0 1000
+end

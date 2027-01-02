@@ -1,0 +1,32 @@
+format ct-authored-content-v1
+package mod_civic
+version 1.0.0
+contributor mod_civic_team
+namespace mod.civic
+
+persistence_schema mod.civic 1
+  field integer favors 0 500
+end
+
+persistence_schema mod.civic 2
+  field integer favors 0 500
+  field bool ratified
+  field text motion 64
+end
+
+persistence_schema mod.civic 3
+  field integer favors 0 500
+  field bool ratified
+  field text motion_title 64
+  field integer amendments 0 50
+end
+
+persistence_migration mod.civic 1 mod.civic 2
+  add bool ratified false
+  add text motion "none" 64
+end
+
+persistence_migration mod.civic 2 mod.civic 3
+  rename motion motion_title
+  add integer amendments 0 0 50
+end

@@ -1,0 +1,548 @@
+# Presentation Slice: independently authored ROM-free campaign demonstrating logical presentation,
+# localization, UI state, sequence audio cues and deterministic capability negotiation.
+format ct-authored-content-v1
+package presentation_slice
+version 1.0.0
+contributor presentation_team
+namespace presentation.slice
+
+definition presentation.slice:campaign.definition/night_show
+  label "Starlight Show"
+  description "Independent authored campaign binding field traversal to a logical presentation show."
+  profile "presentation_slice"
+  root presentation_slice
+  bootstrap presentation.slice:campaign.bootstrap/opening
+end
+
+definition presentation.slice:campaign.bootstrap/opening
+  label "Opening night"
+  stage presentation.slice:campaign.stage/prologue
+  field presentation.slice:field.world/stage
+  presentation presentation.slice:presentation.show/starlight
+  initial_counter presentation.slice:campaign.counter/applause 0
+  initial_flag presentation.slice:campaign.flag/program_started false
+end
+
+definition presentation.slice:campaign.counter/applause
+  label "Applause"
+  minimum 0
+  maximum 9
+  initial 0
+end
+
+definition presentation.slice:campaign.flag/program_started
+  label "Program started"
+end
+
+definition presentation.slice:campaign.stage/prologue
+  label "Prologue"
+  description "Quiet before the performance begins."
+  transition begin_show
+    effect counter_add presentation.slice:campaign.counter/applause 1
+    effect flag_set presentation.slice:campaign.flag/program_started 1
+    target presentation.slice:campaign.stage/performance
+  end
+end
+
+definition presentation.slice:campaign.stage/performance
+  label "Performance"
+  description "The stage presentation is active."
+  transition finish_show
+    target presentation.slice:campaign.outcome/curtain
+  end
+end
+
+definition presentation.slice:campaign.outcome/curtain
+  label "Curtain call"
+  description "The performance reached a successful conclusion."
+  success true
+end
+
+definition presentation.slice:script.definition/presenter
+  label "Presentation signal script"
+  description "Emits bounded presentation-only signals through host API version 3."
+  source "scripts/present_scene.luau"
+  entry "present_scene"
+  host_api 3
+  capability presentation.emit
+  capability time.read
+end
+
+definition presentation.slice:event.definition/present_scene
+  label "Present scene"
+  description "Campaign-scoped signal event for the logical presentation show."
+  trigger present_scene
+  context campaign
+  script presentation.slice:script.definition/presenter
+end
+
+definition presentation.slice:field.world/stage
+  label "Stage world"
+  description "Two places with a leader, an observer actor and a stage beacon."
+  start camp 1 1
+  leader hero
+  map camp_map
+    label "Camp map"
+    width 7
+    height 5
+    row "#######"
+    row "#.....#"
+    row "#.###.#"
+    row "#.....#"
+    row "#######"
+  end
+  map shrine_map
+    label "Shrine map"
+    width 7
+    height 5
+    row "#######"
+    row "#.....#"
+    row "#.###.#"
+    row "#.....#"
+    row "#######"
+  end
+  place camp
+    label "Camp stage"
+    map camp_map
+    connect 5 1 to shrine at 1 1
+  end
+  place shrine
+    label "Shrine stage"
+    map shrine_map
+    connect 5 1 to camp at 1 1
+  end
+  actor hero
+    label "Hero"
+    role leader
+    persistent true
+    place none
+    position none
+    facing east
+    interact none
+  end
+  actor muse
+    label "Muse"
+    role npc
+    persistent true
+    place camp
+    position 3 3
+    facing south
+    interact none
+  end
+  object beacon
+    label "Stage beacon"
+    place camp
+    position 4 3
+    blocking true
+    persistent true
+    interact none
+  end
+end
+
+definition presentation.slice:presentation.visual/backdrop
+  label "Night sky backdrop"
+  description "Modern widescreen logical backdrop surface."
+  kind backdrop
+  width 640
+  height 360
+  color_mode true_color
+  requirement standard.true_color 1
+end
+
+definition presentation.slice:presentation.visual/hills
+  label "Far hills layer"
+  description "Indexed parallax layer surface with authored palette entries."
+  kind layer
+  width 640
+  height 140
+  color_mode indexed
+  palette 1a2440
+  palette 2e3b63
+  palette 50608f
+  requirement modern.parallax 1
+end
+
+definition presentation.slice:presentation.visual/aura
+  label "Aura effect source"
+  description "True-color effect source surface for particle and programmable markers."
+  kind effect_source
+  width 256
+  height 256
+  color_mode true_color
+  requirement modern.particles 1 standard.true_color 1
+end
+
+definition presentation.slice:presentation.visual/lantern
+  label "Lantern effect source"
+  description "True-color effect source surface for dynamic lighting."
+  kind effect_source
+  width 96
+  height 96
+  color_mode true_color
+  requirement modern.dynamic_lighting 1 standard.true_color 1
+end
+
+definition presentation.slice:presentation.visual/hero
+  label "Hero sprite"
+  description "Indexed hero sprite frame."
+  kind sprite
+  width 32
+  height 48
+  color_mode indexed
+  palette f0d0a0
+  palette 305070
+  palette c04040
+end
+
+definition presentation.slice:presentation.visual/hero_alt
+  label "Hero sprite alternate frame"
+  description "Second indexed hero sprite frame for animation progression."
+  kind sprite
+  width 32
+  height 48
+  color_mode indexed
+  palette f0d0a0
+  palette 305070
+  palette d06060
+end
+
+definition presentation.slice:presentation.visual/muse
+  label "Muse sprite"
+  kind sprite
+  width 32
+  height 48
+  color_mode indexed
+  palette e8e0f0
+  palette 503060
+end
+
+definition presentation.slice:presentation.visual/beacon
+  label "Beacon sprite"
+  kind sprite
+  width 24
+  height 32
+  color_mode indexed
+  palette ffd060
+  palette 403020
+end
+
+definition presentation.slice:presentation.visual/cursor
+  label "Menu cursor"
+  kind sprite
+  width 16
+  height 16
+  color_mode indexed
+  palette ffe080
+  palette 201820
+end
+
+definition presentation.slice:presentation.animation/hero_idle
+  label "Hero idle loop"
+  description "Two-frame idle progression driven by explicit logical presentation ticks."
+  loop true
+  frame presentation.slice:presentation.visual/hero 4
+  frame presentation.slice:presentation.visual/hero_alt 4
+end
+
+definition presentation.slice:presentation.scene/parallax_stage
+  label "Parallax stage scene"
+  description "Layered modern composition with parallax, clipping, effects, camera, viewport and transition."
+  backdrop 102030
+  camera 160 90 150 0 0 640 360
+  transition fade 4
+  requirement modern.high_resolution 2
+  requirement modern.widescreen 1
+  requirement modern.parallax 1
+  requirement modern.palette_animation 1
+  requirement modern.particles 1 standard.true_color 1
+  requirement modern.dynamic_lighting 1 modern.palette_animation 1
+  requirement modern.additional_layers 1
+  requirement modern.programmable_effects 1
+  requirement studio.parallax_boost 1
+  layer sky
+    visual presentation.slice:presentation.visual/backdrop
+    position 0 0
+    order 0
+    opacity 255
+    parallax 0
+    visible true
+    blend alpha
+  end
+  layer far_hills
+    visual presentation.slice:presentation.visual/hills
+    position 0 40
+    order 10
+    opacity 240
+    parallax 50
+    visible true
+    blend alpha
+    effect palette_cycle 1 2
+  end
+  layer aura
+    visual presentation.slice:presentation.visual/aura
+    position 120 80
+    order 20
+    opacity 180
+    parallax 100
+    visible true
+    blend add
+    effect particles 3 7
+    clip 0 0 640 360
+  end
+  layer lantern
+    visual presentation.slice:presentation.visual/lantern
+    position 200 120
+    order 30
+    opacity 200
+    parallax 100
+    visible true
+    blend add
+    effect dynamic_lighting 2 4
+  end
+  layer leader
+    animation presentation.slice:presentation.animation/hero_idle
+    position 32 64
+    order 40
+    opacity 255
+    parallax 100
+    visible true
+    blend alpha
+    clip 0 0 640 360
+  end
+  layer muse
+    visual presentation.slice:presentation.visual/muse
+    position 96 64
+    order 50
+    opacity 255
+    parallax 100
+    visible true
+    blend alpha
+  end
+  layer beacon
+    visual presentation.slice:presentation.visual/beacon
+    position 160 64
+    order 60
+    opacity 255
+    parallax 100
+    visible true
+    blend alpha
+  end
+  layer fx
+    visual presentation.slice:presentation.visual/aura
+    position 0 0
+    order 70
+    opacity 128
+    parallax 100
+    visible true
+    blend multiply
+    effect programmable 5 9
+  end
+end
+
+definition presentation.slice:presentation.font/small_latin
+  label "Small Latin font"
+  description "Proportional primary font covering basic ASCII only."
+  family studio_sans
+  style regular
+  proportional true
+  ascent 12
+  descent 4
+  glyph 32 126
+  fallback presentation.slice:presentation.font/display_fallback
+  requirement standard.proportional_text 1
+end
+
+definition presentation.slice:presentation.font/display_fallback
+  label "Display fallback font"
+  description "Fallback font covering basic ASCII and Latin-1 accented code points."
+  family studio_serif
+  style regular
+  proportional false
+  ascent 12
+  descent 4
+  glyph 32 126
+  glyph 160 383
+  requirement standard.utf8_text 1
+end
+
+definition presentation.slice:presentation.text/title
+  label "Show title"
+  key show_title
+  family menu
+  default_locale en
+  default_text "Starlight Stage"
+  fallback_locale en
+  entry fr "Scène Étoilée"
+  font presentation.slice:presentation.font/small_latin
+  alignment center
+  max_width 24
+  max_lines 1
+  requirement core.text 1
+  requirement modern.multi_locale 1
+end
+
+definition presentation.slice:presentation.text/dialogue
+  label "Guide dialogue"
+  key guide_line
+  family dialogue
+  default_locale en
+  default_text "Welcome, traveler."
+  fallback_locale en
+  entry fr "Bienvenue, voyageur."
+  font presentation.slice:presentation.font/small_latin
+  alignment left
+  max_width 20
+  max_lines 2
+  requirement core.text 1
+  requirement standard.utf8_text 1
+end
+
+definition presentation.slice:presentation.text/help
+  label "Help line"
+  key help_line
+  family help
+  default_locale en
+  default_text "Use left and right to browse."
+  fallback_locale en
+  entry fr "Utilisez gauche et droite."
+  font presentation.slice:presentation.font/small_latin
+  alignment left
+  max_width 28
+  max_lines 2
+  requirement core.text 1
+  requirement standard.utf8_text 1
+end
+
+definition presentation.slice:presentation.ui/stage_ui
+  label "Stage UI layout"
+  description "Logical UI elements with focus, selection and explicit action boundaries."
+  initial_focus menu
+  requirement core.ui 1
+  requirement standard.true_color 1
+  element panel
+    kind panel
+    rect 0 0 640 84
+    order 10
+    visible true
+    focusable false
+    action none
+    text none
+    visual none
+  end
+  element title
+    kind label
+    rect 8 6 240 20
+    order 20
+    visible true
+    focusable false
+    action none
+    text presentation.slice:presentation.text/title
+    visual none
+  end
+  element menu
+    kind list
+    rect 16 100 200 120
+    order 30
+    visible true
+    focusable true
+    action menu_browse
+    text none
+    visual presentation.slice:presentation.visual/cursor
+  end
+  element help
+    kind label
+    rect 360 320 260 28
+    order 40
+    visible true
+    focusable true
+    action help_open
+    text presentation.slice:presentation.text/help
+    visual none
+  end
+  element dialogue
+    kind label
+    rect 16 300 300 40
+    order 50
+    visible true
+    focusable false
+    action none
+    text presentation.slice:presentation.text/dialogue
+    visual none
+  end
+end
+
+definition presentation.slice:presentation.audio/theme
+  label "Stage theme"
+  description "Sequence-capable looping music descriptor with authored loop region."
+  kind music
+  representation sequence
+  tempo 120
+  loop true
+  loop_start 1
+  loop_end 2
+  step 0 60 4 220
+  step 4 64 4 230
+  step 8 67 4 240
+  requirement standard.sequence_audio 1
+end
+
+definition presentation.slice:presentation.audio/chime
+  label "Stage chime"
+  description "Sequence-capable sound effect descriptor."
+  kind sound_effect
+  representation sequence
+  tempo 240
+  loop false
+  loop_start 0
+  loop_end 0
+  step 0 72 1 240
+  step 1 76 1 220
+  requirement standard.sequence_audio 1
+end
+
+definition presentation.slice:presentation.audio/rumble
+  label "Stage rumble sample"
+  description "Sample-descriptor sound effect with logical frame count and no payload."
+  kind sound_effect
+  representation sample
+  loop false
+  sample_frames 4096
+  requirement standard.sequence_audio 1
+end
+
+definition presentation.slice:presentation.cue/stage_cues
+  label "Stage cue timeline"
+  description "Deterministic logical music and sound-effect timeline."
+  requirement core.audio_cue 1
+  requirement modern.high_gain_mixing 1
+  entry 0 play_music presentation.slice:presentation.audio/theme 220 0 true
+  entry 4 play_sfx presentation.slice:presentation.audio/chime 240 0 false
+  entry 8 set_gain none 200 4 false
+  entry 12 fade_music none 120 6 false
+  entry 16 stop_music none 0 0 false
+  entry 18 play_sfx presentation.slice:presentation.audio/rumble 255 0 false
+  entry 20 stop_sfx none 0 0 false
+end
+
+definition presentation.slice:presentation.show/starlight
+  label "Starlight presentation show"
+  description "Top-level show binding scene, UI, audio timeline, texts, font and locales."
+  scene presentation.slice:presentation.scene/parallax_stage
+  ui presentation.slice:presentation.ui/stage_ui
+  cue presentation.slice:presentation.cue/stage_cues
+  text presentation.slice:presentation.text/title
+  text presentation.slice:presentation.text/dialogue
+  text presentation.slice:presentation.text/help
+  font presentation.slice:presentation.font/small_latin
+  default_locale en
+  fallback_locale en
+  requirement modern.multi_locale 1
+  requirement modern.high_gain_mixing 1
+end
+
+persistence_profile presentation_slice 1
+
+persistence_schema presentation.slice 1
+  field integer cues 0 1000
+  field text mode 64
+end

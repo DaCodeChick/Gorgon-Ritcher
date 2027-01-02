@@ -1,0 +1,254 @@
+# Field Slice: independent ROM-free campaign demonstrating native field/world systems.
+format ct-authored-content-v1
+package field_slice
+version 1.0.0
+contributor field_slice_team
+namespace field.slice
+
+definition field.slice:campaign.definition/expedition
+  label "Field Slice"
+  description "Independent authored campaign with connected places, actors, interactive objects and scripted field turns."
+  profile "field_slice"
+  root field_slice
+  bootstrap field.slice:campaign.bootstrap/start
+end
+
+definition field.slice:campaign.bootstrap/start
+  label "Trailhead"
+  stage field.slice:campaign.stage/trail
+  field field.slice:field.world/trail
+  initial_counter field.slice:campaign.counter/keys 0
+  initial_flag field.slice:campaign.flag/bridge_open false
+  initial_flag field.slice:campaign.flag/guide_spoke false
+  initial_flag field.slice:campaign.flag/shrine_visited false
+  initial_flag field.slice:campaign.flag/bell_rung false
+  initial_flag field.slice:campaign.flag/guide_absent false
+end
+
+definition field.slice:campaign.counter/keys
+  label "Trail keys"
+  minimum 0
+  maximum 10
+  initial 0
+end
+
+definition field.slice:campaign.flag/bridge_open
+  label "Barrier open"
+end
+
+definition field.slice:campaign.flag/guide_spoke
+  label "Guide spoke"
+end
+
+definition field.slice:campaign.flag/shrine_visited
+  label "Shrine visited"
+end
+
+definition field.slice:campaign.flag/bell_rung
+  label "Bell rung"
+end
+
+definition field.slice:campaign.flag/guide_absent
+  label "Guide absent"
+end
+
+definition field.slice:campaign.stage/trail
+  label "Trail"
+  description "Field-driven exploration stage without declarative transitions."
+end
+
+definition field.slice:script.definition/guide_talk
+  label "Guide conversation"
+  description "Yielding field interaction that waits two logical ticks before committing state."
+  source "scripts/guide_talk.luau"
+  entry "guide_talk"
+  host_api 2
+  capability field.read
+  capability state.read
+  capability state.write
+  capability actor.inspect
+  capability time.read
+  capability wait.request
+end
+
+definition field.slice:script.definition/barrier_toggle
+  label "Barrier toggle"
+  description "State-dependent object interaction that toggles object solidity and a campaign flag."
+  source "scripts/barrier_toggle.luau"
+  entry "barrier_toggle"
+  host_api 2
+  capability field.read
+  capability field.write
+  capability state.write
+  capability actor.inspect
+end
+
+definition field.slice:script.definition/crate_toggle
+  label "Crate toggle"
+  description "Scene-local object interaction that toggles solidity without retained state."
+  source "scripts/crate_toggle.luau"
+  entry "crate_toggle"
+  host_api 2
+  capability field.read
+  capability field.write
+end
+
+definition field.slice:script.definition/keeper_talk
+  label "Keeper conversation"
+  description "Yielding shrine interaction that reads active place and actor presence."
+  source "scripts/keeper_talk.luau"
+  entry "keeper_talk"
+  host_api 2
+  capability field.read
+  capability state.write
+  capability time.read
+  capability wait.request
+end
+
+definition field.slice:script.definition/bell_ring
+  label "Bell ring"
+  description "Yielding object interaction used to observe object leave-play invalidation."
+  source "scripts/bell_ring.luau"
+  entry "bell_ring"
+  host_api 2
+  capability field.read
+  capability state.write
+  capability time.read
+  capability wait.request
+end
+
+definition field.slice:event.definition/guide_talk
+  label "Guide talk"
+  description "Actor-scoped yielding conversation with the camp guide."
+  trigger field_guide_talk
+  context actor
+  script field.slice:script.definition/guide_talk
+end
+
+definition field.slice:event.definition/barrier_toggle
+  label "Barrier toggle"
+  description "Actor-scoped object interaction for the camp barrier."
+  trigger field_barrier_toggle
+  context actor
+  script field.slice:script.definition/barrier_toggle
+end
+
+definition field.slice:event.definition/crate_toggle
+  label "Crate toggle"
+  description "Actor-scoped object interaction for the scene-local crate."
+  trigger field_crate_toggle
+  context actor
+  script field.slice:script.definition/crate_toggle
+end
+
+definition field.slice:event.definition/keeper_talk
+  label "Keeper talk"
+  description "Actor-scoped yielding conversation with the shrine keeper."
+  trigger field_keeper_talk
+  context actor
+  script field.slice:script.definition/keeper_talk
+end
+
+definition field.slice:event.definition/bell_ring
+  label "Bell ring"
+  description "Actor-scoped yielding interaction with the shrine bell."
+  trigger field_bell_ring
+  context actor
+  script field.slice:script.definition/bell_ring
+end
+
+definition field.slice:field.world/trail
+  label "Trail world"
+  description "Two connected authored places with persistent and scene-local actors and objects."
+  start camp 1 1
+  leader hero
+  map camp_map
+    label "Camp map"
+    width 7
+    height 5
+    row "#######"
+    row "#.....#"
+    row "#.###.#"
+    row "#.....#"
+    row "#######"
+  end
+  map shrine_map
+    label "Shrine map"
+    width 7
+    height 5
+    row "#######"
+    row "#.....#"
+    row "#.###.#"
+    row "#.....#"
+    row "#######"
+  end
+  place camp
+    label "Trail camp"
+    map camp_map
+    connect 5 1 to shrine at 1 1
+  end
+  place shrine
+    label "Mountain shrine"
+    map shrine_map
+    connect 5 1 to camp at 1 1
+  end
+  actor hero
+    label "Hero"
+    role leader
+    persistent true
+    place none
+    position none
+    facing east
+    interact none
+  end
+  actor guide
+    label "Camp guide"
+    role npc
+    persistent true
+    place camp
+    position 3 1
+    facing south
+    interact field.slice:event.definition/guide_talk
+  end
+  actor keeper
+    label "Shrine keeper"
+    role npc
+    persistent true
+    place shrine
+    position 3 1
+    facing south
+    interact field.slice:event.definition/keeper_talk
+  end
+  object crate
+    label "Camp crate"
+    place camp
+    position 2 1
+    blocking true
+    persistent false
+    interact field.slice:event.definition/crate_toggle
+  end
+  object barrier
+    label "Trail barrier"
+    place camp
+    position 3 3
+    blocking true
+    persistent true
+    interact field.slice:event.definition/barrier_toggle
+  end
+  object bell
+    label "Shrine bell"
+    place shrine
+    position 4 3
+    blocking false
+    persistent true
+    interact field.slice:event.definition/bell_ring
+  end
+end
+
+persistence_profile field_slice 1
+
+persistence_schema field.slice 1
+  field integer keys 0 10
+  field bool bridge_open
+  field text last_place 64
+end
