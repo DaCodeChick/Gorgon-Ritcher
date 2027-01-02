@@ -470,3 +470,9 @@ time/ordering/RNG/state/entity models, headless execution, synthetic reproducibi
   and [docs/engineering/M8-deferred-decisions.md](docs/engineering/M8-deferred-decisions.md).
   Implementation and verification are complete; owner acceptance is pending, and M9–M13
   and R7 remain unauthorized.
+- **M8 — First-Party C++ Naming Migration:** the owner-authorized first-party C++ naming
+  migration from `6f30b364d8c8a8406271f8ff179e439a605d56f0`, standing convention
+  amendments, mechanical verifier, boundary checks and full regression-gate results are
+  recorded in
+  [docs/engineering/M8-cpp-naming-migration.md](docs/engineering/M8-cpp-naming-migration.md).
+  M8 formal owner acceptance remains pending; M9–M13 and R7 remain unauthorized.
