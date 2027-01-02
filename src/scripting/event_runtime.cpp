@@ -9,7 +9,7 @@
 #include <lualib.h>
 
 #if defined(LUA_USE_LONGJMP) && LUA_USE_LONGJMP
-#  error "ct::scripting requires a Luau VM built with C++ exception error handling"
+#  error "CT::Scripting requires a Luau VM built with C++ exception error handling"
 #endif
 
 #include <algorithm>
@@ -32,16 +32,16 @@
 #include <utility>
 #include <vector>
 
-namespace ct::scripting
+namespace CT::Scripting
 {
 
 namespace
 {
-using detail::compile_luau_source;
-using detail::create_sandboxed_luau_vm;
-using detail::luau_bounded_excerpt;
-using detail::luau_resource_error;
-using detail::luau_validation_error;
+using Detail::CompileLuauSource;
+using Detail::CreateSandboxedLuauVM;
+using Detail::LuauBoundedExcerpt;
+using Detail::LuauResourceError;
+using Detail::LuauValidationError;
 
 struct CapabilityName final
 {
@@ -49,63 +49,63 @@ struct CapabilityName final
   const char* token;
 };
 
-constexpr CapabilityName kCapabilityNames[] = {
-  {Capability::time_read, "time.read"},     {Capability::state_read, "state.read"},
-  {Capability::state_write, "state.write"}, {Capability::actor_inspect, "actor.inspect"},
-  {Capability::rng_draw, "rng.draw"},       {Capability::wait_request, "wait.request"},
-  {Capability::event_emit, "event.emit"},   {Capability::field_read, "field.read"},
-  {Capability::field_write, "field.write"}, {Capability::presentation_emit, "presentation.emit"},
-  {Capability::rules_hook, "rules.hook"},
+constexpr CapabilityName CapabilityNames[] = {
+  {Capability::TimeRead, "time.read"},     {Capability::StateRead, "state.read"},
+  {Capability::StateWrite, "state.write"}, {Capability::ActorInspect, "actor.inspect"},
+  {Capability::RNGDraw, "rng.draw"},       {Capability::WaitRequest, "wait.request"},
+  {Capability::EventEmit, "event.emit"},   {Capability::FieldRead, "field.read"},
+  {Capability::FieldWrite, "field.write"}, {Capability::PresentationEmit, "presentation.emit"},
+  {Capability::RulesHook, "rules.hook"},
 };
 
-core::Status script_refused(std::string code, std::string message)
+Core::Status ScriptRefused(std::string code, std::string message)
 {
-  return core::Status::error(core::ErrorCategory::refused, std::move(code), std::move(message));
+  return Core::Status::Error(Core::ErrorCategory::Refused, std::move(code), std::move(message));
 }
 
-std::string first_status_message(const core::Status& status)
+std::string FirstStatusMessage(const Core::Status& status)
 {
-  const auto& diagnostics = status.diagnostics();
+  const auto& diagnostics = status.Diagnostics();
   if (diagnostics.empty())
     return "host operation failed";
   return diagnostics.front().message;
 }
 
-std::string first_status_code(const core::Status& status)
+std::string FirstStatusCode(const Core::Status& status)
 {
-  const auto& diagnostics = status.diagnostics();
+  const auto& diagnostics = status.Diagnostics();
   if (diagnostics.empty())
     return "script.host_error";
   return diagnostics.front().code;
 }
 
-std::int64_t clamp_to_i64(std::uint64_t value) noexcept
+std::int64_t ClampToI64(std::uint64_t value) noexcept
 {
   if (std::in_range<std::int64_t>(value))
     return static_cast<std::int64_t>(value);
   return std::numeric_limits<std::int64_t>::max();
 }
 
-std::string append_canonical(std::string_view text)
+std::string AppendCanonical(std::string_view text)
 {
-  constexpr char digits[] = "0123456789ABCDEF";
+  constexpr char Digits[] = "0123456789ABCDEF";
   std::string out;
   for (const char character : text)
   {
     const unsigned char value = static_cast<unsigned char>(character);
-    if (core::is_ascii_printable(value) && character != '\\' && character != ' ')
+    if (Core::IsAsciiPrintable(value) && character != '\\' && character != ' ')
       out.push_back(character);
     else
     {
       out += "\\x";
-      out.push_back(digits[(value >> 4u) & 0x0Fu]);
-      out.push_back(digits[value & 0x0Fu]);
+      out.push_back(Digits[(value >> 4u) & 0x0Fu]);
+      out.push_back(Digits[value & 0x0Fu]);
     }
   }
   return out;
 }
 
-std::uint32_t line_from_message(std::string_view message)
+std::uint32_t LineFromMessage(std::string_view message)
 {
   for (std::size_t index = 0; index + 2u < message.size(); ++index)
   {
@@ -123,39 +123,39 @@ std::uint32_t line_from_message(std::string_view message)
 
 } // namespace
 
-const char* to_string(Capability capability) noexcept
+const char* ToString(Capability capability) noexcept
 {
-  for (const CapabilityName& entry : kCapabilityNames)
+  for (const CapabilityName& entry : CapabilityNames)
     if (entry.capability == capability)
       return entry.token;
   return "time.read";
 }
 
-std::optional<Capability> capability_from_token(std::string_view token) noexcept
+std::optional<Capability> CapabilityFromToken(std::string_view token) noexcept
 {
-  for (const CapabilityName& entry : kCapabilityNames)
+  for (const CapabilityName& entry : CapabilityNames)
     if (token == entry.token)
       return entry.capability;
   return std::nullopt;
 }
 
-const char* to_string(ContextState state) noexcept
+const char* ToString(ContextState state) noexcept
 {
   switch (state)
   {
-    case ContextState::queued:
+    case ContextState::Queued:
       return "queued";
-    case ContextState::running:
+    case ContextState::Running:
       return "running";
-    case ContextState::waiting:
+    case ContextState::Waiting:
       return "waiting";
-    case ContextState::completed:
+    case ContextState::Completed:
       return "completed";
-    case ContextState::failed:
+    case ContextState::Failed:
       return "failed";
-    case ContextState::cancelled:
+    case ContextState::Cancelled:
       return "cancelled";
-    case ContextState::invalidated:
+    case ContextState::Invalidated:
       return "invalidated";
   }
   return "queued";
@@ -166,12 +166,12 @@ struct EventRuntime::Impl final
 {
   struct CompiledScript final
   {
-    content::ContentId script_id{};
-    std::string source_path{};
+    Content::ContentID scriptID{};
+    std::string sourcePath{};
     std::string entry{};
     std::string chunkname{};
-    CapabilityMask requested_mask{0};
-    std::uint32_t host_api_version{1};
+    CapabilityMask requestedMask{0};
+    std::uint32_t hostAPIVersion{1};
     std::vector<char> bytecode{};
   };
 
@@ -182,53 +182,53 @@ struct EventRuntime::Impl final
   struct Context final
   {
     Impl* owner{nullptr};
-    ContextId id{0};
-    ContextState state{ContextState::queued};
-    content::ContentId event_id{};
-    content::ContentId script_id{};
+    ContextID id{0};
+    ContextState state{ContextState::Queued};
+    Content::ContentID eventID{};
+    Content::ContentID scriptID{};
     std::string trigger{};
     const CompiledScript* compiled{nullptr};
-    bool has_actor{false};
-    sim::EntityId actor{};
-    std::uint64_t created_tick{0};
-    std::uint64_t wait_deadline{0};
-    std::uint32_t nesting_depth{0};
+    bool hasActor{false};
+    Sim::EntityID actor{};
+    std::uint64_t createdTick{0};
+    std::uint64_t waitDeadline{0};
+    std::uint32_t nestingDepth{0};
     CapabilityMask capabilities{0};
     std::uint64_t resumes{0};
-    std::uint64_t safepoints_total{0};
-    std::uint64_t steps_resume{0};
-    std::uint64_t host_calls{0};
-    int thread_ref{LUA_NOREF};
+    std::uint64_t safepointsTotal{0};
+    std::uint64_t stepsResume{0};
+    std::uint64_t hostCalls{0};
+    int threadRef{LUA_NOREF};
     lua_State* thread{nullptr};
-    bool thread_prepared{false};
-    bool wait_requested{false};
+    bool threadPrepared{false};
+    bool waitRequested{false};
     bool probe{false};
-    bool prepare_phase{false};
-    std::string abort_code{};
-    std::string abort_message{};
-    std::uint32_t abort_line{0};
-    std::string diagnostic_code{};
-    std::string diagnostic_message{};
-    std::uint32_t diagnostic_line{0};
-    core::Fnv1a64 ledger_hash{};
+    bool preparePhase{false};
+    std::string abortCode{};
+    std::string abortMessage{};
+    std::uint32_t abortLine{0};
+    std::string diagnosticCode{};
+    std::string diagnosticMessage{};
+    std::uint32_t diagnosticLine{0};
+    Core::FNV1a64Hasher ledgerHash{};
   };
 
-  const content::ResolvedContent* resolved{nullptr};
-  sim::Simulation* simulation{nullptr};
+  const Content::ResolvedContent* resolved{nullptr};
+  Sim::Simulation* simulation{nullptr};
   HostCallbacks host{};
   ExecutionLimits limits{};
-  detail::LuauAllocState alloc{};
+  Detail::LuauAllocState alloc{};
   lua_State* vm{nullptr};
   std::shared_ptr<Lifetime> lifetime{};
-  std::map<std::string, const content::EventDefinition*> events{};
-  std::map<content::ContentId, CompiledScript> compiled{};
-  std::map<content::ContentId, CapabilityMask> grants{};
-  std::map<ContextId, std::unique_ptr<Context>> contexts{};
-  ContextId next_context_id{1};
+  std::map<std::string, const Content::EventDefinition*> events{};
+  std::map<Content::ContentID, CompiledScript> compiled{};
+  std::map<Content::ContentID, CapabilityMask> grants{};
+  std::map<ContextID, std::unique_ptr<Context>> contexts{};
+  ContextID nextContextID{1};
   Context* active{nullptr};
-  sim::SimulationContext* simulation_context{nullptr};
-  std::vector<ContextId>* worklist{nullptr};
-  ContextId last_resumed_context_id{0};
+  Sim::SimulationContext* simulationContext{nullptr};
+  std::vector<ContextID>* worklist{nullptr};
+  ContextID lastResumedContextID{0};
 
   Impl() = default;
   Impl(const Impl&) = delete;
@@ -243,394 +243,393 @@ struct EventRuntime::Impl final
     }
   }
 
-  static void interrupt_callback(lua_State* L, int gc);
-  static int host_time(lua_State* L);
-  static int host_counter(lua_State* L);
-  static int host_flag(lua_State* L);
-  static int host_set_counter(lua_State* L);
-  static int host_set_flag(lua_State* L);
-  static int host_actor(lua_State* L);
-  static int host_random(lua_State* L);
-  static int host_wait(lua_State* L);
-  static int host_emit(lua_State* L);
-  static int host_field_place(lua_State* L);
-  static int host_field_leader(lua_State* L);
-  static int host_field_object_solid(lua_State* L);
-  static int host_field_object_present(lua_State* L);
-  static int host_field_actor_present(lua_State* L);
-  static int host_field_set_object_solid(lua_State* L);
-  static int host_presentation_emit(lua_State* L);
+  static void InterruptCallback(lua_State* l, int gc);
+  static int HostTime(lua_State* l);
+  static int HostCounter(lua_State* l);
+  static int HostFlag(lua_State* l);
+  static int HostSetCounter(lua_State* l);
+  static int HostSetFlag(lua_State* l);
+  static int HostActor(lua_State* l);
+  static int HostRandom(lua_State* l);
+  static int HostWait(lua_State* l);
+  static int HostEmit(lua_State* l);
+  static int HostFieldPlace(lua_State* l);
+  static int HostFieldLeader(lua_State* l);
+  static int HostFieldObjectSolid(lua_State* l);
+  static int HostFieldObjectPresent(lua_State* l);
+  static int HostFieldActorPresent(lua_State* l);
+  static int HostFieldSetObjectSolid(lua_State* l);
+  static int HostPresentationEmit(lua_State* l);
 
-  static Context* context_upvalue(lua_State* L) noexcept
+  static Context* ContextUpvalue(lua_State* l) noexcept
   {
-    return static_cast<Context*>(lua_touserdata(L, lua_upvalueindex(1)));
+    return static_cast<Context*>(lua_touserdata(l, lua_upvalueindex(1)));
   }
 
-  static int guarded(lua_State* L, int (Impl::*operation)(Context*, lua_State*))
+  static int Guarded(lua_State* l, int (Impl::*operation)(Context*, lua_State*))
   {
-    Context* context = context_upvalue(L);
+    Context* context = ContextUpvalue(l);
     if (context == nullptr || context->owner == nullptr)
     {
-      luaL_error(L, "script host context is unavailable");
+      luaL_error(l, "script host context is unavailable");
       return 0;
     }
     Impl* impl = context->owner;
-    if (!context->abort_code.empty())
+    if (!context->abortCode.empty())
     {
-      luaL_error(L, "script execution aborted");
+      luaL_error(l, "script execution aborted");
       return 0;
     }
-    return (impl->*operation)(context, L);
+    return (impl->*operation)(context, l);
   }
 
-  int current_line(lua_State* L) const
+  int CurrentLine(lua_State* l) const
   {
     for (int level = 0; level <= 2; ++level)
     {
       lua_Debug debug{};
-      if (lua_getinfo(L, level, "l", &debug) != 0 && debug.currentline > 0)
+      if (lua_getinfo(l, level, "l", &debug) != 0 && debug.currentline > 0)
         return debug.currentline;
     }
     return 0;
   }
 
-  void record_trace(sim::TraceEventKind kind, std::string_view label, std::int64_t value)
+  void RecordTrace(Sim::TraceEventKind kind, std::string_view label, std::int64_t value)
   {
-    if (simulation_context != nullptr)
+    if (simulationContext != nullptr)
     {
-      simulation_context->record(kind, label, value);
+      simulationContext->Record(kind, label, value);
       return;
     }
     if (simulation != nullptr)
-      simulation->record_trace_event(kind, label, value);
+      simulation->RecordTraceEvent(kind, label, value);
   }
 
-  bool tracing_enabled() const noexcept
+  bool TracingEnabled() const noexcept
   {
-    if (simulation_context != nullptr)
-      return simulation_context->tracing_enabled();
-    return simulation != nullptr && simulation->trace_options().enabled;
+    if (simulationContext != nullptr)
+      return simulationContext->TracingEnabled();
+    return simulation != nullptr && simulation->GetTraceOptions().enabled;
   }
 
-  void trace_denied(Capability capability, ContextId id)
+  void TraceDenied(Capability capability, ContextID id)
   {
-    if (!tracing_enabled())
+    if (!TracingEnabled())
       return;
     std::string label = "capability:";
-    label += to_string(capability);
-    record_trace(sim::TraceEventKind::capability_denied, label, clamp_to_i64(id));
+    label += ToString(capability);
+    RecordTrace(Sim::TraceEventKind::CapabilityDenied, label, ClampToI64(id));
   }
 
-  void trace_budget(std::string_view resource, ContextId id)
+  void TraceBudget(std::string_view resource, ContextID id)
   {
-    if (!tracing_enabled())
+    if (!TracingEnabled())
       return;
-    record_trace(sim::TraceEventKind::budget_exhausted, resource, clamp_to_i64(id));
+    RecordTrace(Sim::TraceEventKind::BudgetExhausted, resource, ClampToI64(id));
   }
 
-  void trace_host(std::string_view label, std::int64_t value)
+  void TraceHost(std::string_view label, std::int64_t value)
   {
-    if (!tracing_enabled())
+    if (!TracingEnabled())
       return;
-    record_trace(sim::TraceEventKind::host_operation, label, value);
+    RecordTrace(Sim::TraceEventKind::HostOperation, label, value);
   }
 
-  [[noreturn]] void raise_host_error(lua_State* L, Context* context, std::string code, std::string message,
-                                     std::uint32_t line)
+  [[noreturn]] void RaiseHostError(lua_State* l, Context* context, std::string code, std::string message,
+                                   std::uint32_t line)
   {
-    if (context->abort_code.empty())
+    if (context->abortCode.empty())
     {
-      context->abort_code = std::move(code);
-      context->abort_message = luau_bounded_excerpt(message, limits.max_diagnostic_length);
-      context->abort_line = line;
+      context->abortCode = std::move(code);
+      context->abortMessage = LuauBoundedExcerpt(message, limits.maxDiagnosticLength);
+      context->abortLine = line;
     }
-    luaL_error(L, "script host operation refused");
+    luaL_error(l, "script host operation refused");
     std::abort();
   }
 
-  void require_capability(lua_State* L, Context* context, Capability capability, const char* operation)
+  void RequireCapability(lua_State* l, Context* context, Capability capability, const char* operation)
   {
-    if (context->probe || context->prepare_phase || context->state != ContextState::running ||
-        simulation_context == nullptr)
+    if (context->probe || context->preparePhase || context->state != ContextState::Running ||
+        simulationContext == nullptr)
     {
-      raise_host_error(L, context, "script.host_unavailable",
-                       std::string("Host operation '") + operation + "' is not available in this execution phase", 0);
+      RaiseHostError(l, context, "script.host_unavailable",
+                     std::string("Host operation '") + operation + "' is not available in this execution phase", 0);
     }
-    if ((context->capabilities & capability_bit(capability)) == 0)
+    if ((context->capabilities & CapabilityBit(capability)) == 0)
     {
-      trace_denied(capability, context->id);
-      raise_host_error(L, context, "capability.denied",
-                       std::string("Script does not hold capability '") + to_string(capability) + "'",
-                       static_cast<std::uint32_t>(current_line(L)));
+      TraceDenied(capability, context->id);
+      RaiseHostError(l, context, "capability.denied",
+                     std::string("Script does not hold capability '") + ToString(capability) + "'",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    if (context->host_calls >= static_cast<std::uint64_t>(limits.max_host_calls))
+    if (context->hostCalls >= static_cast<std::uint64_t>(limits.maxHostCalls))
     {
-      trace_budget("host_calls", context->id);
-      raise_host_error(L, context, "script.host_call_budget_exhausted",
-                       "Host call budget for this execution context is exhausted",
-                       static_cast<std::uint32_t>(current_line(L)));
+      TraceBudget("host_calls", context->id);
+      RaiseHostError(l, context, "script.host_call_budget_exhausted",
+                     "Host call budget for this execution context is exhausted",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    ++context->host_calls;
+    ++context->hostCalls;
   }
 
-  core::Status initialize_vm()
+  Core::Status InitializeVM()
   {
-    return create_sandboxed_luau_vm(alloc,
-                                    detail::LuauVmSetup{limits.max_memory_bytes, this, &Impl::interrupt_callback}, vm);
+    return CreateSandboxedLuauVM(alloc, Detail::LuauVMSetup{limits.maxMemoryBytes, this, &Impl::InterruptCallback}, vm);
   }
 
-  std::string error_message(lua_State* L) const
+  std::string ErrorMessage(lua_State* l) const
   {
-    if (lua_gettop(L) > 0 && lua_type(L, -1) == LUA_TSTRING)
+    if (lua_gettop(l) > 0 && lua_type(l, -1) == LUA_TSTRING)
     {
       std::size_t length = 0;
-      const char* text = lua_tolstring(L, -1, &length);
+      const char* text = lua_tolstring(l, -1, &length);
       if (text != nullptr)
-        return luau_bounded_excerpt(std::string_view(text, length), limits.max_diagnostic_length);
+        return LuauBoundedExcerpt(std::string_view(text, length), limits.maxDiagnosticLength);
     }
     return "Luau execution failed";
   }
 
-  std::uint32_t error_line(lua_State* L, std::string_view message) const
+  std::uint32_t ErrorLine(lua_State* l, std::string_view message) const
   {
     for (int level = 0; level <= 2; ++level)
     {
       lua_Debug debug{};
-      if (lua_getinfo(L, level, "l", &debug) != 0 && debug.currentline > 0)
+      if (lua_getinfo(l, level, "l", &debug) != 0 && debug.currentline > 0)
         return static_cast<std::uint32_t>(debug.currentline);
     }
-    return line_from_message(message);
+    return LineFromMessage(message);
   }
 
-  void install_host_table(lua_State* L, Context* context)
+  void InstallHostTable(lua_State* l, Context* context)
   {
-    lua_newtable(L);
+    lua_newtable(l);
     auto add = [&](const char* name, lua_CFunction function)
     {
-      lua_pushlightuserdata(L, context);
-      lua_pushcclosure(L, function, name, 1);
-      lua_setfield(L, -2, name);
+      lua_pushlightuserdata(l, context);
+      lua_pushcclosure(l, function, name, 1);
+      lua_setfield(l, -2, name);
     };
-    add("time", &Impl::host_time);
-    add("counter", &Impl::host_counter);
-    add("flag", &Impl::host_flag);
-    add("set_counter", &Impl::host_set_counter);
-    add("set_flag", &Impl::host_set_flag);
-    add("actor", &Impl::host_actor);
-    add("random", &Impl::host_random);
-    add("wait", &Impl::host_wait);
-    add("emit", &Impl::host_emit);
-    if (context->compiled != nullptr && context->compiled->host_api_version >= 2u && host.field_place != nullptr &&
-        host.field_leader != nullptr && host.field_object_solid != nullptr && host.field_object_present != nullptr &&
-        host.field_actor_present != nullptr && host.field_set_object_solid != nullptr)
+    add("time", &Impl::HostTime);
+    add("counter", &Impl::HostCounter);
+    add("flag", &Impl::HostFlag);
+    add("set_counter", &Impl::HostSetCounter);
+    add("set_flag", &Impl::HostSetFlag);
+    add("actor", &Impl::HostActor);
+    add("random", &Impl::HostRandom);
+    add("wait", &Impl::HostWait);
+    add("emit", &Impl::HostEmit);
+    if (context->compiled != nullptr && context->compiled->hostAPIVersion >= 2u && host.fieldPlace != nullptr &&
+        host.fieldLeader != nullptr && host.fieldObjectSolid != nullptr && host.fieldObjectPresent != nullptr &&
+        host.fieldActorPresent != nullptr && host.fieldSetObjectSolid != nullptr)
     {
-      lua_newtable(L);
-      add("place", &Impl::host_field_place);
-      add("leader", &Impl::host_field_leader);
-      add("object_solid", &Impl::host_field_object_solid);
-      add("object_present", &Impl::host_field_object_present);
-      add("actor_present", &Impl::host_field_actor_present);
-      add("set_object_solid", &Impl::host_field_set_object_solid);
-      lua_setreadonly(L, -1, 1);
-      lua_setfield(L, -2, "field");
+      lua_newtable(l);
+      add("place", &Impl::HostFieldPlace);
+      add("leader", &Impl::HostFieldLeader);
+      add("object_solid", &Impl::HostFieldObjectSolid);
+      add("object_present", &Impl::HostFieldObjectPresent);
+      add("actor_present", &Impl::HostFieldActorPresent);
+      add("set_object_solid", &Impl::HostFieldSetObjectSolid);
+      lua_setreadonly(l, -1, 1);
+      lua_setfield(l, -2, "field");
     }
-    if (context->compiled != nullptr && context->compiled->host_api_version >= 3u && host.presentation_emit != nullptr)
+    if (context->compiled != nullptr && context->compiled->hostAPIVersion >= 3u && host.presentationEmit != nullptr)
     {
-      lua_newtable(L);
-      add("emit", &Impl::host_presentation_emit);
-      lua_setreadonly(L, -1, 1);
-      lua_setfield(L, -2, "presentation");
+      lua_newtable(l);
+      add("emit", &Impl::HostPresentationEmit);
+      lua_setreadonly(l, -1, 1);
+      lua_setfield(l, -2, "presentation");
     }
-    lua_setreadonly(L, -1, 1);
-    lua_setfield(L, LUA_GLOBALSINDEX, "host");
+    lua_setreadonly(l, -1, 1);
+    lua_setfield(l, LUA_GLOBALSINDEX, "host");
   }
 
-  void prepare_thread_environment(lua_State* L, Context* context)
+  void PrepareThreadEnvironment(lua_State* l, Context* context)
   {
-    luaL_sandboxthread(L);
-    lua_setsafeenv(L, LUA_GLOBALSINDEX, 0);
-    install_host_table(L, context);
-    lua_setsafeenv(L, LUA_GLOBALSINDEX, 1);
+    luaL_sandboxthread(l);
+    lua_setsafeenv(l, LUA_GLOBALSINDEX, 0);
+    InstallHostTable(l, context);
+    lua_setsafeenv(l, LUA_GLOBALSINDEX, 1);
   }
 
-  bool push_entry_function(lua_State* L, std::string_view entry)
+  bool PushEntryFunction(lua_State* l, std::string_view entry)
   {
-    const std::size_t first_dot = entry.find('.');
-    const std::string_view first = entry.substr(0, first_dot == std::string_view::npos ? entry.size() : first_dot);
+    const std::size_t firstDot = entry.find('.');
+    const std::string_view first = entry.substr(0, firstDot == std::string_view::npos ? entry.size() : firstDot);
     std::string name(first);
-    lua_getfield(L, LUA_GLOBALSINDEX, name.c_str());
-    if (first_dot == std::string_view::npos)
+    lua_getfield(l, LUA_GLOBALSINDEX, name.c_str());
+    if (firstDot == std::string_view::npos)
     {
-      if (!lua_isfunction(L, -1))
+      if (!lua_isfunction(l, -1))
       {
-        lua_pop(L, 1);
+        lua_pop(l, 1);
         return false;
       }
       return true;
     }
-    if (!lua_istable(L, -1))
+    if (!lua_istable(l, -1))
     {
-      lua_pop(L, 1);
+      lua_pop(l, 1);
       return false;
     }
-    std::size_t start = first_dot + 1u;
+    std::size_t start = firstDot + 1u;
     while (start <= entry.size())
     {
       const std::size_t dot = entry.find('.', start);
       const std::size_t end = dot == std::string_view::npos ? entry.size() : dot;
       name.assign(entry.substr(start, end - start));
-      lua_getfield(L, -1, name.c_str());
-      lua_remove(L, -2);
+      lua_getfield(l, -1, name.c_str());
+      lua_remove(l, -2);
       if (dot == std::string_view::npos)
       {
-        if (!lua_isfunction(L, -1))
+        if (!lua_isfunction(l, -1))
         {
-          lua_pop(L, 1);
+          lua_pop(l, 1);
           return false;
         }
         return true;
       }
-      if (!lua_istable(L, -1))
+      if (!lua_istable(l, -1))
       {
-        lua_pop(L, 1);
+        lua_pop(l, 1);
         return false;
       }
       start = dot + 1u;
     }
-    lua_pop(L, 1);
+    lua_pop(l, 1);
     return false;
   }
 
-  core::Status run_top_level(Context& context, lua_State* loader, const CompiledScript& script, std::uint32_t& line)
+  Core::Status RunTopLevel(Context& context, lua_State* loader, const CompiledScript& script, std::uint32_t& line)
   {
     if (loader == nullptr)
-      return luau_validation_error("script.load_failed", "Script loader thread is unavailable");
-    int load_status = 0;
+      return LuauValidationError("script.load_failed", "Script loader thread is unavailable");
+    int loadStatus = 0;
     try
     {
-      load_status = luau_load(loader, script.chunkname.c_str(), script.bytecode.data(), script.bytecode.size(), 0);
+      loadStatus = luau_load(loader, script.chunkname.c_str(), script.bytecode.data(), script.bytecode.size(), 0);
     }
     catch (const std::exception&)
     {
-      if (alloc.limit_hit)
-        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return luau_validation_error("script.load_failed", "Luau bytecode loading failed");
+      if (alloc.limitHit)
+        return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return LuauValidationError("script.load_failed", "Luau bytecode loading failed");
     }
-    if (load_status != 0)
+    if (loadStatus != 0)
     {
-      const std::string message = error_message(loader);
-      line = error_line(loader, message);
-      if (alloc.limit_hit || load_status == LUA_ERRMEM)
-        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return luau_validation_error("script.load_failed", message);
+      const std::string message = ErrorMessage(loader);
+      line = ErrorLine(loader, message);
+      if (alloc.limitHit || loadStatus == LUA_ERRMEM)
+        return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return LuauValidationError("script.load_failed", message);
     }
-    context.prepare_phase = true;
-    int call_status = 0;
+    context.preparePhase = true;
+    int callStatus = 0;
     try
     {
-      call_status = lua_pcall(loader, 0, 0, 0);
+      callStatus = lua_pcall(loader, 0, 0, 0);
     }
     catch (const std::exception&)
     {
-      context.prepare_phase = false;
-      if (alloc.limit_hit)
-        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return luau_validation_error("script.load_failed", "Luau module loading failed");
+      context.preparePhase = false;
+      if (alloc.limitHit)
+        return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return LuauValidationError("script.load_failed", "Luau module loading failed");
     }
-    context.prepare_phase = false;
-    if (alloc.limit_hit)
-      return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-    if (!context.abort_code.empty())
+    context.preparePhase = false;
+    if (alloc.limitHit)
+      return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+    if (!context.abortCode.empty())
     {
-      line = context.abort_line;
-      return luau_validation_error(context.abort_code, context.abort_message);
+      line = context.abortLine;
+      return LuauValidationError(context.abortCode, context.abortMessage);
     }
-    if (call_status != 0)
+    if (callStatus != 0)
     {
-      const std::string message = error_message(loader);
-      line = error_line(loader, message);
-      if (call_status == LUA_ERRMEM)
-        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return luau_validation_error("script.load_failed", message);
+      const std::string message = ErrorMessage(loader);
+      line = ErrorLine(loader, message);
+      if (callStatus == LUA_ERRMEM)
+        return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return LuauValidationError("script.load_failed", message);
     }
-    return core::Status::ok();
+    return Core::Status::Ok();
   }
 
-  core::Status probe_script(const CompiledScript& script)
+  Core::Status ProbeScript(const CompiledScript& script)
   {
     if (vm == nullptr)
-      return luau_validation_error("script.vm_unavailable", "Luau VM is unavailable");
-    const int base_top = lua_gettop(vm);
+      return LuauValidationError("script.vm_unavailable", "Luau VM is unavailable");
+    const int baseTop = lua_gettop(vm);
     Context probe;
     probe.owner = this;
     probe.probe = true;
-    probe.state = ContextState::running;
-    probe.script_id = script.script_id;
+    probe.state = ContextState::Running;
+    probe.scriptID = script.scriptID;
     probe.trigger = "probe";
     probe.compiled = &script;
-    Context* previous_active = active;
+    Context* previousActive = active;
     active = &probe;
-    alloc.limit_hit = false;
-    core::Status status = core::Status::ok();
+    alloc.limitHit = false;
+    Core::Status status = Core::Status::Ok();
     try
     {
       lua_State* loader = lua_newthread(vm);
       if (loader == nullptr)
       {
-        status = luau_resource_error("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
+        status = LuauResourceError("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
       }
       else
       {
-        prepare_thread_environment(loader, &probe);
+        PrepareThreadEnvironment(loader, &probe);
         std::uint32_t line = 0;
-        status = run_top_level(probe, loader, script, line);
-        if (status && !push_entry_function(loader, script.entry))
-          status = luau_validation_error("script.invalid_entry", "Entry function '" + script.entry +
-                                                                   "' is not defined by script '" +
-                                                                   script.script_id.canonical() + "'");
+        status = RunTopLevel(probe, loader, script, line);
+        if (status && !PushEntryFunction(loader, script.entry))
+          status = LuauValidationError("script.invalid_entry", "Entry function '" + script.entry +
+                                                                 "' is not defined by script '" +
+                                                                 script.scriptID.Canonical() + "'");
       }
     }
     catch (const std::exception&)
     {
-      if (alloc.limit_hit)
+      if (alloc.limitHit)
         status =
-          luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted while validating");
+          LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted while validating");
       else
-        status = luau_validation_error("script.load_failed", "Luau module validation failed");
+        status = LuauValidationError("script.load_failed", "Luau module validation failed");
     }
-    lua_settop(vm, base_top);
-    active = previous_active;
+    lua_settop(vm, baseTop);
+    active = previousActive;
     return status;
   }
 
-  core::Status prepare_execution(Context& context)
+  Core::Status PrepareExecution(Context& context)
   {
     if (context.compiled == nullptr || vm == nullptr)
-      return luau_validation_error("script.load_failed", "Compiled script artifact is unavailable");
-    const int base_top = lua_gettop(vm);
-    alloc.limit_hit = false;
-    core::Status status = core::Status::ok();
+      return LuauValidationError("script.load_failed", "Compiled script artifact is unavailable");
+    const int baseTop = lua_gettop(vm);
+    alloc.limitHit = false;
+    Core::Status status = Core::Status::Ok();
     try
     {
       lua_State* loader = lua_newthread(vm);
       if (loader == nullptr)
       {
-        status = luau_resource_error("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
+        status = LuauResourceError("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
       }
       else
       {
-        prepare_thread_environment(loader, &context);
+        PrepareThreadEnvironment(loader, &context);
         std::uint32_t line = 0;
-        status = run_top_level(context, loader, *context.compiled, line);
-        if (!status && context.abort_line == 0)
-          context.abort_line = line;
+        status = RunTopLevel(context, loader, *context.compiled, line);
+        if (!status && context.abortLine == 0)
+          context.abortLine = line;
         if (status)
         {
-          if (!push_entry_function(loader, context.compiled->entry))
+          if (!PushEntryFunction(loader, context.compiled->entry))
           {
-            status = luau_validation_error("script.invalid_entry", "Entry function '" + context.compiled->entry +
-                                                                     "' is not defined by script '" +
-                                                                     context.script_id.canonical() + "'");
+            status = LuauValidationError("script.invalid_entry", "Entry function '" + context.compiled->entry +
+                                                                   "' is not defined by script '" +
+                                                                   context.scriptID.Canonical() + "'");
           }
           else
           {
@@ -638,15 +637,15 @@ struct EventRuntime::Impl final
             if (coroutine == nullptr)
             {
               status =
-                luau_resource_error("script.memory_budget_exhausted", "Unable to allocate a Luau execution thread");
+                LuauResourceError("script.memory_budget_exhausted", "Unable to allocate a Luau execution thread");
             }
             else
             {
-              prepare_thread_environment(coroutine, &context);
+              PrepareThreadEnvironment(coroutine, &context);
               lua_xmove(loader, coroutine, 1);
               context.thread = coroutine;
-              context.thread_ref = lua_ref(vm, -1);
-              context.thread_prepared = true;
+              context.threadRef = lua_ref(vm, -1);
+              context.threadPrepared = true;
             }
           }
         }
@@ -654,39 +653,38 @@ struct EventRuntime::Impl final
     }
     catch (const std::exception&)
     {
-      if (alloc.limit_hit)
-        status =
-          luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted while loading");
+      if (alloc.limitHit)
+        status = LuauResourceError("script.memory_budget_exhausted", "Luau memory budget was exhausted while loading");
       else
-        status = luau_validation_error("script.load_failed", "Luau module loading failed");
+        status = LuauValidationError("script.load_failed", "Luau module loading failed");
       context.thread = nullptr;
-      context.thread_ref = LUA_NOREF;
-      context.thread_prepared = false;
+      context.threadRef = LUA_NOREF;
+      context.threadPrepared = false;
     }
-    lua_settop(vm, base_top);
+    lua_settop(vm, baseTop);
     return status;
   }
 
-  void release_thread(Context& context)
+  void ReleaseThread(Context& context)
   {
-    if (vm != nullptr && context.thread_ref > LUA_REFNIL)
+    if (vm != nullptr && context.threadRef > LUA_REFNIL)
     {
       try
       {
-        lua_unref(vm, context.thread_ref);
+        lua_unref(vm, context.threadRef);
       }
       catch (const std::exception&)
       {
       }
     }
-    context.thread_ref = LUA_NOREF;
+    context.threadRef = LUA_NOREF;
     context.thread = nullptr;
-    context.thread_prepared = false;
+    context.threadPrepared = false;
   }
 
-  void record_context_terminal(const Context& context, sim::TraceEventKind kind, std::string_view code)
+  void RecordContextTerminal(const Context& context, Sim::TraceEventKind kind, std::string_view code)
   {
-    if (!tracing_enabled())
+    if (!TracingEnabled())
       return;
     std::string label = context.trigger;
     if (!code.empty())
@@ -694,54 +692,54 @@ struct EventRuntime::Impl final
       label.push_back(':');
       label += code;
     }
-    record_trace(kind, label, clamp_to_i64(context.id));
+    RecordTrace(kind, label, ClampToI64(context.id));
   }
 
-  void finish_failure(Context& context, std::string code, std::string message, std::uint32_t line)
+  void FinishFailure(Context& context, std::string code, std::string message, std::uint32_t line)
   {
-    context.state = ContextState::failed;
-    context.wait_requested = false;
-    context.wait_deadline = 0;
-    context.diagnostic_code = std::move(code);
-    context.diagnostic_message = luau_bounded_excerpt(message, limits.max_diagnostic_length);
-    context.diagnostic_line = line;
-    release_thread(context);
-    record_context_terminal(context, sim::TraceEventKind::event_failed, context.diagnostic_code);
+    context.state = ContextState::Failed;
+    context.waitRequested = false;
+    context.waitDeadline = 0;
+    context.diagnosticCode = std::move(code);
+    context.diagnosticMessage = LuauBoundedExcerpt(message, limits.maxDiagnosticLength);
+    context.diagnosticLine = line;
+    ReleaseThread(context);
+    RecordContextTerminal(context, Sim::TraceEventKind::EventFailed, context.diagnosticCode);
   }
 
-  void finish_completion(Context& context)
+  void FinishCompletion(Context& context)
   {
-    context.state = ContextState::completed;
-    context.wait_requested = false;
-    context.wait_deadline = 0;
-    context.diagnostic_code.clear();
-    context.diagnostic_message.clear();
-    context.diagnostic_line = 0;
-    release_thread(context);
-    record_context_terminal(context, sim::TraceEventKind::event_completed, {});
+    context.state = ContextState::Completed;
+    context.waitRequested = false;
+    context.waitDeadline = 0;
+    context.diagnosticCode.clear();
+    context.diagnosticMessage.clear();
+    context.diagnosticLine = 0;
+    ReleaseThread(context);
+    RecordContextTerminal(context, Sim::TraceEventKind::EventCompleted, {});
   }
 
-  void invalidate_context(Context& context, std::string code, std::string message)
+  void InvalidateContext(Context& context, std::string code, std::string message)
   {
-    context.state = ContextState::invalidated;
-    context.wait_requested = false;
-    context.wait_deadline = 0;
-    context.diagnostic_code = std::move(code);
-    context.diagnostic_message = luau_bounded_excerpt(message, limits.max_diagnostic_length);
-    release_thread(context);
-    record_context_terminal(context, sim::TraceEventKind::context_invalidated, context.diagnostic_code);
+    context.state = ContextState::Invalidated;
+    context.waitRequested = false;
+    context.waitDeadline = 0;
+    context.diagnosticCode = std::move(code);
+    context.diagnosticMessage = LuauBoundedExcerpt(message, limits.maxDiagnosticLength);
+    ReleaseThread(context);
+    RecordContextTerminal(context, Sim::TraceEventKind::ContextInvalidated, context.diagnosticCode);
   }
 
-  void prune_terminal_contexts()
+  void PruneTerminalContexts()
   {
-    while (contexts.size() >= limits.max_contexts)
+    while (contexts.size() >= limits.maxContexts)
     {
       auto oldest = contexts.end();
       for (auto iterator = contexts.begin(); iterator != contexts.end(); ++iterator)
       {
         const Context& context = *iterator->second;
-        const bool terminal = context.state == ContextState::completed || context.state == ContextState::failed ||
-                              context.state == ContextState::cancelled || context.state == ContextState::invalidated;
+        const bool terminal = context.state == ContextState::Completed || context.state == ContextState::Failed ||
+                              context.state == ContextState::Cancelled || context.state == ContextState::Invalidated;
         if (!terminal)
           continue;
         oldest = iterator;
@@ -753,99 +751,99 @@ struct EventRuntime::Impl final
     }
   }
 
-  void queue_context(const content::EventDefinition& event, bool has_actor, sim::EntityId actor, std::uint32_t depth,
-                     ContextId& out)
+  void QueueContext(const Content::EventDefinition& event, bool hasActor, Sim::EntityID actor, std::uint32_t depth,
+                    ContextID& out)
   {
-    if (contexts.size() >= limits.max_contexts)
-      prune_terminal_contexts();
-    auto script_iterator = compiled.find(event.script.target);
-    if (script_iterator == compiled.end())
+    if (contexts.size() >= limits.maxContexts)
+      PruneTerminalContexts();
+    auto scriptIterator = compiled.find(event.script.target);
+    if (scriptIterator == compiled.end())
       throw std::runtime_error("compiled script is unavailable for event");
     auto context = std::make_unique<Context>();
     context->owner = this;
-    context->id = next_context_id++;
-    context->state = ContextState::queued;
-    context->event_id = event.id;
-    context->script_id = script_iterator->first;
+    context->id = nextContextID++;
+    context->state = ContextState::Queued;
+    context->eventID = event.id;
+    context->scriptID = scriptIterator->first;
     context->trigger = event.trigger;
-    context->compiled = &script_iterator->second;
-    context->has_actor = has_actor;
+    context->compiled = &scriptIterator->second;
+    context->hasActor = hasActor;
     context->actor = actor;
-    context->created_tick = simulation_context != nullptr ? simulation_context->tick_index()
-                                                          : (simulation != nullptr ? simulation->current_tick() : 0);
-    context->nesting_depth = depth;
+    context->createdTick = simulationContext != nullptr ? simulationContext->TickIndex()
+                                                        : (simulation != nullptr ? simulation->CurrentTick() : 0);
+    context->nestingDepth = depth;
     const auto grant = grants.find(event.script.target);
-    const CapabilityMask grant_mask = grant == grants.end() ? 0 : grant->second;
-    context->capabilities = script_iterator->second.requested_mask & grant_mask;
-    const ContextId id = context->id;
+    const CapabilityMask grantMask = grant == grants.end() ? 0 : grant->second;
+    context->capabilities = scriptIterator->second.requestedMask & grantMask;
+    const ContextID id = context->id;
     contexts.emplace(id, std::move(context));
     out = id;
-    if (tracing_enabled())
+    if (TracingEnabled())
     {
-      record_trace(sim::TraceEventKind::context_created, event.trigger, clamp_to_i64(id));
-      record_trace(sim::TraceEventKind::invocation_queued, event.trigger, clamp_to_i64(id));
+      RecordTrace(Sim::TraceEventKind::ContextCreated, event.trigger, ClampToI64(id));
+      RecordTrace(Sim::TraceEventKind::InvocationQueued, event.trigger, ClampToI64(id));
     }
     if (worklist != nullptr)
       worklist->push_back(id);
   }
 
-  core::Status enqueue_trigger(std::string_view trigger, bool has_actor, sim::EntityId actor, std::uint32_t depth,
-                               ContextId& out)
+  Core::Status EnqueueTrigger(std::string_view trigger, bool hasActor, Sim::EntityID actor, std::uint32_t depth,
+                              ContextID& out)
   {
     const auto iterator = events.find(std::string(trigger));
     if (iterator == events.end())
-      return script_refused("event.unknown_trigger", "Unknown event trigger '" + std::string(trigger) + "'");
-    const content::EventDefinition& event = *iterator->second;
-    if (event.context == content::EventContextKind::actor && !has_actor)
-      return script_refused("event.actor_required", "Actor-scoped event '" + event.trigger + "' requires a live actor");
-    if (event.context == content::EventContextKind::campaign && has_actor)
-      return script_refused("event.actor_not_allowed",
-                            "Campaign-scoped event '" + event.trigger + "' does not accept an actor");
-    if (has_actor && (simulation == nullptr || !simulation->entities().is_alive(actor)))
-      return luau_validation_error("event.invalid_actor", "Actor handle is not a live entity of this session");
-    if (static_cast<std::size_t>(depth) > limits.max_nesting_depth)
-      return luau_resource_error("script.nesting_budget_exhausted", "Nested event invocation depth is exhausted");
-    if (contexts.size() >= limits.max_contexts)
-      prune_terminal_contexts();
-    if (contexts.size() >= limits.max_contexts || limits.max_contexts == 0)
-      return luau_resource_error("script.context_limit_exceeded", "Execution context limit is exhausted");
+      return ScriptRefused("event.unknown_trigger", "Unknown event trigger '" + std::string(trigger) + "'");
+    const Content::EventDefinition& event = *iterator->second;
+    if (event.context == Content::EventContextKind::Actor && !hasActor)
+      return ScriptRefused("event.actor_required", "Actor-scoped event '" + event.trigger + "' requires a live actor");
+    if (event.context == Content::EventContextKind::Campaign && hasActor)
+      return ScriptRefused("event.actor_not_allowed",
+                           "Campaign-scoped event '" + event.trigger + "' does not accept an actor");
+    if (hasActor && (simulation == nullptr || !simulation->Entities().IsAlive(actor)))
+      return LuauValidationError("event.invalid_actor", "Actor handle is not a live entity of this session");
+    if (static_cast<std::size_t>(depth) > limits.maxNestingDepth)
+      return LuauResourceError("script.nesting_budget_exhausted", "Nested event invocation depth is exhausted");
+    if (contexts.size() >= limits.maxContexts)
+      PruneTerminalContexts();
+    if (contexts.size() >= limits.maxContexts || limits.maxContexts == 0)
+      return LuauResourceError("script.context_limit_exceeded", "Execution context limit is exhausted");
     try
     {
-      queue_context(event, has_actor, actor, depth, out);
+      QueueContext(event, hasActor, actor, depth, out);
     }
     catch (const std::exception&)
     {
-      return luau_validation_error("script.load_failed", "Unable to create execution context");
+      return LuauValidationError("script.load_failed", "Unable to create execution context");
     }
-    return core::Status::ok();
+    return Core::Status::Ok();
   }
 
-  void resume_context(Context& context, sim::SimulationContext& sim_ctx)
+  void ResumeContext(Context& context, Sim::SimulationContext& simCtx)
   {
-    context.state = ContextState::running;
-    context.wait_requested = false;
-    context.wait_deadline = 0;
-    context.steps_resume = 0;
-    context.prepare_phase = false;
-    context.abort_code.clear();
-    context.abort_message.clear();
-    context.abort_line = 0;
-    alloc.limit_hit = false;
-    simulation_context = &sim_ctx;
-    Context* previous_active = active;
+    context.state = ContextState::Running;
+    context.waitRequested = false;
+    context.waitDeadline = 0;
+    context.stepsResume = 0;
+    context.preparePhase = false;
+    context.abortCode.clear();
+    context.abortMessage.clear();
+    context.abortLine = 0;
+    alloc.limitHit = false;
+    simulationContext = &simCtx;
+    Context* previousActive = active;
     active = &context;
-    if (!context.thread_prepared)
+    if (!context.threadPrepared)
     {
-      const core::Status prepared = prepare_execution(context);
+      const Core::Status prepared = PrepareExecution(context);
       if (!prepared)
       {
-        const std::string code = first_status_code(prepared);
-        const std::string message = first_status_message(prepared);
+        const std::string code = FirstStatusCode(prepared);
+        const std::string message = FirstStatusMessage(prepared);
         if (code == "script.memory_budget_exhausted")
-          trace_budget("memory", context.id);
-        active = previous_active;
-        finish_failure(context, code, message, context.abort_line);
-        simulation_context = nullptr;
+          TraceBudget("memory", context.id);
+        active = previousActive;
+        FinishFailure(context, code, message, context.abortLine);
+        simulationContext = nullptr;
         return;
       }
     }
@@ -857,134 +855,134 @@ struct EventRuntime::Impl final
     }
     catch (const std::exception&)
     {
-      status = alloc.limit_hit ? LUA_ERRMEM : LUA_ERRRUN;
+      status = alloc.limitHit ? LUA_ERRMEM : LUA_ERRRUN;
     }
-    if (alloc.limit_hit || status == LUA_ERRMEM)
+    if (alloc.limitHit || status == LUA_ERRMEM)
     {
-      trace_budget("memory", context.id);
-      active = previous_active;
-      finish_failure(context, "script.memory_budget_exhausted", "Luau VM memory budget was exhausted", 0);
-      simulation_context = nullptr;
+      TraceBudget("memory", context.id);
+      active = previousActive;
+      FinishFailure(context, "script.memory_budget_exhausted", "Luau VM memory budget was exhausted", 0);
+      simulationContext = nullptr;
       return;
     }
-    if (!context.abort_code.empty())
+    if (!context.abortCode.empty())
     {
-      const std::string code = context.abort_code;
-      const std::string message = context.abort_message;
-      const std::uint32_t line = context.abort_line;
+      const std::string code = context.abortCode;
+      const std::string message = context.abortMessage;
+      const std::uint32_t line = context.abortLine;
       if (code == "script.step_budget_exhausted")
-        trace_budget("safepoints", context.id);
-      active = previous_active;
-      finish_failure(context, code, message, line);
-      simulation_context = nullptr;
+        TraceBudget("safepoints", context.id);
+      active = previousActive;
+      FinishFailure(context, code, message, line);
+      simulationContext = nullptr;
       return;
     }
     if (status == LUA_OK)
     {
-      active = previous_active;
-      finish_completion(context);
-      simulation_context = nullptr;
+      active = previousActive;
+      FinishCompletion(context);
+      simulationContext = nullptr;
       return;
     }
     if (status == LUA_YIELD)
     {
-      active = previous_active;
-      if (context.wait_requested && context.state == ContextState::waiting)
+      active = previousActive;
+      if (context.waitRequested && context.state == ContextState::Waiting)
       {
-        simulation_context = nullptr;
+        simulationContext = nullptr;
         return;
       }
-      finish_failure(context, "script.invalid_yield", "Script yielded without a host wait request", 0);
-      simulation_context = nullptr;
+      FinishFailure(context, "script.invalid_yield", "Script yielded without a host wait request", 0);
+      simulationContext = nullptr;
       return;
     }
-    const std::string message = error_message(context.thread);
-    const std::uint32_t line = error_line(context.thread, message);
-    active = previous_active;
-    finish_failure(context, "script.runtime_error", message, line);
-    simulation_context = nullptr;
+    const std::string message = ErrorMessage(context.thread);
+    const std::uint32_t line = ErrorLine(context.thread, message);
+    active = previousActive;
+    FinishFailure(context, "script.runtime_error", message, line);
+    simulationContext = nullptr;
   }
 
-  core::Status run_tick(sim::SimulationContext& sim_ctx)
+  Core::Status RunTick(Sim::SimulationContext& simCtx)
   {
     if (contexts.empty())
-      return core::Status::ok();
-    simulation_context = &sim_ctx;
-    const sim::Tick tick = sim_ctx.tick_index();
-    for (auto& [id, context_ptr] : contexts)
+      return Core::Status::Ok();
+    simulationContext = &simCtx;
+    const Sim::Tick tick = simCtx.TickIndex();
+    for (auto& [id, contextPtr] : contexts)
     {
       (void)id;
-      Context& context = *context_ptr;
-      if (!context.has_actor || simulation->entities().is_alive(context.actor))
+      Context& context = *contextPtr;
+      if (!context.hasActor || simulation->Entities().IsAlive(context.actor))
         continue;
-      if (context.state == ContextState::queued || context.state == ContextState::waiting)
-        invalidate_context(context, "actor.invalidated", "Actor subject was destroyed before resumption");
+      if (context.state == ContextState::Queued || context.state == ContextState::Waiting)
+        InvalidateContext(context, "actor.invalidated", "Actor subject was destroyed before resumption");
     }
-    std::vector<ContextId> ready;
+    std::vector<ContextID> ready;
     for (const auto& [id, context] : contexts)
-      if (context->state == ContextState::queued ||
-          (context->state == ContextState::waiting && context->wait_deadline <= tick))
+      if (context->state == ContextState::Queued ||
+          (context->state == ContextState::Waiting && context->waitDeadline <= tick))
         ready.push_back(id);
     if (!ready.empty())
     {
-      const auto start = std::upper_bound(ready.begin(), ready.end(), last_resumed_context_id);
+      const auto start = std::upper_bound(ready.begin(), ready.end(), lastResumedContextID);
       std::rotate(ready.begin(), start, ready.end());
     }
-    std::vector<ContextId> work;
+    std::vector<ContextID> work;
     work.reserve(ready.size());
-    for (const ContextId id : ready)
+    for (const ContextID id : ready)
       work.push_back(id);
-    std::vector<ContextId>* previous_worklist = worklist;
+    std::vector<ContextID>* previousWorklist = worklist;
     worklist = &work;
     std::size_t resumed = 0;
     std::size_t index = 0;
-    while (index < work.size() && resumed < limits.max_resumes_per_tick)
+    while (index < work.size() && resumed < limits.maxResumesPerTick)
     {
-      const ContextId id = work[index++];
+      const ContextID id = work[index++];
       const auto iterator = contexts.find(id);
       if (iterator == contexts.end())
         continue;
       Context& context = *iterator->second;
-      if (context.state != ContextState::queued && context.state != ContextState::waiting)
+      if (context.state != ContextState::Queued && context.state != ContextState::Waiting)
         continue;
-      if (context.state == ContextState::waiting && context.wait_deadline > tick)
+      if (context.state == ContextState::Waiting && context.waitDeadline > tick)
         continue;
-      if (context.has_actor && !simulation->entities().is_alive(context.actor))
+      if (context.hasActor && !simulation->Entities().IsAlive(context.actor))
       {
-        invalidate_context(context, "actor.invalidated", "Actor subject was destroyed before resumption");
+        InvalidateContext(context, "actor.invalidated", "Actor subject was destroyed before resumption");
         continue;
       }
-      if (tracing_enabled())
-        record_trace(sim::TraceEventKind::context_resumed, context.trigger, clamp_to_i64(context.id));
-      last_resumed_context_id = context.id;
+      if (TracingEnabled())
+        RecordTrace(Sim::TraceEventKind::ContextResumed, context.trigger, ClampToI64(context.id));
+      lastResumedContextID = context.id;
       ++resumed;
-      resume_context(context, sim_ctx);
+      ResumeContext(context, simCtx);
     }
-    worklist = previous_worklist;
-    simulation_context = nullptr;
-    return core::Status::ok();
+    worklist = previousWorklist;
+    simulationContext = nullptr;
+    return Core::Status::Ok();
   }
 
-  void append_context_text(std::string& out, const Context& context) const
+  void AppendContextText(std::string& out, const Context& context) const
   {
     out += "context id=";
     out += std::to_string(context.id);
     out += " state=";
-    out += to_string(context.state);
+    out += ToString(context.state);
     out += " event=";
-    out += context.event_id.canonical();
+    out += context.eventID.Canonical();
     out += " script=";
-    out += context.script_id.canonical();
+    out += context.scriptID.Canonical();
     out += " trigger=";
-    out += append_canonical(context.trigger);
+    out += AppendCanonical(context.trigger);
     out += " depth=";
-    out += std::to_string(context.nesting_depth);
+    out += std::to_string(context.nestingDepth);
     out += " actor=";
-    if (context.has_actor)
+    if (context.hasActor)
     {
       bool found = false;
-      const std::span<const sim::EntityId> alive =
-        simulation == nullptr ? std::span<const sim::EntityId>{} : simulation->entities().alive_entities();
+      const std::span<const Sim::EntityID> alive =
+        simulation == nullptr ? std::span<const Sim::EntityID>{} : simulation->Entities().AliveEntities();
       for (std::size_t index = 0; index < alive.size(); ++index)
       {
         if (alive[index] == context.actor)
@@ -1002,694 +1000,692 @@ struct EventRuntime::Impl final
       out += "none";
     }
     out += " created=";
-    out += std::to_string(context.created_tick);
+    out += std::to_string(context.createdTick);
     out += " deadline=";
-    out += std::to_string(context.wait_deadline);
+    out += std::to_string(context.waitDeadline);
     out += " capabilities=";
     out += std::to_string(context.capabilities);
     out += " resumes=";
     out += std::to_string(context.resumes);
     out += " safepoints=";
-    out += std::to_string(context.safepoints_total);
+    out += std::to_string(context.safepointsTotal);
     out += " host_calls=";
-    out += std::to_string(context.host_calls);
+    out += std::to_string(context.hostCalls);
     out += " diagnostic=";
-    out += append_canonical(context.diagnostic_code);
+    out += AppendCanonical(context.diagnosticCode);
     out += " ledger=";
-    out += std::to_string(context.ledger_hash.value());
+    out += std::to_string(context.ledgerHash.Value());
     out += '\n';
   }
 
-  static EventContextInfo context_info(ContextId id, const Context& context)
+  static EventContextInfo ContextInfo(ContextID id, const Context& context)
   {
     EventContextInfo info;
     info.id = id;
     info.state = context.state;
-    info.event_id = context.event_id;
-    info.script_id = context.script_id;
+    info.eventID = context.eventID;
+    info.scriptID = context.scriptID;
     info.trigger = context.trigger;
     if (context.compiled != nullptr)
     {
-      info.source_path = context.compiled->source_path;
+      info.sourcePath = context.compiled->sourcePath;
       info.entry = context.compiled->entry;
     }
-    info.has_actor = context.has_actor;
+    info.hasActor = context.hasActor;
     info.actor = context.actor;
-    info.created_tick = context.created_tick;
-    info.wait_deadline = context.wait_deadline;
-    info.nesting_depth = context.nesting_depth;
+    info.createdTick = context.createdTick;
+    info.waitDeadline = context.waitDeadline;
+    info.nestingDepth = context.nestingDepth;
     info.capabilities = context.capabilities;
     info.resumes = context.resumes;
-    info.safepoints_total = context.safepoints_total;
-    info.host_calls = context.host_calls;
-    info.diagnostic_code = context.diagnostic_code;
-    info.diagnostic_message = context.diagnostic_message;
-    info.diagnostic_line = context.diagnostic_line;
+    info.safepointsTotal = context.safepointsTotal;
+    info.hostCalls = context.hostCalls;
+    info.diagnosticCode = context.diagnosticCode;
+    info.diagnosticMessage = context.diagnosticMessage;
+    info.diagnosticLine = context.diagnosticLine;
     return info;
   }
 
-  static void mix_semantic(Context& context, std::string_view operation, std::string_view key,
-                           std::int64_t value) noexcept
+  static void MixSemantic(Context& context, std::string_view operation, std::string_view key,
+                          std::int64_t value) noexcept
   {
-    context.ledger_hash.update(operation);
-    context.ledger_hash.update("|");
-    context.ledger_hash.update(key);
-    context.ledger_hash.update("|");
+    context.ledgerHash.Update(operation);
+    context.ledgerHash.Update("|");
+    context.ledgerHash.Update(key);
+    context.ledgerHash.Update("|");
     const std::string number = std::to_string(value);
-    context.ledger_hash.update(number);
-    context.ledger_hash.update(";");
+    context.ledgerHash.Update(number);
+    context.ledgerHash.Update(";");
   }
 
-  bool read_content_id_argument(lua_State* L, Context* context, int index, const char* operation,
-                                content::ContentId& out)
+  bool ReadContentIDArgument(lua_State* l, Context* context, int index, const char* operation, Content::ContentID& out)
   {
-    if (lua_type(L, index) != LUA_TSTRING)
+    if (lua_type(l, index) != LUA_TSTRING)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' requires a content identity string",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' requires a content identity string",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     std::size_t length = 0;
-    const char* text = lua_tolstring(L, index, &length);
+    const char* text = lua_tolstring(l, index, &length);
     if (text == nullptr)
-      raise_host_error(L, context, "script.invalid_argument", "Missing content identity argument",
-                       static_cast<std::uint32_t>(current_line(L)));
-    const core::Status parsed = content::ContentId::parse(std::string_view(text, length), out);
+      RaiseHostError(l, context, "script.invalid_argument", "Missing content identity argument",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    const Core::Status parsed = Content::ContentID::Parse(std::string_view(text, length), out);
     if (!parsed)
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' received an invalid content identity",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' received an invalid content identity",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     return true;
   }
 
-  bool read_number_argument(lua_State* L, Context* context, int index, const char* operation, double& out)
+  bool ReadNumberArgument(lua_State* l, Context* context, int index, const char* operation, double& out)
   {
-    if (lua_type(L, index) != LUA_TNUMBER)
+    if (lua_type(l, index) != LUA_TNUMBER)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' requires a numeric argument",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' requires a numeric argument",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    out = lua_tonumber(L, index);
+    out = lua_tonumber(l, index);
     if (!std::isfinite(out))
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' requires a finite number",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' requires a finite number",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     return true;
   }
 
-  bool read_integer_argument(lua_State* L, Context* context, int index, const char* operation, std::int64_t& out)
+  bool ReadIntegerArgument(lua_State* l, Context* context, int index, const char* operation, std::int64_t& out)
   {
     double number = 0;
-    read_number_argument(L, context, index, operation, number);
+    ReadNumberArgument(l, context, index, operation, number);
     if (std::trunc(number) != number || number < -9007199254740992.0 || number > 9007199254740992.0)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' requires an exact integer argument",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' requires an exact integer argument",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     out = static_cast<std::int64_t>(number);
     return true;
   }
 
-  int operation_time(Context* context, lua_State* L)
+  int OperationTime(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::time_read, "time");
-    if (simulation_context == nullptr)
-      raise_host_error(L, context, "script.host_unavailable", "Logical time is unavailable", 0);
-    const sim::Tick tick = simulation_context->tick_index();
-    lua_pushnumber(L, static_cast<double>(tick));
-    mix_semantic(*context, "time", "", clamp_to_i64(tick));
-    trace_host("time", clamp_to_i64(tick));
+    RequireCapability(l, context, Capability::TimeRead, "time");
+    if (simulationContext == nullptr)
+      RaiseHostError(l, context, "script.host_unavailable", "Logical time is unavailable", 0);
+    const Sim::Tick tick = simulationContext->TickIndex();
+    lua_pushnumber(l, static_cast<double>(tick));
+    MixSemantic(*context, "time", "", ClampToI64(tick));
+    TraceHost("time", ClampToI64(tick));
     return 1;
   }
 
-  int operation_counter(Context* context, lua_State* L)
+  int OperationCounter(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::state_read, "counter");
-    content::ContentId id;
-    read_content_id_argument(L, context, 1, "counter", id);
+    RequireCapability(l, context, Capability::StateRead, "counter");
+    Content::ContentID id;
+    ReadContentIDArgument(l, context, 1, "counter", id);
     std::int64_t value = 0;
-    const core::Status status = host.read_counter(host.context, id, value);
+    const Core::Status status = host.readCounter(host.context, id, value);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    lua_pushnumber(L, static_cast<double>(value));
-    mix_semantic(*context, "counter", id.canonical(), value);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    lua_pushnumber(l, static_cast<double>(value));
+    MixSemantic(*context, "counter", id.Canonical(), value);
+    if (TracingEnabled())
     {
       std::string label = "counter:";
-      label += id.canonical();
-      trace_host(label, value);
+      label += id.Canonical();
+      TraceHost(label, value);
     }
     return 1;
   }
 
-  int operation_flag(Context* context, lua_State* L)
+  int OperationFlag(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::state_read, "flag");
-    content::ContentId id;
-    read_content_id_argument(L, context, 1, "flag", id);
+    RequireCapability(l, context, Capability::StateRead, "flag");
+    Content::ContentID id;
+    ReadContentIDArgument(l, context, 1, "flag", id);
     bool value = false;
-    const core::Status status = host.read_flag(host.context, id, value);
+    const Core::Status status = host.readFlag(host.context, id, value);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    lua_pushboolean(L, value ? 1 : 0);
-    mix_semantic(*context, "flag", id.canonical(), value ? 1 : 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    lua_pushboolean(l, value ? 1 : 0);
+    MixSemantic(*context, "flag", id.Canonical(), value ? 1 : 0);
+    if (TracingEnabled())
     {
       std::string label = "flag:";
-      label += id.canonical();
-      trace_host(label, value ? 1 : 0);
+      label += id.Canonical();
+      TraceHost(label, value ? 1 : 0);
     }
     return 1;
   }
 
-  int operation_set_counter(Context* context, lua_State* L)
+  int OperationSetCounter(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::state_write, "set_counter");
-    content::ContentId id;
-    read_content_id_argument(L, context, 1, "set_counter", id);
+    RequireCapability(l, context, Capability::StateWrite, "set_counter");
+    Content::ContentID id;
+    ReadContentIDArgument(l, context, 1, "set_counter", id);
     std::int64_t value = 0;
-    read_integer_argument(L, context, 2, "set_counter", value);
-    const core::Status status = host.write_counter(host.context, id, value);
+    ReadIntegerArgument(l, context, 2, "set_counter", value);
+    const Core::Status status = host.writeCounter(host.context, id, value);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "set_counter", id.canonical(), value);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "set_counter", id.Canonical(), value);
+    if (TracingEnabled())
     {
       std::string label = "set_counter:";
-      label += id.canonical();
-      trace_host(label, value);
+      label += id.Canonical();
+      TraceHost(label, value);
     }
     return 0;
   }
 
-  int operation_set_flag(Context* context, lua_State* L)
+  int OperationSetFlag(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::state_write, "set_flag");
-    content::ContentId id;
-    read_content_id_argument(L, context, 1, "set_flag", id);
-    if (lua_type(L, 2) != LUA_TBOOLEAN)
+    RequireCapability(l, context, Capability::StateWrite, "set_flag");
+    Content::ContentID id;
+    ReadContentIDArgument(l, context, 1, "set_flag", id);
+    if (lua_type(l, 2) != LUA_TBOOLEAN)
     {
-      raise_host_error(L, context, "script.invalid_argument", "Host operation 'set_flag' requires a boolean argument",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument", "Host operation 'set_flag' requires a boolean argument",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    const bool value = lua_toboolean(L, 2) != 0;
-    const core::Status status = host.write_flag(host.context, id, value);
+    const bool value = lua_toboolean(l, 2) != 0;
+    const Core::Status status = host.writeFlag(host.context, id, value);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "set_flag", id.canonical(), value ? 1 : 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "set_flag", id.Canonical(), value ? 1 : 0);
+    if (TracingEnabled())
     {
       std::string label = "set_flag:";
-      label += id.canonical();
-      trace_host(label, value ? 1 : 0);
+      label += id.Canonical();
+      TraceHost(label, value ? 1 : 0);
     }
     return 0;
   }
 
-  std::string read_name_argument(lua_State* L, Context* context, int index, const char* operation)
+  std::string ReadNameArgument(lua_State* l, Context* context, int index, const char* operation)
   {
-    if (lua_type(L, index) != LUA_TSTRING)
+    if (lua_type(l, index) != LUA_TSTRING)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' requires a name string",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' requires a name string",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     std::size_t length = 0;
-    const char* text = lua_tolstring(L, index, &length);
+    const char* text = lua_tolstring(l, index, &length);
     if (text == nullptr || length == 0 || length > 128)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       std::string("Host operation '") + operation + "' received an invalid name",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     std::string("Host operation '") + operation + "' received an invalid name",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     return std::string(text, length);
   }
 
-  int operation_field_place(Context* context, lua_State* L)
+  int OperationFieldPlace(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::field_read, "field.place");
+    RequireCapability(l, context, Capability::FieldRead, "field.place");
     std::string place;
-    const core::Status status = host.field_place(host.context, place);
+    const Core::Status status = host.fieldPlace(host.context, place);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "field.place", place, 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "field.place", place, 0);
+    if (TracingEnabled())
     {
       std::string label = "field.place:";
       label += place;
-      trace_host(label, 0);
+      TraceHost(label, 0);
     }
-    lua_pushlstring(L, place.data(), place.size());
+    lua_pushlstring(l, place.data(), place.size());
     return 1;
   }
 
-  int operation_field_leader(Context* context, lua_State* L)
+  int OperationFieldLeader(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::field_read, "field.leader");
+    RequireCapability(l, context, Capability::FieldRead, "field.leader");
     std::int32_t x = 0;
     std::int32_t y = 0;
     std::uint64_t steps = 0;
-    const core::Status status = host.field_leader(host.context, x, y, steps);
+    const Core::Status status = host.fieldLeader(host.context, x, y, steps);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    lua_newtable(L);
-    lua_pushnumber(L, static_cast<double>(x));
-    lua_setfield(L, -2, "x");
-    lua_pushnumber(L, static_cast<double>(y));
-    lua_setfield(L, -2, "y");
-    lua_pushnumber(L, static_cast<double>(steps));
-    lua_setfield(L, -2, "steps");
-    mix_semantic(*context, "field.leader", std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(steps),
-                 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    lua_newtable(l);
+    lua_pushnumber(l, static_cast<double>(x));
+    lua_setfield(l, -2, "x");
+    lua_pushnumber(l, static_cast<double>(y));
+    lua_setfield(l, -2, "y");
+    lua_pushnumber(l, static_cast<double>(steps));
+    lua_setfield(l, -2, "steps");
+    MixSemantic(*context, "field.leader", std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(steps), 0);
+    if (TracingEnabled())
     {
       std::string label = "field.leader:" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(steps);
-      trace_host(label, 0);
+      TraceHost(label, 0);
     }
     return 1;
   }
 
-  int operation_field_object_solid(Context* context, lua_State* L)
+  int OperationFieldObjectSolid(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::field_read, "field.object_solid");
-    const std::string name = read_name_argument(L, context, 1, "field.object_solid");
+    RequireCapability(l, context, Capability::FieldRead, "field.object_solid");
+    const std::string name = ReadNameArgument(l, context, 1, "field.object_solid");
     bool solid = false;
-    const core::Status status = host.field_object_solid(host.context, name, solid);
+    const Core::Status status = host.fieldObjectSolid(host.context, name, solid);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "field.object_solid:" + name, "value", solid ? 1 : 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "field.object_solid:" + name, "value", solid ? 1 : 0);
+    if (TracingEnabled())
     {
       std::string label = "field.object_solid:";
       label += name;
-      trace_host(label, solid ? 1 : 0);
+      TraceHost(label, solid ? 1 : 0);
     }
-    lua_pushboolean(L, solid ? 1 : 0);
+    lua_pushboolean(l, solid ? 1 : 0);
     return 1;
   }
 
-  int operation_field_object_present(Context* context, lua_State* L)
+  int OperationFieldObjectPresent(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::field_read, "field.object_present");
-    const std::string name = read_name_argument(L, context, 1, "field.object_present");
+    RequireCapability(l, context, Capability::FieldRead, "field.object_present");
+    const std::string name = ReadNameArgument(l, context, 1, "field.object_present");
     bool present = false;
-    const core::Status status = host.field_object_present(host.context, name, present);
+    const Core::Status status = host.fieldObjectPresent(host.context, name, present);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "field.object_present:" + name, "value", present ? 1 : 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "field.object_present:" + name, "value", present ? 1 : 0);
+    if (TracingEnabled())
     {
       std::string label = "field.object_present:";
       label += name;
-      trace_host(label, present ? 1 : 0);
+      TraceHost(label, present ? 1 : 0);
     }
-    lua_pushboolean(L, present ? 1 : 0);
+    lua_pushboolean(l, present ? 1 : 0);
     return 1;
   }
 
-  int operation_field_actor_present(Context* context, lua_State* L)
+  int OperationFieldActorPresent(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::field_read, "field.actor_present");
-    const std::string name = read_name_argument(L, context, 1, "field.actor_present");
+    RequireCapability(l, context, Capability::FieldRead, "field.actor_present");
+    const std::string name = ReadNameArgument(l, context, 1, "field.actor_present");
     bool present = false;
-    const core::Status status = host.field_actor_present(host.context, name, present);
+    const Core::Status status = host.fieldActorPresent(host.context, name, present);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "field.actor_present:" + name, "value", present ? 1 : 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "field.actor_present:" + name, "value", present ? 1 : 0);
+    if (TracingEnabled())
     {
       std::string label = "field.actor_present:";
       label += name;
-      trace_host(label, present ? 1 : 0);
+      TraceHost(label, present ? 1 : 0);
     }
-    lua_pushboolean(L, present ? 1 : 0);
+    lua_pushboolean(l, present ? 1 : 0);
     return 1;
   }
 
-  int operation_presentation_emit(Context* context, lua_State* L)
+  int OperationPresentationEmit(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::presentation_emit, "presentation.emit");
-    const std::string key = read_name_argument(L, context, 1, "presentation.emit");
-    const core::Status token_status = content::validate_capability_token(key);
-    if (!token_status)
-      raise_host_error(L, context, "script.invalid_argument",
-                       "Host operation 'presentation.emit' requires a lowercase dot-separated signal token",
-                       static_cast<std::uint32_t>(current_line(L)));
-    const core::Status status = host.presentation_emit(host.context, key);
+    RequireCapability(l, context, Capability::PresentationEmit, "presentation.emit");
+    const std::string key = ReadNameArgument(l, context, 1, "presentation.emit");
+    const Core::Status tokenStatus = Content::ValidateCapabilityToken(key);
+    if (!tokenStatus)
+      RaiseHostError(l, context, "script.invalid_argument",
+                     "Host operation 'presentation.emit' requires a lowercase dot-separated signal token",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    const Core::Status status = host.presentationEmit(host.context, key);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "presentation.emit:" + key, "signal", 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "presentation.emit:" + key, "signal", 0);
+    if (TracingEnabled())
     {
       std::string label = "presentation.emit:";
       label += key;
-      trace_host(label, 0);
+      TraceHost(label, 0);
     }
     return 0;
   }
 
-  int operation_field_set_object_solid(Context* context, lua_State* L)
+  int OperationFieldSetObjectSolid(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::field_write, "field.set_object_solid");
-    const std::string name = read_name_argument(L, context, 1, "field.set_object_solid");
-    if (lua_type(L, 2) != LUA_TBOOLEAN)
+    RequireCapability(l, context, Capability::FieldWrite, "field.set_object_solid");
+    const std::string name = ReadNameArgument(l, context, 1, "field.set_object_solid");
+    if (lua_type(l, 2) != LUA_TBOOLEAN)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       "Host operation 'field.set_object_solid' requires a boolean argument",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     "Host operation 'field.set_object_solid' requires a boolean argument",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    const bool solid = lua_toboolean(L, 2) != 0;
-    const core::Status status = host.field_set_object_solid(host.context, name, solid);
+    const bool solid = lua_toboolean(l, 2) != 0;
+    const Core::Status status = host.fieldSetObjectSolid(host.context, name, solid);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    mix_semantic(*context, "field.set_object_solid:" + name, "value", solid ? 1 : 0);
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    MixSemantic(*context, "field.set_object_solid:" + name, "value", solid ? 1 : 0);
+    if (TracingEnabled())
     {
       std::string label = "field.set_object_solid:";
       label += name;
-      trace_host(label, solid ? 1 : 0);
+      TraceHost(label, solid ? 1 : 0);
     }
     return 0;
   }
 
-  int operation_actor(Context* context, lua_State* L)
+  int OperationActor(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::actor_inspect, "actor");
-    if (!context->has_actor)
-      raise_host_error(L, context, "actor.not_scoped", "Host operation 'actor' requires an actor-scoped context",
-                       static_cast<std::uint32_t>(current_line(L)));
-    sim::EntityPayload payload{};
-    bool has_payload = false;
-    const core::Status status = host.actor_info(host.context, context->actor, payload, has_payload);
+    RequireCapability(l, context, Capability::ActorInspect, "actor");
+    if (!context->hasActor)
+      RaiseHostError(l, context, "actor.not_scoped", "Host operation 'actor' requires an actor-scoped context",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    Sim::EntityPayload payload{};
+    bool hasPayload = false;
+    const Core::Status status = host.actorInfo(host.context, context->actor, payload, hasPayload);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    lua_newtable(L);
-    lua_pushnumber(L, static_cast<double>(context->actor.index()));
-    lua_setfield(L, -2, "index");
-    lua_pushnumber(L, static_cast<double>(context->actor.generation()));
-    lua_setfield(L, -2, "generation");
-    if (has_payload)
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    lua_newtable(l);
+    lua_pushnumber(l, static_cast<double>(context->actor.Index()));
+    lua_setfield(l, -2, "index");
+    lua_pushnumber(l, static_cast<double>(context->actor.Generation()));
+    lua_setfield(l, -2, "generation");
+    if (hasPayload)
     {
-      lua_pushnumber(L, static_cast<double>(payload.tag));
-      lua_setfield(L, -2, "tag");
-      lua_pushnumber(L, static_cast<double>(payload.value));
-      lua_setfield(L, -2, "value");
+      lua_pushnumber(l, static_cast<double>(payload.tag));
+      lua_setfield(l, -2, "tag");
+      lua_pushnumber(l, static_cast<double>(payload.value));
+      lua_setfield(l, -2, "value");
     }
-    bool has_ordinal = false;
+    bool hasOrdinal = false;
     std::int64_t ordinal = 0;
     if (simulation != nullptr)
     {
-      const std::span<const sim::EntityId> alive = simulation->entities().alive_entities();
+      const std::span<const Sim::EntityID> alive = simulation->Entities().AliveEntities();
       for (std::size_t index = 0; index < alive.size(); ++index)
       {
         if (alive[index] == context->actor)
         {
           ordinal = static_cast<std::int64_t>(index);
-          has_ordinal = true;
+          hasOrdinal = true;
           break;
         }
       }
     }
-    mix_semantic(*context, "actor", has_ordinal ? std::to_string(ordinal) : "stale",
-                 has_payload ? clamp_to_i64(payload.tag) : 0);
-    if (has_payload)
-      mix_semantic(*context, "actor_payload", "", payload.value);
-    if (tracing_enabled())
-      trace_host("actor", static_cast<std::int64_t>(context->actor.index()));
+    MixSemantic(*context, "actor", hasOrdinal ? std::to_string(ordinal) : "stale",
+                hasPayload ? ClampToI64(payload.tag) : 0);
+    if (hasPayload)
+      MixSemantic(*context, "actor_payload", "", payload.value);
+    if (TracingEnabled())
+      TraceHost("actor", static_cast<std::int64_t>(context->actor.Index()));
     return 1;
   }
 
-  int operation_random(Context* context, lua_State* L)
+  int OperationRandom(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::rng_draw, "random");
-    if (simulation_context == nullptr)
-      raise_host_error(L, context, "script.host_unavailable", "Deterministic RNG is unavailable", 0);
+    RequireCapability(l, context, Capability::RNGDraw, "random");
+    if (simulationContext == nullptr)
+      RaiseHostError(l, context, "script.host_unavailable", "Deterministic RNG is unavailable", 0);
     std::int64_t requested = 0;
-    read_integer_argument(L, context, 1, "random", requested);
+    ReadIntegerArgument(l, context, 1, "random", requested);
     if (requested < 1 || requested > 1000000000)
     {
-      raise_host_error(L, context, "script.invalid_argument",
-                       "Host operation 'random' requires a bound between 1 and 1000000000",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument",
+                     "Host operation 'random' requires a bound between 1 and 1000000000",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     std::uint64_t drawn = 0;
-    const core::Status status =
-      simulation_context->draw_bounded("campaign", static_cast<std::uint64_t>(requested), drawn);
+    const Core::Status status =
+      simulationContext->DrawBounded("campaign", static_cast<std::uint64_t>(requested), drawn);
     if (!status)
-      raise_host_error(L, context, first_status_code(status), first_status_message(status),
-                       static_cast<std::uint32_t>(current_line(L)));
-    lua_pushnumber(L, static_cast<double>(drawn));
-    mix_semantic(*context, "random", std::to_string(requested), clamp_to_i64(drawn));
-    if (tracing_enabled())
+      RaiseHostError(l, context, FirstStatusCode(status), FirstStatusMessage(status),
+                     static_cast<std::uint32_t>(CurrentLine(l)));
+    lua_pushnumber(l, static_cast<double>(drawn));
+    MixSemantic(*context, "random", std::to_string(requested), ClampToI64(drawn));
+    if (TracingEnabled())
     {
       std::string label = "random:";
       label += std::to_string(requested);
-      trace_host(label, clamp_to_i64(drawn));
+      TraceHost(label, ClampToI64(drawn));
     }
     return 1;
   }
 
-  int operation_wait(Context* context, lua_State* L)
+  int OperationWait(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::wait_request, "wait");
-    if (simulation_context == nullptr)
-      raise_host_error(L, context, "script.host_unavailable", "Logical wait is unavailable", 0);
+    RequireCapability(l, context, Capability::WaitRequest, "wait");
+    if (simulationContext == nullptr)
+      RaiseHostError(l, context, "script.host_unavailable", "Logical wait is unavailable", 0);
     std::int64_t requested = 0;
-    read_integer_argument(L, context, 1, "wait", requested);
-    const std::uint64_t maximum_wait = std::min<std::uint64_t>(
-      limits.max_wait_ticks, static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()));
-    if (requested < 0 || static_cast<std::uint64_t>(requested) > maximum_wait)
+    ReadIntegerArgument(l, context, 1, "wait", requested);
+    const std::uint64_t maximumWait = std::min<std::uint64_t>(
+      limits.maxWaitTicks, static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()));
+    if (requested < 0 || static_cast<std::uint64_t>(requested) > maximumWait)
     {
-      raise_host_error(L, context, "script.invalid_wait",
-                       "Host wait requires a non-negative integer within the configured tick limit",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_wait",
+                     "Host wait requires a non-negative integer within the configured tick limit",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     if (requested == 0)
       return 0;
-    if (L != context->thread || lua_isyieldable(L) == 0)
+    if (l != context->thread || lua_isyieldable(l) == 0)
     {
-      raise_host_error(L, context, "script.invalid_yield", "Host wait must suspend the event entry execution thread",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_yield", "Host wait must suspend the event entry execution thread",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    const sim::Tick tick = simulation_context->tick_index();
+    const Sim::Tick tick = simulationContext->TickIndex();
     const std::uint64_t delay = static_cast<std::uint64_t>(requested);
-    if (delay > std::numeric_limits<sim::Tick>::max() - tick)
+    if (delay > std::numeric_limits<Sim::Tick>::max() - tick)
     {
-      raise_host_error(L, context, "script.invalid_wait", "Host wait deadline overflows the logical clock",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_wait", "Host wait deadline overflows the logical clock",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    context->state = ContextState::waiting;
-    context->wait_deadline = tick + delay;
-    context->wait_requested = true;
-    mix_semantic(*context, "wait", "", static_cast<std::int64_t>(delay));
-    if (tracing_enabled())
+    context->state = ContextState::Waiting;
+    context->waitDeadline = tick + delay;
+    context->waitRequested = true;
+    MixSemantic(*context, "wait", "", static_cast<std::int64_t>(delay));
+    if (TracingEnabled())
     {
       std::string label = "wait:";
       label += std::to_string(delay);
-      trace_host(label, clamp_to_i64(context->wait_deadline));
-      simulation_context->record(sim::TraceEventKind::context_waiting, context->trigger,
-                                 clamp_to_i64(context->wait_deadline));
+      TraceHost(label, ClampToI64(context->waitDeadline));
+      simulationContext->Record(Sim::TraceEventKind::ContextWaiting, context->trigger,
+                                ClampToI64(context->waitDeadline));
     }
-    return lua_yield(L, 0);
+    return lua_yield(l, 0);
   }
 
-  int operation_emit(Context* context, lua_State* L)
+  int OperationEmit(Context* context, lua_State* l)
   {
-    require_capability(L, context, Capability::event_emit, "emit");
-    if (simulation_context == nullptr)
-      raise_host_error(L, context, "script.host_unavailable", "Nested event emission is unavailable", 0);
-    if (lua_type(L, 1) != LUA_TSTRING)
+    RequireCapability(l, context, Capability::EventEmit, "emit");
+    if (simulationContext == nullptr)
+      RaiseHostError(l, context, "script.host_unavailable", "Nested event emission is unavailable", 0);
+    if (lua_type(l, 1) != LUA_TSTRING)
     {
-      raise_host_error(L, context, "script.invalid_argument", "Host operation 'emit' requires a trigger string",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument", "Host operation 'emit' requires a trigger string",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
     std::size_t length = 0;
-    const char* raw = lua_tolstring(L, 1, &length);
+    const char* raw = lua_tolstring(l, 1, &length);
     if (raw == nullptr)
-      raise_host_error(L, context, "script.invalid_argument", "Missing trigger argument",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.invalid_argument", "Missing trigger argument",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     const std::string trigger(raw, length);
     const auto iterator = events.find(trigger);
     if (iterator == events.end())
     {
-      raise_host_error(L, context, "event.unknown_trigger", "Unknown event trigger '" + trigger + "'",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "event.unknown_trigger", "Unknown event trigger '" + trigger + "'",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    const content::EventDefinition& event = *iterator->second;
-    if (static_cast<std::size_t>(context->nesting_depth) + 1u > limits.max_nesting_depth)
+    const Content::EventDefinition& event = *iterator->second;
+    if (static_cast<std::size_t>(context->nestingDepth) + 1u > limits.maxNestingDepth)
     {
-      trace_budget("nesting_depth", context->id);
-      raise_host_error(L, context, "script.nesting_budget_exhausted", "Nested event invocation depth is exhausted",
-                       static_cast<std::uint32_t>(current_line(L)));
+      TraceBudget("nesting_depth", context->id);
+      RaiseHostError(l, context, "script.nesting_budget_exhausted", "Nested event invocation depth is exhausted",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    if (contexts.size() >= limits.max_contexts)
-      prune_terminal_contexts();
-    if (contexts.size() >= limits.max_contexts)
+    if (contexts.size() >= limits.maxContexts)
+      PruneTerminalContexts();
+    if (contexts.size() >= limits.maxContexts)
     {
-      trace_budget("contexts", context->id);
-      raise_host_error(L, context, "script.context_limit_exceeded", "Execution context limit is exhausted",
-                       static_cast<std::uint32_t>(current_line(L)));
+      TraceBudget("contexts", context->id);
+      RaiseHostError(l, context, "script.context_limit_exceeded", "Execution context limit is exhausted",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    bool has_actor = false;
-    sim::EntityId actor;
-    if (event.context == content::EventContextKind::actor)
+    bool hasActor = false;
+    Sim::EntityID actor;
+    if (event.context == Content::EventContextKind::Actor)
     {
-      if (!context->has_actor)
+      if (!context->hasActor)
       {
-        raise_host_error(L, context, "event.actor_required",
-                         "Actor-scoped event '" + event.trigger + "' requires an actor-scoped caller",
-                         static_cast<std::uint32_t>(current_line(L)));
+        RaiseHostError(l, context, "event.actor_required",
+                       "Actor-scoped event '" + event.trigger + "' requires an actor-scoped caller",
+                       static_cast<std::uint32_t>(CurrentLine(l)));
       }
-      if (simulation == nullptr || !simulation->entities().is_alive(context->actor))
+      if (simulation == nullptr || !simulation->Entities().IsAlive(context->actor))
       {
-        raise_host_error(L, context, "event.invalid_actor", "Caller actor is no longer live",
-                         static_cast<std::uint32_t>(current_line(L)));
+        RaiseHostError(l, context, "event.invalid_actor", "Caller actor is no longer live",
+                       static_cast<std::uint32_t>(CurrentLine(l)));
       }
-      has_actor = true;
+      hasActor = true;
       actor = context->actor;
     }
-    ContextId nested_id = 0;
+    ContextID nestedID = 0;
     try
     {
-      queue_context(event, has_actor, actor, context->nesting_depth + 1u, nested_id);
+      QueueContext(event, hasActor, actor, context->nestingDepth + 1u, nestedID);
     }
     catch (const std::exception&)
     {
-      raise_host_error(L, context, "script.context_limit_exceeded", "Unable to create nested execution context",
-                       static_cast<std::uint32_t>(current_line(L)));
+      RaiseHostError(l, context, "script.context_limit_exceeded", "Unable to create nested execution context",
+                     static_cast<std::uint32_t>(CurrentLine(l)));
     }
-    lua_pushnumber(L, static_cast<double>(nested_id));
-    mix_semantic(*context, "emit", trigger, clamp_to_i64(nested_id));
-    if (tracing_enabled())
+    lua_pushnumber(l, static_cast<double>(nestedID));
+    MixSemantic(*context, "emit", trigger, ClampToI64(nestedID));
+    if (TracingEnabled())
     {
       std::string label = "emit:";
       label += trigger;
-      trace_host(label, clamp_to_i64(nested_id));
+      TraceHost(label, ClampToI64(nestedID));
     }
     return 1;
   }
 };
 
-void EventRuntime::Impl::interrupt_callback(lua_State* L, int gc)
+void EventRuntime::Impl::InterruptCallback(lua_State* l, int gc)
 {
   if (gc >= 0)
     return;
-  Impl* impl = static_cast<Impl*>(lua_callbacks(L)->userdata);
+  Impl* impl = static_cast<Impl*>(lua_callbacks(l)->userdata);
   if (impl == nullptr || impl->active == nullptr)
     return;
   Context& context = *impl->active;
-  if (!context.abort_code.empty())
-    luaL_error(L, "script execution aborted");
-  ++context.steps_resume;
-  ++context.safepoints_total;
-  if (context.steps_resume > static_cast<std::uint64_t>(impl->limits.max_safepoints_per_resume))
+  if (!context.abortCode.empty())
+    luaL_error(l, "script execution aborted");
+  ++context.stepsResume;
+  ++context.safepointsTotal;
+  if (context.stepsResume > static_cast<std::uint64_t>(impl->limits.maxSafepointsPerResume))
   {
-    context.abort_code = "script.step_budget_exhausted";
-    context.abort_message = "Per-resume Luau safepoint budget is exhausted";
-    context.abort_line = 0;
-    luaL_error(L, "script step budget exhausted");
+    context.abortCode = "script.step_budget_exhausted";
+    context.abortMessage = "Per-resume Luau safepoint budget is exhausted";
+    context.abortLine = 0;
+    luaL_error(l, "script step budget exhausted");
   }
-  if (context.safepoints_total > static_cast<std::uint64_t>(impl->limits.max_safepoints_total))
+  if (context.safepointsTotal > static_cast<std::uint64_t>(impl->limits.maxSafepointsTotal))
   {
-    context.abort_code = "script.step_budget_exhausted";
-    context.abort_message = "Cumulative Luau safepoint budget is exhausted";
-    context.abort_line = 0;
-    luaL_error(L, "script step budget exhausted");
+    context.abortCode = "script.step_budget_exhausted";
+    context.abortMessage = "Cumulative Luau safepoint budget is exhausted";
+    context.abortLine = 0;
+    luaL_error(l, "script step budget exhausted");
   }
 }
 
-int EventRuntime::Impl::host_time(lua_State* L)
+int EventRuntime::Impl::HostTime(lua_State* l)
 {
-  return guarded(L, &Impl::operation_time);
+  return Guarded(l, &Impl::OperationTime);
 }
 
-int EventRuntime::Impl::host_counter(lua_State* L)
+int EventRuntime::Impl::HostCounter(lua_State* l)
 {
-  return guarded(L, &Impl::operation_counter);
+  return Guarded(l, &Impl::OperationCounter);
 }
 
-int EventRuntime::Impl::host_flag(lua_State* L)
+int EventRuntime::Impl::HostFlag(lua_State* l)
 {
-  return guarded(L, &Impl::operation_flag);
+  return Guarded(l, &Impl::OperationFlag);
 }
 
-int EventRuntime::Impl::host_set_counter(lua_State* L)
+int EventRuntime::Impl::HostSetCounter(lua_State* l)
 {
-  return guarded(L, &Impl::operation_set_counter);
+  return Guarded(l, &Impl::OperationSetCounter);
 }
 
-int EventRuntime::Impl::host_set_flag(lua_State* L)
+int EventRuntime::Impl::HostSetFlag(lua_State* l)
 {
-  return guarded(L, &Impl::operation_set_flag);
+  return Guarded(l, &Impl::OperationSetFlag);
 }
 
-int EventRuntime::Impl::host_actor(lua_State* L)
+int EventRuntime::Impl::HostActor(lua_State* l)
 {
-  return guarded(L, &Impl::operation_actor);
+  return Guarded(l, &Impl::OperationActor);
 }
 
-int EventRuntime::Impl::host_random(lua_State* L)
+int EventRuntime::Impl::HostRandom(lua_State* l)
 {
-  return guarded(L, &Impl::operation_random);
+  return Guarded(l, &Impl::OperationRandom);
 }
 
-int EventRuntime::Impl::host_wait(lua_State* L)
+int EventRuntime::Impl::HostWait(lua_State* l)
 {
-  return guarded(L, &Impl::operation_wait);
+  return Guarded(l, &Impl::OperationWait);
 }
 
-int EventRuntime::Impl::host_emit(lua_State* L)
+int EventRuntime::Impl::HostEmit(lua_State* l)
 {
-  return guarded(L, &Impl::operation_emit);
+  return Guarded(l, &Impl::OperationEmit);
 }
 
-int EventRuntime::Impl::host_field_place(lua_State* L)
+int EventRuntime::Impl::HostFieldPlace(lua_State* l)
 {
-  return guarded(L, &Impl::operation_field_place);
+  return Guarded(l, &Impl::OperationFieldPlace);
 }
 
-int EventRuntime::Impl::host_field_leader(lua_State* L)
+int EventRuntime::Impl::HostFieldLeader(lua_State* l)
 {
-  return guarded(L, &Impl::operation_field_leader);
+  return Guarded(l, &Impl::OperationFieldLeader);
 }
 
-int EventRuntime::Impl::host_field_object_solid(lua_State* L)
+int EventRuntime::Impl::HostFieldObjectSolid(lua_State* l)
 {
-  return guarded(L, &Impl::operation_field_object_solid);
+  return Guarded(l, &Impl::OperationFieldObjectSolid);
 }
 
-int EventRuntime::Impl::host_field_object_present(lua_State* L)
+int EventRuntime::Impl::HostFieldObjectPresent(lua_State* l)
 {
-  return guarded(L, &Impl::operation_field_object_present);
+  return Guarded(l, &Impl::OperationFieldObjectPresent);
 }
 
-int EventRuntime::Impl::host_field_actor_present(lua_State* L)
+int EventRuntime::Impl::HostFieldActorPresent(lua_State* l)
 {
-  return guarded(L, &Impl::operation_field_actor_present);
+  return Guarded(l, &Impl::OperationFieldActorPresent);
 }
 
-int EventRuntime::Impl::host_field_set_object_solid(lua_State* L)
+int EventRuntime::Impl::HostFieldSetObjectSolid(lua_State* l)
 {
-  return guarded(L, &Impl::operation_field_set_object_solid);
+  return Guarded(l, &Impl::OperationFieldSetObjectSolid);
 }
 
-int EventRuntime::Impl::host_presentation_emit(lua_State* L)
+int EventRuntime::Impl::HostPresentationEmit(lua_State* l)
 {
-  return guarded(L, &Impl::operation_presentation_emit);
+  return Guarded(l, &Impl::OperationPresentationEmit);
 }
 
 /// @endcond
@@ -1697,290 +1693,285 @@ EventRuntime::EventRuntime(std::unique_ptr<Impl> impl) noexcept : impl_(std::mov
 
 EventRuntime::~EventRuntime() = default;
 
-core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim::Simulation& simulation,
-                                  const std::vector<content::ScriptSource>& sources,
+Core::Status EventRuntime::Create(const Content::ResolvedContent& resolved, Sim::Simulation& simulation,
+                                  const std::vector<Content::ScriptSource>& sources,
                                   const std::vector<CapabilityGrant>& grants, const ExecutionLimits& limits,
                                   const HostCallbacks& callbacks, std::unique_ptr<EventRuntime>& out)
 {
-  if (callbacks.read_counter == nullptr || callbacks.read_flag == nullptr || callbacks.write_counter == nullptr ||
-      callbacks.write_flag == nullptr || callbacks.actor_info == nullptr)
+  if (callbacks.readCounter == nullptr || callbacks.readFlag == nullptr || callbacks.writeCounter == nullptr ||
+      callbacks.writeFlag == nullptr || callbacks.actorInfo == nullptr)
   {
-    return luau_validation_error("script.invalid_content", "Host callbacks must all be non-null");
+    return LuauValidationError("script.invalid_content", "Host callbacks must all be non-null");
   }
-  const bool any_field_callbacks =
-    callbacks.field_place != nullptr || callbacks.field_leader != nullptr || callbacks.field_object_solid != nullptr ||
-    callbacks.field_object_present != nullptr || callbacks.field_actor_present != nullptr ||
-    callbacks.field_set_object_solid != nullptr;
-  const bool all_field_callbacks =
-    callbacks.field_place != nullptr && callbacks.field_leader != nullptr && callbacks.field_object_solid != nullptr &&
-    callbacks.field_object_present != nullptr && callbacks.field_actor_present != nullptr &&
-    callbacks.field_set_object_solid != nullptr;
-  if (any_field_callbacks && !all_field_callbacks)
-    return luau_validation_error("script.invalid_content", "Field host callbacks must be complete");
-  bool presentation_requested = false;
-  for (const content::ResolvedDefinition& resolved_definition : resolved.definitions())
-    if (const auto* script = std::get_if<content::ScriptDefinition>(&resolved_definition.definition))
-      for (const std::string& token : script->requested_capabilities)
+  const bool anyFieldCallbacks = callbacks.fieldPlace != nullptr || callbacks.fieldLeader != nullptr ||
+                                 callbacks.fieldObjectSolid != nullptr || callbacks.fieldObjectPresent != nullptr ||
+                                 callbacks.fieldActorPresent != nullptr || callbacks.fieldSetObjectSolid != nullptr;
+  const bool allFieldCallbacks = callbacks.fieldPlace != nullptr && callbacks.fieldLeader != nullptr &&
+                                 callbacks.fieldObjectSolid != nullptr && callbacks.fieldObjectPresent != nullptr &&
+                                 callbacks.fieldActorPresent != nullptr && callbacks.fieldSetObjectSolid != nullptr;
+  if (anyFieldCallbacks && !allFieldCallbacks)
+    return LuauValidationError("script.invalid_content", "Field host callbacks must be complete");
+  bool presentationRequested = false;
+  for (const Content::ResolvedDefinition& resolvedDefinition : resolved.Definitions())
+    if (const auto* script = std::get_if<Content::ScriptDefinition>(&resolvedDefinition.definition))
+      for (const std::string& token : script->requestedCapabilities)
         if (token == "presentation.emit")
-          presentation_requested = true;
-  if (presentation_requested && callbacks.presentation_emit == nullptr)
-    return luau_validation_error("script.invalid_content",
-                                 "Presentation host callback must be non-null when scripts request presentation.emit");
+          presentationRequested = true;
+  if (presentationRequested && callbacks.presentationEmit == nullptr)
+    return LuauValidationError("script.invalid_content",
+                               "Presentation host callback must be non-null when scripts request presentation.emit");
   auto impl = std::make_unique<Impl>();
   impl->resolved = &resolved;
   impl->simulation = &simulation;
   impl->host = callbacks;
   impl->limits = limits;
 
-  std::map<std::string, const content::EventDefinition*> event_defs;
-  std::set<content::ContentId> referenced_scripts;
-  for (const content::ResolvedDefinition& resolved_definition : resolved.definitions())
+  std::map<std::string, const Content::EventDefinition*> eventDefs;
+  std::set<Content::ContentID> referencedScripts;
+  for (const Content::ResolvedDefinition& resolvedDefinition : resolved.Definitions())
   {
-    if (const auto* event = std::get_if<content::EventDefinition>(&resolved_definition.definition))
+    if (const auto* event = std::get_if<Content::EventDefinition>(&resolvedDefinition.definition))
     {
-      if (!event_defs.emplace(event->trigger, event).second)
-        return luau_validation_error("script.invalid_content", "Duplicate event trigger '" + event->trigger + "'");
-      referenced_scripts.insert(event->script.target);
+      if (!eventDefs.emplace(event->trigger, event).second)
+        return LuauValidationError("script.invalid_content", "Duplicate event trigger '" + event->trigger + "'");
+      referencedScripts.insert(event->script.target);
     }
   }
-  if (referenced_scripts.size() > limits.max_source_files)
-    return luau_resource_error("script.source_limit_exceeded",
-                               "Referenced script source count exceeds the configured limit");
+  if (referencedScripts.size() > limits.maxSourceFiles)
+    return LuauResourceError("script.source_limit_exceeded",
+                             "Referenced script source count exceeds the configured limit");
 
-  std::map<std::string, std::string_view> source_texts;
-  for (const content::ScriptSource& source : sources)
-    if (!source_texts.emplace(source.path, std::string_view(source.text)).second)
-      return luau_validation_error("script.invalid_content", "Duplicate script source path '" + source.path + "'");
+  std::map<std::string, std::string_view> sourceTexts;
+  for (const Content::ScriptSource& source : sources)
+    if (!sourceTexts.emplace(source.path, std::string_view(source.text)).second)
+      return LuauValidationError("script.invalid_content", "Duplicate script source path '" + source.path + "'");
 
-  std::size_t total_compiled_bytes = 0;
-  for (const content::ContentId& script_id : referenced_scripts)
+  std::size_t totalCompiledBytes = 0;
+  for (const Content::ContentID& scriptID : referencedScripts)
   {
-    const content::ContentDefinition* definition = resolved.find(script_id);
+    const Content::ContentDefinition* definition = resolved.Find(scriptID);
     if (definition == nullptr)
-      return luau_validation_error("script.invalid_content", "Event references missing script definition");
-    const auto* script = std::get_if<content::ScriptDefinition>(definition);
+      return LuauValidationError("script.invalid_content", "Event references missing script definition");
+    const auto* script = std::get_if<Content::ScriptDefinition>(definition);
     if (script == nullptr)
-      return luau_validation_error("script.invalid_content", "Event script reference is not a script definition");
-    if (script->host_api_version < content::kMinScriptHostApiVersion ||
-        script->host_api_version > content::kScriptHostApiVersion)
-      return luau_validation_error("script.unsupported_host_api", "Script '" + script_id.canonical() +
-                                                                    "' requires unsupported host API version " +
-                                                                    std::to_string(script->host_api_version));
-    const core::Status source_status = content::validate_script_source_path(script->source);
-    if (!source_status)
-      return luau_validation_error("script.invalid_content", first_status_message(source_status));
-    const core::Status entry_status = content::validate_script_entry(script->entry);
-    if (!entry_status)
-      return luau_validation_error("script.invalid_content", first_status_message(entry_status));
+      return LuauValidationError("script.invalid_content", "Event script reference is not a script definition");
+    if (script->hostAPIVersion < Content::MinScriptHostAPIVersion ||
+        script->hostAPIVersion > Content::ScriptHostAPIVersion)
+      return LuauValidationError("script.unsupported_host_api", "Script '" + scriptID.Canonical() +
+                                                                  "' requires unsupported host API version " +
+                                                                  std::to_string(script->hostAPIVersion));
+    const Core::Status sourceStatus = Content::ValidateScriptSourcePath(script->source);
+    if (!sourceStatus)
+      return LuauValidationError("script.invalid_content", FirstStatusMessage(sourceStatus));
+    const Core::Status entryStatus = Content::ValidateScriptEntry(script->entry);
+    if (!entryStatus)
+      return LuauValidationError("script.invalid_content", FirstStatusMessage(entryStatus));
 
-    CapabilityMask requested_mask = 0;
-    std::set<std::string> seen_tokens;
-    for (const std::string& token : script->requested_capabilities)
+    CapabilityMask requestedMask = 0;
+    std::set<std::string> seenTokens;
+    for (const std::string& token : script->requestedCapabilities)
     {
-      const core::Status token_status = content::validate_capability_token(token);
-      if (!token_status)
-        return luau_validation_error("script.unknown_capability", "Script declares an invalid capability token");
-      const std::optional<Capability> capability = capability_from_token(token);
+      const Core::Status tokenStatus = Content::ValidateCapabilityToken(token);
+      if (!tokenStatus)
+        return LuauValidationError("script.unknown_capability", "Script declares an invalid capability token");
+      const std::optional<Capability> capability = CapabilityFromToken(token);
       if (!capability.has_value())
-        return luau_validation_error("script.unknown_capability", "Script declares unknown capability '" + token + "'");
-      if (!seen_tokens.insert(token).second)
-        return luau_validation_error("script.unknown_capability",
-                                     "Script declares duplicate capability '" + token + "'");
-      if (script->host_api_version < 2u &&
-          (*capability == Capability::field_read || *capability == Capability::field_write))
-        return luau_validation_error("script.invalid_content",
-                                     "Script '" + script_id.canonical() +
-                                       "' requests a field capability below host API version 2");
-      if (script->host_api_version < 3u && *capability == Capability::presentation_emit)
-        return luau_validation_error("script.invalid_content",
-                                     "Script '" + script_id.canonical() +
-                                       "' requests a presentation capability below host API version 3");
-      if (script->host_api_version < 4u && *capability == Capability::rules_hook)
-        return luau_validation_error("script.invalid_content",
-                                     "Script '" + script_id.canonical() +
-                                       "' requests a rules capability below host API version 4");
-      requested_mask |= capability_bit(*capability);
+        return LuauValidationError("script.unknown_capability", "Script declares unknown capability '" + token + "'");
+      if (!seenTokens.insert(token).second)
+        return LuauValidationError("script.unknown_capability", "Script declares duplicate capability '" + token + "'");
+      if (script->hostAPIVersion < 2u &&
+          (*capability == Capability::FieldRead || *capability == Capability::FieldWrite))
+        return LuauValidationError("script.invalid_content",
+                                   "Script '" + scriptID.Canonical() +
+                                     "' requests a field capability below host API version 2");
+      if (script->hostAPIVersion < 3u && *capability == Capability::PresentationEmit)
+        return LuauValidationError("script.invalid_content",
+                                   "Script '" + scriptID.Canonical() +
+                                     "' requests a presentation capability below host API version 3");
+      if (script->hostAPIVersion < 4u && *capability == Capability::RulesHook)
+        return LuauValidationError("script.invalid_content",
+                                   "Script '" + scriptID.Canonical() +
+                                     "' requests a rules capability below host API version 4");
+      requestedMask |= CapabilityBit(*capability);
     }
 
-    const auto source_iterator = source_texts.find(script->source);
-    if (source_iterator == source_texts.end())
-      return luau_validation_error("script.missing_source", "Source file '" + script->source +
-                                                              "' is missing for script '" + script_id.canonical() +
-                                                              "'");
-    const std::string_view source = source_iterator->second;
+    const auto sourceIterator = sourceTexts.find(script->source);
+    if (sourceIterator == sourceTexts.end())
+      return LuauValidationError("script.missing_source", "Source file '" + script->source +
+                                                            "' is missing for script '" + scriptID.Canonical() + "'");
+    const std::string_view source = sourceIterator->second;
     std::vector<char> bytecode;
-    if (core::Status status = compile_luau_source(source, limits, bytecode); !status)
+    if (Core::Status status = CompileLuauSource(source, limits, bytecode); !status)
       return status;
-    if (bytecode.size() > limits.max_compiled_bytes ||
-        total_compiled_bytes > limits.max_compiled_bytes - bytecode.size())
-      return luau_resource_error("script.compiled_limit_exceeded",
-                                 "Compiled script artifacts exceed the configured limit");
-    total_compiled_bytes += bytecode.size();
+    if (bytecode.size() > limits.maxCompiledBytes || totalCompiledBytes > limits.maxCompiledBytes - bytecode.size())
+      return LuauResourceError("script.compiled_limit_exceeded",
+                               "Compiled script artifacts exceed the configured limit");
+    totalCompiledBytes += bytecode.size();
     Impl::CompiledScript entry;
-    entry.script_id = script_id;
-    entry.host_api_version = script->host_api_version;
-    entry.source_path = script->source;
+    entry.scriptID = scriptID;
+    entry.hostAPIVersion = script->hostAPIVersion;
+    entry.sourcePath = script->source;
     entry.entry = script->entry;
     entry.chunkname = script->source;
-    entry.requested_mask = requested_mask;
+    entry.requestedMask = requestedMask;
     entry.bytecode = std::move(bytecode);
-    impl->compiled.emplace(script_id, std::move(entry));
+    impl->compiled.emplace(scriptID, std::move(entry));
   }
-  impl->events = std::move(event_defs);
+  impl->events = std::move(eventDefs);
 
   for (const CapabilityGrant& grant : grants)
   {
-    if (!grant.script.valid() || grant.script.family().value() != content::kScriptDefinitionFamily)
-      return luau_validation_error("script.invalid_grant", "Capability grant uses an invalid script identity");
+    if (!grant.script.Valid() || grant.script.Family().Value() != Content::ScriptDefinitionFamily)
+      return LuauValidationError("script.invalid_grant", "Capability grant uses an invalid script identity");
     CapabilityMask mask = 0;
     for (const std::string& token : grant.capabilities)
     {
-      const std::optional<Capability> capability = capability_from_token(token);
+      const std::optional<Capability> capability = CapabilityFromToken(token);
       if (!capability.has_value())
-        return luau_validation_error("script.invalid_grant", "Capability grant contains unknown token '" + token + "'");
-      mask |= capability_bit(*capability);
+        return LuauValidationError("script.invalid_grant", "Capability grant contains unknown token '" + token + "'");
+      mask |= CapabilityBit(*capability);
     }
     impl->grants[grant.script] |= mask;
   }
 
-  const core::Status vm_status = impl->initialize_vm();
-  if (!vm_status)
-    return vm_status;
+  const Core::Status vmStatus = impl->InitializeVM();
+  if (!vmStatus)
+    return vmStatus;
   for (const auto& [id, script] : impl->compiled)
   {
     (void)id;
-    const core::Status probe_status = impl->probe_script(script);
-    if (!probe_status)
-      return probe_status;
+    const Core::Status probeStatus = impl->ProbeScript(script);
+    if (!probeStatus)
+      return probeStatus;
   }
 
   impl->lifetime = std::make_shared<Impl::Lifetime>();
-  Impl* raw_impl = impl.get();
-  const std::weak_ptr<Impl::Lifetime> weak_lifetime = impl->lifetime;
-  const core::Status registration =
-    simulation.register_system(sim::SimulationPhase::simulate, "campaign-event-execution",
-                               [raw_impl, weak_lifetime](sim::SimulationContext& context)
-                               {
-                                 if (weak_lifetime.expired())
-                                   return core::Status::ok();
-                                 return raw_impl->run_tick(context);
-                               });
+  Impl* rawImpl = impl.get();
+  const std::weak_ptr<Impl::Lifetime> weakLifetime = impl->lifetime;
+  const Core::Status registration =
+    simulation.RegisterSystem(Sim::SimulationPhase::Simulate, "campaign-event-execution",
+                              [rawImpl, weakLifetime](Sim::SimulationContext& context)
+                              {
+                                if (weakLifetime.expired())
+                                  return Core::Status::Ok();
+                                return rawImpl->RunTick(context);
+                              });
   if (!registration)
     return registration;
   out = std::unique_ptr<EventRuntime>(new EventRuntime(std::move(impl)));
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status EventRuntime::submit(std::string_view trigger, std::optional<sim::EntityId> actor, ContextId& out)
+Core::Status EventRuntime::Submit(std::string_view trigger, std::optional<Sim::EntityID> actor, ContextID& out)
 {
-  if (impl_->simulation->is_stopped())
-    return script_refused("simulation.stopped", "Simulation is stopped");
-  if (!impl_->simulation->is_initialized())
-    return script_refused("simulation.not_initialized", "Simulation is not initialized");
-  return impl_->enqueue_trigger(trigger, actor.has_value(), actor.value_or(sim::EntityId{}), 0, out);
+  if (impl_->simulation->IsStopped())
+    return ScriptRefused("simulation.stopped", "Simulation is stopped");
+  if (!impl_->simulation->IsInitialized())
+    return ScriptRefused("simulation.not_initialized", "Simulation is not initialized");
+  return impl_->EnqueueTrigger(trigger, actor.has_value(), actor.value_or(Sim::EntityID{}), 0, out);
 }
 
-core::Status EventRuntime::cancel(ContextId id)
+Core::Status EventRuntime::Cancel(ContextID id)
 {
   const auto iterator = impl_->contexts.find(id);
   if (iterator == impl_->contexts.end())
-    return luau_validation_error("event.invalid_context", "Unknown execution context identity");
+    return LuauValidationError("event.invalid_context", "Unknown execution context identity");
   Impl::Context& context = *iterator->second;
-  if (context.state != ContextState::queued && context.state != ContextState::waiting &&
-      context.state != ContextState::running)
-    return script_refused("event.context_terminal", "Execution context is already terminal");
-  context.state = ContextState::cancelled;
-  context.wait_requested = false;
-  context.wait_deadline = 0;
-  context.diagnostic_code = "event.cancelled";
-  context.diagnostic_message = "Execution context was cancelled by the host";
-  impl_->release_thread(context);
-  impl_->record_context_terminal(context, sim::TraceEventKind::event_cancelled, context.diagnostic_code);
-  return core::Status::ok();
+  if (context.state != ContextState::Queued && context.state != ContextState::Waiting &&
+      context.state != ContextState::Running)
+    return ScriptRefused("event.context_terminal", "Execution context is already terminal");
+  context.state = ContextState::Cancelled;
+  context.waitRequested = false;
+  context.waitDeadline = 0;
+  context.diagnosticCode = "event.cancelled";
+  context.diagnosticMessage = "Execution context was cancelled by the host";
+  impl_->ReleaseThread(context);
+  impl_->RecordContextTerminal(context, Sim::TraceEventKind::EventCancelled, context.diagnosticCode);
+  return Core::Status::Ok();
 }
 
-std::size_t EventRuntime::invalidate_actor(sim::EntityId actor)
+std::size_t EventRuntime::InvalidateActor(Sim::EntityID actor)
 {
   std::size_t count = 0;
-  for (const auto& [id, context_ptr] : impl_->contexts)
+  for (const auto& [id, contextPtr] : impl_->contexts)
   {
     (void)id;
-    Impl::Context& context = *context_ptr;
-    if (!context.has_actor || !(context.actor == actor))
+    Impl::Context& context = *contextPtr;
+    if (!context.hasActor || !(context.actor == actor))
       continue;
-    if (context.state != ContextState::queued && context.state != ContextState::waiting &&
-        context.state != ContextState::running)
+    if (context.state != ContextState::Queued && context.state != ContextState::Waiting &&
+        context.state != ContextState::Running)
       continue;
-    impl_->invalidate_context(context, "actor.invalidated", "Actor subject was destroyed");
+    impl_->InvalidateContext(context, "actor.invalidated", "Actor subject was destroyed");
     ++count;
   }
   return count;
 }
 
-std::size_t EventRuntime::invalidate_all(std::string_view code, std::string_view message)
+std::size_t EventRuntime::InvalidateAll(std::string_view code, std::string_view message)
 {
   std::size_t count = 0;
-  for (const auto& [id, context_ptr] : impl_->contexts)
+  for (const auto& [id, contextPtr] : impl_->contexts)
   {
     (void)id;
-    Impl::Context& context = *context_ptr;
-    if (context.state != ContextState::queued && context.state != ContextState::waiting &&
-        context.state != ContextState::running)
+    Impl::Context& context = *contextPtr;
+    if (context.state != ContextState::Queued && context.state != ContextState::Waiting &&
+        context.state != ContextState::Running)
       continue;
-    impl_->invalidate_context(context, std::string(code), std::string(message));
+    impl_->InvalidateContext(context, std::string(code), std::string(message));
     ++count;
   }
   return count;
 }
 
-std::vector<EventContextInfo> EventRuntime::contexts() const
+std::vector<EventContextInfo> EventRuntime::Contexts() const
 {
   std::vector<EventContextInfo> result;
   result.reserve(impl_->contexts.size());
-  for (const auto& [id, context_ptr] : impl_->contexts)
-    result.push_back(Impl::context_info(id, *context_ptr));
+  for (const auto& [id, contextPtr] : impl_->contexts)
+    result.push_back(Impl::ContextInfo(id, *contextPtr));
   return result;
 }
 
-std::optional<EventContextInfo> EventRuntime::context(ContextId id) const
+std::optional<EventContextInfo> EventRuntime::Context(ContextID id) const
 {
   const auto iterator = impl_->contexts.find(id);
   if (iterator == impl_->contexts.end())
     return std::nullopt;
-  return Impl::context_info(id, *iterator->second);
+  return Impl::ContextInfo(id, *iterator->second);
 }
 
-void EventRuntime::append_semantic_text(std::string& out) const
+void EventRuntime::AppendSemanticText(std::string& out) const
 {
   out += "ct-execution-v1\n";
   out += "next_context_id=";
-  out += std::to_string(impl_->next_context_id);
+  out += std::to_string(impl_->nextContextID);
   out += '\n';
-  for (const auto& [id, context_ptr] : impl_->contexts)
+  for (const auto& [id, contextPtr] : impl_->contexts)
   {
     (void)id;
-    impl_->append_context_text(out, *context_ptr);
+    impl_->AppendContextText(out, *contextPtr);
   }
 }
 
-const ExecutionLimits& EventRuntime::limits() const noexcept
+const ExecutionLimits& EventRuntime::Limits() const noexcept
 {
   return impl_->limits;
 }
 
-std::size_t EventRuntime::compiled_script_count() const noexcept
+std::size_t EventRuntime::CompiledScriptCount() const noexcept
 {
   return impl_->compiled.size();
 }
 
-std::size_t EventRuntime::vm_memory_bytes() const noexcept
+std::size_t EventRuntime::VMMemoryBytes() const noexcept
 {
   return impl_->alloc.bytes;
 }
 
-std::size_t EventRuntime::vm_peak_memory_bytes() const noexcept
+std::size_t EventRuntime::VMPeakMemoryBytes() const noexcept
 {
   return impl_->alloc.peak;
 }
 
-} // namespace ct::scripting
+} // namespace CT::Scripting

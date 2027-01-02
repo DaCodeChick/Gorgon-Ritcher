@@ -14,373 +14,371 @@
 namespace
 {
 
-using ct::core::ErrorCategory;
-using ct::core::Status;
-using ct::sim::EntityId;
-using ct::sim::EntityPayload;
-using ct::sim::Simulation;
-using ct::sim::SimulationContext;
-using ct::sim::SimulationPhase;
-using ct::sim::SimulationSnapshot;
-using ct::sim::SyntheticHandover;
-using ct::sim::TraceEvent;
-using ct::sim::TraceEventKind;
-using ct::sim::TraceOptions;
+using CT::Core::ErrorCategory;
+using CT::Core::Status;
+using CT::Sim::EntityID;
+using CT::Sim::EntityPayload;
+using CT::Sim::Simulation;
+using CT::Sim::SimulationContext;
+using CT::Sim::SimulationPhase;
+using CT::Sim::SimulationSnapshot;
+using CT::Sim::SyntheticHandover;
+using CT::Sim::TraceEvent;
+using CT::Sim::TraceEventKind;
+using CT::Sim::TraceOptions;
 
-Status configure_scenario(Simulation& simulation, std::uint64_t seed)
+Status ConfigureScenario(Simulation& simulation, std::uint64_t seed)
 {
-  Status status = simulation.add_rng_stream("field", seed);
+  Status status = simulation.AddRNGStream("field", seed);
   if (!status)
     return status;
-  status = simulation.add_rng_stream("battle", seed ^ 0xA5A5A5A5A5A5A5A5ULL);
-  if (!status)
-    return status;
-
-  status = simulation.register_system(SimulationPhase::prepare, "stage",
-                                      [](SimulationContext& context) -> Status
-                                      {
-                                        const std::uint64_t tick = context.tick_index();
-                                        const std::int64_t delta = (tick % 3u == 0u) ? 4 : ((tick % 3u == 1u) ? -1 : 2);
-                                        return context.stage_handover(SyntheticHandover{tick, tick + 1u, delta});
-                                      });
+  status = simulation.AddRNGStream("battle", seed ^ 0xA5A5A5A5A5A5A5A5ULL);
   if (!status)
     return status;
 
-  status = simulation.register_system(
-    SimulationPhase::simulate, "apply",
+  status = simulation.RegisterSystem(SimulationPhase::Prepare, "stage",
+                                     [](SimulationContext& context) -> Status
+                                     {
+                                       const std::uint64_t tick = context.TickIndex();
+                                       const std::int64_t delta = (tick % 3u == 0u) ? 4 : ((tick % 3u == 1u) ? -1 : 2);
+                                       return context.StageHandover(SyntheticHandover{tick, tick + 1u, delta});
+                                     });
+  if (!status)
+    return status;
+
+  status = simulation.RegisterSystem(
+    SimulationPhase::Simulate, "apply",
     [](SimulationContext& context) -> Status
     {
       SyntheticHandover handover;
-      Status step = context.consume_handover(handover);
+      Status step = context.ConsumeHandover(handover);
       if (!step)
         return step;
-      step = context.state().apply_delta(handover.value);
-      if (!step)
-        return step;
-
-      std::uint64_t field_draw = 0;
-      step = context.draw_bounded("field", 6, field_draw);
-      if (!step)
-        return step;
-      std::uint64_t battle_draw = 0;
-      step = context.draw_bounded("battle", 4, battle_draw);
-      if (!step)
-        return step;
-      step =
-        context.state().apply_delta(static_cast<std::int64_t>(field_draw) - static_cast<std::int64_t>(battle_draw));
+      step = context.State().ApplyDelta(handover.value);
       if (!step)
         return step;
 
-      const std::uint64_t tick = context.tick_index();
+      std::uint64_t fieldDraw = 0;
+      step = context.DrawBounded("field", 6, fieldDraw);
+      if (!step)
+        return step;
+      std::uint64_t battleDraw = 0;
+      step = context.DrawBounded("battle", 4, battleDraw);
+      if (!step)
+        return step;
+      step = context.State().ApplyDelta(static_cast<std::int64_t>(fieldDraw) - static_cast<std::int64_t>(battleDraw));
+      if (!step)
+        return step;
+
+      const std::uint64_t tick = context.TickIndex();
       if (tick % 3u == 2u)
       {
-        const auto alive = context.entities().alive_entities();
+        const auto alive = context.Entities().AliveEntities();
         if (!alive.empty())
         {
-          step = context.entities().destroy(alive.back());
+          step = context.Entities().Destroy(alive.back());
           if (!step)
             return step;
         }
       }
       else
       {
-        EntityId created;
-        step = context.entities().create(created);
+        EntityID created;
+        step = context.Entities().Create(created);
         if (!step)
           return step;
-        const EntityPayload payload{handover.sequence, static_cast<std::int64_t>(field_draw) * 10 +
-                                                         static_cast<std::int64_t>(battle_draw)};
-        step = context.entities().set_payload(created, payload);
+        const EntityPayload payload{handover.sequence,
+                                    static_cast<std::int64_t>(fieldDraw) * 10 + static_cast<std::int64_t>(battleDraw)};
+        step = context.Entities().SetPayload(created, payload);
         if (!step)
           return step;
       }
 
-      context.observe("counter", context.state().counter());
-      context.observe("alive", static_cast<std::int64_t>(context.entities().alive_count()));
-      context.observe("field_draw", static_cast<std::int64_t>(field_draw));
-      context.observe("battle_draw", static_cast<std::int64_t>(battle_draw));
-      return Status::ok();
+      context.Observe("counter", context.State().Counter());
+      context.Observe("alive", static_cast<std::int64_t>(context.Entities().AliveCount()));
+      context.Observe("field_draw", static_cast<std::int64_t>(fieldDraw));
+      context.Observe("battle_draw", static_cast<std::int64_t>(battleDraw));
+      return Status::Ok();
     });
   if (!status)
     return status;
 
-  return simulation.register_system(
-    SimulationPhase::finalize, "observe",
+  return simulation.RegisterSystem(
+    SimulationPhase::Finalize, "observe",
     [](SimulationContext& context) -> Status
     {
-      context.observe("state_counter", context.state().counter());
-      context.observe("state_updates", static_cast<std::int64_t>(context.state().updates()));
-      context.observe("entity_count", static_cast<std::int64_t>(context.entities().alive_count()));
-      return Status::ok();
+      context.Observe("state_counter", context.State().Counter());
+      context.Observe("state_updates", static_cast<std::int64_t>(context.State().Updates()));
+      context.Observe("entity_count", static_cast<std::int64_t>(context.Entities().AliveCount()));
+      return Status::Ok();
     });
 }
 
-Status prepare_simulation(Simulation& simulation, std::uint64_t seed,
-                          TraceOptions trace_options = TraceOptions{true, 0})
+Status PrepareSimulation(Simulation& simulation, std::uint64_t seed, TraceOptions traceOptions = TraceOptions{true, 0})
 {
-  const Status configured = simulation.configure_trace(trace_options);
+  const Status configured = simulation.ConfigureTrace(traceOptions);
   if (!configured)
     return configured;
-  const Status status = configure_scenario(simulation, seed);
+  const Status status = ConfigureScenario(simulation, seed);
   if (!status)
     return status;
-  return simulation.initialize(test_m3_support::make_fixture_content("synthetic_m2_repro_v1"), 10);
+  return simulation.Initialize(TestM3Support::MakeFixtureContent("synthetic_m2_repro_v1"), 10);
 }
 
-Status run_ticks(Simulation& simulation, std::uint64_t ticks)
+Status RunTicks(Simulation& simulation, std::uint64_t ticks)
 {
   for (std::uint64_t index = 0; index < ticks; ++index)
   {
-    const Status status = simulation.advance_tick();
+    const Status status = simulation.AdvanceTick();
     if (!status)
       return status;
   }
-  return Status::ok();
+  return Status::Ok();
 }
 
-bool test_repeatability_and_fingerprints()
+bool TestRepeatabilityAndFingerprints()
 {
   Simulation first;
   Simulation second;
-  TEST_OK(prepare_simulation(first, 123));
-  TEST_OK(prepare_simulation(second, 123));
-  TEST_OK(run_ticks(first, 6));
-  TEST_OK(run_ticks(second, 6));
+  TEST_OK(PrepareSimulation(first, 123));
+  TEST_OK(PrepareSimulation(second, 123));
+  TEST_OK(RunTicks(first, 6));
+  TEST_OK(RunTicks(second, 6));
 
-  TEST_CHECK(first.current_tick() == 6);
-  TEST_CHECK(second.current_tick() == 6);
-  TEST_CHECK(first.trace() == second.trace());
-  TEST_CHECK(first.trace_text() == second.trace_text());
-  TEST_CHECK(first.trace_fingerprint() == second.trace_fingerprint());
-  TEST_CHECK(first.state_fingerprint() == second.state_fingerprint());
-  TEST_CHECK(first.state().counter() == second.state().counter());
-  TEST_CHECK(first.state().updates() == second.state().updates());
-  TEST_CHECK(first.entities().capture() == second.entities().capture());
+  TEST_CHECK(first.CurrentTick() == 6);
+  TEST_CHECK(second.CurrentTick() == 6);
+  TEST_CHECK(first.Trace() == second.Trace());
+  TEST_CHECK(first.TraceText() == second.TraceText());
+  TEST_CHECK(first.TraceFingerprint() == second.TraceFingerprint());
+  TEST_CHECK(first.StateFingerprint() == second.StateFingerprint());
+  TEST_CHECK(first.State().Counter() == second.State().Counter());
+  TEST_CHECK(first.State().Updates() == second.State().Updates());
+  TEST_CHECK(first.Entities().Capture() == second.Entities().Capture());
 
   // Runtime owner tokens differ between stores even when canonical state matches.
-  const EntityId first_handle = first.entities().alive_entities().front();
-  TEST_CHECK(first.entities().is_alive(first_handle));
-  TEST_CHECK(!second.entities().is_alive(first_handle));
+  const EntityID firstHandle = first.Entities().AliveEntities().front();
+  TEST_CHECK(first.Entities().IsAlive(firstHandle));
+  TEST_CHECK(!second.Entities().IsAlive(firstHandle));
 
-  SimulationSnapshot first_snapshot;
-  SimulationSnapshot second_snapshot;
-  TEST_OK(first.snapshot(first_snapshot));
-  TEST_OK(second.snapshot(second_snapshot));
-  TEST_CHECK(first_snapshot == second_snapshot);
+  SimulationSnapshot firstSnapshot;
+  SimulationSnapshot secondSnapshot;
+  TEST_OK(first.Snapshot(firstSnapshot));
+  TEST_OK(second.Snapshot(secondSnapshot));
+  TEST_CHECK(firstSnapshot == secondSnapshot);
 
-  bool saw_field_draw = false;
-  bool saw_battle_draw = false;
-  bool saw_handover = false;
-  for (const TraceEvent& event : first.trace())
+  bool sawFieldDraw = false;
+  bool sawBattleDraw = false;
+  bool sawHandover = false;
+  for (const TraceEvent& event : first.Trace())
   {
-    if (event.kind == TraceEventKind::rng_draw && event.label == "field:bounded:6")
-      saw_field_draw = true;
-    if (event.kind == TraceEventKind::rng_draw && event.label == "battle:bounded:4")
-      saw_battle_draw = true;
-    if (event.kind == TraceEventKind::handover_consumed)
-      saw_handover = true;
+    if (event.kind == TraceEventKind::RNGDraw && event.label == "field:bounded:6")
+      sawFieldDraw = true;
+    if (event.kind == TraceEventKind::RNGDraw && event.label == "battle:bounded:4")
+      sawBattleDraw = true;
+    if (event.kind == TraceEventKind::HandoverConsumed)
+      sawHandover = true;
   }
-  TEST_CHECK(saw_field_draw);
-  TEST_CHECK(saw_battle_draw);
-  TEST_CHECK(saw_handover);
+  TEST_CHECK(sawFieldDraw);
+  TEST_CHECK(sawBattleDraw);
+  TEST_CHECK(sawHandover);
 
-  Simulation different_seed;
-  TEST_OK(prepare_simulation(different_seed, 124));
-  TEST_OK(run_ticks(different_seed, 6));
-  TEST_CHECK(different_seed.state_fingerprint() != first.state_fingerprint());
-  TEST_CHECK(different_seed.trace() != first.trace());
+  Simulation differentSeed;
+  TEST_OK(PrepareSimulation(differentSeed, 124));
+  TEST_OK(RunTicks(differentSeed, 6));
+  TEST_CHECK(differentSeed.StateFingerprint() != first.StateFingerprint());
+  TEST_CHECK(differentSeed.Trace() != first.Trace());
   return true;
 }
 
-bool test_pause_invariance()
+bool TestPauseInvariance()
 {
   Simulation baseline;
-  TEST_OK(prepare_simulation(baseline, 42));
-  TEST_OK(run_ticks(baseline, 4));
-  SimulationSnapshot baseline_snapshot;
-  TEST_OK(baseline.snapshot(baseline_snapshot));
-  const std::vector<TraceEvent> baseline_trace = baseline.trace();
-  const std::uint64_t baseline_fingerprint = baseline.state_fingerprint();
+  TEST_OK(PrepareSimulation(baseline, 42));
+  TEST_OK(RunTicks(baseline, 4));
+  SimulationSnapshot baselineSnapshot;
+  TEST_OK(baseline.Snapshot(baselineSnapshot));
+  const std::vector<TraceEvent> baselineTrace = baseline.Trace();
+  const std::uint64_t baselineFingerprint = baseline.StateFingerprint();
 
   Simulation paused;
-  TEST_OK(prepare_simulation(paused, 42));
-  TEST_OK(run_ticks(paused, 2));
-  TEST_OK(paused.pause());
-  const std::size_t paused_trace_size = paused.trace().size();
-  const std::uint64_t paused_fingerprint = paused.state_fingerprint();
-  TEST_ERROR(paused.advance_tick(), ErrorCategory::refused, "simulation.paused");
-  TEST_CHECK(paused.current_tick() == 2);
-  TEST_CHECK(paused.trace().size() == paused_trace_size);
-  TEST_CHECK(paused.state_fingerprint() == paused_fingerprint);
-  TEST_OK(paused.resume());
-  TEST_OK(run_ticks(paused, 2));
+  TEST_OK(PrepareSimulation(paused, 42));
+  TEST_OK(RunTicks(paused, 2));
+  TEST_OK(paused.Pause());
+  const std::size_t pausedTraceSize = paused.Trace().size();
+  const std::uint64_t pausedFingerprint = paused.StateFingerprint();
+  TEST_ERROR(paused.AdvanceTick(), ErrorCategory::Refused, "simulation.paused");
+  TEST_CHECK(paused.CurrentTick() == 2);
+  TEST_CHECK(paused.Trace().size() == pausedTraceSize);
+  TEST_CHECK(paused.StateFingerprint() == pausedFingerprint);
+  TEST_OK(paused.Resume());
+  TEST_OK(RunTicks(paused, 2));
 
-  SimulationSnapshot paused_snapshot;
-  TEST_OK(paused.snapshot(paused_snapshot));
-  TEST_CHECK(paused_snapshot == baseline_snapshot);
-  TEST_CHECK(paused.trace() == baseline_trace);
-  TEST_CHECK(paused.state_fingerprint() == baseline_fingerprint);
+  SimulationSnapshot pausedSnapshot;
+  TEST_OK(paused.Snapshot(pausedSnapshot));
+  TEST_CHECK(pausedSnapshot == baselineSnapshot);
+  TEST_CHECK(paused.Trace() == baselineTrace);
+  TEST_CHECK(paused.StateFingerprint() == baselineFingerprint);
   return true;
 }
 
-bool test_snapshot_replay_and_restore_boundaries()
+bool TestSnapshotReplayAndRestoreBoundaries()
 {
   Simulation simulation;
-  TEST_OK(prepare_simulation(simulation, 777));
-  TEST_OK(run_ticks(simulation, 3));
-  SimulationSnapshot snapshot_at_three;
-  TEST_OK(simulation.snapshot(snapshot_at_three));
-  const std::uint64_t fingerprint_at_three = simulation.state_fingerprint();
-  const std::uint64_t next_sequence = snapshot_at_three.next_trace_sequence;
-  TEST_CHECK(simulation.entities().alive_count() > 0u);
-  const EntityId handle_at_three = simulation.entities().alive_entities().front();
-  TEST_CHECK(simulation.entities().is_alive(handle_at_three));
+  TEST_OK(PrepareSimulation(simulation, 777));
+  TEST_OK(RunTicks(simulation, 3));
+  SimulationSnapshot snapshotAtThree;
+  TEST_OK(simulation.Snapshot(snapshotAtThree));
+  const std::uint64_t fingerprintAtThree = simulation.StateFingerprint();
+  const std::uint64_t nextSequence = snapshotAtThree.nextTraceSequence;
+  TEST_CHECK(simulation.Entities().AliveCount() > 0u);
+  const EntityID handleAtThree = simulation.Entities().AliveEntities().front();
+  TEST_CHECK(simulation.Entities().IsAlive(handleAtThree));
 
-  TEST_OK(run_ticks(simulation, 2));
-  SimulationSnapshot snapshot_at_five;
-  TEST_OK(simulation.snapshot(snapshot_at_five));
+  TEST_OK(RunTicks(simulation, 2));
+  SimulationSnapshot snapshotAtFive;
+  TEST_OK(simulation.Snapshot(snapshotAtFive));
   std::vector<TraceEvent> continuation;
-  for (const TraceEvent& event : simulation.trace())
-    if (event.sequence >= next_sequence)
+  for (const TraceEvent& event : simulation.Trace())
+    if (event.sequence >= nextSequence)
       continuation.push_back(event);
   TEST_CHECK(!continuation.empty());
-  TEST_CHECK(simulation.state_fingerprint() != fingerprint_at_three);
-  const EntityId future_handle = simulation.entities().alive_entities().back();
-  TEST_CHECK(simulation.entities().is_alive(future_handle));
+  TEST_CHECK(simulation.StateFingerprint() != fingerprintAtThree);
+  const EntityID futureHandle = simulation.Entities().AliveEntities().back();
+  TEST_CHECK(simulation.Entities().IsAlive(futureHandle));
 
   // Restoring an earlier snapshot invalidates every handle issued before the
   // restore, including handles issued after the snapshot was captured.
-  TEST_OK(simulation.restore(snapshot_at_three));
-  TEST_CHECK(simulation.current_tick() == 3);
-  TEST_CHECK(simulation.trace().empty());
-  SimulationSnapshot restored_snapshot;
-  TEST_OK(simulation.snapshot(restored_snapshot));
-  TEST_CHECK(restored_snapshot == snapshot_at_three);
-  TEST_CHECK(simulation.state_fingerprint() == fingerprint_at_three);
-  TEST_CHECK(simulation.entities().capture() == snapshot_at_three.entities);
-  TEST_CHECK(!simulation.entities().is_alive(handle_at_three));
-  TEST_CHECK(!simulation.entities().is_alive(future_handle));
-  TEST_CHECK(simulation.entities().alive_count() > 0u);
-  const EntityId restored_handle = simulation.entities().alive_entities().front();
-  TEST_CHECK(simulation.entities().is_alive(restored_handle));
-  TEST_CHECK(restored_handle != handle_at_three);
+  TEST_OK(simulation.Restore(snapshotAtThree));
+  TEST_CHECK(simulation.CurrentTick() == 3);
+  TEST_CHECK(simulation.Trace().empty());
+  SimulationSnapshot restoredSnapshot;
+  TEST_OK(simulation.Snapshot(restoredSnapshot));
+  TEST_CHECK(restoredSnapshot == snapshotAtThree);
+  TEST_CHECK(simulation.StateFingerprint() == fingerprintAtThree);
+  TEST_CHECK(simulation.Entities().Capture() == snapshotAtThree.entities);
+  TEST_CHECK(!simulation.Entities().IsAlive(handleAtThree));
+  TEST_CHECK(!simulation.Entities().IsAlive(futureHandle));
+  TEST_CHECK(simulation.Entities().AliveCount() > 0u);
+  const EntityID restoredHandle = simulation.Entities().AliveEntities().front();
+  TEST_CHECK(simulation.Entities().IsAlive(restoredHandle));
+  TEST_CHECK(restoredHandle != handleAtThree);
 
-  TEST_OK(run_ticks(simulation, 2));
-  TEST_CHECK(simulation.trace() == continuation);
-  SimulationSnapshot replay_snapshot;
-  TEST_OK(simulation.snapshot(replay_snapshot));
-  TEST_CHECK(replay_snapshot == snapshot_at_five);
-  TEST_CHECK(!simulation.entities().is_alive(handle_at_three));
-  TEST_CHECK(!simulation.entities().is_alive(future_handle));
+  TEST_OK(RunTicks(simulation, 2));
+  TEST_CHECK(simulation.Trace() == continuation);
+  SimulationSnapshot replaySnapshot;
+  TEST_OK(simulation.Snapshot(replaySnapshot));
+  TEST_CHECK(replaySnapshot == snapshotAtFive);
+  TEST_CHECK(!simulation.Entities().IsAlive(handleAtThree));
+  TEST_CHECK(!simulation.Entities().IsAlive(futureHandle));
 
-  const std::uint64_t fingerprint_before = simulation.state_fingerprint();
-  const std::vector<TraceEvent> trace_before = simulation.trace();
-  const EntityId current_handle = simulation.entities().alive_entities().front();
-  SimulationSnapshot bad = snapshot_at_five;
-  bad.content_revision = "different-content";
-  TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "snapshot.content_mismatch");
-  TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
-  TEST_CHECK(simulation.trace() == trace_before);
-  TEST_CHECK(simulation.entities().is_alive(current_handle));
+  const std::uint64_t fingerprintBefore = simulation.StateFingerprint();
+  const std::vector<TraceEvent> traceBefore = simulation.Trace();
+  const EntityID currentHandle = simulation.Entities().AliveEntities().front();
+  SimulationSnapshot bad = snapshotAtFive;
+  bad.contentRevision = "different-content";
+  TEST_ERROR(simulation.Restore(bad), ErrorCategory::Validation, "snapshot.content_mismatch");
+  TEST_CHECK(simulation.StateFingerprint() == fingerprintBefore);
+  TEST_CHECK(simulation.Trace() == traceBefore);
+  TEST_CHECK(simulation.Entities().IsAlive(currentHandle));
 
-  bad = snapshot_at_five;
-  bad.rng_streams[0].seed ^= 1u;
-  TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "rng.snapshot_mismatch");
-  TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
-  TEST_CHECK(simulation.trace() == trace_before);
-  TEST_CHECK(simulation.entities().is_alive(current_handle));
+  bad = snapshotAtFive;
+  bad.rngStreams[0].seed ^= 1u;
+  TEST_ERROR(simulation.Restore(bad), ErrorCategory::Validation, "rng.snapshot_mismatch");
+  TEST_CHECK(simulation.StateFingerprint() == fingerprintBefore);
+  TEST_CHECK(simulation.Trace() == traceBefore);
+  TEST_CHECK(simulation.Entities().IsAlive(currentHandle));
 
-  bad = snapshot_at_five;
-  bad.entities.version = ct::sim::kEntitySnapshotVersion + 1u;
-  TEST_ERROR(simulation.restore(bad), ErrorCategory::validation, "entity.invalid_snapshot");
-  TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
-  TEST_CHECK(simulation.trace() == trace_before);
-  TEST_CHECK(simulation.entities().is_alive(current_handle));
+  bad = snapshotAtFive;
+  bad.entities.version = CT::Sim::EntitySnapshotVersion + 1u;
+  TEST_ERROR(simulation.Restore(bad), ErrorCategory::Validation, "entity.invalid_snapshot");
+  TEST_CHECK(simulation.StateFingerprint() == fingerprintBefore);
+  TEST_CHECK(simulation.Trace() == traceBefore);
+  TEST_CHECK(simulation.Entities().IsAlive(currentHandle));
 
-  TEST_OK(simulation.restore(snapshot_at_five));
-  TEST_CHECK(simulation.trace().empty());
-  TEST_CHECK(simulation.state_fingerprint() == fingerprint_before);
-  TEST_CHECK(!simulation.entities().is_alive(current_handle));
+  TEST_OK(simulation.Restore(snapshotAtFive));
+  TEST_CHECK(simulation.Trace().empty());
+  TEST_CHECK(simulation.StateFingerprint() == fingerprintBefore);
+  TEST_CHECK(!simulation.Entities().IsAlive(currentHandle));
 
-  Simulation base_two;
-  TEST_OK(prepare_simulation(base_two, 5));
-  TEST_OK(run_ticks(base_two, 2));
-  SimulationSnapshot base_two_snapshot;
-  TEST_OK(base_two.snapshot(base_two_snapshot));
+  Simulation baseTwo;
+  TEST_OK(PrepareSimulation(baseTwo, 5));
+  TEST_OK(RunTicks(baseTwo, 2));
+  SimulationSnapshot baseTwoSnapshot;
+  TEST_OK(baseTwo.Snapshot(baseTwoSnapshot));
 
   Simulation paused;
-  TEST_OK(prepare_simulation(paused, 5));
-  TEST_OK(run_ticks(paused, 1));
-  TEST_OK(paused.pause());
-  SimulationSnapshot paused_snapshot;
-  TEST_OK(paused.snapshot(paused_snapshot));
-  TEST_CHECK(paused_snapshot.paused);
-  TEST_ERROR(paused.advance_tick(), ErrorCategory::refused, "simulation.paused");
-  TEST_OK(paused.restore(paused_snapshot));
-  TEST_CHECK(paused.is_paused());
-  TEST_ERROR(paused.advance_tick(), ErrorCategory::refused, "simulation.paused");
-  TEST_OK(paused.resume());
-  TEST_OK(run_ticks(paused, 1));
-  SimulationSnapshot paused_final;
-  TEST_OK(paused.snapshot(paused_final));
-  TEST_CHECK(paused_final == base_two_snapshot);
+  TEST_OK(PrepareSimulation(paused, 5));
+  TEST_OK(RunTicks(paused, 1));
+  TEST_OK(paused.Pause());
+  SimulationSnapshot pausedSnapshot;
+  TEST_OK(paused.Snapshot(pausedSnapshot));
+  TEST_CHECK(pausedSnapshot.paused);
+  TEST_ERROR(paused.AdvanceTick(), ErrorCategory::Refused, "simulation.paused");
+  TEST_OK(paused.Restore(pausedSnapshot));
+  TEST_CHECK(paused.IsPaused());
+  TEST_ERROR(paused.AdvanceTick(), ErrorCategory::Refused, "simulation.paused");
+  TEST_OK(paused.Resume());
+  TEST_OK(RunTicks(paused, 1));
+  SimulationSnapshot pausedFinal;
+  TEST_OK(paused.Snapshot(pausedFinal));
+  TEST_CHECK(pausedFinal == baseTwoSnapshot);
   return true;
 }
 
-bool test_trace_enabled_disabled_semantic_equivalence()
+bool TestTraceEnabledDisabledSemanticEquivalence()
 {
   Simulation enabled;
   Simulation disabled;
   Simulation bounded;
-  TEST_OK(prepare_simulation(enabled, 31, TraceOptions{true, 0}));
-  TEST_OK(prepare_simulation(disabled, 31, TraceOptions{false, 1024}));
-  TEST_OK(prepare_simulation(bounded, 31, TraceOptions{true, 2}));
-  TEST_OK(run_ticks(enabled, 6));
-  TEST_OK(run_ticks(disabled, 6));
-  TEST_OK(run_ticks(bounded, 6));
+  TEST_OK(PrepareSimulation(enabled, 31, TraceOptions{true, 0}));
+  TEST_OK(PrepareSimulation(disabled, 31, TraceOptions{false, 1024}));
+  TEST_OK(PrepareSimulation(bounded, 31, TraceOptions{true, 2}));
+  TEST_OK(RunTicks(enabled, 6));
+  TEST_OK(RunTicks(disabled, 6));
+  TEST_OK(RunTicks(bounded, 6));
 
-  TEST_CHECK(!disabled.trace_options().enabled);
-  TEST_CHECK(disabled.trace().empty());
-  TEST_CHECK(disabled.trace_dropped() == 0u);
-  TEST_CHECK(disabled.trace_fingerprint() == 0xCBF29CE484222325ULL);
-  TEST_CHECK(!enabled.trace().empty());
-  TEST_CHECK(enabled.trace_dropped() == 0u);
-  TEST_CHECK(bounded.trace().size() == 2u);
-  TEST_CHECK(bounded.trace_dropped() > 0u);
-  TEST_CHECK(bounded.trace()[0].sequence == 0u);
-  TEST_CHECK(bounded.trace()[1].sequence == 1u);
+  TEST_CHECK(!disabled.GetTraceOptions().enabled);
+  TEST_CHECK(disabled.Trace().empty());
+  TEST_CHECK(disabled.TraceDropped() == 0u);
+  TEST_CHECK(disabled.TraceFingerprint() == 0xCBF29CE484222325ULL);
+  TEST_CHECK(!enabled.Trace().empty());
+  TEST_CHECK(enabled.TraceDropped() == 0u);
+  TEST_CHECK(bounded.Trace().size() == 2u);
+  TEST_CHECK(bounded.TraceDropped() > 0u);
+  TEST_CHECK(bounded.Trace()[0].sequence == 0u);
+  TEST_CHECK(bounded.Trace()[1].sequence == 1u);
 
   // Trace configuration and bounded retention must not alter semantic state,
   // entity records, RNG progression or semantic state fingerprints.
-  TEST_CHECK(enabled.state_fingerprint() == disabled.state_fingerprint());
-  TEST_CHECK(enabled.state_fingerprint() == bounded.state_fingerprint());
-  TEST_CHECK(enabled.entities().capture() == disabled.entities().capture());
-  TEST_CHECK(enabled.entities().capture() == bounded.entities().capture());
-  TEST_CHECK(enabled.rng().capture() == disabled.rng().capture());
-  TEST_CHECK(enabled.rng().capture() == bounded.rng().capture());
-  TEST_CHECK(enabled.state().capture() == disabled.state().capture());
-  TEST_CHECK(enabled.trace_fingerprint() != disabled.trace_fingerprint());
+  TEST_CHECK(enabled.StateFingerprint() == disabled.StateFingerprint());
+  TEST_CHECK(enabled.StateFingerprint() == bounded.StateFingerprint());
+  TEST_CHECK(enabled.Entities().Capture() == disabled.Entities().Capture());
+  TEST_CHECK(enabled.Entities().Capture() == bounded.Entities().Capture());
+  TEST_CHECK(enabled.RNG().Capture() == disabled.RNG().Capture());
+  TEST_CHECK(enabled.RNG().Capture() == bounded.RNG().Capture());
+  TEST_CHECK(enabled.State().Capture() == disabled.State().Capture());
+  TEST_CHECK(enabled.TraceFingerprint() != disabled.TraceFingerprint());
 
-  SimulationSnapshot enabled_snapshot;
-  SimulationSnapshot disabled_snapshot;
-  SimulationSnapshot bounded_snapshot;
-  TEST_OK(enabled.snapshot(enabled_snapshot));
-  TEST_OK(disabled.snapshot(disabled_snapshot));
-  TEST_OK(bounded.snapshot(bounded_snapshot));
-  TEST_CHECK(enabled_snapshot.content_revision == disabled_snapshot.content_revision);
-  TEST_CHECK(enabled_snapshot.completed_ticks == disabled_snapshot.completed_ticks);
-  TEST_CHECK(enabled_snapshot.paused == disabled_snapshot.paused);
-  TEST_CHECK(enabled_snapshot.entities == disabled_snapshot.entities);
-  TEST_CHECK(enabled_snapshot.rng_streams == disabled_snapshot.rng_streams);
-  TEST_CHECK(enabled_snapshot.state == disabled_snapshot.state);
-  TEST_CHECK(enabled_snapshot.content_revision == bounded_snapshot.content_revision);
-  TEST_CHECK(enabled_snapshot.completed_ticks == bounded_snapshot.completed_ticks);
-  TEST_CHECK(enabled_snapshot.entities == bounded_snapshot.entities);
-  TEST_CHECK(enabled_snapshot.rng_streams == bounded_snapshot.rng_streams);
-  TEST_CHECK(enabled_snapshot.state == bounded_snapshot.state);
-  TEST_CHECK(disabled_snapshot.next_trace_sequence == 0u);
-  TEST_CHECK(enabled_snapshot.next_trace_sequence == static_cast<std::uint64_t>(enabled.trace().size()));
-  TEST_CHECK(bounded_snapshot.next_trace_sequence == 2u);
+  SimulationSnapshot enabledSnapshot;
+  SimulationSnapshot disabledSnapshot;
+  SimulationSnapshot boundedSnapshot;
+  TEST_OK(enabled.Snapshot(enabledSnapshot));
+  TEST_OK(disabled.Snapshot(disabledSnapshot));
+  TEST_OK(bounded.Snapshot(boundedSnapshot));
+  TEST_CHECK(enabledSnapshot.contentRevision == disabledSnapshot.contentRevision);
+  TEST_CHECK(enabledSnapshot.completedTicks == disabledSnapshot.completedTicks);
+  TEST_CHECK(enabledSnapshot.paused == disabledSnapshot.paused);
+  TEST_CHECK(enabledSnapshot.entities == disabledSnapshot.entities);
+  TEST_CHECK(enabledSnapshot.rngStreams == disabledSnapshot.rngStreams);
+  TEST_CHECK(enabledSnapshot.state == disabledSnapshot.state);
+  TEST_CHECK(enabledSnapshot.contentRevision == boundedSnapshot.contentRevision);
+  TEST_CHECK(enabledSnapshot.completedTicks == boundedSnapshot.completedTicks);
+  TEST_CHECK(enabledSnapshot.entities == boundedSnapshot.entities);
+  TEST_CHECK(enabledSnapshot.rngStreams == boundedSnapshot.rngStreams);
+  TEST_CHECK(enabledSnapshot.state == boundedSnapshot.state);
+  TEST_CHECK(disabledSnapshot.nextTraceSequence == 0u);
+  TEST_CHECK(enabledSnapshot.nextTraceSequence == static_cast<std::uint64_t>(enabled.Trace().size()));
+  TEST_CHECK(boundedSnapshot.nextTraceSequence == 2u);
   return true;
 }
 
@@ -388,13 +386,13 @@ bool test_trace_enabled_disabled_semantic_equivalence()
 
 int main()
 {
-  if (!test_repeatability_and_fingerprints())
+  if (!TestRepeatabilityAndFingerprints())
     return 1;
-  if (!test_pause_invariance())
+  if (!TestPauseInvariance())
     return 2;
-  if (!test_snapshot_replay_and_restore_boundaries())
+  if (!TestSnapshotReplayAndRestoreBoundaries())
     return 3;
-  if (!test_trace_enabled_disabled_semantic_equivalence())
+  if (!TestTraceEnabledDisabledSemanticEquivalence())
     return 4;
   return 0;
 }

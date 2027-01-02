@@ -12,7 +12,7 @@
 
 /// @brief Shared temporary-directory and authored-file helpers for first-party tests
 /// and verification tools.
-namespace test_support
+namespace TestSupport
 {
 
 /// @brief Scoped uniquely prefixed temporary directory removed on destruction.
@@ -45,7 +45,7 @@ struct TemporaryDirectory final
 /// @brief Reads a binary file into memory; returns empty text when unreadable.
 /// @param path File to read.
 /// @return File bytes or an empty string.
-inline std::string read_text(const std::filesystem::path& path)
+inline std::string ReadText(const std::filesystem::path& path)
 {
   std::ifstream stream(path, std::ios::binary);
   std::ostringstream buffer;
@@ -56,7 +56,7 @@ inline std::string read_text(const std::filesystem::path& path)
 /// @brief Writes binary text, creating parent directories as needed.
 /// @param path Destination file.
 /// @param text Bytes to write.
-inline void write_text(const std::filesystem::path& path, std::string_view text)
+inline void WriteText(const std::filesystem::path& path, std::string_view text)
 {
   std::error_code ec;
   std::filesystem::create_directories(path.parent_path(), ec);
@@ -67,7 +67,7 @@ inline void write_text(const std::filesystem::path& path, std::string_view text)
 /// @brief Recursively copies a file or directory tree with overwrite enabled.
 /// @param from Source path.
 /// @param to Destination path.
-inline void copy_tree(const std::filesystem::path& from, const std::filesystem::path& to)
+inline void CopyTree(const std::filesystem::path& from, const std::filesystem::path& to)
 {
   std::error_code ec;
   std::filesystem::create_directories(to, ec);
@@ -80,7 +80,7 @@ inline void copy_tree(const std::filesystem::path& from, const std::filesystem::
 /// @param from Substring to find.
 /// @param to Replacement text.
 /// @return Modified text, or empty text when `from` was not found.
-inline std::string replace_once(std::string text, std::string_view from, std::string_view to)
+inline std::string ReplaceOnce(std::string text, std::string_view from, std::string_view to)
 {
   const std::size_t position = text.find(from);
   if (position == std::string::npos)
@@ -89,4 +89,4 @@ inline std::string replace_once(std::string text, std::string_view from, std::st
   return text;
 }
 
-} // namespace test_support
+} // namespace TestSupport

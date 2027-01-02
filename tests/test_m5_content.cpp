@@ -16,27 +16,27 @@
 #include <utility>
 #include <vector>
 
-using test_support::copy_tree;
-using test_support::read_text;
-using test_support::replace_once;
-using test_support::TemporaryDirectory;
-using test_support::write_text;
+using TestSupport::CopyTree;
+using TestSupport::ReadText;
+using TestSupport::ReplaceOnce;
+using TestSupport::TemporaryDirectory;
+using TestSupport::WriteText;
 
 namespace
 {
 
-using ct::content::CampaignDefinition;
-using ct::content::ContentId;
-using ct::content::ContentPackage;
-using ct::content::ContentReference;
-using ct::content::EventContextKind;
-using ct::content::EventDefinition;
-using ct::content::ResolvedContent;
-using ct::content::ScriptDefinition;
-using ct::core::ErrorCategory;
-using ct::core::Status;
+using CT::Content::CampaignDefinition;
+using CT::Content::ContentID;
+using CT::Content::ContentPackage;
+using CT::Content::ContentReference;
+using CT::Content::EventContextKind;
+using CT::Content::EventDefinition;
+using CT::Content::ResolvedContent;
+using CT::Content::ScriptDefinition;
+using CT::Core::ErrorCategory;
+using CT::Core::Status;
 
-constexpr std::string_view kBasePackage = R"PKG(# M5 authored script and event package.
+constexpr std::string_view BasePackage = R"PKG(# M5 authored script and event package.
 format ct-authored-content-v1
 package base_pkg
 version 1.0.0
@@ -85,7 +85,7 @@ definition test.base:event.definition/go
 end
 )PKG";
 
-constexpr std::string_view kVariantPackage = R"PKG(format ct-authored-content-v1
+constexpr std::string_view VariantPackage = R"PKG(format ct-authored-content-v1
 package variant_pkg
 version 1.0.0
 contributor variant_team
@@ -118,7 +118,7 @@ operation test.base:event.definition/go replace
 end
 )PKG";
 
-constexpr std::string_view kDuplicatePackage = R"PKG(format ct-authored-content-v1
+constexpr std::string_view DuplicatePackage = R"PKG(format ct-authored-content-v1
 package extra_pkg
 version 1.0.0
 contributor extra_team
@@ -133,283 +133,282 @@ definition test.extra:event.definition/other
 end
 )PKG";
 
-ContentId script_id_value()
+ContentID ScriptIDValue()
 {
-  ContentId id;
-  const Status status = ContentId::parse("test.base:script.definition/probe", id);
+  ContentID id;
+  const Status status = ContentID::Parse("test.base:script.definition/probe", id);
   (void)status;
   return id;
 }
 
-ContentId resolved_id_value()
+ContentID ResolvedIDValue()
 {
-  ContentId id;
-  const Status status = ContentId::parse("test.base:campaign.definition/demo", id);
+  ContentID id;
+  const Status status = ContentID::Parse("test.base:campaign.definition/demo", id);
   (void)status;
   return id;
 }
 
-Status resolve_campaign(const ct::content_io::AuthoredContentSet& set, std::string_view id_text,
-                        std::shared_ptr<const ResolvedContent>& out)
+Status ResolveCampaign(const CT::ContentIO::AuthoredContentSet& set, std::string_view idText,
+                       std::shared_ptr<const ResolvedContent>& out)
 {
-  ContentId id;
-  Status status = ContentId::parse(id_text, id);
+  ContentID id;
+  Status status = ContentID::Parse(idText, id);
   if (!status)
     return status;
-  return ct::content_io::resolve_authored_campaign(set.catalog, id, out);
+  return CT::ContentIO::ResolveAuthoredCampaign(set.catalog, id, out);
 }
 
-bool test_typed_validation_and_parse()
+bool TestTypedValidationAndParse()
 {
-  TEST_OK(ct::content::validate_script_source_path("scripts/probe.luau"));
-  TEST_OK(ct::content::validate_script_source_path("nested/dir/probe_1.luau"));
+  TEST_OK(CT::Content::ValidateScriptSourcePath("scripts/probe.luau"));
+  TEST_OK(CT::Content::ValidateScriptSourcePath("nested/dir/probe_1.luau"));
   for (const std::string_view bad : {"", "scripts/probe.txt", "../probe.luau", "scripts//probe.luau", "/probe.luau",
                                      "scripts/./probe.luau", "scripts\\probe.luau", "scripts/../probe.luau"})
-    TEST_ERROR(ct::content::validate_script_source_path(bad), ErrorCategory::validation,
-               "content.invalid_script_source");
+    TEST_ERROR(CT::Content::ValidateScriptSourcePath(bad), ErrorCategory::Validation, "content.invalid_script_source");
 
-  TEST_OK(ct::content::validate_script_entry("probe"));
-  TEST_OK(ct::content::validate_script_entry("module.probe_entry"));
+  TEST_OK(CT::Content::ValidateScriptEntry("probe"));
+  TEST_OK(CT::Content::ValidateScriptEntry("module.probe_entry"));
   for (const std::string_view bad : {"", ".probe", "probe.", "probe..entry", "1probe", "probe-entry"})
-    TEST_ERROR(ct::content::validate_script_entry(bad), ErrorCategory::validation, "content.invalid_script_entry");
+    TEST_ERROR(CT::Content::ValidateScriptEntry(bad), ErrorCategory::Validation, "content.invalid_script_entry");
 
-  TEST_OK(ct::content::validate_capability_token("state.read"));
-  TEST_OK(ct::content::validate_capability_token("event.emit"));
+  TEST_OK(CT::Content::ValidateCapabilityToken("state.read"));
+  TEST_OK(CT::Content::ValidateCapabilityToken("event.emit"));
   for (const std::string_view bad : {"", "State.Read", "state..read", "state.", ".state", "state-read"})
-    TEST_ERROR(ct::content::validate_capability_token(bad), ErrorCategory::validation,
+    TEST_ERROR(CT::Content::ValidateCapabilityToken(bad), ErrorCategory::Validation,
                "content.invalid_capability_token");
 
-  TEST_OK(ct::content::validate_event_trigger("go"));
-  TEST_OK(ct::content::validate_event_trigger("go_event_2"));
+  TEST_OK(CT::Content::ValidateEventTrigger("go"));
+  TEST_OK(CT::Content::ValidateEventTrigger("go_event_2"));
   for (const std::string_view bad : {"", "Go", "1go", "go-event", "go event"})
-    TEST_ERROR(ct::content::validate_event_trigger(bad), ErrorCategory::validation, "content.invalid_event_trigger");
+    TEST_ERROR(CT::Content::ValidateEventTrigger(bad), ErrorCategory::Validation, "content.invalid_event_trigger");
 
-  ContentId script_id;
-  TEST_OK(ContentId::parse("test.base:script.definition/probe", script_id));
+  ContentID scriptID;
+  TEST_OK(ContentID::Parse("test.base:script.definition/probe", scriptID));
   ScriptDefinition script;
-  script.id = script_id;
+  script.id = scriptID;
   script.label = "Probe";
   script.source = "scripts/probe.luau";
   script.entry = "probe";
-  script.host_api_version = ct::content::kScriptHostApiVersion;
-  script.requested_capabilities = {"state.read"};
-  TEST_OK(ct::content::validate_new_script_definition(script));
-  script.requested_capabilities = {"state.read", "state.read"};
-  TEST_ERROR(ct::content::validate_new_script_definition(script), ErrorCategory::validation,
+  script.hostAPIVersion = CT::Content::ScriptHostAPIVersion;
+  script.requestedCapabilities = {"state.read"};
+  TEST_OK(CT::Content::ValidateNewScriptDefinition(script));
+  script.requestedCapabilities = {"state.read", "state.read"};
+  TEST_ERROR(CT::Content::ValidateNewScriptDefinition(script), ErrorCategory::Validation,
              "content.duplicate_capability");
-  script.requested_capabilities = {"state.read"};
-  script.host_api_version = 5;
-  TEST_ERROR(ct::content::validate_new_script_definition(script), ErrorCategory::validation,
+  script.requestedCapabilities = {"state.read"};
+  script.hostAPIVersion = 5;
+  TEST_ERROR(CT::Content::ValidateNewScriptDefinition(script), ErrorCategory::Validation,
              "content.unsupported_script_host_api");
-  script.host_api_version = 1;
-  script.id = ct::content::ContentId{};
-  TEST_ERROR(ct::content::validate_new_script_definition(script), ErrorCategory::validation,
+  script.hostAPIVersion = 1;
+  script.id = CT::Content::ContentID{};
+  TEST_ERROR(CT::Content::ValidateNewScriptDefinition(script), ErrorCategory::Validation,
              "content.definition_family_mismatch");
 
-  ContentId event_id;
-  TEST_OK(ContentId::parse("test.base:event.definition/go", event_id));
+  ContentID eventID;
+  TEST_OK(ContentID::Parse("test.base:event.definition/go", eventID));
   EventDefinition event;
-  event.id = event_id;
+  event.id = eventID;
   event.label = "Go";
   event.trigger = "go";
-  event.context = EventContextKind::campaign;
-  ct::content::ContentFamily script_family;
-  TEST_OK(ct::content::parse_content_family("script.definition", script_family));
-  ct::content::ContentFamily stage_family;
-  TEST_OK(ct::content::parse_content_family("campaign.stage", stage_family));
-  event.script = ContentReference{script_family, script_id};
-  TEST_OK(ct::content::validate_new_event_definition(event));
-  event.script.expected_family = stage_family;
-  TEST_ERROR(ct::content::validate_new_event_definition(event), ErrorCategory::validation, "content.invalid_reference");
-  event.script = ContentReference{script_family, script_id};
+  event.context = EventContextKind::Campaign;
+  CT::Content::ContentFamily scriptFamily;
+  TEST_OK(CT::Content::ParseContentFamily("script.definition", scriptFamily));
+  CT::Content::ContentFamily stageFamily;
+  TEST_OK(CT::Content::ParseContentFamily("campaign.stage", stageFamily));
+  event.script = ContentReference{scriptFamily, scriptID};
+  TEST_OK(CT::Content::ValidateNewEventDefinition(event));
+  event.script.expectedFamily = stageFamily;
+  TEST_ERROR(CT::Content::ValidateNewEventDefinition(event), ErrorCategory::Validation, "content.invalid_reference");
+  event.script = ContentReference{scriptFamily, scriptID};
   event.trigger = "Bad-Trigger";
-  TEST_ERROR(ct::content::validate_new_event_definition(event), ErrorCategory::validation,
+  TEST_ERROR(CT::Content::ValidateNewEventDefinition(event), ErrorCategory::Validation,
              "content.invalid_event_trigger");
 
   ContentPackage package;
-  std::string package_text(kBasePackage);
+  std::string packageText(BasePackage);
   const std::string marker = "  capability state.read\n";
-  const std::size_t position = package_text.find(marker);
+  const std::size_t position = packageText.find(marker);
   TEST_CHECK(position != std::string::npos);
-  package_text.insert(position + marker.size(), "  capability state.read\n");
-  TEST_ERROR(ct::content_io::parse_package_text(package_text, "base.ctpkg", package), ErrorCategory::validation,
+  packageText.insert(position + marker.size(), "  capability state.read\n");
+  TEST_ERROR(CT::ContentIO::ParsePackageText(packageText, "base.ctpkg", package), ErrorCategory::Validation,
              "content.duplicate_capability");
-  package_text = kBasePackage;
-  const std::string source_marker = "  source \"scripts/probe.luau\"\n";
-  const std::size_t source_position = package_text.find(source_marker);
-  TEST_CHECK(source_position != std::string::npos);
-  package_text.replace(source_position, source_marker.size(), "  source \"../probe.luau\"\n");
-  TEST_ERROR(ct::content_io::parse_package_text(package_text, "base.ctpkg", package), ErrorCategory::validation,
+  packageText = BasePackage;
+  const std::string sourceMarker = "  source \"scripts/probe.luau\"\n";
+  const std::size_t sourcePosition = packageText.find(sourceMarker);
+  TEST_CHECK(sourcePosition != std::string::npos);
+  packageText.replace(sourcePosition, sourceMarker.size(), "  source \"../probe.luau\"\n");
+  TEST_ERROR(CT::ContentIO::ParsePackageText(packageText, "base.ctpkg", package), ErrorCategory::Validation,
              "content.invalid_script_source");
-  package_text = kBasePackage;
-  package_text.replace(source_position, source_marker.size(), "  source \"scripts/probe.luau\"\n  mystery 1\n");
-  TEST_ERROR(ct::content_io::parse_package_text(package_text, "base.ctpkg", package), ErrorCategory::malformed_input,
+  packageText = BasePackage;
+  packageText.replace(sourcePosition, sourceMarker.size(), "  source \"scripts/probe.luau\"\n  mystery 1\n");
+  TEST_ERROR(CT::ContentIO::ParsePackageText(packageText, "base.ctpkg", package), ErrorCategory::MalformedInput,
              "content_io.unknown_construct");
   return true;
 }
 
-bool test_ingestion_and_canonical_roundtrip()
+bool TestIngestionAndCanonicalRoundtrip()
 {
   TemporaryDirectory directory("ct_m5_content", "roundtrip");
-  write_text(directory.path / "base.ctpkg", kBasePackage);
-  write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n");
-  write_text(directory.path / "unreferenced.luau", "\xFF\xFE invalid source must never be loaded");
+  WriteText(directory.path / "base.ctpkg", BasePackage);
+  WriteText(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n");
+  WriteText(directory.path / "unreferenced.luau", "\xFF\xFE invalid source must never be loaded");
 
-  ct::content_io::AuthoredContentSet set;
-  TEST_OK(ct::content_io::ingest_authored_content_directory(directory.path, set));
+  CT::ContentIO::AuthoredContentSet set;
+  TEST_OK(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set));
   TEST_CHECK(set.files.size() == 1u);
-  TEST_CHECK(set.script_sources.size() == 1u);
-  TEST_CHECK(set.script_sources[0].path == "scripts/probe.luau");
-  TEST_CHECK(set.script_sources[0].text.find("function probe") != std::string::npos);
+  TEST_CHECK(set.scriptSources.size() == 1u);
+  TEST_CHECK(set.scriptSources[0].path == "scripts/probe.luau");
+  TEST_CHECK(set.scriptSources[0].text.find("function probe") != std::string::npos);
 
   std::string canonical;
-  TEST_OK(ct::content_io::serialize_package_canonical(set.files[0].package, canonical));
+  TEST_OK(CT::ContentIO::SerializePackageCanonical(set.files[0].package, canonical));
   TEST_CHECK(canonical.find("script.definition/probe") != std::string::npos);
   TEST_CHECK(canonical.find("event.definition/go") != std::string::npos);
   TEST_CHECK(canonical.find("  capability state.read\n") != std::string::npos);
   ContentPackage reparsed;
-  TEST_OK(ct::content_io::parse_package_text(canonical, "canonical.ctpkg", reparsed));
+  TEST_OK(CT::ContentIO::ParsePackageText(canonical, "canonical.ctpkg", reparsed));
   TEST_CHECK(reparsed == set.files[0].package);
-  std::string canonical_again;
-  TEST_OK(ct::content_io::serialize_package_canonical(reparsed, canonical_again));
-  TEST_CHECK(canonical_again == canonical);
+  std::string canonicalAgain;
+  TEST_OK(CT::ContentIO::SerializePackageCanonical(reparsed, canonicalAgain));
+  TEST_CHECK(canonicalAgain == canonical);
 
   std::shared_ptr<const ResolvedContent> base;
-  TEST_OK(resolve_campaign(set, "test.base:campaign.definition/demo", base));
-  const auto* script = base->find(script_id_value());
+  TEST_OK(ResolveCampaign(set, "test.base:campaign.definition/demo", base));
+  const auto* script = base->Find(ScriptIDValue());
   TEST_CHECK(script != nullptr);
   const auto* definition = std::get_if<ScriptDefinition>(script);
   TEST_CHECK(definition != nullptr);
   TEST_CHECK(definition->source == "scripts/probe.luau");
-  TEST_CHECK(definition->requested_capabilities.size() == 1u);
-  TEST_CHECK(base->revision().starts_with("ct-content-v1-"));
+  TEST_CHECK(definition->requestedCapabilities.size() == 1u);
+  TEST_CHECK(base->Revision().starts_with("ct-content-v1-"));
   return true;
 }
 
-bool test_ingestion_rejections()
+bool TestIngestionRejections()
 {
   {
     TemporaryDirectory directory("ct_m5_content", "missing");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    ct::content_io::AuthoredContentSet set;
-    TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set), ErrorCategory::validation,
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_ERROR(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set), ErrorCategory::Validation,
                "content_io.missing_source");
   }
   {
     TemporaryDirectory directory("ct_m5_content", "symlink");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    write_text(directory.path / "real.luau", "function probe()\nend\n");
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    WriteText(directory.path / "real.luau", "function probe()\nend\n");
     std::error_code ec;
     std::filesystem::create_symlink(directory.path / "real.luau", directory.path / "scripts", ec);
     TEST_CHECK(!ec);
-    ct::content_io::AuthoredContentSet set;
-    TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set), ErrorCategory::validation,
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_ERROR(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set), ErrorCategory::Validation,
                "content_io.symlink_rejected");
   }
   {
     TemporaryDirectory directory("ct_m5_content", "badutf8");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n\xFF");
-    ct::content_io::AuthoredContentSet set;
-    TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set), ErrorCategory::malformed_input,
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    WriteText(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n\xFF");
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_ERROR(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set), ErrorCategory::MalformedInput,
                "content_io.invalid_source");
   }
   {
     TemporaryDirectory directory("ct_m5_content", "control");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\010\nend\n");
-    ct::content_io::AuthoredContentSet set;
-    TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set), ErrorCategory::malformed_input,
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    WriteText(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\010\nend\n");
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_ERROR(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set), ErrorCategory::MalformedInput,
                "content_io.invalid_source");
   }
   {
     TemporaryDirectory directory("ct_m5_content", "size");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 123456789\nend\n");
-    ct::content_io::AuthoredContentLimits limits;
-    limits.max_source_bytes = 8;
-    ct::content_io::AuthoredContentSet set;
-    TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set, limits),
-               ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    WriteText(directory.path / "scripts" / "probe.luau", "function probe()\n  return 123456789\nend\n");
+    CT::ContentIO::AuthoredContentLimits limits;
+    limits.maxSourceBytes = 8;
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_ERROR(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set, limits),
+               ErrorCategory::ResourceExhausted, "content_io.limit_exceeded");
   }
   {
     TemporaryDirectory directory("ct_m5_content", "count");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    write_text(directory.path / "scripts" / "probe.luau", "function probe()\nend\n");
-    ct::content_io::AuthoredContentLimits limits;
-    limits.max_source_files = 0;
-    ct::content_io::AuthoredContentSet set;
-    TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set, limits),
-               ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    WriteText(directory.path / "scripts" / "probe.luau", "function probe()\nend\n");
+    CT::ContentIO::AuthoredContentLimits limits;
+    limits.maxSourceFiles = 0;
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_ERROR(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set, limits),
+               ErrorCategory::ResourceExhausted, "content_io.limit_exceeded");
   }
   {
     TemporaryDirectory directory("ct_m5_content", "duplicate");
-    write_text(directory.path / "base.ctpkg", kBasePackage);
-    write_text(directory.path / "extra.ctpkg", kDuplicatePackage);
-    write_text(directory.path / "scripts" / "probe.luau", "function probe()\nend\n");
-    ct::content_io::AuthoredContentSet set;
-    TEST_OK(ct::content_io::ingest_authored_content_directory(directory.path, set));
+    WriteText(directory.path / "base.ctpkg", BasePackage);
+    WriteText(directory.path / "extra.ctpkg", DuplicatePackage);
+    WriteText(directory.path / "scripts" / "probe.luau", "function probe()\nend\n");
+    CT::ContentIO::AuthoredContentSet set;
+    TEST_OK(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set));
     ContentPackage package;
-    std::string duplicate_text(kBasePackage);
-    const std::string root_marker = "  root base_pkg\n";
-    const std::size_t root_position = duplicate_text.find(root_marker);
-    TEST_CHECK(root_position != std::string::npos);
-    duplicate_text.insert(root_position + root_marker.size(), "  root extra_pkg\n");
-    TEST_OK(ct::content_io::parse_package_text(duplicate_text, "base2.ctpkg", package));
-    ct::content::PackageCatalog catalog;
-    TEST_OK(catalog.add(package));
-    TEST_OK(catalog.add(set.files[1].package));
+    std::string duplicateText(BasePackage);
+    const std::string rootMarker = "  root base_pkg\n";
+    const std::size_t rootPosition = duplicateText.find(rootMarker);
+    TEST_CHECK(rootPosition != std::string::npos);
+    duplicateText.insert(rootPosition + rootMarker.size(), "  root extra_pkg\n");
+    TEST_OK(CT::ContentIO::ParsePackageText(duplicateText, "base2.ctpkg", package));
+    CT::Content::PackageCatalog catalog;
+    TEST_OK(catalog.Add(package));
+    TEST_OK(catalog.Add(set.files[1].package));
     std::shared_ptr<const ResolvedContent> resolved;
-    TEST_ERROR(ct::content_io::resolve_authored_campaign(catalog, resolved_id_value(), resolved),
-               ErrorCategory::validation, "content.duplicate_event_trigger");
+    TEST_ERROR(CT::ContentIO::ResolveAuthoredCampaign(catalog, ResolvedIDValue(), resolved), ErrorCategory::Validation,
+               "content.duplicate_event_trigger");
   }
   return true;
 }
 
-bool test_composition_replacement()
+bool TestCompositionReplacement()
 {
   TemporaryDirectory directory("ct_m5_content", "variant");
-  write_text(directory.path / "base.ctpkg", kBasePackage);
-  write_text(directory.path / "variant.ctpkg", kVariantPackage);
-  write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n");
-  write_text(directory.path / "scripts" / "replaced.luau", "function replaced()\n  return 2\nend\n");
-  ct::content_io::AuthoredContentSet set;
-  TEST_OK(ct::content_io::ingest_authored_content_directory(directory.path, set));
-  TEST_CHECK(set.script_sources.size() == 2u);
+  WriteText(directory.path / "base.ctpkg", BasePackage);
+  WriteText(directory.path / "variant.ctpkg", VariantPackage);
+  WriteText(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n");
+  WriteText(directory.path / "scripts" / "replaced.luau", "function replaced()\n  return 2\nend\n");
+  CT::ContentIO::AuthoredContentSet set;
+  TEST_OK(CT::ContentIO::IngestAuthoredContentDirectory(directory.path, set));
+  TEST_CHECK(set.scriptSources.size() == 2u);
 
   std::shared_ptr<const ResolvedContent> base;
   std::shared_ptr<const ResolvedContent> variant;
-  TEST_OK(resolve_campaign(set, "test.base:campaign.definition/demo", base));
-  TEST_OK(resolve_campaign(set, "test.variant:campaign.definition/variant", variant));
-  TEST_CHECK(base->revision() != variant->revision());
+  TEST_OK(ResolveCampaign(set, "test.base:campaign.definition/demo", base));
+  TEST_OK(ResolveCampaign(set, "test.variant:campaign.definition/variant", variant));
+  TEST_CHECK(base->Revision() != variant->Revision());
 
-  const auto* base_script_definition = base->find(script_id_value());
-  const auto* variant_script_definition = variant->find(script_id_value());
-  TEST_CHECK(base_script_definition != nullptr);
-  TEST_CHECK(variant_script_definition != nullptr);
-  const auto* base_script = std::get_if<ScriptDefinition>(base_script_definition);
-  const auto* variant_script = std::get_if<ScriptDefinition>(variant_script_definition);
-  TEST_CHECK(base_script != nullptr);
-  TEST_CHECK(variant_script != nullptr);
-  TEST_CHECK(base_script->source == "scripts/probe.luau");
-  TEST_CHECK(variant_script->label == "Replaced probe");
-  TEST_CHECK(variant_script->source == "scripts/replaced.luau");
-  TEST_CHECK(variant_script->entry == "replaced");
-  TEST_CHECK((variant_script->requested_capabilities == std::vector<std::string>{"state.read", "state.write"}));
+  const auto* baseScriptDefinition = base->Find(ScriptIDValue());
+  const auto* variantScriptDefinition = variant->Find(ScriptIDValue());
+  TEST_CHECK(baseScriptDefinition != nullptr);
+  TEST_CHECK(variantScriptDefinition != nullptr);
+  const auto* baseScript = std::get_if<ScriptDefinition>(baseScriptDefinition);
+  const auto* variantScript = std::get_if<ScriptDefinition>(variantScriptDefinition);
+  TEST_CHECK(baseScript != nullptr);
+  TEST_CHECK(variantScript != nullptr);
+  TEST_CHECK(baseScript->source == "scripts/probe.luau");
+  TEST_CHECK(variantScript->label == "Replaced probe");
+  TEST_CHECK(variantScript->source == "scripts/replaced.luau");
+  TEST_CHECK(variantScript->entry == "replaced");
+  TEST_CHECK((variantScript->requestedCapabilities == std::vector<std::string>{"state.read", "state.write"}));
 
-  ContentId event_id;
-  TEST_OK(ContentId::parse("test.base:event.definition/go", event_id));
-  const auto* base_event_definition = base->find(event_id);
-  const auto* variant_event_definition = variant->find(event_id);
-  TEST_CHECK(base_event_definition != nullptr);
-  TEST_CHECK(variant_event_definition != nullptr);
-  const auto* base_event = std::get_if<EventDefinition>(base_event_definition);
-  const auto* variant_event = std::get_if<EventDefinition>(variant_event_definition);
-  TEST_CHECK(base_event != nullptr);
-  TEST_CHECK(variant_event != nullptr);
-  TEST_CHECK(base_event->context == EventContextKind::campaign);
-  TEST_CHECK(variant_event->label == "Replaced go");
-  TEST_CHECK(variant_event->context == EventContextKind::actor);
+  ContentID eventID;
+  TEST_OK(ContentID::Parse("test.base:event.definition/go", eventID));
+  const auto* baseEventDefinition = base->Find(eventID);
+  const auto* variantEventDefinition = variant->Find(eventID);
+  TEST_CHECK(baseEventDefinition != nullptr);
+  TEST_CHECK(variantEventDefinition != nullptr);
+  const auto* baseEvent = std::get_if<EventDefinition>(baseEventDefinition);
+  const auto* variantEvent = std::get_if<EventDefinition>(variantEventDefinition);
+  TEST_CHECK(baseEvent != nullptr);
+  TEST_CHECK(variantEvent != nullptr);
+  TEST_CHECK(baseEvent->context == EventContextKind::Campaign);
+  TEST_CHECK(variantEvent->label == "Replaced go");
+  TEST_CHECK(variantEvent->context == EventContextKind::Actor);
   return true;
 }
 
@@ -417,13 +416,13 @@ bool test_composition_replacement()
 
 int main()
 {
-  if (!test_typed_validation_and_parse())
+  if (!TestTypedValidationAndParse())
     return 1;
-  if (!test_ingestion_and_canonical_roundtrip())
+  if (!TestIngestionAndCanonicalRoundtrip())
     return 1;
-  if (!test_ingestion_rejections())
+  if (!TestIngestionRejections())
     return 1;
-  if (!test_composition_replacement())
+  if (!TestCompositionReplacement())
     return 1;
   std::cout << "m5-content: all checks passed\n";
   return 0;

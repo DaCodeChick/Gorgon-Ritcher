@@ -11,14 +11,14 @@
 #include <vector>
 
 /// @brief Logical package manifests, catalog and resolution profile inputs.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Required or optional dependency declaration with one version constraint.
 struct PackageDependency final
 {
   /// Dependency package identity.
-  PackageId id{};
+  PackageID id{};
   /// Version constraint the available dependency version must satisfy.
   VersionConstraint constraint{};
   /// When true, an absent dependency package is skipped; a present but incompatible
@@ -41,13 +41,13 @@ struct PackageDependency final
 struct ContentPackage final
 {
   /// Package identity; unique in a `PackageCatalog`.
-  PackageId id{};
+  PackageID id{};
   /// Package version.
   PackageVersion version{};
   /// Contributor attribution for the package and its definitions/operations.
-  ContributorId contributor{};
+  ContributorID contributor{};
   /// Namespaces exclusively owned by this package.
-  std::vector<ContentNamespace> owned_namespaces{};
+  std::vector<ContentNamespace> ownedNamespaces{};
   /// Declared required/optional dependencies.
   std::vector<PackageDependency> dependencies{};
   /// Base definitions added by this package.
@@ -55,7 +55,7 @@ struct ContentPackage final
   /// Explicit operations against definitions visible to this package.
   std::vector<ContentOperation> operations{};
   /// Optional provenance origin; ordinary authored packages leave this empty.
-  std::optional<SourceOrigin> source_origin{};
+  std::optional<SourceOrigin> sourceOrigin{};
 
   friend bool operator==(const ContentPackage&, const ContentPackage&) = default;
 };
@@ -63,12 +63,12 @@ struct ContentPackage final
 /// @brief Validates a logical package manifest structurally.
 /// @param package Package to validate.
 /// @param limits Length and per-package count limits.
-/// @return Status::ok(); validation diagnostics naming the package context for invalid
+/// @return Status::Ok(); validation diagnostics naming the package context for invalid
 /// identifiers, duplicate namespaces/dependencies/definitions/operations, unowned
 /// definition namespaces, definition family mismatches, malformed operations/references
 /// or invalid source origin; resource_exhausted/`content.limit_exceeded` when a count
 /// limit is exceeded.
-[[nodiscard]] core::Status validate_package(const ContentPackage& package, const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidatePackage(const ContentPackage& package, const ContentLimits& limits = {});
 
 /// @brief Validated one-version-per-package catalog independent of insertion order.
 ///
@@ -84,23 +84,23 @@ public:
 
   /// @brief Validates and inserts one package manifest.
   /// @param package Manifest to validate and own.
-  /// @return Status::ok(); validation status from `validate_package`; validation/
+  /// @return Status::Ok(); validation status from `ValidatePackage`; validation/
   /// `content.duplicate_package` when this package identity already exists.
-  /// @post On success the package is stored and `size()` increases by one; on any
+  /// @post On success the package is stored and `Size()` increases by one; on any
   /// non-ok status the catalog is unchanged. Allocation failure propagates.
-  [[nodiscard]] core::Status add(ContentPackage package);
+  [[nodiscard]] Core::Status Add(ContentPackage package);
 
   /// @brief Finds a package by identity.
   /// @param id Package identity.
   /// @return Pointer owned by this catalog, or null when absent.
-  [[nodiscard]] const ContentPackage* find(const PackageId& id) const noexcept;
+  [[nodiscard]] const ContentPackage* Find(const PackageID& id) const noexcept;
   /// @brief Returns all stored packages sorted by package identity.
   /// @return Reference valid until the next non-const catalog operation or destruction.
-  [[nodiscard]] const std::vector<ContentPackage>& packages() const noexcept { return packages_; }
+  [[nodiscard]] const std::vector<ContentPackage>& Packages() const noexcept { return packages_; }
   /// @brief Returns the number of stored packages.
-  [[nodiscard]] std::size_t size() const noexcept { return packages_.size(); }
+  [[nodiscard]] std::size_t Size() const noexcept { return packages_.size(); }
   /// @brief Returns the limits applied to package validation.
-  [[nodiscard]] const ContentLimits& limits() const noexcept { return limits_; }
+  [[nodiscard]] const ContentLimits& Limits() const noexcept { return limits_; }
 
 private:
   ContentLimits limits_{};
@@ -119,7 +119,7 @@ struct ContentProfile final
   /// starting with a lowercase letter.
   std::string name{};
   /// Selected root package identities.
-  std::vector<PackageId> packages{};
+  std::vector<PackageID> packages{};
 
   friend bool operator==(const ContentProfile&, const ContentProfile&) = default;
 };
@@ -132,4 +132,4 @@ struct ResolutionOptions final
   ContentLimits limits{};
 };
 
-} // namespace ct::content
+} // namespace CT::Content

@@ -7,7 +7,7 @@
 #include <lualib.h>
 
 #if defined(LUA_USE_LONGJMP) && LUA_USE_LONGJMP
-#  error "ct::scripting requires a Luau VM built with C++ exception error handling"
+#  error "CT::Scripting requires a Luau VM built with C++ exception error handling"
 #endif
 
 #include <algorithm>
@@ -26,22 +26,22 @@
 #include <utility>
 #include <vector>
 
-namespace ct::scripting
+namespace CT::Scripting
 {
 namespace
 {
-using detail::compile_luau_source;
-using detail::create_sandboxed_luau_vm;
-using detail::luau_bounded_excerpt;
-using detail::luau_resource_error;
-using detail::luau_validation_error;
+using Detail::CompileLuauSource;
+using Detail::CreateSandboxedLuauVM;
+using Detail::LuauBoundedExcerpt;
+using Detail::LuauResourceError;
+using Detail::LuauValidationError;
 
 enum class AbortReason : std::uint8_t
 {
-  none,
-  per_call_safepoints,
-  total_safepoints,
-  hook_calls,
+  None,
+  PerCallSafepoints,
+  TotalSafepoints,
+  HookCalls,
 };
 
 struct ValueGuard final
@@ -55,101 +55,99 @@ struct ValueGuard final
 /// @cond INTERNAL
 struct RuleRuntime::Impl final
 {
-  const content::ResolvedContent* resolved{nullptr};
-  content::ContentId script_id{};
+  const Content::ResolvedContent* resolved{nullptr};
+  Content::ContentID scriptID{};
   RuleHookLimits limits{};
-  detail::LuauAllocState alloc{};
+  Detail::LuauAllocState alloc{};
   lua_State* vm{nullptr};
   lua_State* thread{nullptr};
-  int thread_ref{LUA_NOREF};
-  std::size_t compiled_bytes{0};
+  int threadRef{LUA_NOREF};
+  std::size_t compiledBytes{0};
   CapabilityMask capabilities{0};
   std::uint64_t invocations{0};
-  std::uint64_t safepoints_total{0};
-  std::uint64_t steps_current{0};
-  std::uint64_t max_steps_per_call{0};
-  std::uint64_t max_total_safepoints{0};
-  AbortReason abort_reason{AbortReason::none};
-  content::ScriptDefinition script{};
+  std::uint64_t safepointsTotal{0};
+  std::uint64_t stepsCurrent{0};
+  std::uint64_t maxStepsPerCall{0};
+  std::uint64_t maxTotalSafepoints{0};
+  AbortReason abortReason{AbortReason::None};
+  Content::ScriptDefinition script{};
 
-  static void interrupt_callback(lua_State* L, int gc)
+  static void InterruptCallback(lua_State* l, int gc)
   {
     (void)gc;
-    Impl* impl = static_cast<Impl*>(lua_callbacks(L)->userdata);
+    Impl* impl = static_cast<Impl*>(lua_callbacks(l)->userdata);
     if (impl == nullptr)
       return;
-    ++impl->steps_current;
-    ++impl->safepoints_total;
-    if (impl->steps_current > impl->max_steps_per_call)
+    ++impl->stepsCurrent;
+    ++impl->safepointsTotal;
+    if (impl->stepsCurrent > impl->maxStepsPerCall)
     {
-      impl->abort_reason = AbortReason::per_call_safepoints;
-      luaL_error(L, "rule hook safepoint budget exhausted");
+      impl->abortReason = AbortReason::PerCallSafepoints;
+      luaL_error(l, "rule hook safepoint budget exhausted");
     }
-    if (impl->safepoints_total > impl->max_total_safepoints)
+    if (impl->safepointsTotal > impl->maxTotalSafepoints)
     {
-      impl->abort_reason = AbortReason::total_safepoints;
-      luaL_error(L, "rule hook total safepoint budget exhausted");
+      impl->abortReason = AbortReason::TotalSafepoints;
+      luaL_error(l, "rule hook total safepoint budget exhausted");
     }
   }
 
-  void remove_global(const char* name)
+  void RemoveGlobal(const char* name)
   {
     lua_pushnil(vm);
     lua_setfield(vm, LUA_GLOBALSINDEX, name);
   }
 
-  core::Status initialize_vm()
+  Core::Status InitializeVM()
   {
-    return create_sandboxed_luau_vm(
-      alloc, detail::LuauVmSetup{limits.execution.max_memory_bytes, this, &Impl::interrupt_callback}, vm);
+    return CreateSandboxedLuauVM(
+      alloc, Detail::LuauVMSetup{limits.execution.maxMemoryBytes, this, &Impl::InterruptCallback}, vm);
   }
 
-  core::Status load_script(const content::ScriptDefinition& script_value,
-                           const std::vector<content::ScriptSource>& sources)
+  Core::Status LoadScript(const Content::ScriptDefinition& scriptValue,
+                          const std::vector<Content::ScriptSource>& sources)
   {
-    const auto source_iterator = std::find_if(sources.begin(), sources.end(), [&](const content::ScriptSource& source)
-                                              { return source.path == script_value.source; });
-    if (source_iterator == sources.end())
-      return luau_validation_error("script.missing_source", "Source file '" + script_value.source +
-                                                              "' is missing for script '" + script_id.canonical() +
-                                                              "'");
+    const auto sourceIterator = std::find_if(sources.begin(), sources.end(), [&](const Content::ScriptSource& source)
+                                             { return source.path == scriptValue.source; });
+    if (sourceIterator == sources.end())
+      return LuauValidationError("script.missing_source", "Source file '" + scriptValue.source +
+                                                            "' is missing for script '" + scriptID.Canonical() + "'");
     std::vector<char> bytecode;
-    if (core::Status status = compile_luau_source(source_iterator->text, limits.execution, bytecode); !status)
+    if (Core::Status status = CompileLuauSource(sourceIterator->text, limits.execution, bytecode); !status)
       return status;
-    compiled_bytes = bytecode.size();
+    compiledBytes = bytecode.size();
     try
     {
       thread = lua_newthread(vm);
       if (thread == nullptr)
-        return luau_resource_error("script.memory_budget_exhausted", "Unable to allocate the rule-hook thread");
-      thread_ref = lua_ref(vm, -1);
+        return LuauResourceError("script.memory_budget_exhausted", "Unable to allocate the rule-hook thread");
+      threadRef = lua_ref(vm, -1);
       luaL_sandboxthread(thread);
-      steps_current = 0;
-      abort_reason = AbortReason::none;
-      if (luau_load(thread, script_value.source.c_str(), bytecode.data(), bytecode.size(), 0) != 0)
-        return luau_validation_error("script.load_failed", "Luau bytecode loading failed");
+      stepsCurrent = 0;
+      abortReason = AbortReason::None;
+      if (luau_load(thread, scriptValue.source.c_str(), bytecode.data(), bytecode.size(), 0) != 0)
+        return LuauValidationError("script.load_failed", "Luau bytecode loading failed");
       if (lua_pcall(thread, 0, 0, 0) != 0)
       {
-        if (alloc.limit_hit)
-          return luau_resource_error("script.memory_budget_exhausted",
-                                     "Luau memory budget exhausted during module load");
+        if (alloc.limitHit)
+          return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget exhausted during module load");
         const char* text = lua_tostring(thread, -1);
-        return luau_validation_error(
-          "script.load_failed", text == nullptr ? "Luau module execution failed"
-                                                : luau_bounded_excerpt(text, limits.execution.max_diagnostic_length));
+        return LuauValidationError("script.load_failed",
+                                   text == nullptr ? "Luau module execution failed"
+                                                   : LuauBoundedExcerpt(text, limits.execution.maxDiagnosticLength));
       }
       lua_settop(thread, 0);
     }
     catch (const std::exception&)
     {
-      if (alloc.limit_hit)
-        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget exhausted during module load");
-      return luau_validation_error("script.load_failed", "Luau module loading failed");
+      if (alloc.limitHit)
+        return LuauResourceError("script.memory_budget_exhausted", "Luau memory budget exhausted during module load");
+      return LuauValidationError("script.load_failed", "Luau module loading failed");
     }
-    return core::Status::ok();
+    return Core::Status::Ok();
   }
 
-  bool has_function(std::string_view function) const noexcept
+  bool HasFunction(std::string_view function) const noexcept
   {
     if (thread == nullptr || function.empty())
       return false;
@@ -162,55 +160,55 @@ struct RuleRuntime::Impl final
 };
 /// @endcond
 
-RuleHookValue RuleHookValue::from_integer(std::int64_t value)
+RuleHookValue RuleHookValue::FromInteger(std::int64_t value)
 {
   RuleHookValue out;
-  out.kind = RuleHookValueKind::integer;
+  out.kind = RuleHookValueKind::Integer;
   out.integer = value;
   return out;
 }
 
-RuleHookValue RuleHookValue::from_boolean(bool value)
+RuleHookValue RuleHookValue::FromBoolean(bool value)
 {
   RuleHookValue out;
-  out.kind = RuleHookValueKind::boolean;
+  out.kind = RuleHookValueKind::Boolean;
   out.boolean = value;
   return out;
 }
 
-RuleHookValue RuleHookValue::from_string(std::string value)
+RuleHookValue RuleHookValue::FromString(std::string value)
 {
   RuleHookValue out;
-  out.kind = RuleHookValueKind::string;
+  out.kind = RuleHookValueKind::String;
   out.text = std::move(value);
   return out;
 }
 
-RuleHookValue RuleHookValue::from_integers(std::vector<std::int64_t> value)
+RuleHookValue RuleHookValue::FromIntegers(std::vector<std::int64_t> value)
 {
   RuleHookValue out;
-  out.kind = RuleHookValueKind::integers;
+  out.kind = RuleHookValueKind::Integers;
   out.integers = std::move(value);
   return out;
 }
 
 RuleRuntime::~RuleRuntime()
 {
-  reset();
+  Reset();
 }
 
 RuleRuntime::RuleRuntime(RuleRuntime&&) noexcept = default;
 RuleRuntime& RuleRuntime::operator=(RuleRuntime&&) noexcept = default;
 
-void RuleRuntime::reset() noexcept
+void RuleRuntime::Reset() noexcept
 {
   if (impl_ == nullptr)
     return;
-  if (impl_->vm != nullptr && impl_->thread_ref > LUA_REFNIL)
+  if (impl_->vm != nullptr && impl_->threadRef > LUA_REFNIL)
   {
     try
     {
-      lua_unref(impl_->vm, impl_->thread_ref);
+      lua_unref(impl_->vm, impl_->threadRef);
     }
     catch (const std::exception&)
     {
@@ -229,307 +227,302 @@ void RuleRuntime::reset() noexcept
   impl_.reset();
 }
 
-core::Status RuleRuntime::create(const content::ResolvedContent& resolved, const content::ContentId& script_id,
-                                 const std::vector<content::ScriptSource>& sources,
+Core::Status RuleRuntime::Create(const Content::ResolvedContent& resolved, const Content::ContentID& scriptID,
+                                 const std::vector<Content::ScriptSource>& sources,
                                  const std::vector<CapabilityGrant>& grants, const RuleHookLimits& limits,
                                  std::unique_ptr<RuleRuntime>& out)
 {
   out.reset();
-  if (script_id.family().value() != content::kScriptDefinitionFamily)
-    return luau_validation_error("script.invalid_content", "Rule runtime requires a script.luau identity");
-  const content::ContentDefinition* definition = resolved.find(script_id);
+  if (scriptID.Family().Value() != Content::ScriptDefinitionFamily)
+    return LuauValidationError("script.invalid_content", "Rule runtime requires a script.luau identity");
+  const Content::ContentDefinition* definition = resolved.Find(scriptID);
   if (definition == nullptr)
-    return luau_validation_error("script.invalid_content", "Rule script definition was not found in resolved content");
+    return LuauValidationError("script.invalid_content", "Rule script definition was not found in resolved content");
   auto runtime = std::unique_ptr<RuleRuntime>(new RuleRuntime());
   runtime->impl_ = std::make_unique<Impl>();
   Impl& impl = *runtime->impl_;
   impl.resolved = &resolved;
   impl.limits = limits;
-  impl.max_steps_per_call = limits.execution.max_safepoints_per_resume;
-  impl.max_total_safepoints = limits.execution.max_safepoints_total;
+  impl.maxStepsPerCall = limits.execution.maxSafepointsPerResume;
+  impl.maxTotalSafepoints = limits.execution.maxSafepointsTotal;
 
-  const auto* script_def = std::get_if<content::ScriptDefinition>(definition);
-  if (script_def == nullptr)
-    return luau_validation_error("script.invalid_content", "Rule profile script reference is not a script definition");
-  std::set<std::string> requested_tokens;
-  CapabilityMask requested_mask = 0;
-  for (const std::string& token : script_def->requested_capabilities)
+  const auto* scriptDef = std::get_if<Content::ScriptDefinition>(definition);
+  if (scriptDef == nullptr)
+    return LuauValidationError("script.invalid_content", "Rule profile script reference is not a script definition");
+  std::set<std::string> requestedTokens;
+  CapabilityMask requestedMask = 0;
+  for (const std::string& token : scriptDef->requestedCapabilities)
   {
-    const std::optional<Capability> capability = capability_from_token(token);
+    const std::optional<Capability> capability = CapabilityFromToken(token);
     if (!capability.has_value())
-      return luau_validation_error("script.unknown_capability", "Script declares unknown capability '" + token + "'");
-    if (!requested_tokens.insert(token).second)
-      return luau_validation_error("script.unknown_capability", "Script declares duplicate capability '" + token + "'");
-    if (*capability == Capability::rules_hook && script_def->host_api_version < 4u)
-      return luau_validation_error("script.invalid_content", "rules.hook requires host API version 4");
-    requested_mask |= capability_bit(*capability);
+      return LuauValidationError("script.unknown_capability", "Script declares unknown capability '" + token + "'");
+    if (!requestedTokens.insert(token).second)
+      return LuauValidationError("script.unknown_capability", "Script declares duplicate capability '" + token + "'");
+    if (*capability == Capability::RulesHook && scriptDef->hostAPIVersion < 4u)
+      return LuauValidationError("script.invalid_content", "rules.hook requires host API version 4");
+    requestedMask |= CapabilityBit(*capability);
   }
-  if ((requested_mask & capability_bit(Capability::rules_hook)) == 0)
-    return luau_validation_error("script.missing_capability", "Rule script must request capability 'rules.hook'");
+  if ((requestedMask & CapabilityBit(Capability::RulesHook)) == 0)
+    return LuauValidationError("script.missing_capability", "Rule script must request capability 'rules.hook'");
 
-  CapabilityMask grant_mask = 0;
+  CapabilityMask grantMask = 0;
   for (const CapabilityGrant& grant : grants)
   {
-    if (!grant.script.valid() || grant.script.family().value() != content::kScriptDefinitionFamily)
-      return luau_validation_error("script.invalid_grant", "Capability grant uses an invalid script identity");
+    if (!grant.script.Valid() || grant.script.Family().Value() != Content::ScriptDefinitionFamily)
+      return LuauValidationError("script.invalid_grant", "Capability grant uses an invalid script identity");
     CapabilityMask mask = 0;
     for (const std::string& token : grant.capabilities)
     {
-      const std::optional<Capability> capability = capability_from_token(token);
+      const std::optional<Capability> capability = CapabilityFromToken(token);
       if (!capability.has_value())
-        return luau_validation_error("script.invalid_grant", "Capability grant contains unknown token '" + token + "'");
-      mask |= capability_bit(*capability);
+        return LuauValidationError("script.invalid_grant", "Capability grant contains unknown token '" + token + "'");
+      mask |= CapabilityBit(*capability);
     }
-    if (grant.script == script_id)
-      grant_mask |= mask;
+    if (grant.script == scriptID)
+      grantMask |= mask;
   }
-  impl.capabilities = requested_mask & grant_mask;
-  if ((impl.capabilities & capability_bit(Capability::rules_hook)) == 0)
-    return luau_validation_error("script.missing_capability", "Trusted policy did not grant capability 'rules.hook'");
+  impl.capabilities = requestedMask & grantMask;
+  if ((impl.capabilities & CapabilityBit(Capability::RulesHook)) == 0)
+    return LuauValidationError("script.missing_capability", "Trusted policy did not grant capability 'rules.hook'");
 
-  const core::Status validation_status = [&]() -> core::Status
+  const Core::Status validationStatus = [&]() -> Core::Status
   {
-    if (script_def->host_api_version < content::kMinScriptHostApiVersion ||
-        script_def->host_api_version > content::kScriptHostApiVersion)
-      return luau_validation_error("script.unsupported_host_api", "Script requires an unsupported host API version");
-    if (script_def->host_api_version < 4u)
-      return luau_validation_error("script.unsupported_host_api", "Rule hooks require host API version 4");
-    if (!content::validate_script_source_path(script_def->source))
-      return luau_validation_error("script.invalid_content", "Script source path is invalid");
-    if (!content::validate_script_entry(script_def->entry))
-      return luau_validation_error("script.invalid_content", "Script entry is invalid");
-    return core::Status::ok();
+    if (scriptDef->hostAPIVersion < Content::MinScriptHostAPIVersion ||
+        scriptDef->hostAPIVersion > Content::ScriptHostAPIVersion)
+      return LuauValidationError("script.unsupported_host_api", "Script requires an unsupported host API version");
+    if (scriptDef->hostAPIVersion < 4u)
+      return LuauValidationError("script.unsupported_host_api", "Rule hooks require host API version 4");
+    if (!Content::ValidateScriptSourcePath(scriptDef->source))
+      return LuauValidationError("script.invalid_content", "Script source path is invalid");
+    if (!Content::ValidateScriptEntry(scriptDef->entry))
+      return LuauValidationError("script.invalid_content", "Script entry is invalid");
+    return Core::Status::Ok();
   }();
-  if (!validation_status)
-    return validation_status;
-  impl.script = *script_def;
-  impl.script_id = script_id;
-  const core::Status vm_status = impl.initialize_vm();
-  if (!vm_status)
-    return vm_status;
-  const core::Status compile_status = impl.load_script(*script_def, sources);
-  if (!compile_status)
-    return compile_status;
-  if (!impl.has_function(script_def->entry))
-    return luau_validation_error("script.invalid_entry", "Entry function '" + script_def->entry +
-                                                           "' is not defined by script '" + script_id.canonical() +
-                                                           "'");
+  if (!validationStatus)
+    return validationStatus;
+  impl.script = *scriptDef;
+  impl.scriptID = scriptID;
+  const Core::Status vmStatus = impl.InitializeVM();
+  if (!vmStatus)
+    return vmStatus;
+  const Core::Status compileStatus = impl.LoadScript(*scriptDef, sources);
+  if (!compileStatus)
+    return compileStatus;
+  if (!impl.HasFunction(scriptDef->entry))
+    return LuauValidationError("script.invalid_entry", "Entry function '" + scriptDef->entry +
+                                                         "' is not defined by script '" + scriptID.Canonical() + "'");
   out = std::move(runtime);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-bool RuleRuntime::has_function(std::string_view function) const noexcept
+bool RuleRuntime::HasFunction(std::string_view function) const noexcept
 {
-  return impl_ != nullptr && impl_->has_function(function);
+  return impl_ != nullptr && impl_->HasFunction(function);
 }
 
-core::Status RuleRuntime::invoke(std::string_view function, const RuleHookInput& input, RuleHookValue& out)
+Core::Status RuleRuntime::Invoke(std::string_view function, const RuleHookInput& input, RuleHookValue& out)
 {
   if (impl_ == nullptr || impl_->thread == nullptr)
-    return luau_validation_error("script.vm_unavailable", "Rule runtime is not initialized");
+    return LuauValidationError("script.vm_unavailable", "Rule runtime is not initialized");
   Impl& impl = *impl_;
   if (function.empty() || function.size() > 64)
-    return luau_validation_error("script.invalid_hook", "Hook function name is invalid");
+    return LuauValidationError("script.invalid_hook", "Hook function name is invalid");
   for (const char character : function)
     if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_'))
-      return luau_validation_error("script.invalid_hook", "Hook function name must be a lowercase identifier");
-  if (input.size() > impl.limits.max_input_fields)
-    return luau_resource_error("script.hook_input_limit_exceeded",
-                               "Hook input field count exceeds the configured limit");
+      return LuauValidationError("script.invalid_hook", "Hook function name must be a lowercase identifier");
+  if (input.size() > impl.limits.maxInputFields)
+    return LuauResourceError("script.hook_input_limit_exceeded", "Hook input field count exceeds the configured limit");
   std::set<std::string> names;
   for (const RuleHookField& field : input)
   {
     if (field.name.empty() || field.name.size() > 64 || !names.insert(field.name).second)
-      return luau_validation_error("script.invalid_hook_input", "Hook input fields must have unique bounded names");
-    if (field.value.kind == RuleHookValueKind::string && field.value.text.size() > impl.limits.max_string_bytes)
-      return luau_resource_error("script.hook_input_limit_exceeded", "Hook input string exceeds the bounded length");
-    if (field.value.kind == RuleHookValueKind::integers && field.value.integers.size() > impl.limits.max_integers)
-      return luau_resource_error("script.hook_input_limit_exceeded",
-                                 "Hook input integer list exceeds the bounded length");
-    if (field.value.kind == RuleHookValueKind::integer)
+      return LuauValidationError("script.invalid_hook_input", "Hook input fields must have unique bounded names");
+    if (field.value.kind == RuleHookValueKind::String && field.value.text.size() > impl.limits.maxStringBytes)
+      return LuauResourceError("script.hook_input_limit_exceeded", "Hook input string exceeds the bounded length");
+    if (field.value.kind == RuleHookValueKind::Integers && field.value.integers.size() > impl.limits.maxIntegers)
+      return LuauResourceError("script.hook_input_limit_exceeded",
+                               "Hook input integer list exceeds the bounded length");
+    if (field.value.kind == RuleHookValueKind::Integer)
     {
       const std::uint64_t magnitude = field.value.integer < 0
                                         ? static_cast<std::uint64_t>(-(field.value.integer + 1)) + 1u
                                         : static_cast<std::uint64_t>(field.value.integer);
       if (magnitude > (std::uint64_t{1} << 53u))
-        return luau_validation_error("script.invalid_hook_input",
-                                     "Hook integer input is outside exact Luau integer range");
+        return LuauValidationError("script.invalid_hook_input",
+                                   "Hook integer input is outside exact Luau integer range");
     }
   }
-  if (impl.invocations >= impl.limits.max_hook_calls)
-    return luau_resource_error("script.hook_call_budget_exhausted", "Rule hook call budget is exhausted");
-  if (!impl.has_function(function))
-    return luau_validation_error("script.function_missing",
-                                 "Hook function '" + std::string(function) + "' is not defined");
-  const int base_top = lua_gettop(impl.vm);
-  impl.steps_current = 0;
-  impl.abort_reason = AbortReason::none;
-  impl.alloc.limit_hit = false;
+  if (impl.invocations >= impl.limits.maxHookCalls)
+    return LuauResourceError("script.hook_call_budget_exhausted", "Rule hook call budget is exhausted");
+  if (!impl.HasFunction(function))
+    return LuauValidationError("script.function_missing",
+                               "Hook function '" + std::string(function) + "' is not defined");
+  const int baseTop = lua_gettop(impl.vm);
+  impl.stepsCurrent = 0;
+  impl.abortReason = AbortReason::None;
+  impl.alloc.limitHit = false;
   out = RuleHookValue{};
   try
   {
-    lua_State* L = impl.thread;
-    lua_settop(L, 0);
-    if (lua_checkstack(L, 4) == 0)
-      return luau_resource_error("script.memory_budget_exhausted", "Unable to grow the Luau stack");
-    lua_newtable(L);
+    lua_State* l = impl.thread;
+    lua_settop(l, 0);
+    if (lua_checkstack(l, 4) == 0)
+      return LuauResourceError("script.memory_budget_exhausted", "Unable to grow the Luau stack");
+    lua_newtable(l);
     for (const RuleHookField& field : input)
     {
       switch (field.value.kind)
       {
-        case RuleHookValueKind::integer:
-          lua_pushnumber(L, static_cast<double>(field.value.integer));
+        case RuleHookValueKind::Integer:
+          lua_pushnumber(l, static_cast<double>(field.value.integer));
           break;
-        case RuleHookValueKind::boolean:
-          lua_pushboolean(L, field.value.boolean ? 1 : 0);
+        case RuleHookValueKind::Boolean:
+          lua_pushboolean(l, field.value.boolean ? 1 : 0);
           break;
-        case RuleHookValueKind::string:
-          lua_pushlstring(L, field.value.text.data(), field.value.text.size());
+        case RuleHookValueKind::String:
+          lua_pushlstring(l, field.value.text.data(), field.value.text.size());
           break;
-        case RuleHookValueKind::integers:
+        case RuleHookValueKind::Integers:
         {
-          lua_newtable(L);
+          lua_newtable(l);
           for (std::size_t index = 0; index < field.value.integers.size(); ++index)
           {
-            lua_pushnumber(L, static_cast<double>(field.value.integers[index]));
-            lua_rawseti(L, -2, static_cast<int>(index + 1u));
+            lua_pushnumber(l, static_cast<double>(field.value.integers[index]));
+            lua_rawseti(l, -2, static_cast<int>(index + 1u));
           }
           break;
         }
       }
-      lua_setfield(L, -2, field.name.c_str());
+      lua_setfield(l, -2, field.name.c_str());
     }
-    lua_setreadonly(L, -1, 1);
+    lua_setreadonly(l, -1, 1);
     const std::string name(function);
-    lua_getfield(L, LUA_GLOBALSINDEX, name.c_str());
-    lua_pushvalue(L, 1);
+    lua_getfield(l, LUA_GLOBALSINDEX, name.c_str());
+    lua_pushvalue(l, 1);
     ++impl.invocations;
-    if (lua_pcall(L, 1, 1, 0) != 0)
+    if (lua_pcall(l, 1, 1, 0) != 0)
     {
-      const char* message = lua_tostring(L, -1);
+      const char* message = lua_tostring(l, -1);
       const std::string excerpt = message == nullptr
                                     ? std::string("Rule hook execution failed")
-                                    : luau_bounded_excerpt(message, impl.limits.execution.max_diagnostic_length);
-      lua_settop(L, 0);
-      if (impl.abort_reason == AbortReason::per_call_safepoints)
-        return luau_resource_error("script.execution_budget_exhausted",
-                                   "Rule hook per-call safepoint budget is exhausted");
-      if (impl.abort_reason == AbortReason::total_safepoints)
-        return luau_resource_error("script.safepoint_total_exhausted", "Rule hook total safepoint budget is exhausted");
-      if (impl.alloc.limit_hit)
-        return luau_resource_error("script.memory_budget_exhausted", "Rule-hook VM memory budget is exhausted");
-      return luau_validation_error("script.hook_failed", excerpt);
+                                    : LuauBoundedExcerpt(message, impl.limits.execution.maxDiagnosticLength);
+      lua_settop(l, 0);
+      if (impl.abortReason == AbortReason::PerCallSafepoints)
+        return LuauResourceError("script.execution_budget_exhausted",
+                                 "Rule hook per-call safepoint budget is exhausted");
+      if (impl.abortReason == AbortReason::TotalSafepoints)
+        return LuauResourceError("script.safepoint_total_exhausted", "Rule hook total safepoint budget is exhausted");
+      if (impl.alloc.limitHit)
+        return LuauResourceError("script.memory_budget_exhausted", "Rule-hook VM memory budget is exhausted");
+      return LuauValidationError("script.hook_failed", excerpt);
     }
-    const int type = lua_type(L, -1);
+    const int type = lua_type(l, -1);
     if (type == LUA_TNUMBER)
     {
-      const double number = lua_tonumber(L, -1);
+      const double number = lua_tonumber(l, -1);
       if (!std::isfinite(number) || std::floor(number) != number || number < -9007199254740992.0 ||
           number > 9007199254740992.0)
-        return luau_validation_error("script.invalid_hook_output",
-                                     "Hook numeric output must be an exact signed integer");
-      out = RuleHookValue::from_integer(static_cast<std::int64_t>(number));
+        return LuauValidationError("script.invalid_hook_output", "Hook numeric output must be an exact signed integer");
+      out = RuleHookValue::FromInteger(static_cast<std::int64_t>(number));
     }
     else if (type == LUA_TBOOLEAN)
     {
-      out = RuleHookValue::from_boolean(lua_toboolean(L, -1) != 0);
+      out = RuleHookValue::FromBoolean(lua_toboolean(l, -1) != 0);
     }
     else if (type == LUA_TSTRING)
     {
       std::size_t length = 0;
-      const char* text = lua_tolstring(L, -1, &length);
+      const char* text = lua_tolstring(l, -1, &length);
       if (text == nullptr)
-        return luau_validation_error("script.invalid_hook_output", "Hook string output is unavailable");
-      if (length > impl.limits.max_string_bytes)
-        return luau_resource_error("script.hook_output_limit_exceeded",
-                                   "Hook string output exceeds the bounded length");
-      out = RuleHookValue::from_string(std::string(text, length));
+        return LuauValidationError("script.invalid_hook_output", "Hook string output is unavailable");
+      if (length > impl.limits.maxStringBytes)
+        return LuauResourceError("script.hook_output_limit_exceeded", "Hook string output exceeds the bounded length");
+      out = RuleHookValue::FromString(std::string(text, length));
     }
     else if (type == LUA_TTABLE)
     {
-      const int length = static_cast<int>(lua_objlen(L, -1));
-      if (length < 0 || static_cast<std::size_t>(length) > impl.limits.max_integers)
-        return luau_resource_error("script.hook_output_limit_exceeded",
-                                   "Hook integer-list output exceeds the bounded length");
+      const int length = static_cast<int>(lua_objlen(l, -1));
+      if (length < 0 || static_cast<std::size_t>(length) > impl.limits.maxIntegers)
+        return LuauResourceError("script.hook_output_limit_exceeded",
+                                 "Hook integer-list output exceeds the bounded length");
       std::vector<std::int64_t> values;
       values.reserve(static_cast<std::size_t>(length));
       std::size_t entries = 0;
-      lua_pushnil(L);
-      while (lua_next(L, -2) != 0)
+      lua_pushnil(l);
+      while (lua_next(l, -2) != 0)
       {
         ++entries;
-        lua_pop(L, 1);
+        lua_pop(l, 1);
         if (entries > static_cast<std::size_t>(length))
         {
-          lua_settop(L, 0);
-          return luau_validation_error("script.invalid_hook_output", "Hook table output must be a dense integer array");
+          lua_settop(l, 0);
+          return LuauValidationError("script.invalid_hook_output", "Hook table output must be a dense integer array");
         }
       }
       for (int index = 1; index <= length; ++index)
       {
-        lua_rawgeti(L, -1, index);
-        if (lua_type(L, -1) != LUA_TNUMBER)
+        lua_rawgeti(l, -1, index);
+        if (lua_type(l, -1) != LUA_TNUMBER)
         {
-          lua_settop(L, 0);
-          return luau_validation_error("script.invalid_hook_output", "Hook table output must be a dense integer array");
+          lua_settop(l, 0);
+          return LuauValidationError("script.invalid_hook_output", "Hook table output must be a dense integer array");
         }
-        const double number = lua_tonumber(L, -1);
-        lua_pop(L, 1);
+        const double number = lua_tonumber(l, -1);
+        lua_pop(l, 1);
         if (!std::isfinite(number) || std::floor(number) != number || number < -9007199254740992.0 ||
             number > 9007199254740992.0)
         {
-          lua_settop(L, 0);
-          return luau_validation_error("script.invalid_hook_output",
-                                       "Hook table elements must be exact signed integers");
+          lua_settop(l, 0);
+          return LuauValidationError("script.invalid_hook_output", "Hook table elements must be exact signed integers");
         }
         values.push_back(static_cast<std::int64_t>(number));
       }
-      out = RuleHookValue::from_integers(std::move(values));
+      out = RuleHookValue::FromIntegers(std::move(values));
     }
     else
     {
-      lua_settop(L, 0);
-      return luau_validation_error("script.invalid_hook_output", "Hook '" + std::string(function) + "' output type " +
-                                                                   std::to_string(type) +
-                                                                   " is not integer, boolean, string or integer list");
+      lua_settop(l, 0);
+      return LuauValidationError("script.invalid_hook_output", "Hook '" + std::string(function) + "' output type " +
+                                                                 std::to_string(type) +
+                                                                 " is not integer, boolean, string or integer list");
     }
-    lua_settop(L, 0);
+    lua_settop(l, 0);
   }
   catch (const std::exception&)
   {
-    lua_settop(impl.vm, base_top);
-    if (impl.alloc.limit_hit)
-      return luau_resource_error("script.memory_budget_exhausted", "Rule-hook VM memory budget is exhausted");
-    return luau_validation_error("script.hook_failed", "Rule hook execution failed");
+    lua_settop(impl.vm, baseTop);
+    if (impl.alloc.limitHit)
+      return LuauResourceError("script.memory_budget_exhausted", "Rule-hook VM memory budget is exhausted");
+    return LuauValidationError("script.hook_failed", "Rule hook execution failed");
   }
-  lua_settop(impl.vm, base_top);
-  return core::Status::ok();
+  lua_settop(impl.vm, baseTop);
+  return Core::Status::Ok();
 }
 
-RuleHookStats RuleRuntime::stats() const noexcept
+RuleHookStats RuleRuntime::Stats() const noexcept
 {
   if (impl_ == nullptr)
     return {};
   RuleHookStats stats;
   stats.invocations = impl_->invocations;
-  stats.safepoints_total = impl_->safepoints_total;
-  stats.vm_memory_bytes = impl_->alloc.bytes;
-  stats.vm_peak_memory_bytes = impl_->alloc.peak;
-  stats.compiled_bytes = impl_->compiled_bytes;
+  stats.safepointsTotal = impl_->safepointsTotal;
+  stats.vmMemoryBytes = impl_->alloc.bytes;
+  stats.vmPeakMemoryBytes = impl_->alloc.peak;
+  stats.compiledBytes = impl_->compiledBytes;
   stats.capabilities = impl_->capabilities;
   return stats;
 }
 
-const content::ContentId& RuleRuntime::script_id() const noexcept
+const Content::ContentID& RuleRuntime::ScriptID() const noexcept
 {
-  static const content::ContentId empty{};
-  return impl_ == nullptr ? empty : impl_->script_id;
+  static const Content::ContentID Empty{};
+  return impl_ == nullptr ? Empty : impl_->scriptID;
 }
 
-const RuleHookLimits& RuleRuntime::limits() const noexcept
+const RuleHookLimits& RuleRuntime::Limits() const noexcept
 {
-  static const RuleHookLimits defaults{};
-  return impl_ == nullptr ? defaults : impl_->limits;
+  static const RuleHookLimits Defaults{};
+  return impl_ == nullptr ? Defaults : impl_->limits;
 }
 
-} // namespace ct::scripting
+} // namespace CT::Scripting

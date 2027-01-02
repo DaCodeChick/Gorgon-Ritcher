@@ -19,15 +19,15 @@ struct AllocProbe final
   bool failed{false};
 };
 
-void* probe_alloc(void* userdata, void* pointer, std::size_t old_size, std::size_t new_size)
+void* ProbeAlloc(void* userdata, void* pointer, std::size_t oldSize, std::size_t newSize)
 {
   AllocProbe* probe = static_cast<AllocProbe*>(userdata);
-  if (new_size == 0)
+  if (newSize == 0)
   {
     if (pointer != nullptr)
     {
-      if (old_size <= probe->bytes)
-        probe->bytes -= old_size;
+      if (oldSize <= probe->bytes)
+        probe->bytes -= oldSize;
       else
         probe->bytes = 0;
       std::free(pointer);
@@ -35,10 +35,10 @@ void* probe_alloc(void* userdata, void* pointer, std::size_t old_size, std::size
     }
     return nullptr;
   }
-  const std::size_t previous = pointer == nullptr ? 0 : old_size;
-  if (new_size > probe->bytes && previous < new_size)
-    probe->peak = probe->bytes - previous + new_size > probe->peak ? probe->bytes - previous + new_size : probe->peak;
-  void* result = std::realloc(pointer, new_size);
+  const std::size_t previous = pointer == nullptr ? 0 : oldSize;
+  if (newSize > probe->bytes && previous < newSize)
+    probe->peak = probe->bytes - previous + newSize > probe->peak ? probe->bytes - previous + newSize : probe->peak;
+  void* result = std::realloc(pointer, newSize);
   if (result == nullptr)
   {
     probe->failed = true;
@@ -46,36 +46,36 @@ void* probe_alloc(void* userdata, void* pointer, std::size_t old_size, std::size
   }
   if (pointer == nullptr)
     ++probe->allocations;
-  if (new_size >= previous)
-    probe->bytes += new_size - previous;
+  if (newSize >= previous)
+    probe->bytes += newSize - previous;
   else
-    probe->bytes -= previous - new_size;
+    probe->bytes -= previous - newSize;
   return result;
 }
 
-int probe_line(lua_State* L)
+int ProbeLine(lua_State* l)
 {
   for (int level = 0; level <= 3; ++level)
   {
     lua_Debug debug{};
-    if (lua_getinfo(L, level, "l", &debug) != 0 && debug.currentline > 0)
+    if (lua_getinfo(l, level, "l", &debug) != 0 && debug.currentline > 0)
     {
-      lua_pushinteger(L, debug.currentline);
+      lua_pushinteger(l, debug.currentline);
       return 1;
     }
   }
-  lua_pushinteger(L, 0);
+  lua_pushinteger(l, 0);
   return 1;
 }
 
-int probe_wait(lua_State* L)
+int ProbeWait(lua_State* l)
 {
-  return lua_yield(L, 0);
+  return lua_yield(l, 0);
 }
 
-int probe_nop(lua_State* L)
+int ProbeNop(lua_State* l)
 {
-  lua_pushinteger(L, 7);
+  lua_pushinteger(l, 7);
   return 1;
 }
 
@@ -84,40 +84,40 @@ struct InterruptProbe final
   int calls{0};
 };
 
-InterruptProbe* g_interrupt_probe = nullptr;
+InterruptProbe* gInterruptProbe = nullptr;
 
-void interrupt_callback(lua_State* L, int gc)
+void InterruptCallback(lua_State* l, int gc)
 {
-  if (gc >= 0 || g_interrupt_probe == nullptr)
+  if (gc >= 0 || gInterruptProbe == nullptr)
     return;
-  ++g_interrupt_probe->calls;
-  if (g_interrupt_probe->calls > 200)
-    luaL_error(L, "probe interrupt budget exceeded");
+  ++gInterruptProbe->calls;
+  if (gInterruptProbe->calls > 200)
+    luaL_error(l, "probe interrupt budget exceeded");
 }
 
-bool compile_chunk(lua_State* L, const char* source, const char* name, int optimization, int debug_level)
+bool CompileChunk(lua_State* l, const char* source, const char* name, int optimization, int debugLevel)
 {
   lua_CompileOptions options{};
   options.optimizationLevel = optimization;
-  options.debugLevel = debug_level;
-  std::size_t bytecode_size = 0;
-  char* bytecode = luau_compile(source, std::strlen(source), &options, &bytecode_size);
-  if (bytecode == nullptr || bytecode_size == 0)
+  options.debugLevel = debugLevel;
+  std::size_t bytecodeSize = 0;
+  char* bytecode = luau_compile(source, std::strlen(source), &options, &bytecodeSize);
+  if (bytecode == nullptr || bytecodeSize == 0)
   {
     std::free(bytecode);
     return false;
   }
-  const int status = luau_load(L, name, bytecode, bytecode_size, 0);
+  const int status = luau_load(l, name, bytecode, bytecodeSize, 0);
   std::free(bytecode);
   return status == 0;
 }
 
-bool test_smoke()
+bool TestSmoke()
 {
-  constexpr const char* source = "return 40 + 2";
-  std::size_t bytecode_size = 0;
-  char* bytecode = luau_compile(source, std::strlen(source), nullptr, &bytecode_size);
-  if (bytecode == nullptr || bytecode_size == 0)
+  constexpr const char* Source = "return 40 + 2";
+  std::size_t bytecodeSize = 0;
+  char* bytecode = luau_compile(Source, std::strlen(Source), nullptr, &bytecodeSize);
+  if (bytecode == nullptr || bytecodeSize == 0)
     return false;
   lua_State* state = luaL_newstate();
   if (state == nullptr)
@@ -126,23 +126,23 @@ bool test_smoke()
     return false;
   }
   luaL_openlibs(state);
-  const int load_status = luau_load(state, "=m1_smoke", bytecode, bytecode_size, 0);
+  const int loadStatus = luau_load(state, "=m1_smoke", bytecode, bytecodeSize, 0);
   std::free(bytecode);
-  if (load_status != 0)
+  if (loadStatus != 0)
   {
     lua_close(state);
     return false;
   }
-  const int call_status = lua_pcall(state, 0, 1, 0);
+  const int callStatus = lua_pcall(state, 0, 1, 0);
   const int result = lua_tointeger(state, -1);
   lua_close(state);
-  return call_status == 0 && result == 42;
+  return callStatus == 0 && result == 42;
 }
 
-bool test_allocator_sandbox_and_readonly()
+bool TestAllocatorSandboxAndReadonly()
 {
   AllocProbe probe;
-  lua_State* state = lua_newstate(&probe_alloc, &probe);
+  lua_State* state = lua_newstate(&ProbeAlloc, &probe);
   if (state == nullptr)
     return false;
   luaL_openlibs(state);
@@ -155,29 +155,29 @@ bool test_allocator_sandbox_and_readonly()
   }
   lua_setfield(state, LUA_GLOBALSINDEX, "probe_ro");
   luaL_sandbox(state);
-  const bool loaded_ro = compile_chunk(state, "probe_ro.marker = 1\n", "=probe_ro", 1, 1);
-  if (!loaded_ro)
+  const bool loadedRo = CompileChunk(state, "probe_ro.marker = 1\n", "=probe_ro", 1, 1);
+  if (!loadedRo)
   {
     lua_close(state);
     return false;
   }
-  const int ro_status = lua_pcall(state, 0, 0, 0);
+  const int roStatus = lua_pcall(state, 0, 0, 0);
   lua_pop(state, 1);
-  if (ro_status == 0)
+  if (roStatus == 0)
   {
     lua_close(state);
     return false;
   }
 
-  const bool loaded_global = compile_chunk(state, "unexpected_global = 1\n", "=probe_sandbox", 1, 1);
-  if (!loaded_global)
+  const bool loadedGlobal = CompileChunk(state, "unexpected_global = 1\n", "=probe_sandbox", 1, 1);
+  if (!loadedGlobal)
   {
     lua_close(state);
     return false;
   }
-  const int sandbox_status = lua_pcall(state, 0, 0, 0);
+  const int sandboxStatus = lua_pcall(state, 0, 0, 0);
   lua_pop(state, 1);
-  if (sandbox_status == 0)
+  if (sandboxStatus == 0)
   {
     lua_close(state);
     return false;
@@ -188,25 +188,25 @@ bool test_allocator_sandbox_and_readonly()
   return probe.peak > 0 && probe.allocations > 0 && probe.frees > 0 && probe.bytes == 0 && !probe.failed;
 }
 
-bool test_thread_sandbox_yield_xmove_ref_and_line()
+bool TestThreadSandboxYieldXmoveRefAndLine()
 {
   AllocProbe probe;
-  lua_State* state = lua_newstate(&probe_alloc, &probe);
+  lua_State* state = lua_newstate(&ProbeAlloc, &probe);
   if (state == nullptr)
     return false;
   luaL_openlibs(state);
   luaL_sandbox(state);
 
   lua_newtable(state);
-  lua_pushcclosure(state, probe_wait, "wait", 0);
+  lua_pushcclosure(state, ProbeWait, "wait", 0);
   lua_setfield(state, -2, "wait");
-  lua_pushcclosure(state, probe_line, "line", 0);
+  lua_pushcclosure(state, ProbeLine, "line", 0);
   lua_setfield(state, -2, "line");
-  lua_pushcclosure(state, probe_nop, "nop", 0);
+  lua_pushcclosure(state, ProbeNop, "nop", 0);
   lua_setfield(state, -2, "nop");
-  const int host_table = lua_gettop(state);
-  const int host_ref = lua_ref(state, host_table);
-  if (host_ref < 0)
+  const int hostTable = lua_gettop(state);
+  const int hostRef = lua_ref(state, hostTable);
+  if (hostRef < 0)
   {
     lua_close(state);
     return false;
@@ -215,32 +215,32 @@ bool test_thread_sandbox_yield_xmove_ref_and_line()
   lua_State* loader = lua_newthread(state);
   luaL_sandboxthread(loader);
   lua_setsafeenv(loader, LUA_GLOBALSINDEX, 0);
-  lua_getref(state, host_ref);
+  lua_getref(state, hostRef);
   lua_xmove(state, loader, 1);
   lua_setfield(loader, LUA_GLOBALSINDEX, "host");
   lua_setsafeenv(loader, LUA_GLOBALSINDEX, 1);
 
-  constexpr const char* source =
+  constexpr const char* Source =
     "local ready = true\n"
     "local function probe_body()\n"
     "  host.wait()\n"
     "  return host.line()\n"
     "end\n"
     "return probe_body()\n";
-  if (!compile_chunk(loader, source, "=probe_thread", 1, 1))
+  if (!CompileChunk(loader, Source, "=probe_thread", 1, 1))
   {
     lua_close(state);
     return false;
   }
-  const int first_status = lua_resume(loader, nullptr, 0);
-  if (first_status != LUA_YIELD)
+  const int firstStatus = lua_resume(loader, nullptr, 0);
+  if (firstStatus != LUA_YIELD)
   {
     lua_close(state);
     return false;
   }
-  const int second_status = lua_resume(loader, nullptr, 0);
+  const int secondStatus = lua_resume(loader, nullptr, 0);
   const int line = lua_tointeger(loader, -1);
-  if (second_status != LUA_OK || line != 4)
+  if (secondStatus != LUA_OK || line != 4)
   {
     lua_close(state);
     return false;
@@ -248,13 +248,13 @@ bool test_thread_sandbox_yield_xmove_ref_and_line()
 
   lua_pushinteger(state, 123);
   lua_xmove(state, loader, 1);
-  const bool moved_ok = lua_gettop(loader) >= 2 && lua_tointeger(loader, -1) == 123;
-  lua_unref(state, host_ref);
+  const bool movedOk = lua_gettop(loader) >= 2 && lua_tointeger(loader, -1) == 123;
+  lua_unref(state, hostRef);
   lua_close(state);
-  return moved_ok && probe.bytes == 0 && !probe.failed;
+  return movedOk && probe.bytes == 0 && !probe.failed;
 }
 
-bool test_interrupt_abort()
+bool TestInterruptAbort()
 {
   lua_State* state = luaL_newstate();
   if (state == nullptr)
@@ -262,22 +262,22 @@ bool test_interrupt_abort()
   luaL_openlibs(state);
   luaL_sandbox(state);
   InterruptProbe probe;
-  g_interrupt_probe = &probe;
+  gInterruptProbe = &probe;
   lua_Callbacks* callbacks = lua_callbacks(state);
   callbacks->userdata = &probe;
-  callbacks->interrupt = &interrupt_callback;
-  constexpr const char* source = "local counter = 0\nwhile true do counter = counter + 1 end\nreturn counter\n";
-  if (!compile_chunk(state, source, "=probe_loop", 1, 1))
+  callbacks->interrupt = &InterruptCallback;
+  constexpr const char* Source = "local counter = 0\nwhile true do counter = counter + 1 end\nreturn counter\n";
+  if (!CompileChunk(state, Source, "=probe_loop", 1, 1))
   {
     callbacks->interrupt = nullptr;
-    g_interrupt_probe = nullptr;
+    gInterruptProbe = nullptr;
     lua_close(state);
     return false;
   }
   const int status = lua_pcall(state, 0, 0, 0);
   lua_pop(state, 1);
   callbacks->interrupt = nullptr;
-  g_interrupt_probe = nullptr;
+  gInterruptProbe = nullptr;
   lua_close(state);
   return status != 0 && probe.calls > 200 && probe.calls <= 400;
 }
@@ -286,13 +286,13 @@ bool test_interrupt_abort()
 
 int main()
 {
-  if (!test_smoke())
+  if (!TestSmoke())
     return 1;
-  if (!test_allocator_sandbox_and_readonly())
+  if (!TestAllocatorSandboxAndReadonly())
     return 2;
-  if (!test_thread_sandbox_yield_xmove_ref_and_line())
+  if (!TestThreadSandboxYieldXmoveRefAndLine())
     return 3;
-  if (!test_interrupt_abort())
+  if (!TestInterruptAbort())
     return 4;
   std::cout << "m1-luau: all probes passed\n";
   return 0;

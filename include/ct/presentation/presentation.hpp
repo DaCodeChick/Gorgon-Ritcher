@@ -19,7 +19,7 @@
 /// presentation time. It never mutates authoritative simulation state, never consumes
 /// gameplay RNG and never exposes backend handles to content or simulation. Coordinates
 /// are logical presentation units and are independent of traversal cell geometry.
-namespace ct::presentation
+namespace CT::Presentation
 {
 
 /// @brief Logical two-dimensional position in presentation units.
@@ -72,24 +72,24 @@ struct PresentationEntityObservation final
 /// @brief Explicit semantic observation consumed by presentation evaluation.
 ///
 /// This value is caller-owned input. It carries no mutable handles and grants no write
-/// access to campaign, field or simulation state. `scene_key` identifies the logical
+/// access to campaign, field or simulation state. `sceneKey` identifies the logical
 /// place or scene instance; a change retires the prior presentation scene.
 struct PresentationObservation final
 {
   /// Authoritative logical tick at observation time.
-  std::uint64_t logical_tick{0};
+  std::uint64_t logicalTick{0};
   /// Logical place or scene key; empty selects the default presentation scene.
-  std::string scene_key{};
+  std::string sceneKey{};
   /// Current campaign stage identity canonical text; may be empty.
   std::string stage{};
   /// Current terminal outcome canonical text; empty when no outcome was reached.
   std::string outcome{};
   /// Whether an outcome was reached successfully.
-  bool outcome_success{false};
+  bool outcomeSuccess{false};
   /// Current interaction descriptor; may be empty.
   std::string interaction{};
   /// Requested focused UI element name; empty keeps layout initial focus.
-  std::string focused_element{};
+  std::string focusedElement{};
   /// Presentable entity observations in canonical order.
   std::vector<PresentationEntityObservation> entities{};
   /// Bounded script-originated presentation signal tokens in emission order.
@@ -102,34 +102,34 @@ struct PresentationObservation final
 struct PresentationLimits final
 {
   /// Maximum display-list items produced by one evaluation.
-  std::size_t max_display_items{512};
+  std::size_t maxDisplayItems{512};
   /// Maximum resolved text bytes produced by one evaluation.
-  std::size_t max_text_bytes{65536};
+  std::size_t maxTextBytes{65536};
   /// Maximum timeline events produced by one evaluation.
-  std::size_t max_timeline_events{512};
+  std::size_t maxTimelineEvents{512};
   /// Maximum observation entities accepted by one evaluation.
-  std::size_t max_observation_entities{256};
+  std::size_t maxObservationEntities{256};
   /// Maximum script signals accepted by one evaluation.
-  std::size_t max_signals{64};
+  std::size_t maxSignals{64};
   /// Maximum fallback chain depth when resolving fonts.
-  std::size_t max_font_fallback_depth{8};
+  std::size_t maxFontFallbackDepth{8};
 };
 
 /// @brief Logical display-list item kind.
 enum class DisplayItemKind : std::uint8_t
 {
   /// Scene layer bound to a visual or animation resource.
-  scene_layer,
+  SceneLayer,
   /// Observation entity without a matching authored layer.
-  observation_entity,
+  ObservationEntity,
   /// Resolved localized text display item.
-  text,
+  Text,
   /// Logical UI element.
-  ui_element,
+  UIElement,
 };
 
 /// @brief Returns the canonical lowercase display item kind token.
-[[nodiscard]] const char* to_string(DisplayItemKind kind) noexcept;
+[[nodiscard]] const char* ToString(DisplayItemKind kind) noexcept;
 
 /// @brief One deterministic display-list entry.
 ///
@@ -138,7 +138,7 @@ enum class DisplayItemKind : std::uint8_t
 struct DisplayItem final
 {
   /// Item kind.
-  DisplayItemKind kind{DisplayItemKind::scene_layer};
+  DisplayItemKind kind{DisplayItemKind::SceneLayer};
   /// Ordering key; lower values appear earlier.
   std::int32_t order{0};
   /// Local source name (layer, entity, text key or element name).
@@ -160,9 +160,9 @@ struct DisplayItem final
   /// Logical effect token; empty for none.
   std::string effect{};
   /// First explicit effect parameter.
-  std::int32_t effect_param1{0};
+  std::int32_t effectParam1{0};
   /// Second explicit effect parameter.
-  std::int32_t effect_param2{0};
+  std::int32_t effectParam2{0};
   /// Whether an explicit clip rectangle applies.
   bool clipped{false};
   /// Clip rectangle when `clipped` is true.
@@ -180,7 +180,7 @@ struct DisplayItem final
   /// Canonical animation identity when driven by an animation resource.
   std::string animation{};
   /// Active animation frame index.
-  std::uint32_t animation_frame{0};
+  std::uint32_t animationFrame{0};
 
   friend bool operator==(const DisplayItem&, const DisplayItem&) = default;
 };
@@ -189,7 +189,7 @@ struct DisplayItem final
 struct ResolvedText final
 {
   /// Text definition identity.
-  content::ContentId id{};
+  Content::ContentID id{};
   /// Stable message key.
   std::string key{};
   /// Distinct execution family token.
@@ -197,23 +197,23 @@ struct ResolvedText final
   /// Effective locale token after any fallback.
   std::string locale{};
   /// Whether a declared fallback locale was used.
-  bool fallback_used{false};
+  bool fallbackUsed{false};
   /// Resolved UTF-8 text.
   std::string text{};
   /// Logical wrapped lines in logical columns.
   std::vector<std::string> lines{};
   /// Font definition identity used for glyph coverage; empty when unstyled.
-  content::ContentId font{};
+  Content::ContentID font{};
   /// Whether font fallback was used.
-  bool font_fallback_used{false};
+  bool fontFallbackUsed{false};
   /// Number of decoded Unicode code points laid out.
-  std::uint32_t code_points{0};
+  std::uint32_t codePoints{0};
 
   friend bool operator==(const ResolvedText&, const ResolvedText&) = default;
 };
 
 /// @brief Logical UI focus and selection state.
-struct PresentationUiState final
+struct PresentationUIState final
 {
   /// UI layout identity canonical text.
   std::string layout{};
@@ -224,7 +224,7 @@ struct PresentationUiState final
   /// Selected element local name; empty when none.
   std::string selected{};
 
-  friend bool operator==(const PresentationUiState&, const PresentationUiState&) = default;
+  friend bool operator==(const PresentationUIState&, const PresentationUIState&) = default;
 };
 
 /// @brief One deterministic logical audio timeline entry.
@@ -239,7 +239,7 @@ struct AudioTimelineEvent final
   /// Logical gain in 0..255.
   std::int32_t gain{255};
   /// Non-negative duration in ticks.
-  std::int32_t duration_ticks{0};
+  std::int32_t durationTicks{0};
   /// Whether playback loops where applicable.
   bool loop{false};
   /// True when the cue tick is at or before the evaluation tick.
@@ -252,17 +252,17 @@ struct AudioTimelineEvent final
 struct PresentationAudioState final
 {
   /// Active music resource identity; empty when none.
-  std::string active_music{};
+  std::string activeMusic{};
   /// Active music gain in 0..255.
-  std::int32_t music_gain{255};
+  std::int32_t musicGain{255};
   /// Active music loop flag.
-  bool music_loop{false};
+  bool musicLoop{false};
   /// Active sound-effect resource identity; empty when none.
-  std::string active_sfx{};
+  std::string activeSfx{};
   /// Active sound-effect gain in 0..255.
-  std::int32_t sfx_gain{255};
+  std::int32_t sfxGain{255};
   /// Whether the active sound effect loops.
-  bool sfx_loop{false};
+  bool sfxLoop{false};
 
   friend bool operator==(const PresentationAudioState&, const PresentationAudioState&) = default;
 };
@@ -275,9 +275,9 @@ struct PresentationTransitionState final
   /// Declared duration in ticks.
   std::int32_t ticks{0};
   /// Elapsed ticks since scene entry, clamped to `ticks`.
-  std::int32_t elapsed_ticks{0};
+  std::int32_t elapsedTicks{0};
   /// Progress in permille (0..1000).
-  std::int32_t progress_permille{1000};
+  std::int32_t progressPermille{1000};
 
   friend bool operator==(const PresentationTransitionState&, const PresentationTransitionState&) = default;
 };
@@ -289,27 +289,27 @@ struct PresentationTransitionState final
 struct PresentationFrame final
 {
   /// Logical presentation tick used for animation, transition and cue evaluation.
-  std::uint64_t presentation_tick{0};
+  std::uint64_t presentationTick{0};
   /// Authoritative logical tick copied from the observation.
-  std::uint64_t logical_tick{0};
+  std::uint64_t logicalTick{0};
   /// Show definition identity canonical text.
   std::string show{};
   /// Scene definition identity canonical text.
   std::string scene{};
   /// Logical place or scene key from the observation.
-  std::string scene_key{};
+  std::string sceneKey{};
   /// Monotonic scene instance epoch within the session.
-  std::uint64_t scene_epoch{1};
+  std::uint64_t sceneEpoch{1};
   /// Transition state.
   PresentationTransitionState transition{};
   /// Canonical logical backdrop color.
-  std::string backdrop_color{};
+  std::string backdropColor{};
   /// Display-list items in canonical order.
-  std::vector<DisplayItem> display_list{};
+  std::vector<DisplayItem> displayList{};
   /// Resolved texts in canonical definition identity order.
   std::vector<ResolvedText> texts{};
   /// Logical UI state.
-  PresentationUiState ui{};
+  PresentationUIState ui{};
   /// Ordered logical audio timeline.
   std::vector<AudioTimelineEvent> timeline{};
   /// Applied logical audio playback state.
@@ -338,61 +338,61 @@ public:
   virtual ~PresentationProvider() = default;
 
   /// @brief Returns a stable provider name.
-  [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+  [[nodiscard]] virtual std::string_view Name() const noexcept = 0;
   /// @brief Returns the provider's capability declaration.
-  [[nodiscard]] virtual const ProviderDeclaration& declaration() const noexcept = 0;
+  [[nodiscard]] virtual const ProviderDeclaration& Declaration() const noexcept = 0;
   /// @brief Accepts one immutable logical frame.
-  /// @return Status::ok() or a structured provider refusal/limit error.
-  [[nodiscard]] virtual core::Status present(const PresentationFrame& frame) = 0;
+  /// @return Status::Ok() or a structured provider refusal/limit error.
+  [[nodiscard]] virtual Core::Status Present(const PresentationFrame& frame) = 0;
   /// @brief Retires one scene instance before a later epoch may be presented.
   /// @param scene Scene definition identity.
-  /// @param retired_epoch Scene epoch that is no longer valid.
-  /// @return Status::ok() or a structured error.
-  [[nodiscard]] virtual core::Status retire_scene(const content::ContentId& scene, std::uint64_t retired_epoch) = 0;
+  /// @param retiredEpoch Scene epoch that is no longer valid.
+  /// @return Status::Ok() or a structured error.
+  [[nodiscard]] virtual Core::Status RetireScene(const Content::ContentID& scene, std::uint64_t retiredEpoch) = 0;
 };
 
 /// @brief Deterministic headless provider that records logical frames.
 ///
 /// The provider owns only bounded copies of logical frames and retirement records. It
 /// renders no pixels and plays no audio. Presenting a frame whose scene and epoch were
-/// retired is refused as stale. Frame recording is bounded by `max_frames`.
+/// retired is refused as stale. Frame recording is bounded by `maxFrames`.
 class HeadlessRecordingProvider final : public PresentationProvider
 {
 public:
   /// @brief Constructs a headless provider from a declaration and frame bound.
   /// @param declaration Provider declaration; normalized copy retained.
-  /// @param max_frames Maximum retained frames; zero refuses all presentations.
-  HeadlessRecordingProvider(ProviderDeclaration declaration, std::size_t max_frames = 1024);
+  /// @param maxFrames Maximum retained frames; zero refuses all presentations.
+  HeadlessRecordingProvider(ProviderDeclaration declaration, std::size_t maxFrames = 1024);
 
   /// @brief Returns the retained provider name.
-  [[nodiscard]] std::string_view name() const noexcept override;
+  [[nodiscard]] std::string_view Name() const noexcept override;
   /// @brief Returns the normalized capability declaration.
-  [[nodiscard]] const ProviderDeclaration& declaration() const noexcept override;
+  [[nodiscard]] const ProviderDeclaration& Declaration() const noexcept override;
   /// @brief Validates and records one logical frame.
-  /// @return Status::ok(); refused/`presentation.stale_scene` when the frame's scene and
+  /// @return Status::Ok(); refused/`presentation.stale_scene` when the frame's scene and
   /// epoch were retired; resource_exhausted/`presentation.limit_exceeded` when the frame
   /// bound is reached; provider status otherwise.
-  [[nodiscard]] core::Status present(const PresentationFrame& frame) override;
+  [[nodiscard]] Core::Status Present(const PresentationFrame& frame) override;
   /// @brief Records a retired scene instance.
-  /// @return Status::ok() unless a higher epoch was already retired for the scene.
-  [[nodiscard]] core::Status retire_scene(const content::ContentId& scene, std::uint64_t retired_epoch) override;
+  /// @return Status::Ok() unless a higher epoch was already retired for the scene.
+  [[nodiscard]] Core::Status RetireScene(const Content::ContentID& scene, std::uint64_t retiredEpoch) override;
 
   /// @brief Returns the retained frames in presentation order.
-  [[nodiscard]] const std::vector<PresentationFrame>& frames() const noexcept;
+  [[nodiscard]] const std::vector<PresentationFrame>& Frames() const noexcept;
   /// @brief Returns retired scene records in retirement order.
-  [[nodiscard]] const std::vector<std::pair<content::ContentId, std::uint64_t>>& retired_scenes() const noexcept;
+  [[nodiscard]] const std::vector<std::pair<Content::ContentID, std::uint64_t>>& RetiredScenes() const noexcept;
   /// @brief Clears retained frames, retirement records and the digest chain.
-  void clear() noexcept;
+  void Clear() noexcept;
   /// @brief Returns a chained FNV-1a 64-bit digest of presented canonical frames.
-  [[nodiscard]] std::uint64_t digest() const noexcept;
+  [[nodiscard]] std::uint64_t Digest() const noexcept;
   /// @brief Returns the declared frame bound.
-  [[nodiscard]] std::size_t max_frames() const noexcept;
+  [[nodiscard]] std::size_t MaxFrames() const noexcept;
 
 private:
   ProviderDeclaration declaration_{};
-  std::size_t max_frames_{1024};
+  std::size_t maxFrames_{1024};
   std::vector<PresentationFrame> frames_{};
-  std::vector<std::pair<content::ContentId, std::uint64_t>> retired_scenes_{};
+  std::vector<std::pair<Content::ContentID, std::uint64_t>> retiredScenes_{};
   std::uint64_t digest_{0xcbf29ce484222325ULL};
 };
 
@@ -409,9 +409,9 @@ struct PresentationOptions final
 struct SceneRetirement final
 {
   /// Logical scene key that was retired.
-  std::string scene_key{};
+  std::string sceneKey{};
   /// Retired scene definition identity.
-  content::ContentId scene{};
+  Content::ContentID scene{};
   /// Retired scene instance epoch.
   std::uint64_t epoch{0};
   /// Presentation tick of retirement.
@@ -444,99 +444,98 @@ public:
   /// negotiates deterministic capability results and refuses unsupported required
   /// capabilities before publishing a session. No simulation state is accessed.
   ///
-  /// @param resolved_content Immutable resolved content retained by shared ownership.
-  /// @param show_id Identity of an active `presentation.show` definition.
+  /// @param resolvedContent Immutable resolved content retained by shared ownership.
+  /// @param showID Identity of an active `presentation.show` definition.
   /// @param provider Replaceable provider; must remain alive during session use.
   /// @param options Locale and bounded evaluation limits.
   /// @param out Receives the session only on success; unchanged on error.
-  /// @return Status::ok(); validation statuses for missing/malformed content, or
+  /// @return Status::Ok(); validation statuses for missing/malformed content, or
   /// unsupported/`presentation.capability_unsupported` /
   /// `presentation.capability_version_unsupported` when a required capability is refused.
-  [[nodiscard]] static core::Status create(std::shared_ptr<const content::ResolvedContent> resolved_content,
-                                           const content::ContentId& show_id, PresentationProvider& provider,
+  [[nodiscard]] static Core::Status Create(std::shared_ptr<const Content::ResolvedContent> resolvedContent,
+                                           const Content::ContentID& showID, PresentationProvider& provider,
                                            PresentationOptions options, std::unique_ptr<PresentationSession>& out);
 
   /// @brief Returns the show definition identity.
-  [[nodiscard]] const content::ContentId& show_id() const noexcept;
+  [[nodiscard]] const Content::ContentID& ShowID() const noexcept;
   /// @brief Returns the effective requested locale token.
-  [[nodiscard]] const std::string& locale() const noexcept;
+  [[nodiscard]] const std::string& Locale() const noexcept;
   /// @brief Returns the canonical presentation frame count accepted by the session.
-  [[nodiscard]] std::uint64_t evaluation_count() const noexcept;
+  [[nodiscard]] std::uint64_t EvaluationCount() const noexcept;
   /// @brief Returns the deterministic capability negotiation result.
-  [[nodiscard]] const NegotiationResult& negotiation() const noexcept;
+  [[nodiscard]] const NegotiationResult& Negotiation() const noexcept;
   /// @brief Returns the provider name used by the session.
-  [[nodiscard]] std::string_view provider_name() const noexcept;
+  [[nodiscard]] std::string_view ProviderName() const noexcept;
 
   /// @brief Evaluates one logical frame at explicit logical presentation time.
   ///
   /// Evaluates scene layers, animation progression, camera, parallax, clipping, effects,
   /// localized text, font/glyph fallback, UI state, audio cues and scene transitions.
-  /// A change of `observation.scene_key` retires the prior scene instance through the
+  /// A change of `observation.sceneKey` retires the prior scene instance through the
   /// provider before presenting a new epoch. The immutable frame is submitted to the
   /// provider; provider failure propagates without retrying or degrading. Caller state
   /// is never mutated.
   ///
   /// @param observation Semantic observation copied from authoritative state.
-  /// @param presentation_tick Explicit logical presentation time; must be non-negative.
+  /// @param presentationTick Explicit logical presentation time; must be non-negative.
   /// @param out Receives the frame only on success; unchanged on error.
-  /// @return Status::ok(); refused/`presentation.session_retired`,
+  /// @return Status::Ok(); refused/`presentation.session_retired`,
   /// `presentation.stale_scene`, validation statuses for unresolved locales, glyphs or
   /// text layout, resource_exhausted/`presentation.limit_exceeded` for bounded limits, or
   /// a provider status.
-  [[nodiscard]] core::Status evaluate(const PresentationObservation& observation, std::uint64_t presentation_tick,
+  [[nodiscard]] Core::Status Evaluate(const PresentationObservation& observation, std::uint64_t presentationTick,
                                       PresentationFrame& out);
 
   /// @brief Retires the active scene and session; later evaluations are refused.
-  /// @return Status::ok(), or the provider retirement status.
-  [[nodiscard]] core::Status retire();
+  /// @return Status::Ok(), or the provider retirement status.
+  [[nodiscard]] Core::Status Retire();
 
-  /// @brief Reports whether `retire()` was called.
-  [[nodiscard]] bool retired() const noexcept;
+  /// @brief Reports whether `Retire()` was called.
+  [[nodiscard]] bool Retired() const noexcept;
   /// @brief Returns recorded scene retirements and handovers in order.
-  [[nodiscard]] const std::vector<SceneRetirement>& scene_history() const noexcept;
+  [[nodiscard]] const std::vector<SceneRetirement>& SceneHistory() const noexcept;
   /// @brief Returns negotiated fallback entries in canonical requirement order.
-  [[nodiscard]] std::vector<NegotiationEntry> fallback_entries() const;
+  [[nodiscard]] std::vector<NegotiationEntry> FallbackEntries() const;
 
 private:
   struct Plan;
 
-  PresentationSession(std::shared_ptr<const content::ResolvedContent> resolved_content,
-                      const content::ContentId& show_id, PresentationProvider* provider, PresentationOptions options,
-                      NegotiationResult negotiation);
-  [[nodiscard]] core::Status evaluate_texts(const PresentationObservation& observation, PresentationFrame& frame) const;
-  [[nodiscard]] core::Status evaluate_scene(const PresentationObservation& observation, std::uint64_t presentation_tick,
-                                            std::uint64_t scene_enter_tick, PresentationFrame& frame) const;
-  [[nodiscard]] core::Status evaluate_audio(const PresentationObservation& observation, std::uint64_t presentation_tick,
-                                            PresentationFrame& frame) const;
+  PresentationSession(std::shared_ptr<const Content::ResolvedContent> resolvedContent, const Content::ContentID& showID,
+                      PresentationProvider* provider, PresentationOptions options, NegotiationResult negotiation);
+  [[nodiscard]] Core::Status EvaluateTexts(const PresentationObservation& observation, PresentationFrame& frame) const;
+  [[nodiscard]] Core::Status EvaluateScene(const PresentationObservation& observation, std::uint64_t presentationTick,
+                                           std::uint64_t sceneEnterTick, PresentationFrame& frame) const;
+  [[nodiscard]] Core::Status EvaluateAudio(const PresentationObservation& observation, std::uint64_t presentationTick,
+                                           PresentationFrame& frame) const;
 
-  std::shared_ptr<const content::ResolvedContent> content_{};
-  content::ContentId show_id_{};
+  std::shared_ptr<const Content::ResolvedContent> content_{};
+  Content::ContentID showID_{};
   PresentationProvider* provider_{nullptr};
-  std::string provider_name_{};
+  std::string providerName_{};
   PresentationOptions options_{};
   NegotiationResult negotiation_{};
   std::unique_ptr<Plan> plan_{};
   bool retired_{false};
-  bool has_active_scene_{false};
-  std::string active_scene_key_{};
-  content::ContentId active_scene_{};
-  std::uint64_t scene_epoch_{0};
-  std::uint64_t scene_enter_tick_{0};
-  std::uint64_t last_tick_{0};
-  std::uint64_t evaluation_count_{0};
-  std::vector<SceneRetirement> scene_history_{};
+  bool hasActiveScene_{false};
+  std::string activeSceneKey_{};
+  Content::ContentID activeScene_{};
+  std::uint64_t sceneEpoch_{0};
+  std::uint64_t sceneEnterTick_{0};
+  std::uint64_t lastTick_{0};
+  std::uint64_t evaluationCount_{0};
+  std::vector<SceneRetirement> sceneHistory_{};
 };
 
 /// @brief Returns canonical deterministic text for one presentation frame.
-[[nodiscard]] std::string frame_text(const PresentationFrame& frame);
+[[nodiscard]] std::string FrameText(const PresentationFrame& frame);
 
-/// @brief Returns the FNV-1a 64-bit fingerprint of `frame_text(frame)`.
-[[nodiscard]] std::uint64_t frame_fingerprint(const PresentationFrame& frame);
+/// @brief Returns the FNV-1a 64-bit fingerprint of `FrameText(frame)`.
+[[nodiscard]] std::uint64_t FrameFingerprint(const PresentationFrame& frame);
 
 /// @brief Returns canonical text for a scene retirement record.
-[[nodiscard]] std::string retirement_text(const std::vector<SceneRetirement>& history);
+[[nodiscard]] std::string RetirementText(const std::vector<SceneRetirement>& history);
 
-/// @brief Returns the FNV-1a 64-bit fingerprint of `retirement_text(history)`.
-[[nodiscard]] std::uint64_t retirement_fingerprint(const std::vector<SceneRetirement>& history);
+/// @brief Returns the FNV-1a 64-bit fingerprint of `RetirementText(history)`.
+[[nodiscard]] std::uint64_t RetirementFingerprint(const std::vector<SceneRetirement>& history);
 
-} // namespace ct::presentation
+} // namespace CT::Presentation

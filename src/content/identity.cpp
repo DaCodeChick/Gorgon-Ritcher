@@ -8,13 +8,13 @@
 #include <string_view>
 #include <system_error>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
 {
 
-bool parse_component(std::string_view text, std::uint64_t& out) noexcept
+bool ParseComponent(std::string_view text, std::uint64_t& out) noexcept
 {
   if (text.empty() || (text.size() > 1u && text.front() == '0'))
     return false;
@@ -28,144 +28,143 @@ bool parse_component(std::string_view text, std::uint64_t& out) noexcept
   return true;
 }
 
-core::Status invalid_namespace(std::string_view text, const ContentLimits& limits)
+Core::Status InvalidNamespace(std::string_view text, const ContentLimits& limits)
 {
-  return core::Status::error(core::ErrorCategory::validation, "content.invalid_namespace",
-                             "Invalid content namespace '" + detail::diagnostic_excerpt(text) +
+  return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_namespace",
+                             "Invalid content namespace '" + Detail::DiagnosticExcerpt(text) +
                                "': expected dot-separated lowercase ASCII tokens " + "starting with a letter, within " +
-                               std::to_string(limits.max_namespace_length) + " bytes");
+                               std::to_string(limits.maxNamespaceLength) + " bytes");
 }
 
 } // namespace
 
-core::Status parse_content_namespace(std::string_view text, ContentNamespace& out, const ContentLimits& limits)
+Core::Status ParseContentNamespace(std::string_view text, ContentNamespace& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.max_namespace_length || !detail::valid_dotted_tokens(text))
-    return invalid_namespace(text, limits);
+  if (text.size() > limits.maxNamespaceLength || !Detail::ValidDottedTokens(text))
+    return InvalidNamespace(text, limits);
   out = ContentNamespace(std::string(text));
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status parse_content_family(std::string_view text, ContentFamily& out, const ContentLimits& limits)
+Core::Status ParseContentFamily(std::string_view text, ContentFamily& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.max_family_length || !detail::valid_dotted_tokens(text))
+  if (text.size() > limits.maxFamilyLength || !Detail::ValidDottedTokens(text))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_family",
-                               "Invalid content family '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_family",
+                               "Invalid content family '" + Detail::DiagnosticExcerpt(text) +
                                  "': expected dot-separated lowercase ASCII tokens " +
-                                 "starting with a letter, within " + std::to_string(limits.max_family_length) +
-                                 " bytes");
+                                 "starting with a letter, within " + std::to_string(limits.maxFamilyLength) + " bytes");
   }
   out = ContentFamily(std::string(text));
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status parse_content_local_name(std::string_view text, ContentLocalName& out, const ContentLimits& limits)
+Core::Status ParseContentLocalName(std::string_view text, ContentLocalName& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.max_local_name_length || !detail::valid_lower_token(text, false))
+  if (text.size() > limits.maxLocalNameLength || !Detail::ValidLowerToken(text, false))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_local_name",
-                               "Invalid content local name '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_local_name",
+                               "Invalid content local name '" + Detail::DiagnosticExcerpt(text) +
                                  "': expected a single lowercase ASCII token " + "starting with a letter, within " +
-                                 std::to_string(limits.max_local_name_length) + " bytes");
+                                 std::to_string(limits.maxLocalNameLength) + " bytes");
   }
   out = ContentLocalName(std::string(text));
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status ContentId::parse(std::string_view text, ContentId& out, const ContentLimits& limits)
+Core::Status ContentID::Parse(std::string_view text, ContentID& out, const ContentLimits& limits)
 {
   const std::size_t colon = text.find(':');
   if (text.empty() || colon == std::string_view::npos || text.find(':', colon + 1u) != std::string_view::npos)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
-                               "Invalid content identity '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
+                               "Invalid content identity '" + Detail::DiagnosticExcerpt(text) +
                                  "': expected <namespace>:<family>/<local-name> with exactly one ':'");
   }
   const std::size_t slash = text.find('/', colon + 1u);
   if (slash == std::string_view::npos || text.find('/', slash + 1u) != std::string_view::npos)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
-                               "Invalid content identity '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
+                               "Invalid content identity '" + Detail::DiagnosticExcerpt(text) +
                                  "': expected <namespace>:<family>/<local-name> with exactly one '/' after ':'");
   }
 
-  ContentNamespace namespace_value;
-  core::Status status = parse_content_namespace(text.substr(0, colon), namespace_value, limits);
+  ContentNamespace namespaceValue;
+  Core::Status status = ParseContentNamespace(text.substr(0, colon), namespaceValue, limits);
   if (!status)
     return status;
-  ContentFamily family_value;
-  status = parse_content_family(text.substr(colon + 1u, slash - colon - 1u), family_value, limits);
+  ContentFamily familyValue;
+  status = ParseContentFamily(text.substr(colon + 1u, slash - colon - 1u), familyValue, limits);
   if (!status)
     return status;
-  ContentLocalName local_value;
-  status = parse_content_local_name(text.substr(slash + 1u), local_value, limits);
+  ContentLocalName localValue;
+  status = ParseContentLocalName(text.substr(slash + 1u), localValue, limits);
   if (!status)
     return status;
 
   std::string canonical;
-  canonical.reserve(namespace_value.value().size() + family_value.value().size() + local_value.value().size() + 2u);
-  canonical += namespace_value.value();
+  canonical.reserve(namespaceValue.Value().size() + familyValue.Value().size() + localValue.Value().size() + 2u);
+  canonical += namespaceValue.Value();
   canonical += ':';
-  canonical += family_value.value();
+  canonical += familyValue.Value();
   canonical += '/';
-  canonical += local_value.value();
-  out = ContentId(std::move(namespace_value), std::move(family_value), std::move(local_value), std::move(canonical));
-  return core::Status::ok();
+  canonical += localValue.Value();
+  out = ContentID(std::move(namespaceValue), std::move(familyValue), std::move(localValue), std::move(canonical));
+  return Core::Status::Ok();
 }
 
-core::Status parse_package_id(std::string_view text, PackageId& out, const ContentLimits& limits)
+Core::Status ParsePackageID(std::string_view text, PackageID& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.max_package_id_length || !detail::valid_lower_token(text, false))
+  if (text.size() > limits.maxPackageIDLength || !Detail::ValidLowerToken(text, false))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_package_id",
-                               "Invalid package identifier '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_package_id",
+                               "Invalid package identifier '" + Detail::DiagnosticExcerpt(text) +
                                  "': expected a single lowercase ASCII token " + "starting with a letter, within " +
-                                 std::to_string(limits.max_package_id_length) + " bytes");
+                                 std::to_string(limits.maxPackageIDLength) + " bytes");
   }
-  out = PackageId(std::string(text));
-  return core::Status::ok();
+  out = PackageID(std::string(text));
+  return Core::Status::Ok();
 }
 
-core::Status parse_contributor_id(std::string_view text, ContributorId& out, const ContentLimits& limits)
+Core::Status ParseContributorID(std::string_view text, ContributorID& out, const ContentLimits& limits)
 {
-  if (text.size() > limits.max_contributor_id_length || !detail::valid_lower_token(text, false))
+  if (text.size() > limits.maxContributorIDLength || !Detail::ValidLowerToken(text, false))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_contributor",
-                               "Invalid contributor identifier '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_contributor",
+                               "Invalid contributor identifier '" + Detail::DiagnosticExcerpt(text) +
                                  "': expected a single lowercase ASCII token " + "starting with a letter, within " +
-                                 std::to_string(limits.max_contributor_id_length) + " bytes");
+                                 std::to_string(limits.maxContributorIDLength) + " bytes");
   }
-  out = ContributorId(std::string(text));
-  return core::Status::ok();
+  out = ContributorID(std::string(text));
+  return Core::Status::Ok();
 }
 
-core::Status PackageVersion::parse(std::string_view text, PackageVersion& out, const ContentLimits& limits)
+Core::Status PackageVersion::Parse(std::string_view text, PackageVersion& out, const ContentLimits& limits)
 {
   const auto invalid = [&]()
   {
-    return core::Status::error(
-      core::ErrorCategory::validation, "content.invalid_version",
-      "Invalid package version '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(
+      Core::ErrorCategory::Validation, "content.invalid_version",
+      "Invalid package version '" + Detail::DiagnosticExcerpt(text) +
         "': expected major.minor.patch using unsigned 64-bit decimal components without leading zeros, within " +
-        std::to_string(limits.max_version_length) + " bytes");
+        std::to_string(limits.maxVersionLength) + " bytes");
   };
-  if (text.size() > limits.max_version_length)
+  if (text.size() > limits.maxVersionLength)
     return invalid();
 
-  const std::size_t first_dot = text.find('.');
-  if (first_dot == std::string_view::npos)
+  const std::size_t firstDot = text.find('.');
+  if (firstDot == std::string_view::npos)
     return invalid();
-  const std::size_t second_dot = text.find('.', first_dot + 1u);
-  if (second_dot == std::string_view::npos || text.find('.', second_dot + 1u) != std::string_view::npos)
+  const std::size_t secondDot = text.find('.', firstDot + 1u);
+  if (secondDot == std::string_view::npos || text.find('.', secondDot + 1u) != std::string_view::npos)
     return invalid();
 
   std::uint64_t major = 0;
   std::uint64_t minor = 0;
   std::uint64_t patch = 0;
-  if (!parse_component(text.substr(0, first_dot), major) ||
-      !parse_component(text.substr(first_dot + 1u, second_dot - first_dot - 1u), minor) ||
-      !parse_component(text.substr(second_dot + 1u), patch))
+  if (!ParseComponent(text.substr(0, firstDot), major) ||
+      !ParseComponent(text.substr(firstDot + 1u, secondDot - firstDot - 1u), minor) ||
+      !ParseComponent(text.substr(secondDot + 1u), patch))
     return invalid();
 
   PackageVersion result;
@@ -175,108 +174,108 @@ core::Status PackageVersion::parse(std::string_view text, PackageVersion& out, c
   result.patch_ = patch;
   result.canonical_ = std::to_string(major) + '.' + std::to_string(minor) + '.' + std::to_string(patch);
   out = std::move(result);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-const char* to_string(VersionOperator op) noexcept
+const char* ToString(VersionOperator op) noexcept
 {
   switch (op)
   {
-    case VersionOperator::any:
+    case VersionOperator::Any:
       return "any";
-    case VersionOperator::equal:
+    case VersionOperator::Equal:
       return "=";
-    case VersionOperator::greater:
+    case VersionOperator::Greater:
       return ">";
-    case VersionOperator::greater_equal:
+    case VersionOperator::GreaterEqual:
       return ">=";
-    case VersionOperator::less:
+    case VersionOperator::Less:
       return "<";
-    case VersionOperator::less_equal:
+    case VersionOperator::LessEqual:
       return "<=";
   }
   return "any";
 }
 
-bool VersionConstraint::matches(const PackageVersion& candidate) const noexcept
+bool VersionConstraint::Matches(const PackageVersion& candidate) const noexcept
 {
-  if (!candidate.valid())
+  if (!candidate.Valid())
     return false;
-  if (op == VersionOperator::any)
+  if (op == VersionOperator::Any)
     return true;
-  if (!version.valid())
+  if (!version.Valid())
     return false;
   switch (op)
   {
-    case VersionOperator::any:
+    case VersionOperator::Any:
       return true;
-    case VersionOperator::equal:
+    case VersionOperator::Equal:
       return candidate == version;
-    case VersionOperator::greater:
+    case VersionOperator::Greater:
       return candidate > version;
-    case VersionOperator::greater_equal:
+    case VersionOperator::GreaterEqual:
       return candidate >= version;
-    case VersionOperator::less:
+    case VersionOperator::Less:
       return candidate < version;
-    case VersionOperator::less_equal:
+    case VersionOperator::LessEqual:
       return candidate <= version;
   }
   return false;
 }
 
-std::string VersionConstraint::canonical() const
+std::string VersionConstraint::Canonical() const
 {
-  if (op == VersionOperator::any)
+  if (op == VersionOperator::Any)
     return "any";
-  return std::string(to_string(op)) + version.canonical();
+  return std::string(ToString(op)) + version.Canonical();
 }
 
-core::Status parse_version_constraint(std::string_view text, VersionConstraint& out, const ContentLimits& limits)
+Core::Status ParseVersionConstraint(std::string_view text, VersionConstraint& out, const ContentLimits& limits)
 {
   const auto invalid = [&]()
   {
-    return core::Status::error(
-      core::ErrorCategory::validation, "content.invalid_version_constraint",
-      "Invalid version constraint '" + detail::diagnostic_excerpt(text) +
+    return Core::Status::Error(
+      Core::ErrorCategory::Validation, "content.invalid_version_constraint",
+      "Invalid version constraint '" + Detail::DiagnosticExcerpt(text) +
         "': expected 'any', a major.minor.patch version, or one of =, >, >=, <, <= directly followed by a version");
   };
   if (text == "any")
   {
     out = VersionConstraint{};
-    return core::Status::ok();
+    return Core::Status::Ok();
   }
-  VersionOperator op = VersionOperator::equal;
-  std::string_view version_text = text;
+  VersionOperator op = VersionOperator::Equal;
+  std::string_view versionText = text;
   if (text.starts_with(">="))
   {
-    op = VersionOperator::greater_equal;
-    version_text = text.substr(2u);
+    op = VersionOperator::GreaterEqual;
+    versionText = text.substr(2u);
   }
   else if (text.starts_with("<="))
   {
-    op = VersionOperator::less_equal;
-    version_text = text.substr(2u);
+    op = VersionOperator::LessEqual;
+    versionText = text.substr(2u);
   }
   else if (text.starts_with('>'))
   {
-    op = VersionOperator::greater;
-    version_text = text.substr(1u);
+    op = VersionOperator::Greater;
+    versionText = text.substr(1u);
   }
   else if (text.starts_with('<'))
   {
-    op = VersionOperator::less;
-    version_text = text.substr(1u);
+    op = VersionOperator::Less;
+    versionText = text.substr(1u);
   }
   else if (text.starts_with('='))
   {
-    op = VersionOperator::equal;
-    version_text = text.substr(1u);
+    op = VersionOperator::Equal;
+    versionText = text.substr(1u);
   }
-  if (version_text.empty() || version_text.size() > limits.max_version_length)
+  if (versionText.empty() || versionText.size() > limits.maxVersionLength)
     return invalid();
 
   PackageVersion version;
-  const core::Status parsed = PackageVersion::parse(version_text, version, limits);
+  const Core::Status parsed = PackageVersion::Parse(versionText, version, limits);
   if (!parsed)
     return invalid();
 
@@ -284,26 +283,26 @@ core::Status parse_version_constraint(std::string_view text, VersionConstraint& 
   result.op = op;
   result.version = std::move(version);
   out = std::move(result);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_source_origin(const SourceOrigin& origin, const ContentLimits& limits)
+Core::Status ValidateSourceOrigin(const SourceOrigin& origin, const ContentLimits& limits)
 {
-  if (origin.kind.empty() || origin.kind.size() > limits.max_origin_kind_length ||
-      !detail::valid_lower_token(origin.kind, true))
+  if (origin.kind.empty() || origin.kind.size() > limits.maxOriginKindLength ||
+      !Detail::ValidLowerToken(origin.kind, true))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_origin",
-                               "Invalid source origin kind '" + detail::diagnostic_excerpt(origin.kind) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_origin",
+                               "Invalid source origin kind '" + Detail::DiagnosticExcerpt(origin.kind) +
                                  "': expected a lowercase ASCII token starting with a letter, within " +
-                                 std::to_string(limits.max_origin_kind_length) + " bytes");
+                                 std::to_string(limits.maxOriginKindLength) + " bytes");
   }
   if (origin.locator.empty())
-    return core::Status::ok();
-  if (origin.locator.size() > limits.max_origin_locator_length)
+    return Core::Status::Ok();
+  if (origin.locator.size() > limits.maxOriginLocatorLength)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_origin",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_origin",
                                "Unsafe source origin locator: length exceeds " +
-                                 std::to_string(limits.max_origin_locator_length) + " bytes");
+                                 std::to_string(limits.maxOriginLocatorLength) + " bytes");
   }
   std::size_t start = 0;
   while (start <= origin.locator.size())
@@ -311,68 +310,68 @@ core::Status validate_source_origin(const SourceOrigin& origin, const ContentLim
     const std::size_t slash = origin.locator.find('/', start);
     const std::size_t length = slash == std::string::npos ? origin.locator.size() - start : slash - start;
     const std::string_view segment(origin.locator.data() + start, length);
-    bool segment_ok = !segment.empty() && segment != "." && segment != "..";
+    bool segmentOk = !segment.empty() && segment != "." && segment != "..";
     for (const char character : segment)
     {
-      const bool allowed = detail::is_path_segment_char(character);
+      const bool allowed = Detail::IsPathSegmentChar(character);
       if (!allowed)
       {
-        segment_ok = false;
+        segmentOk = false;
         break;
       }
     }
-    if (!segment_ok)
+    if (!segmentOk)
     {
-      return core::Status::error(
-        core::ErrorCategory::validation, "content.invalid_origin",
-        "Unsafe source origin locator '" + detail::diagnostic_excerpt(origin.locator) +
+      return Core::Status::Error(
+        Core::ErrorCategory::Validation, "content.invalid_origin",
+        "Unsafe source origin locator '" + Detail::DiagnosticExcerpt(origin.locator) +
           "': expected a relative forward-slash path with non-empty segments that are not '.' or '..'");
     }
     if (slash == std::string::npos)
       break;
     start = slash + 1u;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-} // namespace ct::content
+} // namespace CT::Content
 
 namespace std
 {
 
-std::size_t hash<ct::content::ContentNamespace>::operator()(const ct::content::ContentNamespace& value) const noexcept
+std::size_t hash<CT::Content::ContentNamespace>::operator()(const CT::Content::ContentNamespace& value) const noexcept
 {
-  return std::hash<std::string>{}(value.value());
+  return std::hash<std::string>{}(value.Value());
 }
 
-std::size_t hash<ct::content::ContentFamily>::operator()(const ct::content::ContentFamily& value) const noexcept
+std::size_t hash<CT::Content::ContentFamily>::operator()(const CT::Content::ContentFamily& value) const noexcept
 {
-  return std::hash<std::string>{}(value.value());
+  return std::hash<std::string>{}(value.Value());
 }
 
-std::size_t hash<ct::content::ContentLocalName>::operator()(const ct::content::ContentLocalName& value) const noexcept
+std::size_t hash<CT::Content::ContentLocalName>::operator()(const CT::Content::ContentLocalName& value) const noexcept
 {
-  return std::hash<std::string>{}(value.value());
+  return std::hash<std::string>{}(value.Value());
 }
 
-std::size_t hash<ct::content::ContentId>::operator()(const ct::content::ContentId& value) const noexcept
+std::size_t hash<CT::Content::ContentID>::operator()(const CT::Content::ContentID& value) const noexcept
 {
-  return std::hash<std::string>{}(value.canonical());
+  return std::hash<std::string>{}(value.Canonical());
 }
 
-std::size_t hash<ct::content::PackageId>::operator()(const ct::content::PackageId& value) const noexcept
+std::size_t hash<CT::Content::PackageID>::operator()(const CT::Content::PackageID& value) const noexcept
 {
-  return std::hash<std::string>{}(value.value());
+  return std::hash<std::string>{}(value.Value());
 }
 
-std::size_t hash<ct::content::ContributorId>::operator()(const ct::content::ContributorId& value) const noexcept
+std::size_t hash<CT::Content::ContributorID>::operator()(const CT::Content::ContributorID& value) const noexcept
 {
-  return std::hash<std::string>{}(value.value());
+  return std::hash<std::string>{}(value.Value());
 }
 
-std::size_t hash<ct::content::PackageVersion>::operator()(const ct::content::PackageVersion& value) const noexcept
+std::size_t hash<CT::Content::PackageVersion>::operator()(const CT::Content::PackageVersion& value) const noexcept
 {
-  return std::hash<std::string>{}(value.canonical());
+  return std::hash<std::string>{}(value.Canonical());
 }
 
 } // namespace std

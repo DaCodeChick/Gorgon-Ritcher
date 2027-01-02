@@ -8,27 +8,27 @@
 #include <string>
 #include <string_view>
 
-namespace ct::content::detail
+namespace CT::Content::Detail
 {
 
-inline constexpr std::size_t kDiagnosticExcerptLimit = 48u;
+inline constexpr std::size_t DiagnosticExcerptLimit = 48u;
 
-constexpr bool is_token_char(char value, bool allow_hyphen) noexcept
+constexpr bool IsTokenChar(char value, bool allowHyphen) noexcept
 {
-  return core::is_ascii_lower(value) || core::is_ascii_digit(value) || value == '_' || (allow_hyphen && value == '-');
+  return Core::IsAsciiLower(value) || Core::IsAsciiDigit(value) || value == '_' || (allowHyphen && value == '-');
 }
 
-constexpr bool valid_lower_token(std::string_view text, bool allow_hyphen) noexcept
+constexpr bool ValidLowerToken(std::string_view text, bool allowHyphen) noexcept
 {
-  if (text.empty() || !core::is_ascii_lower(text.front()))
+  if (text.empty() || !Core::IsAsciiLower(text.front()))
     return false;
   for (std::size_t index = 1; index < text.size(); ++index)
-    if (!is_token_char(text[index], allow_hyphen))
+    if (!IsTokenChar(text[index], allowHyphen))
       return false;
   return true;
 }
 
-constexpr bool valid_dotted_tokens(std::string_view text) noexcept
+constexpr bool ValidDottedTokens(std::string_view text) noexcept
 {
   if (text.empty())
     return false;
@@ -37,7 +37,7 @@ constexpr bool valid_dotted_tokens(std::string_view text) noexcept
   {
     const std::size_t separator = text.find('.', start);
     const std::size_t length = separator == std::string_view::npos ? text.size() - start : separator - start;
-    if (!valid_lower_token(text.substr(start, length), false))
+    if (!ValidLowerToken(text.substr(start, length), false))
       return false;
     if (separator == std::string_view::npos)
       return true;
@@ -46,16 +46,16 @@ constexpr bool valid_dotted_tokens(std::string_view text) noexcept
   return false;
 }
 
-constexpr bool valid_profile_name(std::string_view name, const ContentLimits& limits) noexcept
+constexpr bool ValidProfileName(std::string_view name, const ContentLimits& limits) noexcept
 {
-  if (name.empty() || name.size() > limits.max_profile_name_length)
+  if (name.empty() || name.size() > limits.maxProfileNameLength)
     return false;
-  if (!core::is_ascii_lower(name.front()))
+  if (!Core::IsAsciiLower(name.front()))
     return false;
   for (std::size_t index = 1; index < name.size(); ++index)
   {
     const char character = name[index];
-    const bool valid = core::is_ascii_lower(character) || core::is_ascii_digit(character) || character == '_' ||
+    const bool valid = Core::IsAsciiLower(character) || Core::IsAsciiDigit(character) || character == '_' ||
                        character == '-' || character == '.';
     if (!valid)
       return false;
@@ -63,80 +63,80 @@ constexpr bool valid_profile_name(std::string_view name, const ContentLimits& li
   return true;
 }
 
-constexpr bool has_ascii_control(std::string_view text) noexcept
+constexpr bool HasAsciiControl(std::string_view text) noexcept
 {
   for (const char character : text)
-    if (core::is_ascii_control(static_cast<unsigned char>(character)))
+    if (Core::IsAsciiControl(static_cast<unsigned char>(character)))
       return true;
   return false;
 }
 
-constexpr bool is_path_segment_char(char character) noexcept
+constexpr bool IsPathSegmentChar(char character) noexcept
 {
-  return core::is_ascii_lower(character) || core::is_ascii_upper(character) || core::is_ascii_digit(character) ||
+  return Core::IsAsciiLower(character) || Core::IsAsciiUpper(character) || Core::IsAsciiDigit(character) ||
          character == '_' || character == '-' || character == '.';
 }
 
-constexpr bool reference_family_shape_valid(const ContentReference& reference, const ContentLimits& limits) noexcept
+constexpr bool ReferenceFamilyShapeValid(const ContentReference& reference, const ContentLimits& limits) noexcept
 {
-  return reference.expected_family.valid() && reference.expected_family.value().size() <= limits.max_family_length;
+  return reference.expectedFamily.Valid() && reference.expectedFamily.Value().size() <= limits.maxFamilyLength;
 }
 
-constexpr bool reference_target_shape_valid(const ContentReference& reference, const ContentLimits& limits) noexcept
+constexpr bool ReferenceTargetShapeValid(const ContentReference& reference, const ContentLimits& limits) noexcept
 {
-  return reference.target.valid() && reference.target.canonical().size() <= limits.max_namespace_length +
-                                                                              limits.max_family_length +
-                                                                              limits.max_local_name_length + 2u;
+  return reference.target.Valid() && reference.target.Canonical().size() <= limits.maxNamespaceLength +
+                                                                              limits.maxFamilyLength +
+                                                                              limits.maxLocalNameLength + 2u;
 }
 
-constexpr bool reference_shape_valid(const ContentReference& reference, const ContentLimits& limits) noexcept
+constexpr bool ReferenceShapeValid(const ContentReference& reference, const ContentLimits& limits) noexcept
 {
-  return reference_family_shape_valid(reference, limits) && reference_target_shape_valid(reference, limits);
+  return ReferenceFamilyShapeValid(reference, limits) && ReferenceTargetShapeValid(reference, limits);
 }
 
-inline std::string diagnostic_excerpt(std::string_view text)
+inline std::string DiagnosticExcerpt(std::string_view text)
 {
-  constexpr char digits[] = "0123456789ABCDEF";
+  constexpr char Digits[] = "0123456789ABCDEF";
   std::string result;
-  const std::size_t limit = std::min(text.size(), kDiagnosticExcerptLimit);
+  const std::size_t limit = std::min(text.size(), DiagnosticExcerptLimit);
   result.reserve(limit + 4u);
   for (std::size_t index = 0; index < limit; ++index)
   {
     const unsigned char value = static_cast<unsigned char>(text[index]);
-    if (core::is_ascii_printable(value) && value != '\\')
+    if (Core::IsAsciiPrintable(value) && value != '\\')
     {
       result.push_back(static_cast<char>(value));
     }
     else
     {
       result += "\\x";
-      result.push_back(digits[(value >> 4u) & 0x0Fu]);
-      result.push_back(digits[value & 0x0Fu]);
+      result.push_back(Digits[(value >> 4u) & 0x0Fu]);
+      result.push_back(Digits[value & 0x0Fu]);
     }
   }
-  if (text.size() > kDiagnosticExcerptLimit)
+  if (text.size() > DiagnosticExcerptLimit)
     result += "...";
   return result;
 }
 
-inline core::Status check_definition_family(const ContentId& id, std::string_view expected_family)
+inline Core::Status CheckDefinitionFamily(const ContentID& id, std::string_view expectedFamily)
 {
-  if (!id.valid())
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
+  if (!id.Valid())
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
                                "Content definition has an invalid identity");
-  if (id.family().value() != expected_family)
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' must use family '" + std::string(expected_family) +
+  if (id.Family().Value() != expectedFamily)
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.definition_family_mismatch",
+                               "Definition '" + id.Canonical() + "' must use family '" + std::string(expectedFamily) +
                                  "'");
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-inline core::Status content_limit_error(std::string_view domain, std::string_view what, std::size_t count,
-                                        std::size_t limit)
+inline Core::Status ContentLimitError(std::string_view domain, std::string_view what, std::size_t count,
+                                      std::size_t limit)
 {
-  return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
+  return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
                              std::string(domain) + " content exceeds " + std::string(what) + ": " +
                                std::to_string(count) + " declared, limit " + std::to_string(limit));
 }
 
-} // namespace ct::content::detail
+} // namespace CT::Content::Detail

@@ -9,31 +9,31 @@
 #include <vector>
 
 /// @brief Typed script and event content families for host-managed scripted behavior.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Canonical family name for authored Luau script definitions.
-inline constexpr std::string_view kScriptDefinitionFamily = "script.definition";
+inline constexpr std::string_view ScriptDefinitionFamily = "script.definition";
 /// @brief Canonical family name for authored event trigger definitions.
-inline constexpr std::string_view kEventDefinitionFamily = "event.definition";
+inline constexpr std::string_view EventDefinitionFamily = "event.definition";
 /// @brief Current host API version implemented by the engine for authored scripts.
-inline constexpr std::uint32_t kScriptHostApiVersion = 4u;
+inline constexpr std::uint32_t ScriptHostAPIVersion = 4u;
 /// @brief Oldest host API version still accepted for existing authored scripts.
-inline constexpr std::uint32_t kMinScriptHostApiVersion = 1u;
+inline constexpr std::uint32_t MinScriptHostAPIVersion = 1u;
 
 /// @brief Execution subject scope of an event definition.
 enum class EventContextKind : std::uint8_t
 {
   /// Event executes with campaign session scope and no actor subject.
-  campaign,
+  Campaign,
   /// Event executes with an explicit live actor entity subject.
-  actor,
+  Actor,
 };
 
 /// @brief Returns the canonical lowercase event context kind name.
 /// @param kind Context kind.
 /// @return Static string such as `"campaign"` or `"actor"`.
-[[nodiscard]] const char* to_string(EventContextKind kind) noexcept;
+[[nodiscard]] const char* ToString(EventContextKind kind) noexcept;
 
 /// @brief Validated Luau source text associated with a normalized relative path.
 ///
@@ -54,14 +54,14 @@ struct ScriptSource final
 /// The identity must use family `script.definition`. `source` is a normalized relative
 /// forward-slash path resolved against the trusted content ingestion root, never an
 /// absolute host path. `entry` names a global function path made of dot-separated
-/// identifiers. `requested_capabilities` are declarations only; effective authority is
-/// computed by trusted host policy in the execution runtime. `host_api_version` declares
+/// identifiers. `requestedCapabilities` are declarations only; effective authority is
+/// computed by trusted host policy in the execution runtime. `hostAPIVersion` declares
 /// the engine host API contract required by the script and is independent of the Luau
 /// compiler or VM version.
 struct ScriptDefinition final
 {
   /// Semantic identity of this definition.
-  ContentId id{};
+  ContentID id{};
   /// Non-empty bounded display label.
   std::string label{};
   /// Optional bounded description.
@@ -71,9 +71,9 @@ struct ScriptDefinition final
   /// Dot-separated identifier path of the entry function.
   std::string entry{};
   /// Required engine host API version.
-  std::uint32_t host_api_version{kScriptHostApiVersion};
+  std::uint32_t hostAPIVersion{ScriptHostAPIVersion};
   /// Declared requested capability tokens; declarations grant no authority.
-  std::vector<std::string> requested_capabilities{};
+  std::vector<std::string> requestedCapabilities{};
 
   friend bool operator==(const ScriptDefinition&, const ScriptDefinition&) = default;
 };
@@ -87,7 +87,7 @@ struct ScriptDefinition final
 struct EventDefinition final
 {
   /// Semantic identity of this definition.
-  ContentId id{};
+  ContentID id{};
   /// Non-empty bounded display label.
   std::string label{};
   /// Optional bounded description.
@@ -95,7 +95,7 @@ struct EventDefinition final
   /// Lowercase trigger token unique across resolved content.
   std::string trigger{};
   /// Execution subject scope.
-  EventContextKind context{EventContextKind::campaign};
+  EventContextKind context{EventContextKind::Campaign};
   /// Typed reference to a script definition.
   ContentReference script{};
 
@@ -106,56 +106,56 @@ struct EventDefinition final
 /// @param source Candidate path; must end in `.luau` and contain only safe relative
 /// components without empty, `.` or `..` segments or control bytes.
 /// @param limits Structural limits.
-/// @return Status::ok(); validation/`content.invalid_script_source` for an unsafe path.
-[[nodiscard]] core::Status validate_script_source_path(std::string_view source, const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_script_source` for an unsafe path.
+[[nodiscard]] Core::Status ValidateScriptSourcePath(std::string_view source, const ContentLimits& limits = {});
 
 /// @brief Validates a script entry global function path.
 /// @param entry Dot-separated Luau identifier path.
 /// @param limits Structural limits.
-/// @return Status::ok(); validation/`content.invalid_script_entry` for an invalid entry.
-[[nodiscard]] core::Status validate_script_entry(std::string_view entry, const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_script_entry` for an invalid entry.
+[[nodiscard]] Core::Status ValidateScriptEntry(std::string_view entry, const ContentLimits& limits = {});
 
 /// @brief Validates a requested capability token.
 /// @param token Lowercase dot-separated capability token.
 /// @param limits Structural limits.
-/// @return Status::ok(); validation/`content.invalid_capability_token` for an invalid token.
-[[nodiscard]] core::Status validate_capability_token(std::string_view token, const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_capability_token` for an invalid token.
+[[nodiscard]] Core::Status ValidateCapabilityToken(std::string_view token, const ContentLimits& limits = {});
 
 /// @brief Validates an event trigger token.
 /// @param trigger Lowercase token made of letters, digits and underscores.
 /// @param limits Structural limits.
-/// @return Status::ok(); validation/`content.invalid_event_trigger` for an invalid trigger.
-[[nodiscard]] core::Status validate_event_trigger(std::string_view trigger, const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_event_trigger` for an invalid trigger.
+[[nodiscard]] Core::Status ValidateEventTrigger(std::string_view trigger, const ContentLimits& limits = {});
 
 /// @brief Validates the structural shape of a brand new script definition.
 /// @param definition Definition to validate.
 /// @param limits Structural limits.
-/// @return Status::ok(); family, label, source path, entry, host API version or capability
+/// @return Status::Ok(); family, label, source path, entry, host API version or capability
 /// validation status.
-[[nodiscard]] core::Status validate_new_script_definition(const ScriptDefinition& definition,
-                                                          const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateNewScriptDefinition(const ScriptDefinition& definition,
+                                                       const ContentLimits& limits = {});
 
 /// @brief Validates the structural shape of a brand new event definition.
 /// @param definition Definition to validate.
 /// @param limits Structural limits.
-/// @return Status::ok(); family, label, trigger or reference validation status.
-[[nodiscard]] core::Status validate_new_event_definition(const EventDefinition& definition,
-                                                         const ContentLimits& limits = {});
+/// @return Status::Ok(); family, label, trigger or reference validation status.
+[[nodiscard]] Core::Status ValidateNewEventDefinition(const EventDefinition& definition,
+                                                      const ContentLimits& limits = {});
 
 /// @brief Validates a script payload independent of its identity.
 /// @param label Display label.
 /// @param description Optional description.
 /// @param source Relative source path.
 /// @param entry Entry function path.
-/// @param host_api_version Required host API version.
+/// @param hostAPIVersion Required host API version.
 /// @param capabilities Requested capability tokens.
 /// @param limits Structural limits.
-/// @return Status::ok() or the first payload validation status.
-[[nodiscard]] core::Status validate_script_definition_payload(std::string_view label, std::string_view description,
-                                                              std::string_view source, std::string_view entry,
-                                                              std::uint32_t host_api_version,
-                                                              const std::vector<std::string>& capabilities,
-                                                              const ContentLimits& limits = {});
+/// @return Status::Ok() or the first payload validation status.
+[[nodiscard]] Core::Status ValidateScriptDefinitionPayload(std::string_view label, std::string_view description,
+                                                           std::string_view source, std::string_view entry,
+                                                           std::uint32_t hostAPIVersion,
+                                                           const std::vector<std::string>& capabilities,
+                                                           const ContentLimits& limits = {});
 
 /// @brief Validates an event payload independent of its identity.
 /// @param label Display label.
@@ -164,10 +164,10 @@ struct EventDefinition final
 /// @param context Execution subject scope.
 /// @param script Typed script reference.
 /// @param limits Structural limits.
-/// @return Status::ok() or the first payload validation status.
-[[nodiscard]] core::Status validate_event_definition_payload(std::string_view label, std::string_view description,
-                                                             std::string_view trigger, EventContextKind context,
-                                                             const ContentReference& script,
-                                                             const ContentLimits& limits = {});
+/// @return Status::Ok() or the first payload validation status.
+[[nodiscard]] Core::Status ValidateEventDefinitionPayload(std::string_view label, std::string_view description,
+                                                          std::string_view trigger, EventContextKind context,
+                                                          const ContentReference& script,
+                                                          const ContentLimits& limits = {});
 
-} // namespace ct::content
+} // namespace CT::Content

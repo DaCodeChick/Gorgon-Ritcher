@@ -6,52 +6,52 @@
 #include <tuple>
 #include <utility>
 
-namespace ct::presentation
+namespace CT::Presentation
 {
 namespace
 {
 
-constexpr std::size_t kMaxCapabilityTokenLength = 64;
-constexpr std::size_t kMaxProviderNameLength = 64;
-constexpr std::size_t kMaxProviderCapabilities = 256;
+constexpr std::size_t MaxCapabilityTokenLength = 64;
+constexpr std::size_t MaxProviderNameLength = 64;
+constexpr std::size_t MaxProviderCapabilities = 256;
 
-core::Status invalid_capability(std::string code, std::string message)
+Core::Status InvalidCapability(std::string code, std::string message)
 {
-  return core::Status::error(core::ErrorCategory::validation, std::move(code), std::move(message));
+  return Core::Status::Error(Core::ErrorCategory::Validation, std::move(code), std::move(message));
 }
 
-bool valid_token_syntax(std::string_view token) noexcept
+bool ValidTokenSyntax(std::string_view token) noexcept
 {
-  if (token.empty() || token.size() > kMaxCapabilityTokenLength || token.front() == '.' || token.back() == '.')
+  if (token.empty() || token.size() > MaxCapabilityTokenLength || token.front() == '.' || token.back() == '.')
     return false;
-  bool segment_has_char = false;
+  bool segmentHasChar = false;
   for (const char character : token)
   {
     if (character == '.')
     {
-      if (!segment_has_char)
+      if (!segmentHasChar)
         return false;
-      segment_has_char = false;
+      segmentHasChar = false;
       continue;
     }
     if (character == '_' || (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9'))
     {
-      segment_has_char = true;
+      segmentHasChar = true;
       continue;
     }
     return false;
   }
-  return segment_has_char;
+  return segmentHasChar;
 }
 
-bool requirement_less(const content::PresentationCapabilityRequirement& first,
-                      const content::PresentationCapabilityRequirement& second)
+bool RequirementLess(const Content::PresentationCapabilityRequirement& first,
+                     const Content::PresentationCapabilityRequirement& second)
 {
-  return std::tie(first.capability, first.min_version, first.fallback_capability, first.fallback_version) <
-         std::tie(second.capability, second.min_version, second.fallback_capability, second.fallback_version);
+  return std::tie(first.capability, first.minVersion, first.fallbackCapability, first.fallbackVersion) <
+         std::tie(second.capability, second.minVersion, second.fallbackCapability, second.fallbackVersion);
 }
 
-const ProviderCapability* find_provider_capability(const ProviderDeclaration& provider, std::string_view token)
+const ProviderCapability* FindProviderCapability(const ProviderDeclaration& provider, std::string_view token)
 {
   for (const ProviderCapability& capability : provider.capabilities)
     if (capability.token == token)
@@ -59,9 +59,9 @@ const ProviderCapability* find_provider_capability(const ProviderDeclaration& pr
   return nullptr;
 }
 
-bool supports(const ProviderDeclaration& provider, std::string_view token, std::uint32_t version, std::uint32_t& out)
+bool Supports(const ProviderDeclaration& provider, std::string_view token, std::uint32_t version, std::uint32_t& out)
 {
-  const ProviderCapability* capability = find_provider_capability(provider, token);
+  const ProviderCapability* capability = FindProviderCapability(provider, token);
   if (capability == nullptr || capability->version < version)
     return false;
   out = capability->version;
@@ -70,165 +70,165 @@ bool supports(const ProviderDeclaration& provider, std::string_view token, std::
 
 } // namespace
 
-const char* to_string(CapabilityCategory category) noexcept
+const char* ToString(CapabilityCategory category) noexcept
 {
   switch (category)
   {
-    case CapabilityCategory::core:
+    case CapabilityCategory::Core:
       return "core";
-    case CapabilityCategory::standardized:
+    case CapabilityCategory::Standardized:
       return "standardized";
-    case CapabilityCategory::optional:
+    case CapabilityCategory::Optional:
       return "optional";
-    case CapabilityCategory::content_required:
+    case CapabilityCategory::ContentRequired:
       return "content_required";
   }
   return "core";
 }
 
-const std::vector<CapabilityDescriptor>& builtin_capabilities()
+const std::vector<CapabilityDescriptor>& BuiltinCapabilities()
 {
-  static const std::vector<CapabilityDescriptor> kCatalog = {
-    {"core.audio_cue", 1, CapabilityCategory::core},
-    {"core.color", 1, CapabilityCategory::core},
-    {"core.layers", 1, CapabilityCategory::core},
-    {"core.text", 1, CapabilityCategory::core},
-    {"core.ui", 1, CapabilityCategory::core},
-    {"modern.additional_layers", 1, CapabilityCategory::optional},
-    {"modern.dynamic_lighting", 1, CapabilityCategory::optional},
-    {"modern.high_gain_mixing", 1, CapabilityCategory::optional},
-    {"modern.high_resolution", 1, CapabilityCategory::optional},
-    {"modern.multi_locale", 1, CapabilityCategory::optional},
-    {"modern.palette_animation", 1, CapabilityCategory::optional},
-    {"modern.parallax", 1, CapabilityCategory::optional},
-    {"modern.particles", 1, CapabilityCategory::optional},
-    {"modern.programmable_effects", 1, CapabilityCategory::optional},
-    {"modern.widescreen", 1, CapabilityCategory::optional},
-    {"standard.camera", 1, CapabilityCategory::standardized},
-    {"standard.clip_region", 1, CapabilityCategory::standardized},
-    {"standard.proportional_text", 1, CapabilityCategory::standardized},
-    {"standard.sequence_audio", 1, CapabilityCategory::standardized},
-    {"standard.transitions", 1, CapabilityCategory::standardized},
-    {"standard.true_color", 1, CapabilityCategory::standardized},
-    {"standard.utf8_text", 1, CapabilityCategory::standardized},
+  static const std::vector<CapabilityDescriptor> Catalog = {
+    {"core.audio_cue", 1, CapabilityCategory::Core},
+    {"core.color", 1, CapabilityCategory::Core},
+    {"core.layers", 1, CapabilityCategory::Core},
+    {"core.text", 1, CapabilityCategory::Core},
+    {"core.ui", 1, CapabilityCategory::Core},
+    {"modern.additional_layers", 1, CapabilityCategory::Optional},
+    {"modern.dynamic_lighting", 1, CapabilityCategory::Optional},
+    {"modern.high_gain_mixing", 1, CapabilityCategory::Optional},
+    {"modern.high_resolution", 1, CapabilityCategory::Optional},
+    {"modern.multi_locale", 1, CapabilityCategory::Optional},
+    {"modern.palette_animation", 1, CapabilityCategory::Optional},
+    {"modern.parallax", 1, CapabilityCategory::Optional},
+    {"modern.particles", 1, CapabilityCategory::Optional},
+    {"modern.programmable_effects", 1, CapabilityCategory::Optional},
+    {"modern.widescreen", 1, CapabilityCategory::Optional},
+    {"standard.camera", 1, CapabilityCategory::Standardized},
+    {"standard.clip_region", 1, CapabilityCategory::Standardized},
+    {"standard.proportional_text", 1, CapabilityCategory::Standardized},
+    {"standard.sequence_audio", 1, CapabilityCategory::Standardized},
+    {"standard.transitions", 1, CapabilityCategory::Standardized},
+    {"standard.true_color", 1, CapabilityCategory::Standardized},
+    {"standard.utf8_text", 1, CapabilityCategory::Standardized},
   };
-  return kCatalog;
+  return Catalog;
 }
 
-std::optional<CapabilityDescriptor> find_builtin_capability(std::string_view token)
+std::optional<CapabilityDescriptor> FindBuiltinCapability(std::string_view token)
 {
-  for (const CapabilityDescriptor& descriptor : builtin_capabilities())
+  for (const CapabilityDescriptor& descriptor : BuiltinCapabilities())
     if (descriptor.token == token)
       return descriptor;
   return std::nullopt;
 }
 
-CapabilityCategory categorize_capability(std::string_view token) noexcept
+CapabilityCategory CategorizeCapability(std::string_view token) noexcept
 {
-  const std::optional<CapabilityDescriptor> descriptor = find_builtin_capability(token);
-  return descriptor.has_value() ? descriptor->category : CapabilityCategory::content_required;
+  const std::optional<CapabilityDescriptor> descriptor = FindBuiltinCapability(token);
+  return descriptor.has_value() ? descriptor->category : CapabilityCategory::ContentRequired;
 }
 
-core::Status validate_capability_token(std::string_view token)
+Core::Status ValidateCapabilityToken(std::string_view token)
 {
-  if (!valid_token_syntax(token))
-    return invalid_capability("presentation.invalid_capability_token",
-                              "Capability token must be a bounded lowercase dot-separated token");
-  return core::Status::ok();
+  if (!ValidTokenSyntax(token))
+    return InvalidCapability("presentation.invalid_capability_token",
+                             "Capability token must be a bounded lowercase dot-separated token");
+  return Core::Status::Ok();
 }
 
-core::Status normalize_and_validate_provider(ProviderDeclaration& declaration)
+Core::Status NormalizeAndValidateProvider(ProviderDeclaration& declaration)
 {
-  if (declaration.name.empty() || declaration.name.size() > kMaxProviderNameLength)
-    return invalid_capability("presentation.invalid_provider", "Provider name must be non-empty and bounded");
+  if (declaration.name.empty() || declaration.name.size() > MaxProviderNameLength)
+    return InvalidCapability("presentation.invalid_provider", "Provider name must be non-empty and bounded");
   for (const char character : declaration.name)
   {
     const unsigned char value = static_cast<unsigned char>(character);
     if (value < 0x20u || value == 0x7Fu)
-      return invalid_capability("presentation.invalid_provider", "Provider name contains a control byte");
+      return InvalidCapability("presentation.invalid_provider", "Provider name contains a control byte");
   }
-  if (declaration.capabilities.size() > kMaxProviderCapabilities)
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "presentation.limit_exceeded",
+  if (declaration.capabilities.size() > MaxProviderCapabilities)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "presentation.limit_exceeded",
                                "Provider declares too many capabilities");
   for (const ProviderCapability& capability : declaration.capabilities)
   {
-    if (!valid_token_syntax(capability.token))
-      return invalid_capability("presentation.invalid_capability_token",
-                                "Provider declares a malformed capability token");
+    if (!ValidTokenSyntax(capability.token))
+      return InvalidCapability("presentation.invalid_capability_token",
+                               "Provider declares a malformed capability token");
     if (capability.version == 0)
-      return invalid_capability("presentation.invalid_provider", "Provider capability version must be positive");
+      return InvalidCapability("presentation.invalid_provider", "Provider capability version must be positive");
   }
   std::sort(declaration.capabilities.begin(), declaration.capabilities.end(),
             [](const ProviderCapability& first, const ProviderCapability& second)
             { return first.token < second.token; });
   for (std::size_t index = 1; index < declaration.capabilities.size(); ++index)
     if (declaration.capabilities[index - 1].token == declaration.capabilities[index].token)
-      return invalid_capability("presentation.invalid_provider", "Provider declares duplicate capability '" +
-                                                                   declaration.capabilities[index].token + "'");
-  return core::Status::ok();
+      return InvalidCapability("presentation.invalid_provider", "Provider declares duplicate capability '" +
+                                                                  declaration.capabilities[index].token + "'");
+  return Core::Status::Ok();
 }
 
-const char* to_string(NegotiationStatus status) noexcept
+const char* ToString(NegotiationStatus status) noexcept
 {
   switch (status)
   {
-    case NegotiationStatus::supported:
+    case NegotiationStatus::Supported:
       return "supported";
-    case NegotiationStatus::fallback:
+    case NegotiationStatus::Fallback:
       return "fallback";
-    case NegotiationStatus::refused_missing:
+    case NegotiationStatus::RefusedMissing:
       return "refused_missing";
-    case NegotiationStatus::refused_version:
+    case NegotiationStatus::RefusedVersion:
       return "refused_version";
-    case NegotiationStatus::invalid:
+    case NegotiationStatus::Invalid:
       return "invalid";
   }
   return "invalid";
 }
 
-NegotiationResult negotiate_capabilities(std::vector<content::PresentationCapabilityRequirement> requirements,
-                                         const ProviderDeclaration& provider)
+NegotiationResult NegotiateCapabilities(std::vector<Content::PresentationCapabilityRequirement> requirements,
+                                        const ProviderDeclaration& provider)
 {
   NegotiationResult result;
-  std::sort(requirements.begin(), requirements.end(), requirement_less);
+  std::sort(requirements.begin(), requirements.end(), RequirementLess);
   result.accepted = true;
-  for (const content::PresentationCapabilityRequirement& requirement : requirements)
+  for (const Content::PresentationCapabilityRequirement& requirement : requirements)
   {
     NegotiationEntry entry;
     entry.requirement = requirement;
-    std::uint32_t resolved_version = 0;
-    const bool requirement_valid =
-      valid_token_syntax(requirement.capability) && requirement.min_version > 0 &&
-      (requirement.fallback_capability.empty() ||
-       (valid_token_syntax(requirement.fallback_capability) && requirement.fallback_version > 0));
-    if (!requirement_valid)
+    std::uint32_t resolvedVersion = 0;
+    const bool requirementValid =
+      ValidTokenSyntax(requirement.capability) && requirement.minVersion > 0 &&
+      (requirement.fallbackCapability.empty() ||
+       (ValidTokenSyntax(requirement.fallbackCapability) && requirement.fallbackVersion > 0));
+    if (!requirementValid)
     {
-      entry.status = NegotiationStatus::invalid;
+      entry.status = NegotiationStatus::Invalid;
       result.accepted = false;
       result.entries.push_back(std::move(entry));
       continue;
     }
-    if (supports(provider, requirement.capability, requirement.min_version, resolved_version))
+    if (Supports(provider, requirement.capability, requirement.minVersion, resolvedVersion))
     {
-      entry.status = NegotiationStatus::supported;
-      entry.resolved_token = requirement.capability;
-      entry.resolved_version = resolved_version;
+      entry.status = NegotiationStatus::Supported;
+      entry.resolvedToken = requirement.capability;
+      entry.resolvedVersion = resolvedVersion;
     }
     else
     {
-      const ProviderCapability* declared = find_provider_capability(provider, requirement.capability);
+      const ProviderCapability* declared = FindProviderCapability(provider, requirement.capability);
       const bool missing = declared == nullptr;
-      std::uint32_t fallback_version = 0;
-      if (!requirement.fallback_capability.empty() &&
-          supports(provider, requirement.fallback_capability, requirement.fallback_version, fallback_version))
+      std::uint32_t fallbackVersion = 0;
+      if (!requirement.fallbackCapability.empty() &&
+          Supports(provider, requirement.fallbackCapability, requirement.fallbackVersion, fallbackVersion))
       {
-        entry.status = NegotiationStatus::fallback;
-        entry.resolved_token = requirement.fallback_capability;
-        entry.resolved_version = fallback_version;
+        entry.status = NegotiationStatus::Fallback;
+        entry.resolvedToken = requirement.fallbackCapability;
+        entry.resolvedVersion = fallbackVersion;
       }
       else
       {
-        entry.status = missing ? NegotiationStatus::refused_missing : NegotiationStatus::refused_version;
+        entry.status = missing ? NegotiationStatus::RefusedMissing : NegotiationStatus::RefusedVersion;
         result.accepted = false;
       }
     }
@@ -237,61 +237,61 @@ NegotiationResult negotiate_capabilities(std::vector<content::PresentationCapabi
   return result;
 }
 
-std::string negotiation_text(const NegotiationResult& result)
+std::string NegotiationText(const NegotiationResult& result)
 {
   std::string out = "ct-presentation-capabilities-v1";
   out += result.accepted ? " accepted=1\n" : " accepted=0\n";
   for (const NegotiationEntry& entry : result.entries)
   {
-    out += "entry capability=" + entry.requirement.capability + " min=" + std::to_string(entry.requirement.min_version);
-    if (!entry.requirement.fallback_capability.empty())
-      out += " fallback=" + entry.requirement.fallback_capability +
-             " fallback_min=" + std::to_string(entry.requirement.fallback_version);
-    out += " status=" + std::string(to_string(entry.status));
-    if (!entry.resolved_token.empty())
-      out += " resolved=" + entry.resolved_token + " resolved_version=" + std::to_string(entry.resolved_version);
+    out += "entry capability=" + entry.requirement.capability + " min=" + std::to_string(entry.requirement.minVersion);
+    if (!entry.requirement.fallbackCapability.empty())
+      out += " fallback=" + entry.requirement.fallbackCapability +
+             " fallback_min=" + std::to_string(entry.requirement.fallbackVersion);
+    out += " status=" + std::string(ToString(entry.status));
+    if (!entry.resolvedToken.empty())
+      out += " resolved=" + entry.resolvedToken + " resolved_version=" + std::to_string(entry.resolvedVersion);
     out.push_back('\n');
   }
   return out;
 }
 
-std::uint64_t negotiation_fingerprint(const NegotiationResult& result)
+std::uint64_t NegotiationFingerprint(const NegotiationResult& result)
 {
-  return core::fnv1a64(negotiation_text(result));
+  return Core::FNV1a64(NegotiationText(result));
 }
 
-core::Status negotiation_status(const NegotiationResult& result)
+Core::Status ValidateNegotiationStatus(const NegotiationResult& result)
 {
   if (result.accepted)
-    return core::Status::ok();
+    return Core::Status::Ok();
   for (const NegotiationEntry& entry : result.entries)
   {
-    if (entry.status == NegotiationStatus::invalid)
+    if (entry.status == NegotiationStatus::Invalid)
     {
-      return core::Status::error(core::ErrorCategory::validation, "presentation.invalid_capability_token",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "presentation.invalid_capability_token",
                                  "Capability requirement for '" + entry.requirement.capability +
                                    "' is structurally invalid");
     }
-    if (entry.status == NegotiationStatus::refused_missing)
+    if (entry.status == NegotiationStatus::RefusedMissing)
     {
-      return core::Status::error(core::ErrorCategory::unsupported, "presentation.capability_unsupported",
+      return Core::Status::Error(Core::ErrorCategory::Unsupported, "presentation.capability_unsupported",
                                  "Provider does not support required capability '" + entry.requirement.capability +
-                                   "' version " + std::to_string(entry.requirement.min_version) +
+                                   "' version " + std::to_string(entry.requirement.minVersion) +
                                    " and no permitted fallback is available");
     }
   }
   for (const NegotiationEntry& entry : result.entries)
   {
-    if (entry.status == NegotiationStatus::refused_version)
+    if (entry.status == NegotiationStatus::RefusedVersion)
     {
-      return core::Status::error(core::ErrorCategory::unsupported, "presentation.capability_version_unsupported",
+      return Core::Status::Error(Core::ErrorCategory::Unsupported, "presentation.capability_version_unsupported",
                                  "Provider capability '" + entry.requirement.capability +
                                    "' does not satisfy required version " +
-                                   std::to_string(entry.requirement.min_version));
+                                   std::to_string(entry.requirement.minVersion));
     }
   }
-  return core::Status::error(core::ErrorCategory::unsupported, "presentation.capability_unsupported",
+  return Core::Status::Error(Core::ErrorCategory::Unsupported, "presentation.capability_unsupported",
                              "Capability negotiation was refused");
 }
 
-} // namespace ct::presentation
+} // namespace CT::Presentation

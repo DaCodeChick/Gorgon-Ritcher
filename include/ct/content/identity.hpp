@@ -12,7 +12,7 @@
 #include <utility>
 
 /// @brief Typed content identity, package identity, version and provenance inputs.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Configurable structural and resource limits for untrusted content inputs.
@@ -25,99 +25,99 @@ namespace ct::content
 struct ContentLimits final
 {
   /// Maximum canonical byte length of a dot-separated namespace.
-  std::size_t max_namespace_length{128};
+  std::size_t maxNamespaceLength{128};
   /// Maximum canonical byte length of a dot-separated content family.
-  std::size_t max_family_length{64};
+  std::size_t maxFamilyLength{64};
   /// Maximum canonical byte length of a local content name.
-  std::size_t max_local_name_length{128};
+  std::size_t maxLocalNameLength{128};
   /// Maximum canonical byte length of a package identifier.
-  std::size_t max_package_id_length{64};
+  std::size_t maxPackageIDLength{64};
   /// Maximum canonical byte length of a contributor identifier.
-  std::size_t max_contributor_id_length{64};
+  std::size_t maxContributorIDLength{64};
   /// Maximum byte length of a version string or version constraint.
-  std::size_t max_version_length{64};
+  std::size_t maxVersionLength{64};
   /// Maximum byte length of a definition label.
-  std::size_t max_label_length{128};
+  std::size_t maxLabelLength{128};
   /// Maximum byte length of a content description.
-  std::size_t max_description_length{512};
+  std::size_t maxDescriptionLength{512};
   /// Maximum byte length of a campaign input command token.
-  std::size_t max_input_name_length{32};
+  std::size_t maxInputNameLength{32};
   /// Maximum byte length of a source-origin kind token.
-  std::size_t max_origin_kind_length{32};
+  std::size_t maxOriginKindLength{32};
   /// Maximum byte length of a source-origin relative locator.
-  std::size_t max_origin_locator_length{256};
+  std::size_t maxOriginLocatorLength{256};
   /// Maximum byte length of a resolution profile name.
-  std::size_t max_profile_name_length{128};
+  std::size_t maxProfileNameLength{128};
   /// Maximum number of selected packages in one resolution.
-  std::size_t max_packages{1024};
+  std::size_t maxPackages{1024};
   /// Maximum number of namespaces owned by one package.
-  std::size_t max_namespaces_per_package{64};
+  std::size_t maxNamespacesPerPackage{64};
   /// Maximum number of definitions declared by one package.
-  std::size_t max_definitions_per_package{1024};
+  std::size_t maxDefinitionsPerPackage{1024};
   /// Maximum number of dependencies declared by one package.
-  std::size_t max_dependencies_per_package{128};
+  std::size_t maxDependenciesPerPackage{128};
   /// Maximum number of composition operations declared by one package.
-  std::size_t max_operations_per_package{1024};
+  std::size_t maxOperationsPerPackage{1024};
   /// Maximum number of base definitions across selected packages.
-  std::size_t max_total_definitions{4096};
+  std::size_t maxTotalDefinitions{4096};
   /// Maximum number of content references across selected packages.
-  std::size_t max_total_references{16384};
+  std::size_t maxTotalReferences{16384};
   /// Maximum composition history entries retained per base content identity.
-  std::size_t max_history_entries_per_definition{64};
+  std::size_t maxHistoryEntriesPerDefinition{64};
   /// Maximum root packages declared by one campaign definition.
-  std::size_t max_campaign_root_packages{128};
+  std::size_t maxCampaignRootPackages{128};
   /// Maximum initial-state entries in one campaign bootstrap definition.
-  std::size_t max_bootstrap_entries{128};
+  std::size_t maxBootstrapEntries{128};
   /// Maximum transitions declared by one campaign stage.
-  std::size_t max_transitions_per_stage{64};
+  std::size_t maxTransitionsPerStage{64};
   /// Maximum conditions in one campaign transition.
-  std::size_t max_conditions_per_transition{32};
+  std::size_t maxConditionsPerTransition{32};
   /// Maximum effects in one campaign transition.
-  std::size_t max_effects_per_transition{32};
+  std::size_t maxEffectsPerTransition{32};
   /// Maximum byte length of a normalized relative script source path.
-  std::size_t max_script_source_path_length{256};
+  std::size_t maxScriptSourcePathLength{256};
   /// Maximum byte length of a script entry function path.
-  std::size_t max_script_entry_length{128};
+  std::size_t maxScriptEntryLength{128};
   /// Maximum byte length of one capability token.
-  std::size_t max_capability_token_length{64};
+  std::size_t maxCapabilityTokenLength{64};
   /// Maximum requested capability declarations per script.
-  std::size_t max_script_capabilities{16};
+  std::size_t maxScriptCapabilities{16};
   /// Maximum byte length of an event trigger token.
-  std::size_t max_event_trigger_length{64};
+  std::size_t maxEventTriggerLength{64};
   /// Maximum number of map definitions in one field world.
-  std::size_t max_field_maps{32};
+  std::size_t maxFieldMaps{32};
   /// Maximum number of place definitions in one field world.
-  std::size_t max_field_places{64};
+  std::size_t maxFieldPlaces{64};
   /// Maximum number of actor and object definitions in one field world.
-  std::size_t max_field_entities{256};
+  std::size_t maxFieldEntities{256};
   /// Maximum width of one field map in cells.
-  std::size_t max_field_width{128};
+  std::size_t maxFieldWidth{128};
   /// Maximum height of one field map in cells.
-  std::size_t max_field_height{128};
+  std::size_t maxFieldHeight{128};
   /// Maximum cells in one field map.
-  std::size_t max_field_cells{8192};
+  std::size_t maxFieldCells{8192};
   /// Maximum capability requirements declared by one presentation definition.
-  std::size_t max_presentation_requirements{16};
+  std::size_t maxPresentationRequirements{16};
   /// Maximum palette entries in one indexed visual resource.
-  std::size_t max_presentation_palette{64};
+  std::size_t maxPresentationPalette{64};
   /// Maximum byte length of one presentation text value.
-  std::size_t max_presentation_text_length{1024};
+  std::size_t maxPresentationTextLength{1024};
   /// Maximum frames declared by one presentation animation.
-  std::size_t max_presentation_animation_frames{64};
+  std::size_t maxPresentationAnimationFrames{64};
   /// Maximum layers declared by one presentation scene.
-  std::size_t max_presentation_scene_layers{64};
+  std::size_t maxPresentationSceneLayers{64};
   /// Maximum glyph coverage ranges declared by one presentation font.
-  std::size_t max_presentation_glyph_ranges{64};
+  std::size_t maxPresentationGlyphRanges{64};
   /// Maximum additional localized entries declared by one presentation text.
-  std::size_t max_presentation_text_entries{64};
+  std::size_t maxPresentationTextEntries{64};
   /// Maximum elements declared by one presentation UI layout.
-  std::size_t max_presentation_ui_elements{128};
+  std::size_t maxPresentationUIElements{128};
   /// Maximum steps declared by one sequence-capable presentation audio resource.
-  std::size_t max_presentation_audio_steps{256};
+  std::size_t maxPresentationAudioSteps{256};
   /// Maximum entries declared by one presentation audio cue timeline.
-  std::size_t max_presentation_cue_entries{128};
+  std::size_t maxPresentationCueEntries{128};
   /// Maximum text references declared by one presentation show binding.
-  std::size_t max_presentation_show_texts{64};
+  std::size_t maxPresentationShowTexts{64};
 };
 
 /// @brief Dot-separated lowercase ASCII namespace owning content identities.
@@ -134,9 +134,9 @@ public:
   ContentNamespace() = default;
 
   /// @brief Reports whether this namespace passed parsing.
-  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical namespace text, or empty for an invalid value.
-  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& Value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContentNamespace&, const ContentNamespace&) = default;
 
@@ -145,7 +145,7 @@ private:
 
   std::string value_{};
 
-  friend core::Status parse_content_namespace(std::string_view, ContentNamespace&, const ContentLimits&);
+  friend Core::Status ParseContentNamespace(std::string_view, ContentNamespace&, const ContentLimits&);
 };
 
 /// @brief Dot-separated lowercase ASCII content family or type name.
@@ -160,9 +160,9 @@ public:
   ContentFamily() = default;
 
   /// @brief Reports whether this family passed parsing.
-  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical family text, or empty for an invalid value.
-  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& Value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContentFamily&, const ContentFamily&) = default;
 
@@ -171,8 +171,8 @@ private:
 
   std::string value_{};
 
-  friend core::Status parse_content_family(std::string_view, ContentFamily&, const ContentLimits&);
-  friend class ContentId;
+  friend Core::Status ParseContentFamily(std::string_view, ContentFamily&, const ContentLimits&);
+  friend class ContentID;
 };
 
 /// @brief Lowercase ASCII local name identifying one definition within a namespace/family.
@@ -187,9 +187,9 @@ public:
   ContentLocalName() = default;
 
   /// @brief Reports whether this local name passed parsing.
-  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical local name text, or empty for an invalid value.
-  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& Value() const noexcept { return value_; }
 
   friend auto operator<=>(const ContentLocalName&, const ContentLocalName&) = default;
 
@@ -198,8 +198,8 @@ private:
 
   std::string value_{};
 
-  friend core::Status parse_content_local_name(std::string_view, ContentLocalName&, const ContentLimits&);
-  friend class ContentId;
+  friend Core::Status ParseContentLocalName(std::string_view, ContentLocalName&, const ContentLimits&);
+  friend class ContentID;
 };
 
 /// @brief Typed, scoped semantic content identity.
@@ -210,46 +210,46 @@ private:
 /// metadata. Two ids are equal only when their canonical namespace, family and local
 /// name are equal. Invariant: a valid id has non-empty canonical text; default
 /// construction yields an invalid id with empty canonical text.
-class ContentId final
+class ContentID final
 {
 public:
   /// @brief Constructs an invalid empty identity.
-  ContentId() = default;
+  ContentID() = default;
 
   /// @brief Parses canonical semantic identity text.
   /// @param text Text in `<namespace>:<family>/<local-name>` form.
   /// @param out Receives the parsed identity only on success; unchanged on error.
   /// @param limits Length limits used for each component.
-  /// @return Status::ok(); validation/`content.invalid_identity` for malformed
+  /// @return Status::Ok(); validation/`content.invalid_identity` for malformed
   /// delimiter structure, or the component diagnostic for an invalid component.
-  [[nodiscard]] static core::Status parse(std::string_view text, ContentId& out, const ContentLimits& limits = {});
+  [[nodiscard]] static Core::Status Parse(std::string_view text, ContentID& out, const ContentLimits& limits = {});
 
   /// @brief Reports whether this identity was successfully parsed.
-  [[nodiscard]] constexpr bool valid() const noexcept { return !canonical_.empty(); }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return !canonical_.empty(); }
   /// @brief Returns the owning namespace component.
-  [[nodiscard]] constexpr const ContentNamespace& namespace_name() const noexcept { return namespace_; }
+  [[nodiscard]] constexpr const ContentNamespace& NamespaceName() const noexcept { return namespace_; }
   /// @brief Returns the content family component.
-  [[nodiscard]] constexpr const ContentFamily& family() const noexcept { return family_; }
+  [[nodiscard]] constexpr const ContentFamily& Family() const noexcept { return family_; }
   /// @brief Returns the local name component.
-  [[nodiscard]] constexpr const ContentLocalName& local_name() const noexcept { return local_name_; }
+  [[nodiscard]] constexpr const ContentLocalName& LocalName() const noexcept { return localName_; }
   /// @brief Returns the canonical `<namespace>:<family>/<local-name>` text.
-  [[nodiscard]] constexpr const std::string& canonical() const noexcept { return canonical_; }
+  [[nodiscard]] constexpr const std::string& Canonical() const noexcept { return canonical_; }
 
-  friend auto operator<=>(const ContentId&, const ContentId&) = default;
+  friend auto operator<=>(const ContentID&, const ContentID&) = default;
 
 private:
-  ContentId(ContentNamespace namespace_value, ContentFamily family_value, ContentLocalName local_value,
-            std::string canonical_value)
-      : namespace_(std::move(namespace_value))
-      , family_(std::move(family_value))
-      , local_name_(std::move(local_value))
-      , canonical_(std::move(canonical_value))
+  ContentID(ContentNamespace namespaceValue, ContentFamily familyValue, ContentLocalName localValue,
+            std::string canonicalValue)
+      : namespace_(std::move(namespaceValue))
+      , family_(std::move(familyValue))
+      , localName_(std::move(localValue))
+      , canonical_(std::move(canonicalValue))
   {
   }
 
   ContentNamespace namespace_{};
   ContentFamily family_{};
-  ContentLocalName local_name_{};
+  ContentLocalName localName_{};
   std::string canonical_{};
 };
 
@@ -257,31 +257,31 @@ private:
 /// @param text Candidate namespace; must be non-empty dot-separated lowercase tokens.
 /// @param out Receives the namespace only on success; unchanged on error.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_namespace` on malformed text.
-[[nodiscard]] core::Status parse_content_namespace(std::string_view text, ContentNamespace& out,
-                                                   const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_namespace` on malformed text.
+[[nodiscard]] Core::Status ParseContentNamespace(std::string_view text, ContentNamespace& out,
+                                                 const ContentLimits& limits = {});
 
 /// @brief Parses a content family string into a validated family value.
 /// @param text Candidate family; must be non-empty dot-separated lowercase tokens.
 /// @param out Receives the family only on success; unchanged on error.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_family` on malformed text.
-[[nodiscard]] core::Status parse_content_family(std::string_view text, ContentFamily& out,
-                                                const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_family` on malformed text.
+[[nodiscard]] Core::Status ParseContentFamily(std::string_view text, ContentFamily& out,
+                                              const ContentLimits& limits = {});
 
 /// @brief Reports whether text is a valid lowercase local content token.
 /// @param text Candidate token.
-/// @param limits Structural limits; uses `max_local_name_length`.
+/// @param limits Structural limits; uses `maxLocalNameLength`.
 /// @return True for a non-empty lowercase-letter-prefixed token of lowercase letters,
 /// digits and underscores within the configured length.
-[[nodiscard]] constexpr bool is_valid_local_token(std::string_view text, const ContentLimits& limits = {}) noexcept
+[[nodiscard]] constexpr bool IsValidLocalToken(std::string_view text, const ContentLimits& limits = {}) noexcept
 {
-  if (text.empty() || text.size() > limits.max_local_name_length || !core::is_ascii_lower(text.front()))
+  if (text.empty() || text.size() > limits.maxLocalNameLength || !Core::IsAsciiLower(text.front()))
     return false;
   for (std::size_t index = 1; index < text.size(); ++index)
   {
     const char character = text[index];
-    if (!(core::is_ascii_lower(character) || core::is_ascii_digit(character) || character == '_'))
+    if (!(Core::IsAsciiLower(character) || Core::IsAsciiDigit(character) || character == '_'))
       return false;
   }
   return true;
@@ -291,68 +291,68 @@ private:
 /// @param text Candidate local name; must be a single lowercase token.
 /// @param out Receives the local name only on success; unchanged on error.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_local_name` on malformed text.
-[[nodiscard]] core::Status parse_content_local_name(std::string_view text, ContentLocalName& out,
-                                                    const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_local_name` on malformed text.
+[[nodiscard]] Core::Status ParseContentLocalName(std::string_view text, ContentLocalName& out,
+                                                 const ContentLimits& limits = {});
 
 /// @brief Validated logical package identifier (single lowercase token).
-class PackageId final
+class PackageID final
 {
 public:
   /// @brief Constructs an invalid empty package identifier.
-  PackageId() = default;
+  PackageID() = default;
 
   /// @brief Reports whether this identifier passed parsing.
-  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical identifier text, or empty for an invalid value.
-  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& Value() const noexcept { return value_; }
 
-  friend auto operator<=>(const PackageId&, const PackageId&) = default;
+  friend auto operator<=>(const PackageID&, const PackageID&) = default;
 
 private:
-  explicit PackageId(std::string value) : value_(std::move(value)) {}
+  explicit PackageID(std::string value) : value_(std::move(value)) {}
 
   std::string value_{};
 
-  friend core::Status parse_package_id(std::string_view, PackageId&, const ContentLimits&);
+  friend Core::Status ParsePackageID(std::string_view, PackageID&, const ContentLimits&);
 };
 
 /// @brief Parses a logical package identifier.
 /// @param text Single lowercase ASCII token.
 /// @param out Receives the identifier only on success; unchanged on error.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_package_id` on malformed text.
-[[nodiscard]] core::Status parse_package_id(std::string_view text, PackageId& out, const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_package_id` on malformed text.
+[[nodiscard]] Core::Status ParsePackageID(std::string_view text, PackageID& out, const ContentLimits& limits = {});
 
 /// @brief Validated contributor identifier (single lowercase token).
-class ContributorId final
+class ContributorID final
 {
 public:
   /// @brief Constructs an invalid empty contributor identifier.
-  ContributorId() = default;
+  ContributorID() = default;
 
   /// @brief Reports whether this identifier passed parsing.
-  [[nodiscard]] constexpr bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the canonical identifier text, or empty for an invalid value.
-  [[nodiscard]] constexpr const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] constexpr const std::string& Value() const noexcept { return value_; }
 
-  friend auto operator<=>(const ContributorId&, const ContributorId&) = default;
+  friend auto operator<=>(const ContributorID&, const ContributorID&) = default;
 
 private:
-  explicit ContributorId(std::string value) : value_(std::move(value)) {}
+  explicit ContributorID(std::string value) : value_(std::move(value)) {}
 
   std::string value_{};
 
-  friend core::Status parse_contributor_id(std::string_view, ContributorId&, const ContentLimits&);
+  friend Core::Status ParseContributorID(std::string_view, ContributorID&, const ContentLimits&);
 };
 
 /// @brief Parses a contributor identifier.
 /// @param text Single lowercase ASCII token.
 /// @param out Receives the identifier only on success; unchanged on error.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_contributor` on malformed text.
-[[nodiscard]] core::Status parse_contributor_id(std::string_view text, ContributorId& out,
-                                                const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_contributor` on malformed text.
+[[nodiscard]] Core::Status ParseContributorID(std::string_view text, ContributorID& out,
+                                              const ContentLimits& limits = {});
 
 /// @brief Parsed unsigned three-component package version (`major.minor.patch`).
 ///
@@ -369,20 +369,20 @@ public:
   /// @param text Version text.
   /// @param out Receives the parsed version only on success; unchanged on error.
   /// @param limits Byte-length limit for the version text.
-  /// @return Status::ok(); validation/`content.invalid_version` for malformed or
+  /// @return Status::Ok(); validation/`content.invalid_version` for malformed or
   /// overflowing components.
-  [[nodiscard]] static core::Status parse(std::string_view text, PackageVersion& out, const ContentLimits& limits = {});
+  [[nodiscard]] static Core::Status Parse(std::string_view text, PackageVersion& out, const ContentLimits& limits = {});
 
   /// @brief Reports whether this version was parsed successfully.
-  [[nodiscard]] constexpr bool valid() const noexcept { return valid_; }
+  [[nodiscard]] constexpr bool Valid() const noexcept { return valid_; }
   /// @brief Returns the major component (zero for an invalid version).
-  [[nodiscard]] constexpr std::uint64_t major() const noexcept { return major_; }
+  [[nodiscard]] constexpr std::uint64_t Major() const noexcept { return major_; }
   /// @brief Returns the minor component (zero for an invalid version).
-  [[nodiscard]] constexpr std::uint64_t minor() const noexcept { return minor_; }
+  [[nodiscard]] constexpr std::uint64_t Minor() const noexcept { return minor_; }
   /// @brief Returns the patch component (zero for an invalid version).
-  [[nodiscard]] constexpr std::uint64_t patch() const noexcept { return patch_; }
+  [[nodiscard]] constexpr std::uint64_t Patch() const noexcept { return patch_; }
   /// @brief Returns canonical `major.minor.patch` text, or empty if invalid.
-  [[nodiscard]] constexpr const std::string& canonical() const noexcept { return canonical_; }
+  [[nodiscard]] constexpr const std::string& Canonical() const noexcept { return canonical_; }
 
   friend auto operator<=>(const PackageVersion&, const PackageVersion&) = default;
 
@@ -398,21 +398,21 @@ private:
 enum class VersionOperator : std::uint8_t
 {
   /// Matches every valid candidate version.
-  any,
+  Any,
   /// Matches candidate versions equal to the bound.
-  equal,
+  Equal,
   /// Matches candidate versions strictly greater than the bound.
-  greater,
+  Greater,
   /// Matches candidate versions greater than or equal to the bound.
-  greater_equal,
+  GreaterEqual,
   /// Matches candidate versions strictly less than the bound.
-  less,
+  Less,
   /// Matches candidate versions less than or equal to the bound.
-  less_equal,
+  LessEqual,
 };
 
 /// @brief Returns the canonical operator spelling (`any`, `=`, `>`, `>=`, `<`, `<=`).
-[[nodiscard]] const char* to_string(VersionOperator op) noexcept;
+[[nodiscard]] const char* ToString(VersionOperator op) noexcept;
 
 /// @brief Single-clause version constraint (`any` or one comparison).
 ///
@@ -422,17 +422,17 @@ enum class VersionOperator : std::uint8_t
 struct VersionConstraint final
 {
   /// Comparison operator; `any` ignores `version`.
-  VersionOperator op{VersionOperator::any};
+  VersionOperator op{VersionOperator::Any};
   /// Bound version; valid for every operator except `any`.
   PackageVersion version{};
 
   /// @brief Reports whether a candidate version satisfies this constraint.
   /// @param candidate Candidate version; an invalid candidate never matches.
   /// @return True when `candidate` is valid and satisfies the operator.
-  [[nodiscard]] bool matches(const PackageVersion& candidate) const noexcept;
+  [[nodiscard]] bool Matches(const PackageVersion& candidate) const noexcept;
 
   /// @brief Returns canonical constraint text.
-  [[nodiscard]] std::string canonical() const;
+  [[nodiscard]] std::string Canonical() const;
 
   friend bool operator==(const VersionConstraint&, const VersionConstraint&) = default;
 };
@@ -441,14 +441,14 @@ struct VersionConstraint final
 /// @param text Constraint grammar text.
 /// @param out Receives the constraint only on success; unchanged on error.
 /// @param limits Version-length limit.
-/// @return Status::ok(); validation/`content.invalid_version_constraint` for any malformed
+/// @return Status::Ok(); validation/`content.invalid_version_constraint` for any malformed
 /// constraint grammar or invalid bound version.
-[[nodiscard]] core::Status parse_version_constraint(std::string_view text, VersionConstraint& out,
-                                                    const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ParseVersionConstraint(std::string_view text, VersionConstraint& out,
+                                                  const ContentLimits& limits = {});
 
 /// @brief Typed reference to a content identity with an expected content family.
 ///
-/// `expected_family` is the referencing schema's declared target family (for synthetic
+/// `expectedFamily` is the referencing schema's declared target family (for synthetic
 /// options this is `synthetic.trait`). Resolution rejects references whose expected
 /// family does not match the target identity family, whose target does not exist or is
 /// not visible, or whose target is disabled or removed. Identity and field types prevent
@@ -456,14 +456,14 @@ struct VersionConstraint final
 struct ContentReference final
 {
   /// Family expected by the referencing schema.
-  ContentFamily expected_family{};
+  ContentFamily expectedFamily{};
   /// Target semantic content identity.
-  ContentId target{};
+  ContentID target{};
 
   /// @brief Reports whether both reference fields have valid syntactic shape.
   /// @note Does not prove that the target exists, is visible or matches the family;
   /// those semantic checks belong to content resolution.
-  [[nodiscard]] constexpr bool structurally_valid() const noexcept { return expected_family.valid() && target.valid(); }
+  [[nodiscard]] constexpr bool StructurallyValid() const noexcept { return expectedFamily.Valid() && target.Valid(); }
 
   friend bool operator==(const ContentReference&, const ContentReference&) = default;
 };
@@ -487,71 +487,71 @@ struct SourceOrigin final
 /// @brief Validates an optional provenance origin descriptor.
 /// @param origin Descriptor to validate.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_origin` when `kind` is empty or
+/// @return Status::Ok(); validation/`content.invalid_origin` when `kind` is empty or
 /// malformed, or when `locator` is non-empty and is not a safe relative forward-slash
 /// path (absolute paths, backslashes, drive-like colons, `.`/`..` segments, empty
 /// segments, control characters and disallowed bytes are rejected).
-[[nodiscard]] core::Status validate_source_origin(const SourceOrigin& origin, const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateSourceOrigin(const SourceOrigin& origin, const ContentLimits& limits = {});
 
-} // namespace ct::content
+} // namespace CT::Content
 
 namespace std
 {
 
 /// @brief Hash specialization for validated namespaces.
 template <>
-struct hash<ct::content::ContentNamespace>
+struct hash<CT::Content::ContentNamespace>
 {
   /// @brief Hashes the canonical namespace text.
-  std::size_t operator()(const ct::content::ContentNamespace& value) const noexcept;
+  std::size_t operator()(const CT::Content::ContentNamespace& value) const noexcept;
 };
 
 /// @brief Hash specialization for validated content families.
 template <>
-struct hash<ct::content::ContentFamily>
+struct hash<CT::Content::ContentFamily>
 {
   /// @brief Hashes the canonical family text.
-  std::size_t operator()(const ct::content::ContentFamily& value) const noexcept;
+  std::size_t operator()(const CT::Content::ContentFamily& value) const noexcept;
 };
 
 /// @brief Hash specialization for validated local names.
 template <>
-struct hash<ct::content::ContentLocalName>
+struct hash<CT::Content::ContentLocalName>
 {
   /// @brief Hashes the canonical local name text.
-  std::size_t operator()(const ct::content::ContentLocalName& value) const noexcept;
+  std::size_t operator()(const CT::Content::ContentLocalName& value) const noexcept;
 };
 
 /// @brief Hash specialization for semantic content identities.
 template <>
-struct hash<ct::content::ContentId>
+struct hash<CT::Content::ContentID>
 {
   /// @brief Hashes the canonical identity text.
-  std::size_t operator()(const ct::content::ContentId& value) const noexcept;
+  std::size_t operator()(const CT::Content::ContentID& value) const noexcept;
 };
 
 /// @brief Hash specialization for package identifiers.
 template <>
-struct hash<ct::content::PackageId>
+struct hash<CT::Content::PackageID>
 {
   /// @brief Hashes the canonical package identifier.
-  std::size_t operator()(const ct::content::PackageId& value) const noexcept;
+  std::size_t operator()(const CT::Content::PackageID& value) const noexcept;
 };
 
 /// @brief Hash specialization for contributor identifiers.
 template <>
-struct hash<ct::content::ContributorId>
+struct hash<CT::Content::ContributorID>
 {
   /// @brief Hashes the canonical contributor identifier.
-  std::size_t operator()(const ct::content::ContributorId& value) const noexcept;
+  std::size_t operator()(const CT::Content::ContributorID& value) const noexcept;
 };
 
 /// @brief Hash specialization for package versions.
 template <>
-struct hash<ct::content::PackageVersion>
+struct hash<CT::Content::PackageVersion>
 {
   /// @brief Hashes the canonical version text.
-  std::size_t operator()(const ct::content::PackageVersion& value) const noexcept;
+  std::size_t operator()(const CT::Content::PackageVersion& value) const noexcept;
 };
 
 } // namespace std

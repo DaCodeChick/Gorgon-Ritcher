@@ -18,350 +18,350 @@
 #include <utility>
 #include <vector>
 
-using test_support::copy_tree;
-using test_support::read_text;
-using test_support::replace_once;
-using test_support::TemporaryDirectory;
-using test_support::write_text;
+using TestSupport::CopyTree;
+using TestSupport::ReadText;
+using TestSupport::ReplaceOnce;
+using TestSupport::TemporaryDirectory;
+using TestSupport::WriteText;
 
 namespace
 {
 
-using ct::campaign::CampaignLifecycle;
-using ct::campaign::CampaignOptions;
-using ct::campaign::CampaignSession;
-using ct::campaign::CampaignSessionSnapshot;
-using ct::content::ContentId;
-using ct::content::ResolvedContent;
-using ct::core::ErrorCategory;
-using ct::core::Status;
-using ct::scripting::CapabilityGrant;
-using ct::scripting::ContextId;
-using ct::scripting::ContextState;
-using ct::scripting::EventContextInfo;
+using CT::Campaign::CampaignLifecycle;
+using CT::Campaign::CampaignOptions;
+using CT::Campaign::CampaignSession;
+using CT::Campaign::CampaignSessionSnapshot;
+using CT::Content::ContentID;
+using CT::Content::ResolvedContent;
+using CT::Core::ErrorCategory;
+using CT::Core::Status;
+using CT::Scripting::CapabilityGrant;
+using CT::Scripting::ContextID;
+using CT::Scripting::ContextState;
+using CT::Scripting::EventContextInfo;
 
-constexpr std::string_view kCampaignId = "scripted.expedition:campaign.definition/expedition";
+constexpr std::string_view CampaignID = "scripted.expedition:campaign.definition/expedition";
 
-std::filesystem::path scripted_root()
+std::filesystem::path ScriptedRoot()
 {
   return std::filesystem::path(CT_M5_CAMPAIGN_ROOT);
 }
 
-Status parse_id(std::string_view text, ContentId& out)
+Status ParseID(std::string_view text, ContentID& out)
 {
-  return ContentId::parse(text, out);
+  return ContentID::Parse(text, out);
 }
 
-CapabilityGrant make_grant(std::string_view script_id, std::vector<std::string> capabilities)
+CapabilityGrant MakeGrant(std::string_view scriptID, std::vector<std::string> capabilities)
 {
   CapabilityGrant grant;
-  (void)parse_id(script_id, grant.script);
+  (void)ParseID(scriptID, grant.script);
   grant.capabilities = std::move(capabilities);
   return grant;
 }
 
-std::vector<CapabilityGrant> demo_grants()
+std::vector<CapabilityGrant> DemoGrants()
 {
-  return {make_grant("scripted.expedition:script.definition/beacon_ritual",
-                     {"state.read", "state.write", "actor.inspect", "rng.draw", "wait.request", "time.read"}),
-          make_grant("scripted.expedition:script.definition/tide_probe", {"state.read"}),
-          make_grant("scripted.expedition:script.definition/echo_parent", {"state.read", "event.emit"}),
-          make_grant("scripted.expedition:script.definition/echo_child", {"state.write"})};
+  return {MakeGrant("scripted.expedition:script.definition/beacon_ritual",
+                    {"state.read", "state.write", "actor.inspect", "rng.draw", "wait.request", "time.read"}),
+          MakeGrant("scripted.expedition:script.definition/tide_probe", {"state.read"}),
+          MakeGrant("scripted.expedition:script.definition/echo_parent", {"state.read", "event.emit"}),
+          MakeGrant("scripted.expedition:script.definition/echo_child", {"state.write"})};
 }
 
-Status create_demo_session(const std::filesystem::path& root, std::uint64_t seed, std::unique_ptr<CampaignSession>& out,
-                           std::vector<CapabilityGrant> grants = demo_grants())
+Status CreateDemoSession(const std::filesystem::path& root, std::uint64_t seed, std::unique_ptr<CampaignSession>& out,
+                         std::vector<CapabilityGrant> grants = DemoGrants())
 {
-  ct::content_io::AuthoredContentSet set;
-  Status status = ct::content_io::ingest_authored_content_directory(root, set);
+  CT::ContentIO::AuthoredContentSet set;
+  Status status = CT::ContentIO::IngestAuthoredContentDirectory(root, set);
   if (!status)
     return status;
-  ContentId campaign_id;
-  status = parse_id(kCampaignId, campaign_id);
+  ContentID campaignID;
+  status = ParseID(CampaignID, campaignID);
   if (!status)
     return status;
   std::shared_ptr<const ResolvedContent> content;
-  status = ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content);
+  status = CT::ContentIO::ResolveAuthoredCampaign(set.catalog, campaignID, content);
   if (!status)
     return status;
   CampaignOptions options;
-  options.script_sources = set.script_sources;
-  options.script_grants = std::move(grants);
-  return CampaignSession::create(content, campaign_id, seed, out, std::move(options));
+  options.scriptSources = set.scriptSources;
+  options.scriptGrants = std::move(grants);
+  return CampaignSession::Create(content, campaignID, seed, out, std::move(options));
 }
 
-std::optional<EventContextInfo> find_context(const CampaignSession& session, ContextId id)
+std::optional<EventContextInfo> FindContext(const CampaignSession& session, ContextID id)
 {
-  for (const EventContextInfo& info : session.event_contexts())
+  for (const EventContextInfo& info : session.EventContexts())
     if (info.id == id)
       return info;
   return std::nullopt;
 }
 
-bool read_counter(const CampaignSession& session, std::string_view id_text, std::int64_t& out)
+bool ReadCounter(const CampaignSession& session, std::string_view idText, std::int64_t& out)
 {
-  ContentId id;
-  if (!parse_id(id_text, id))
+  ContentID id;
+  if (!ParseID(idText, id))
     return false;
-  return session.counter(id, out).is_ok();
+  return session.Counter(id, out).IsOk();
 }
 
-bool read_flag(const CampaignSession& session, std::string_view id_text, bool& out)
+bool ReadFlag(const CampaignSession& session, std::string_view idText, bool& out)
 {
-  ContentId id;
-  if (!parse_id(id_text, id))
+  ContentID id;
+  if (!ParseID(idText, id))
     return false;
-  return session.flag(id, out).is_ok();
+  return session.Flag(id, out).IsOk();
 }
 
 struct ScenarioResult final
 {
   std::uint64_t fingerprint{0};
   std::int64_t supplies{0};
-  bool ritual_complete{false};
-  bool actor_blessed{false};
-  bool echo_seen{false};
-  std::uint64_t ritual_resumes{0};
-  std::string denied_code{};
-  std::string fault_code{};
+  bool ritualComplete{false};
+  bool actorBlessed{false};
+  bool echoSeen{false};
+  std::uint64_t ritualResumes{0};
+  std::string deniedCode{};
+  std::string faultCode{};
 };
 
-bool run_demo_scenario(const std::filesystem::path& root, ScenarioResult& result)
+bool RunDemoScenario(const std::filesystem::path& root, ScenarioResult& result)
 {
   std::unique_ptr<CampaignSession> session;
-  if (!create_demo_session(root, 42, session))
+  if (!CreateDemoSession(root, 42, session))
     return false;
-  ct::sim::EntityId actor;
-  if (!session->create_actor(7, 5, actor).is_ok())
+  CT::Sim::EntityID actor;
+  if (!session->CreateActor(7, 5, actor).IsOk())
     return false;
-  ContextId ritual = 0;
-  ContextId denied = 0;
-  ContextId fault = 0;
-  ContextId echo = 0;
-  if (!session->submit_event("scripted_ritual", actor, &ritual).is_ok() ||
-      !session->submit_event("scripted_denied", std::nullopt, &denied).is_ok() ||
-      !session->submit_event("scripted_fault", std::nullopt, &fault).is_ok() ||
-      !session->submit_event("scripted_echo", std::nullopt, &echo).is_ok())
+  ContextID ritual = 0;
+  ContextID denied = 0;
+  ContextID fault = 0;
+  ContextID echo = 0;
+  if (!session->SubmitEvent("scripted_ritual", actor, &ritual).IsOk() ||
+      !session->SubmitEvent("scripted_denied", std::nullopt, &denied).IsOk() ||
+      !session->SubmitEvent("scripted_fault", std::nullopt, &fault).IsOk() ||
+      !session->SubmitEvent("scripted_echo", std::nullopt, &echo).IsOk())
     return false;
-  if (!session->advance().is_ok() || !session->advance().is_ok() || !session->advance().is_ok())
+  if (!session->Advance().IsOk() || !session->Advance().IsOk() || !session->Advance().IsOk())
     return false;
-  const std::optional<EventContextInfo> ritual_info = find_context(*session, ritual);
-  const std::optional<EventContextInfo> denied_info = find_context(*session, denied);
-  const std::optional<EventContextInfo> fault_info = find_context(*session, fault);
-  if (!ritual_info.has_value() || !denied_info.has_value() || !fault_info.has_value())
+  const std::optional<EventContextInfo> ritualInfo = FindContext(*session, ritual);
+  const std::optional<EventContextInfo> deniedInfo = FindContext(*session, denied);
+  const std::optional<EventContextInfo> faultInfo = FindContext(*session, fault);
+  if (!ritualInfo.has_value() || !deniedInfo.has_value() || !faultInfo.has_value())
     return false;
-  if (ritual_info->state != ContextState::completed || denied_info->state != ContextState::failed ||
-      fault_info->state != ContextState::failed)
+  if (ritualInfo->state != ContextState::Completed || deniedInfo->state != ContextState::Failed ||
+      faultInfo->state != ContextState::Failed)
     return false;
-  const std::vector<EventContextInfo> contexts = session->event_contexts();
-  if (contexts.size() != 5u || contexts[4].state != ContextState::completed || contexts[4].nesting_depth != 1u)
+  const std::vector<EventContextInfo> contexts = session->EventContexts();
+  if (contexts.size() != 5u || contexts[4].state != ContextState::Completed || contexts[4].nestingDepth != 1u)
     return false;
-  if (!session->submit_input("scout").is_ok() || !session->submit_input("pack").is_ok())
+  if (!session->SubmitInput("scout").IsOk() || !session->SubmitInput("pack").IsOk())
     return false;
-  result.fingerprint = session->semantic_fingerprint();
-  if (!read_counter(*session, "scripted.expedition:campaign.counter/supplies", result.supplies) ||
-      !read_flag(*session, "scripted.expedition:campaign.flag/ritual_complete", result.ritual_complete) ||
-      !read_flag(*session, "scripted.expedition:campaign.flag/actor_blessed", result.actor_blessed) ||
-      !read_flag(*session, "scripted.expedition:campaign.flag/echo_seen", result.echo_seen))
+  result.fingerprint = session->SemanticFingerprint();
+  if (!ReadCounter(*session, "scripted.expedition:campaign.counter/supplies", result.supplies) ||
+      !ReadFlag(*session, "scripted.expedition:campaign.flag/ritual_complete", result.ritualComplete) ||
+      !ReadFlag(*session, "scripted.expedition:campaign.flag/actor_blessed", result.actorBlessed) ||
+      !ReadFlag(*session, "scripted.expedition:campaign.flag/echo_seen", result.echoSeen))
     return false;
-  result.ritual_resumes = ritual_info->resumes;
-  result.denied_code = denied_info->diagnostic_code;
-  result.fault_code = fault_info->diagnostic_code;
+  result.ritualResumes = ritualInfo->resumes;
+  result.deniedCode = deniedInfo->diagnosticCode;
+  result.faultCode = faultInfo->diagnosticCode;
   return true;
 }
 
-bool test_demo_integration_and_determinism()
+bool TestDemoIntegrationAndDeterminism()
 {
   ScenarioResult first;
   ScenarioResult second;
-  TEST_CHECK(run_demo_scenario(scripted_root(), first));
-  TEST_CHECK(run_demo_scenario(scripted_root(), second));
+  TEST_CHECK(RunDemoScenario(ScriptedRoot(), first));
+  TEST_CHECK(RunDemoScenario(ScriptedRoot(), second));
   TEST_CHECK(first.supplies == 5);
-  TEST_CHECK(first.ritual_complete);
-  TEST_CHECK(first.actor_blessed);
-  TEST_CHECK(first.echo_seen);
-  TEST_CHECK(first.ritual_resumes == 2u);
-  TEST_CHECK(first.denied_code == "capability.denied");
-  TEST_CHECK(first.fault_code == "script.runtime_error");
+  TEST_CHECK(first.ritualComplete);
+  TEST_CHECK(first.actorBlessed);
+  TEST_CHECK(first.echoSeen);
+  TEST_CHECK(first.ritualResumes == 2u);
+  TEST_CHECK(first.deniedCode == "capability.denied");
+  TEST_CHECK(first.faultCode == "script.runtime_error");
   TEST_CHECK(first.fingerprint == second.fingerprint);
   TEST_CHECK(first.supplies == second.supplies);
 
   std::unique_ptr<CampaignSession> independent;
-  TEST_OK(create_demo_session(scripted_root(), 42, independent));
-  TEST_CHECK(independent->event_contexts().empty());
+  TEST_OK(CreateDemoSession(ScriptedRoot(), 42, independent));
+  TEST_CHECK(independent->EventContexts().empty());
   std::int64_t supplies = 0;
-  TEST_CHECK(read_counter(*independent, "scripted.expedition:campaign.counter/supplies", supplies));
+  TEST_CHECK(ReadCounter(*independent, "scripted.expedition:campaign.counter/supplies", supplies));
   TEST_CHECK(supplies == 1);
-  TEST_CHECK(independent->event_runtime() != nullptr);
+  TEST_CHECK(independent->EventRuntime() != nullptr);
   return true;
 }
 
-bool test_actor_invalidation_and_cancel()
+bool TestActorInvalidationAndCancel()
 {
   std::unique_ptr<CampaignSession> session;
-  TEST_OK(create_demo_session(scripted_root(), 42, session));
-  ct::sim::EntityId actor;
-  TEST_OK(session->create_actor(1, 1, actor));
-  ContextId waiting = 0;
-  TEST_OK(session->submit_event("scripted_ritual", actor, &waiting));
-  TEST_OK(session->advance());
-  std::optional<EventContextInfo> info = find_context(*session, waiting);
-  TEST_CHECK(info.has_value() && info->state == ContextState::waiting);
-  TEST_OK(session->destroy_actor(actor));
-  info = find_context(*session, waiting);
-  TEST_CHECK(info.has_value() && info->state == ContextState::invalidated);
-  TEST_CHECK(info->diagnostic_code == "actor.invalidated");
-  TEST_OK(session->advance());
-  TEST_OK(session->advance());
-  info = find_context(*session, waiting);
-  TEST_CHECK(info.has_value() && info->state == ContextState::invalidated);
+  TEST_OK(CreateDemoSession(ScriptedRoot(), 42, session));
+  CT::Sim::EntityID actor;
+  TEST_OK(session->CreateActor(1, 1, actor));
+  ContextID waiting = 0;
+  TEST_OK(session->SubmitEvent("scripted_ritual", actor, &waiting));
+  TEST_OK(session->Advance());
+  std::optional<EventContextInfo> info = FindContext(*session, waiting);
+  TEST_CHECK(info.has_value() && info->state == ContextState::Waiting);
+  TEST_OK(session->DestroyActor(actor));
+  info = FindContext(*session, waiting);
+  TEST_CHECK(info.has_value() && info->state == ContextState::Invalidated);
+  TEST_CHECK(info->diagnosticCode == "actor.invalidated");
+  TEST_OK(session->Advance());
+  TEST_OK(session->Advance());
+  info = FindContext(*session, waiting);
+  TEST_CHECK(info.has_value() && info->state == ContextState::Invalidated);
   std::int64_t supplies = 0;
-  bool ritual_complete = true;
-  TEST_CHECK(read_counter(*session, "scripted.expedition:campaign.counter/supplies", supplies));
-  TEST_CHECK(read_flag(*session, "scripted.expedition:campaign.flag/ritual_complete", ritual_complete));
+  bool ritualComplete = true;
+  TEST_CHECK(ReadCounter(*session, "scripted.expedition:campaign.counter/supplies", supplies));
+  TEST_CHECK(ReadFlag(*session, "scripted.expedition:campaign.flag/ritual_complete", ritualComplete));
   TEST_CHECK(supplies == 1);
-  TEST_CHECK(!ritual_complete);
+  TEST_CHECK(!ritualComplete);
 
-  std::unique_ptr<CampaignSession> cancelled_session;
-  TEST_OK(create_demo_session(scripted_root(), 42, cancelled_session));
-  ct::sim::EntityId cancelled_actor;
-  TEST_OK(cancelled_session->create_actor(2, 2, cancelled_actor));
-  ContextId cancelled = 0;
-  TEST_OK(cancelled_session->submit_event("scripted_ritual", cancelled_actor, &cancelled));
-  TEST_OK(cancelled_session->cancel_event(cancelled));
-  TEST_OK(cancelled_session->advance());
-  const std::optional<EventContextInfo> cancelled_info = find_context(*cancelled_session, cancelled);
-  TEST_CHECK(cancelled_info.has_value() && cancelled_info->state == ContextState::cancelled);
-  TEST_CHECK(cancelled_info->diagnostic_code == "event.cancelled");
-  TEST_ERROR(cancelled_session->cancel_event(cancelled), ErrorCategory::refused, "event.context_terminal");
-  TEST_ERROR(cancelled_session->cancel_event(9999), ErrorCategory::validation, "event.invalid_context");
+  std::unique_ptr<CampaignSession> cancelledSession;
+  TEST_OK(CreateDemoSession(ScriptedRoot(), 42, cancelledSession));
+  CT::Sim::EntityID cancelledActor;
+  TEST_OK(cancelledSession->CreateActor(2, 2, cancelledActor));
+  ContextID cancelled = 0;
+  TEST_OK(cancelledSession->SubmitEvent("scripted_ritual", cancelledActor, &cancelled));
+  TEST_OK(cancelledSession->CancelEvent(cancelled));
+  TEST_OK(cancelledSession->Advance());
+  const std::optional<EventContextInfo> cancelledInfo = FindContext(*cancelledSession, cancelled);
+  TEST_CHECK(cancelledInfo.has_value() && cancelledInfo->state == ContextState::Cancelled);
+  TEST_CHECK(cancelledInfo->diagnosticCode == "event.cancelled");
+  TEST_ERROR(cancelledSession->CancelEvent(cancelled), ErrorCategory::Refused, "event.context_terminal");
+  TEST_ERROR(cancelledSession->CancelEvent(9999), ErrorCategory::Validation, "event.invalid_context");
   return true;
 }
 
-bool test_lifecycle_invalidation_and_snapshot_refusal()
+bool TestLifecycleInvalidationAndSnapshotRefusal()
 {
   std::unique_ptr<CampaignSession> session;
-  TEST_OK(create_demo_session(scripted_root(), 42, session));
+  TEST_OK(CreateDemoSession(ScriptedRoot(), 42, session));
   CampaignSessionSnapshot snapshot;
-  TEST_ERROR(session->snapshot(snapshot), ErrorCategory::refused, "campaign.execution_state_unsupported");
-  TEST_ERROR(session->restore(CampaignSessionSnapshot{}), ErrorCategory::refused,
+  TEST_ERROR(session->Snapshot(snapshot), ErrorCategory::Refused, "campaign.execution_state_unsupported");
+  TEST_ERROR(session->Restore(CampaignSessionSnapshot{}), ErrorCategory::Refused,
              "campaign.execution_state_unsupported");
-  TEST_CHECK(snapshot.campaign_id.valid() == false);
+  TEST_CHECK(snapshot.campaignID.Valid() == false);
 
-  ct::sim::EntityId actor;
-  TEST_OK(session->create_actor(1, 1, actor));
-  TEST_OK(session->pause());
-  TEST_ERROR(session->submit_event("scripted_ritual", actor), ErrorCategory::refused, "campaign.paused");
-  TEST_ERROR(session->advance(), ErrorCategory::refused, "campaign.paused");
-  TEST_ERROR(session->create_actor(2, 2, actor), ErrorCategory::refused, "campaign.paused");
-  TEST_OK(session->resume());
-  ContextId waiting = 0;
-  TEST_OK(session->submit_event("scripted_ritual", actor, &waiting));
-  TEST_OK(session->advance());
-  TEST_OK(session->terminate());
-  std::optional<EventContextInfo> info = find_context(*session, waiting);
-  TEST_CHECK(info.has_value() && info->state == ContextState::invalidated);
-  TEST_CHECK(info->diagnostic_code == "session.terminated");
-  TEST_ERROR(session->submit_event("scripted_ritual", actor), ErrorCategory::refused, "campaign.terminated");
-  TEST_ERROR(session->advance(), ErrorCategory::refused, "campaign.terminated");
-  TEST_ERROR(session->cancel_event(waiting), ErrorCategory::refused, "campaign.terminated");
-  TEST_ERROR(session->snapshot(snapshot), ErrorCategory::refused, "campaign.terminated");
-  TEST_CHECK(session->lifecycle() == CampaignLifecycle::terminated);
+  CT::Sim::EntityID actor;
+  TEST_OK(session->CreateActor(1, 1, actor));
+  TEST_OK(session->Pause());
+  TEST_ERROR(session->SubmitEvent("scripted_ritual", actor), ErrorCategory::Refused, "campaign.paused");
+  TEST_ERROR(session->Advance(), ErrorCategory::Refused, "campaign.paused");
+  TEST_ERROR(session->CreateActor(2, 2, actor), ErrorCategory::Refused, "campaign.paused");
+  TEST_OK(session->Resume());
+  ContextID waiting = 0;
+  TEST_OK(session->SubmitEvent("scripted_ritual", actor, &waiting));
+  TEST_OK(session->Advance());
+  TEST_OK(session->Terminate());
+  std::optional<EventContextInfo> info = FindContext(*session, waiting);
+  TEST_CHECK(info.has_value() && info->state == ContextState::Invalidated);
+  TEST_CHECK(info->diagnosticCode == "session.terminated");
+  TEST_ERROR(session->SubmitEvent("scripted_ritual", actor), ErrorCategory::Refused, "campaign.terminated");
+  TEST_ERROR(session->Advance(), ErrorCategory::Refused, "campaign.terminated");
+  TEST_ERROR(session->CancelEvent(waiting), ErrorCategory::Refused, "campaign.terminated");
+  TEST_ERROR(session->Snapshot(snapshot), ErrorCategory::Refused, "campaign.terminated");
+  TEST_CHECK(session->Lifecycle() == CampaignLifecycle::Terminated);
   return true;
 }
 
-bool test_grant_intersection_on_tide_probe()
+bool TestGrantIntersectionOnTideProbe()
 {
   std::unique_ptr<CampaignSession> session;
   std::vector<CapabilityGrant> grants = {
-    make_grant("scripted.expedition:script.definition/tide_probe", {"time.read", "state.read"})};
-  TEST_OK(create_demo_session(scripted_root(), 7, session, std::move(grants)));
-  ContextId context = 0;
-  TEST_OK(session->submit_event("scripted_denied", std::nullopt, &context));
-  TEST_OK(session->advance());
-  std::optional<EventContextInfo> info = find_context(*session, context);
-  TEST_CHECK(info.has_value() && info->state == ContextState::completed);
-  TEST_CHECK(info->capabilities == (ct::scripting::capability_bit(ct::scripting::Capability::time_read) |
-                                    ct::scripting::capability_bit(ct::scripting::Capability::state_read)));
+    MakeGrant("scripted.expedition:script.definition/tide_probe", {"time.read", "state.read"})};
+  TEST_OK(CreateDemoSession(ScriptedRoot(), 7, session, std::move(grants)));
+  ContextID context = 0;
+  TEST_OK(session->SubmitEvent("scripted_denied", std::nullopt, &context));
+  TEST_OK(session->Advance());
+  std::optional<EventContextInfo> info = FindContext(*session, context);
+  TEST_CHECK(info.has_value() && info->state == ContextState::Completed);
+  TEST_CHECK(info->capabilities == (CT::Scripting::CapabilityBit(CT::Scripting::Capability::TimeRead) |
+                                    CT::Scripting::CapabilityBit(CT::Scripting::Capability::StateRead)));
   return true;
 }
 
-bool test_editable_source_and_unauthorized_edit()
+bool TestEditableSourceAndUnauthorizedEdit()
 {
   TemporaryDirectory copy("ct_m5_campaign", "edit");
   std::error_code ec;
-  std::filesystem::copy(scripted_root(), copy.path, std::filesystem::copy_options::recursive, ec);
+  std::filesystem::copy(ScriptedRoot(), copy.path, std::filesystem::copy_options::recursive, ec);
   TEST_CHECK(!ec);
   ScenarioResult baseline;
   ScenarioResult edited;
-  TEST_CHECK(run_demo_scenario(scripted_root(), baseline));
+  TEST_CHECK(RunDemoScenario(ScriptedRoot(), baseline));
   const std::filesystem::path beacon = copy.path / "scripts" / "beacon_ritual.luau";
-  std::string beacon_text = read_text(beacon);
+  std::string beaconText = ReadText(beacon);
   const std::string increment = "local after = before + 1";
-  const std::size_t increment_position = beacon_text.find(increment);
-  TEST_CHECK(increment_position != std::string::npos);
-  beacon_text.replace(increment_position, increment.size(), "local after = before + 2");
-  write_text(beacon, beacon_text);
+  const std::size_t incrementPosition = beaconText.find(increment);
+  TEST_CHECK(incrementPosition != std::string::npos);
+  beaconText.replace(incrementPosition, increment.size(), "local after = before + 2");
+  WriteText(beacon, beaconText);
 
   std::unique_ptr<CampaignSession> session;
-  TEST_OK(create_demo_session(copy.path, 42, session));
-  ct::sim::EntityId actor;
-  TEST_OK(session->create_actor(7, 5, actor));
-  ContextId context = 0;
-  TEST_OK(session->submit_event("scripted_ritual", actor, &context));
-  TEST_OK(session->advance());
-  TEST_OK(session->advance());
-  TEST_OK(session->advance());
+  TEST_OK(CreateDemoSession(copy.path, 42, session));
+  CT::Sim::EntityID actor;
+  TEST_OK(session->CreateActor(7, 5, actor));
+  ContextID context = 0;
+  TEST_OK(session->SubmitEvent("scripted_ritual", actor, &context));
+  TEST_OK(session->Advance());
+  TEST_OK(session->Advance());
+  TEST_OK(session->Advance());
   std::int64_t supplies = 0;
-  TEST_CHECK(read_counter(*session, "scripted.expedition:campaign.counter/supplies", supplies));
+  TEST_CHECK(ReadCounter(*session, "scripted.expedition:campaign.counter/supplies", supplies));
   TEST_CHECK(supplies == 3);
-  TEST_CHECK(session->semantic_fingerprint() != baseline.fingerprint);
+  TEST_CHECK(session->SemanticFingerprint() != baseline.fingerprint);
 
   const std::filesystem::path denied = copy.path / "scripts" / "tide_probe.luau";
-  write_text(denied,
-             "function tide_probe()\n"
-             "  host.set_counter(\"scripted.expedition:campaign.counter/supplies\", 9)\n"
-             "end\n");
-  std::unique_ptr<CampaignSession> denied_session;
-  TEST_OK(create_demo_session(copy.path, 42, denied_session));
-  ContextId denied_context = 0;
-  TEST_OK(denied_session->submit_event("scripted_denied", std::nullopt, &denied_context));
-  TEST_OK(denied_session->advance());
-  std::optional<EventContextInfo> info = find_context(*denied_session, denied_context);
-  TEST_CHECK(info.has_value() && info->state == ContextState::failed);
-  TEST_CHECK(info->diagnostic_code == "capability.denied");
-  TEST_CHECK(read_counter(*denied_session, "scripted.expedition:campaign.counter/supplies", supplies));
+  WriteText(denied,
+            "function tide_probe()\n"
+            "  host.set_counter(\"scripted.expedition:campaign.counter/supplies\", 9)\n"
+            "end\n");
+  std::unique_ptr<CampaignSession> deniedSession;
+  TEST_OK(CreateDemoSession(copy.path, 42, deniedSession));
+  ContextID deniedContext = 0;
+  TEST_OK(deniedSession->SubmitEvent("scripted_denied", std::nullopt, &deniedContext));
+  TEST_OK(deniedSession->Advance());
+  std::optional<EventContextInfo> info = FindContext(*deniedSession, deniedContext);
+  TEST_CHECK(info.has_value() && info->state == ContextState::Failed);
+  TEST_CHECK(info->diagnosticCode == "capability.denied");
+  TEST_CHECK(ReadCounter(*deniedSession, "scripted.expedition:campaign.counter/supplies", supplies));
   TEST_CHECK(supplies == 1);
   return true;
 }
 
-bool test_non_scripted_session_unchanged()
+bool TestNonScriptedSessionUnchanged()
 {
-  ct::content_io::AuthoredContentSet set;
-  TEST_OK(ct::content_io::ingest_authored_content_directory(std::filesystem::path(CT_M4_CAMPAIGN_ROOT), set));
-  ContentId campaign_id;
-  const Status parsed = parse_id("aurora.expedition:campaign.definition/aurora_expedition", campaign_id);
+  CT::ContentIO::AuthoredContentSet set;
+  TEST_OK(CT::ContentIO::IngestAuthoredContentDirectory(std::filesystem::path(CT_M4_CAMPAIGN_ROOT), set));
+  ContentID campaignID;
+  const Status parsed = ParseID("aurora.expedition:campaign.definition/aurora_expedition", campaignID);
   TEST_OK(parsed);
   std::shared_ptr<const ResolvedContent> content;
-  TEST_OK(ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content));
+  TEST_OK(CT::ContentIO::ResolveAuthoredCampaign(set.catalog, campaignID, content));
   std::unique_ptr<CampaignSession> session;
   CampaignOptions options;
-  TEST_OK(CampaignSession::create(content, campaign_id, 42, session, options));
-  TEST_CHECK(session->event_runtime() == nullptr);
-  TEST_CHECK(session->event_contexts().empty());
-  TEST_ERROR(session->submit_event("scripted_ritual", std::nullopt), ErrorCategory::refused,
+  TEST_OK(CampaignSession::Create(content, campaignID, 42, session, options));
+  TEST_CHECK(session->EventRuntime() == nullptr);
+  TEST_CHECK(session->EventContexts().empty());
+  TEST_ERROR(session->SubmitEvent("scripted_ritual", std::nullopt), ErrorCategory::Refused,
              "campaign.event_runtime_unavailable");
   CampaignSessionSnapshot start;
-  TEST_OK(session->snapshot(start));
-  TEST_OK(session->submit_input("scout_tide"));
+  TEST_OK(session->Snapshot(start));
+  TEST_OK(session->SubmitInput("scout_tide"));
   CampaignSessionSnapshot later;
-  TEST_OK(session->snapshot(later));
-  TEST_CHECK(later.transition_count == 1u);
-  TEST_OK(session->restore(start));
-  TEST_CHECK(session->transition_count() == 0u);
-  TEST_CHECK(session->current_stage() == start.current_stage);
-  TEST_OK(session->restore(later));
-  TEST_CHECK(session->transition_count() == 1u);
+  TEST_OK(session->Snapshot(later));
+  TEST_CHECK(later.transitionCount == 1u);
+  TEST_OK(session->Restore(start));
+  TEST_CHECK(session->TransitionCount() == 0u);
+  TEST_CHECK(session->CurrentStage() == start.currentStage);
+  TEST_OK(session->Restore(later));
+  TEST_CHECK(session->TransitionCount() == 1u);
   return true;
 }
 
@@ -369,17 +369,17 @@ bool test_non_scripted_session_unchanged()
 
 int main()
 {
-  if (!test_demo_integration_and_determinism())
+  if (!TestDemoIntegrationAndDeterminism())
     return 1;
-  if (!test_actor_invalidation_and_cancel())
+  if (!TestActorInvalidationAndCancel())
     return 1;
-  if (!test_lifecycle_invalidation_and_snapshot_refusal())
+  if (!TestLifecycleInvalidationAndSnapshotRefusal())
     return 1;
-  if (!test_grant_intersection_on_tide_probe())
+  if (!TestGrantIntersectionOnTideProbe())
     return 1;
-  if (!test_editable_source_and_unauthorized_edit())
+  if (!TestEditableSourceAndUnauthorizedEdit())
     return 1;
-  if (!test_non_scripted_session_unchanged())
+  if (!TestNonScriptedSessionUnchanged())
     return 1;
   std::cout << "m5-campaign: all checks passed\n";
   return 0;

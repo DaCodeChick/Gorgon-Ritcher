@@ -1,105 +1,105 @@
 // Private canonical authored-content serialization helpers for battle profiles.
 // Included inside the anonymous namespace of authored_content.cpp after presentation_serialize.hpp.
 
-core::Status emit_battle_profile_payload(const ct::content::BattleProfileDefinition& definition, std::string& out)
+Core::Status EmitBattleProfilePayload(const CT::Content::BattleProfileDefinition& definition, std::string& out)
 {
   out += "  label ";
-  append_quoted(out, definition.label);
+  AppendQuoted(out, definition.label);
   out.push_back('\n');
   if (!definition.description.empty())
   {
     out += "  description ";
-    append_quoted(out, definition.description);
+    AppendQuoted(out, definition.description);
     out.push_back('\n');
   }
-  out += "  version " + std::to_string(definition.provider_version) + "\n";
-  out += "  script " + definition.script.target.canonical() + "\n";
-  out += "  provider " + definition.provider_tag + "\n";
-  out += "  player_team " + definition.player_team + "\n";
-  out += "  scheduling " + std::string(ct::content::to_string(definition.scheduling)) + "\n";
-  out += "  ready_threshold " + std::to_string(definition.ready_threshold) + "\n";
-  out += "  ready_reset " + std::to_string(definition.ready_reset) + "\n";
-  out += "  initial_readiness " + std::to_string(definition.initial_readiness) + "\n";
-  out += "  party_max_active " + std::to_string(definition.party_max_active) + "\n";
-  out += "  progression_xp_per_level " + std::to_string(definition.progression_xp_per_level) + "\n";
-  out += "  progression_attribute " + definition.progression_attribute.canonical() + "\n";
-  std::vector<ct::content::BattleHookBinding> hooks = definition.hooks;
+  out += "  version " + std::to_string(definition.providerVersion) + "\n";
+  out += "  script " + definition.script.target.Canonical() + "\n";
+  out += "  provider " + definition.providerTag + "\n";
+  out += "  player_team " + definition.playerTeam + "\n";
+  out += "  scheduling " + std::string(CT::Content::ToString(definition.scheduling)) + "\n";
+  out += "  ready_threshold " + std::to_string(definition.readyThreshold) + "\n";
+  out += "  ready_reset " + std::to_string(definition.readyReset) + "\n";
+  out += "  initial_readiness " + std::to_string(definition.initialReadiness) + "\n";
+  out += "  party_max_active " + std::to_string(definition.partyMaxActive) + "\n";
+  out += "  progression_xp_per_level " + std::to_string(definition.progressionXpPerLevel) + "\n";
+  out += "  progression_attribute " + definition.progressionAttribute.Canonical() + "\n";
+  std::vector<CT::Content::BattleHookBinding> hooks = definition.hooks;
   std::sort(hooks.begin(), hooks.end(), [](const auto& first, const auto& second) { return first.hook < second.hook; });
   for (const auto& hook : hooks)
     out += "  hook " + hook.hook + " " + hook.function + "\n";
-  std::vector<ct::content::BattleOutcomeDefinition> outcomes = definition.outcomes;
+  std::vector<CT::Content::BattleOutcomeDefinition> outcomes = definition.outcomes;
   std::sort(outcomes.begin(), outcomes.end(),
             [](const auto& first, const auto& second) { return first.token < second.token; });
   for (const auto& outcome : outcomes)
     out += "  outcome " + outcome.token + (outcome.success ? " true\n" : " false\n");
   for (const auto& attribute : definition.attributes)
   {
-    out += "  attribute " + attribute.id.canonical() + "\n";
+    out += "  attribute " + attribute.id.Canonical() + "\n";
     out += "    label ";
-    append_quoted(out, attribute.label);
+    AppendQuoted(out, attribute.label);
     out.push_back('\n');
     out += "    range " + std::to_string(attribute.minimum) + " " + std::to_string(attribute.maximum) + "\n";
     out += "    initial " + std::to_string(attribute.initial) + "\n";
-    if (attribute.defeat_at_minimum)
+    if (attribute.defeatAtMinimum)
       out += "    defeat true\n";
     out += "  end\n";
   }
   for (const auto& status : definition.statuses)
   {
-    out += "  status " + status.id.canonical() + "\n";
+    out += "  status " + status.id.Canonical() + "\n";
     out += "    label ";
-    append_quoted(out, status.label);
+    AppendQuoted(out, status.label);
     out.push_back('\n');
     out += "    duration " + std::to_string(status.duration) + "\n";
-    out += "    stacking " + std::string(ct::content::to_string(status.stacking)) + "\n";
-    out += status.prevents_action ? "    prevents true\n" : "    prevents false\n";
+    out += "    stacking " + std::string(CT::Content::ToString(status.stacking)) + "\n";
+    out += status.preventsAction ? "    prevents true\n" : "    prevents false\n";
     for (const auto& delta : status.modifiers)
-      out += "    modifier " + delta.attribute.canonical() + " " + std::to_string(delta.amount) + "\n";
+      out += "    modifier " + delta.attribute.Canonical() + " " + std::to_string(delta.amount) + "\n";
     for (const auto& delta : status.periodic)
-      out += "    periodic " + delta.attribute.canonical() + " " + std::to_string(delta.amount) + "\n";
+      out += "    periodic " + delta.attribute.Canonical() + " " + std::to_string(delta.amount) + "\n";
     out += "  end\n";
   }
   for (const auto& action : definition.actions)
   {
-    out += "  action " + action.id.canonical() + "\n";
+    out += "  action " + action.id.Canonical() + "\n";
     out += "    label ";
-    append_quoted(out, action.label);
+    AppendQuoted(out, action.label);
     out.push_back('\n');
-    out += "    target " + std::string(ct::content::to_string(action.target_mode)) + "\n";
+    out += "    target " + std::string(CT::Content::ToString(action.targetMode)) + "\n";
     for (const auto& cost : action.costs)
-      out += "    cost " + cost.attribute.canonical() + " " + std::to_string(cost.amount) + "\n";
-    for (const auto& delta : action.base_deltas)
-      out += "    delta " + delta.attribute.canonical() + " " + std::to_string(delta.amount) + "\n";
-    if (action.applies_status.has_value())
-      out += "    status " + action.applies_status->canonical() + " " + std::to_string(action.status_turns) + "\n";
-    out += "    move " + std::to_string(action.move_dx) + " " + std::to_string(action.move_dy) + "\n";
-    out += "    roll " + std::to_string(action.roll_bound) + "\n";
+      out += "    cost " + cost.attribute.Canonical() + " " + std::to_string(cost.amount) + "\n";
+    for (const auto& delta : action.baseDeltas)
+      out += "    delta " + delta.attribute.Canonical() + " " + std::to_string(delta.amount) + "\n";
+    if (action.appliesStatus.has_value())
+      out += "    status " + action.appliesStatus->Canonical() + " " + std::to_string(action.statusTurns) + "\n";
+    out += "    move " + std::to_string(action.moveDx) + " " + std::to_string(action.moveDy) + "\n";
+    out += "    roll " + std::to_string(action.rollBound) + "\n";
     out += "  end\n";
   }
   for (const auto& equipment : definition.equipment)
   {
-    out += "  equipment " + equipment.id.canonical() + "\n";
+    out += "  equipment " + equipment.id.Canonical() + "\n";
     out += "    label ";
-    append_quoted(out, equipment.label);
+    AppendQuoted(out, equipment.label);
     out.push_back('\n');
     out += "    slot " + equipment.slot + "\n";
     for (const auto& delta : equipment.bonuses)
-      out += "    bonus " + delta.attribute.canonical() + " " + std::to_string(delta.amount) + "\n";
+      out += "    bonus " + delta.attribute.Canonical() + " " + std::to_string(delta.amount) + "\n";
     out += "  end\n";
   }
   for (const auto& character : definition.characters)
   {
-    out += "  character " + character.id.canonical() + "\n";
+    out += "  character " + character.id.Canonical() + "\n";
     out += "    label ";
-    append_quoted(out, character.label);
+    AppendQuoted(out, character.label);
     out.push_back('\n');
     for (const auto& delta : character.attributes)
-      out += "    attribute " + delta.attribute.canonical() + " " + std::to_string(delta.amount) + "\n";
+      out += "    attribute " + delta.attribute.Canonical() + " " + std::to_string(delta.amount) + "\n";
     for (const auto& action : character.actions)
-      out += "    action " + action.canonical() + "\n";
+      out += "    action " + action.Canonical() + "\n";
     for (const auto& equipment : character.equipment)
-      out += "    equipment " + equipment.canonical() + "\n";
-    for (const auto& slot : character.equipment_slots)
+      out += "    equipment " + equipment.Canonical() + "\n";
+    for (const auto& slot : character.equipmentSlots)
       out += "    slot " + slot + "\n";
     for (const auto& tag : character.tags)
       out += "    tag " + tag + "\n";
@@ -107,25 +107,25 @@ core::Status emit_battle_profile_payload(const ct::content::BattleProfileDefinit
   }
   for (const auto& encounter : definition.encounters)
   {
-    out += "  encounter " + encounter.id.canonical() + "\n";
+    out += "  encounter " + encounter.id.Canonical() + "\n";
     out += "    label ";
-    append_quoted(out, encounter.label);
+    AppendQuoted(out, encounter.label);
     out.push_back('\n');
     for (const auto& participant : encounter.participants)
     {
-      out += "    participant " + participant.slot + " " + participant.character.canonical() + " " + participant.team +
-             " " + ct::content::to_string(participant.controller) + " " + std::to_string(participant.x) + " " +
+      out += "    participant " + participant.slot + " " + participant.character.Canonical() + " " + participant.team +
+             " " + CT::Content::ToString(participant.controller) + " " + std::to_string(participant.x) + " " +
              std::to_string(participant.y) + "\n";
       for (const auto& equipment : participant.equipment)
-        out += "    equip " + equipment.canonical() + "\n";
+        out += "    equip " + equipment.Canonical() + "\n";
     }
     for (const auto& reward : encounter.rewards)
-      out += "    reward " + reward.token + " " + reward.counter.target.canonical() + " " +
+      out += "    reward " + reward.token + " " + reward.counter.target.Canonical() + " " +
              std::to_string(reward.base) + (reward.progression ? " progress\n" : "\n");
     for (const auto& consequence : encounter.consequences)
-      out += "    consequence " + consequence.token + " " + consequence.flag.target.canonical() + " " +
+      out += "    consequence " + consequence.token + " " + consequence.flag.target.Canonical() + " " +
              (consequence.value ? "true\n" : "false\n");
     out += "  end\n";
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }

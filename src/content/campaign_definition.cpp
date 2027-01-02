@@ -9,403 +9,401 @@
 #include <string_view>
 #include <vector>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
 {
 
-core::Status check_reference(const ContentReference& reference, std::string_view required_family,
-                             std::string_view field, const ContentLimits& limits)
+Core::Status CheckReference(const ContentReference& reference, std::string_view requiredFamily, std::string_view field,
+                            const ContentLimits& limits)
 {
-  if (!detail::reference_shape_valid(reference, limits))
+  if (!Detail::ReferenceShapeValid(reference, limits))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Field '" + std::string(field) + "' has an invalid or missing content reference");
   }
-  if (required_family.empty())
-    return core::Status::ok();
-  if (reference.expected_family.value() != required_family)
+  if (requiredFamily.empty())
+    return Core::Status::Ok();
+  if (reference.expectedFamily.Value() != requiredFamily)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Field '" + std::string(field) + "' expects family '" +
-                                 reference.expected_family.value() + "' but references of this field require family '" +
-                                 std::string(required_family) + "'");
+                                 reference.expectedFamily.Value() + "' but references of this field require family '" +
+                                 std::string(requiredFamily) + "'");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status limit_error(std::string_view what, std::size_t count, std::size_t limit)
+Core::Status LimitError(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return detail::content_limit_error("Campaign", what, count, limit);
+  return Detail::ContentLimitError("Campaign", what, count, limit);
 }
 
-core::Status validate_transition(const CampaignTransition& transition, std::size_t index, const ContentLimits& limits)
+Core::Status ValidateTransition(const CampaignTransition& transition, std::size_t index, const ContentLimits& limits)
 {
-  const core::Status input_status = validate_campaign_input(transition.input, limits);
-  if (!input_status)
+  const Core::Status inputStatus = ValidateCampaignInput(transition.input, limits);
+  if (!inputStatus)
   {
-    const core::Diagnostic& diagnostic = input_status.diagnostics().front();
-    return core::Status::error(diagnostic.category, diagnostic.code,
+    const Core::Diagnostic& diagnostic = inputStatus.Diagnostics().front();
+    return Core::Status::Error(diagnostic.category, diagnostic.code,
                                "Transition " + std::to_string(index) + ": " + diagnostic.message);
   }
-  if (transition.conditions.size() > limits.max_conditions_per_transition)
-    return limit_error("conditions per transition", transition.conditions.size(), limits.max_conditions_per_transition);
-  if (transition.effects.size() > limits.max_effects_per_transition)
-    return limit_error("effects per transition", transition.effects.size(), limits.max_effects_per_transition);
+  if (transition.conditions.size() > limits.maxConditionsPerTransition)
+    return LimitError("conditions per transition", transition.conditions.size(), limits.maxConditionsPerTransition);
+  if (transition.effects.size() > limits.maxEffectsPerTransition)
+    return LimitError("effects per transition", transition.effects.size(), limits.maxEffectsPerTransition);
 
-  for (std::size_t condition_index = 0; condition_index < transition.conditions.size(); ++condition_index)
+  for (std::size_t conditionIndex = 0; conditionIndex < transition.conditions.size(); ++conditionIndex)
   {
-    const CampaignCondition& condition = transition.conditions[condition_index];
-    std::string_view required = kCampaignCounterFamily;
-    if (condition.kind == CampaignConditionKind::flag_equals)
-      required = kCampaignFlagFamily;
-    const core::Status shape = check_reference(condition.target, required, "condition", limits);
+    const CampaignCondition& condition = transition.conditions[conditionIndex];
+    std::string_view required = CampaignCounterFamily;
+    if (condition.kind == CampaignConditionKind::FlagEquals)
+      required = CampaignFlagFamily;
+    const Core::Status shape = CheckReference(condition.target, required, "condition", limits);
     if (!shape)
     {
-      const core::Diagnostic& diagnostic = shape.diagnostics().front();
-      return core::Status::error(diagnostic.category, diagnostic.code,
-                                 "Transition '" + transition.input + "' condition " + std::to_string(condition_index) +
+      const Core::Diagnostic& diagnostic = shape.Diagnostics().front();
+      return Core::Status::Error(diagnostic.category, diagnostic.code,
+                                 "Transition '" + transition.input + "' condition " + std::to_string(conditionIndex) +
                                    ": " + diagnostic.message);
     }
-    if (condition.kind == CampaignConditionKind::flag_equals && condition.value != 0 && condition.value != 1)
+    if (condition.kind == CampaignConditionKind::FlagEquals && condition.value != 0 && condition.value != 1)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
                                  "Transition '" + transition.input + "' flag condition " +
-                                   std::to_string(condition_index) + " requires value 0 or 1");
+                                   std::to_string(conditionIndex) + " requires value 0 or 1");
     }
   }
-  for (std::size_t effect_index = 0; effect_index < transition.effects.size(); ++effect_index)
+  for (std::size_t effectIndex = 0; effectIndex < transition.effects.size(); ++effectIndex)
   {
-    const CampaignEffect& effect = transition.effects[effect_index];
-    std::string_view required = kCampaignCounterFamily;
-    if (effect.kind == CampaignEffectKind::flag_set)
-      required = kCampaignFlagFamily;
-    const core::Status shape = check_reference(effect.target, required, "effect", limits);
+    const CampaignEffect& effect = transition.effects[effectIndex];
+    std::string_view required = CampaignCounterFamily;
+    if (effect.kind == CampaignEffectKind::FlagSet)
+      required = CampaignFlagFamily;
+    const Core::Status shape = CheckReference(effect.target, required, "effect", limits);
     if (!shape)
     {
-      const core::Diagnostic& diagnostic = shape.diagnostics().front();
-      return core::Status::error(diagnostic.category, diagnostic.code,
-                                 "Transition '" + transition.input + "' effect " + std::to_string(effect_index) + ": " +
+      const Core::Diagnostic& diagnostic = shape.Diagnostics().front();
+      return Core::Status::Error(diagnostic.category, diagnostic.code,
+                                 "Transition '" + transition.input + "' effect " + std::to_string(effectIndex) + ": " +
                                    diagnostic.message);
     }
-    if (effect.kind == CampaignEffectKind::flag_set && effect.value != 0 && effect.value != 1)
+    if (effect.kind == CampaignEffectKind::FlagSet && effect.value != 0 && effect.value != 1)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
-                                 "Transition '" + transition.input + "' flag effect " + std::to_string(effect_index) +
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
+                                 "Transition '" + transition.input + "' flag effect " + std::to_string(effectIndex) +
                                    " requires value 0 or 1");
     }
   }
-  if (!detail::reference_shape_valid(transition.target, limits))
+  if (!Detail::ReferenceShapeValid(transition.target, limits))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Transition '" + transition.input + "' has an invalid or missing target reference");
   }
-  const std::string_view target_family = transition.target.target.family().value();
-  if (target_family != kCampaignStageFamily && target_family != kCampaignOutcomeFamily)
+  const std::string_view targetFamily = transition.target.target.Family().Value();
+  if (targetFamily != CampaignStageFamily && targetFamily != CampaignOutcomeFamily)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
-                               "Transition '" + transition.input + "' target '" + transition.target.target.canonical() +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
+                               "Transition '" + transition.input + "' target '" + transition.target.target.Canonical() +
                                  "' must use family 'campaign.stage' or 'campaign.outcome'");
   }
-  if (transition.target.expected_family != transition.target.target.family())
+  if (transition.target.expectedFamily != transition.target.target.Family())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Transition '" + transition.input + "' target reference expects family '" +
-                                 transition.target.expected_family.value() + "' but target '" +
-                                 transition.target.target.canonical() + "' has family '" + std::string(target_family) +
+                                 transition.target.expectedFamily.Value() + "' but target '" +
+                                 transition.target.target.Canonical() + "' has family '" + std::string(targetFamily) +
                                  "'");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
 } // namespace
 
-const char* to_string(CampaignConditionKind kind) noexcept
+const char* ToString(CampaignConditionKind kind) noexcept
 {
   switch (kind)
   {
-    case CampaignConditionKind::counter_at_least:
+    case CampaignConditionKind::CounterAtLeast:
       return "counter_at_least";
-    case CampaignConditionKind::counter_at_most:
+    case CampaignConditionKind::CounterAtMost:
       return "counter_at_most";
-    case CampaignConditionKind::counter_equals:
+    case CampaignConditionKind::CounterEquals:
       return "counter_equals";
-    case CampaignConditionKind::flag_equals:
+    case CampaignConditionKind::FlagEquals:
       return "flag_equals";
   }
   return "counter_at_least";
 }
 
-const char* to_string(CampaignEffectKind kind) noexcept
+const char* ToString(CampaignEffectKind kind) noexcept
 {
   switch (kind)
   {
-    case CampaignEffectKind::counter_add:
+    case CampaignEffectKind::CounterAdd:
       return "counter_add";
-    case CampaignEffectKind::counter_set:
+    case CampaignEffectKind::CounterSet:
       return "counter_set";
-    case CampaignEffectKind::flag_set:
+    case CampaignEffectKind::FlagSet:
       return "flag_set";
   }
   return "counter_add";
 }
 
-core::Status validate_content_description(std::string_view description, const ContentLimits& limits)
+Core::Status ValidateContentDescription(std::string_view description, const ContentLimits& limits)
 {
-  if (description.size() > limits.max_description_length || detail::has_ascii_control(description))
+  if (description.size() > limits.maxDescriptionLength || Detail::HasAsciiControl(description))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_description",
-                               "Invalid content description '" + detail::diagnostic_excerpt(description) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_description",
+                               "Invalid content description '" + Detail::DiagnosticExcerpt(description) +
                                  "': expected text without ASCII control bytes, within " +
-                                 std::to_string(limits.max_description_length) + " bytes");
+                                 std::to_string(limits.maxDescriptionLength) + " bytes");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_campaign_input(std::string_view input, const ContentLimits& limits)
+Core::Status ValidateCampaignInput(std::string_view input, const ContentLimits& limits)
 {
-  if (!detail::valid_lower_token(input, false) || input.size() > limits.max_input_name_length)
+  if (!Detail::ValidLowerToken(input, false) || input.size() > limits.maxInputNameLength)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
-                               "Invalid campaign input '" + detail::diagnostic_excerpt(input) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
+                               "Invalid campaign input '" + Detail::DiagnosticExcerpt(input) +
                                  "': expected lowercase letter followed by lowercase letters, digits or underscores, "
                                  "within " +
-                                 std::to_string(limits.max_input_name_length) + " bytes");
+                                 std::to_string(limits.maxInputNameLength) + " bytes");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_campaign_definition_payload(std::string_view label, std::string_view description,
-                                                  std::string_view profile_name,
-                                                  const std::vector<PackageId>& root_packages,
-                                                  const ContentReference& bootstrap, const ContentLimits& limits)
+Core::Status ValidateCampaignDefinitionPayload(std::string_view label, std::string_view description,
+                                               std::string_view profileName, const std::vector<PackageID>& rootPackages,
+                                               const ContentReference& bootstrap, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(label, limits);
+  Core::Status status = ValidateContentLabel(label, limits);
   if (!status)
     return status;
-  status = validate_content_description(description, limits);
+  status = ValidateContentDescription(description, limits);
   if (!status)
     return status;
-  if (!detail::valid_profile_name(profile_name, limits))
+  if (!Detail::ValidProfileName(profileName, limits))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_profile",
-                               "Invalid campaign profile name '" + detail::diagnostic_excerpt(profile_name) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_profile",
+                               "Invalid campaign profile name '" + Detail::DiagnosticExcerpt(profileName) +
                                  "': expected a lowercase ASCII letter followed by lowercase letters, digits, '_', "
                                  "'-' or '.', within " +
-                                 std::to_string(limits.max_profile_name_length) + " bytes");
+                                 std::to_string(limits.maxProfileNameLength) + " bytes");
   }
-  if (root_packages.empty())
+  if (rootPackages.empty())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
                                "Campaign definition must declare at least one root package");
   }
-  if (root_packages.size() > limits.max_campaign_root_packages)
-    return limit_error("campaign root packages", root_packages.size(), limits.max_campaign_root_packages);
-  for (std::size_t index = 0; index < root_packages.size(); ++index)
+  if (rootPackages.size() > limits.maxCampaignRootPackages)
+    return LimitError("campaign root packages", rootPackages.size(), limits.maxCampaignRootPackages);
+  for (std::size_t index = 0; index < rootPackages.size(); ++index)
   {
-    if (!root_packages[index].valid())
+    if (!rootPackages[index].Valid())
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
                                  "Campaign definition declares an invalid root package identifier");
     }
     for (std::size_t prior = 0; prior < index; ++prior)
     {
-      if (root_packages[prior] == root_packages[index])
+      if (rootPackages[prior] == rootPackages[index])
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
-                                   "Campaign definition lists root package '" + root_packages[index].value() +
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
+                                   "Campaign definition lists root package '" + rootPackages[index].Value() +
                                      "' more than once");
       }
     }
   }
-  return check_reference(bootstrap, kCampaignBootstrapFamily, "bootstrap", limits);
+  return CheckReference(bootstrap, CampaignBootstrapFamily, "bootstrap", limits);
 }
 
-core::Status validate_campaign_bootstrap_payload(std::string_view label, const ContentReference& initial_stage,
-                                                 const std::vector<CampaignCounterInitial>& initial_counters,
-                                                 const std::vector<CampaignFlagInitial>& initial_flags,
-                                                 const ContentLimits& limits,
-                                                 const std::optional<ContentReference>& field_world,
-                                                 const std::optional<ContentReference>& presentation)
+Core::Status ValidateCampaignBootstrapPayload(std::string_view label, const ContentReference& initialStage,
+                                              const std::vector<CampaignCounterInitial>& initialCounters,
+                                              const std::vector<CampaignFlagInitial>& initialFlags,
+                                              const ContentLimits& limits,
+                                              const std::optional<ContentReference>& fieldWorld,
+                                              const std::optional<ContentReference>& presentation)
 {
-  core::Status status = validate_content_label(label, limits);
+  Core::Status status = ValidateContentLabel(label, limits);
   if (!status)
     return status;
-  status = check_reference(initial_stage, kCampaignStageFamily, "initial_stage", limits);
+  status = CheckReference(initialStage, CampaignStageFamily, "initial_stage", limits);
   if (!status)
     return status;
-  if (field_world.has_value())
+  if (fieldWorld.has_value())
   {
-    status = check_reference(*field_world, kFieldWorldFamily, "field", limits);
+    status = CheckReference(*fieldWorld, FieldWorldFamily, "field", limits);
     if (!status)
       return status;
   }
   if (presentation.has_value())
   {
-    status = check_reference(*presentation, kPresentationShowFamily, "presentation", limits);
+    status = CheckReference(*presentation, PresentationShowFamily, "presentation", limits);
     if (!status)
       return status;
   }
-  if (initial_counters.size() + initial_flags.size() > limits.max_bootstrap_entries)
-    return limit_error("bootstrap initial entries", initial_counters.size() + initial_flags.size(),
-                       limits.max_bootstrap_entries);
-  for (std::size_t index = 0; index < initial_counters.size(); ++index)
+  if (initialCounters.size() + initialFlags.size() > limits.maxBootstrapEntries)
+    return LimitError("bootstrap initial entries", initialCounters.size() + initialFlags.size(),
+                      limits.maxBootstrapEntries);
+  for (std::size_t index = 0; index < initialCounters.size(); ++index)
   {
-    status = check_reference(initial_counters[index].counter, kCampaignCounterFamily, "initial_counter", limits);
+    status = CheckReference(initialCounters[index].counter, CampaignCounterFamily, "initial_counter", limits);
     if (!status)
     {
-      const core::Diagnostic& diagnostic = status.diagnostics().front();
-      return core::Status::error(diagnostic.category, diagnostic.code,
+      const Core::Diagnostic& diagnostic = status.Diagnostics().front();
+      return Core::Status::Error(diagnostic.category, diagnostic.code,
                                  "Initial counter entry " + std::to_string(index) + ": " + diagnostic.message);
     }
     for (std::size_t prior = 0; prior < index; ++prior)
     {
-      if (initial_counters[prior].counter.target == initial_counters[index].counter.target)
+      if (initialCounters[prior].counter.target == initialCounters[index].counter.target)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_initial_state",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_initial_state",
                                    "Bootstrap lists initial value for counter '" +
-                                     initial_counters[index].counter.target.canonical() + "' more than once");
+                                     initialCounters[index].counter.target.Canonical() + "' more than once");
       }
     }
   }
-  for (std::size_t index = 0; index < initial_flags.size(); ++index)
+  for (std::size_t index = 0; index < initialFlags.size(); ++index)
   {
-    status = check_reference(initial_flags[index].flag, kCampaignFlagFamily, "initial_flag", limits);
+    status = CheckReference(initialFlags[index].flag, CampaignFlagFamily, "initial_flag", limits);
     if (!status)
     {
-      const core::Diagnostic& diagnostic = status.diagnostics().front();
-      return core::Status::error(diagnostic.category, diagnostic.code,
+      const Core::Diagnostic& diagnostic = status.Diagnostics().front();
+      return Core::Status::Error(diagnostic.category, diagnostic.code,
                                  "Initial flag entry " + std::to_string(index) + ": " + diagnostic.message);
     }
     for (std::size_t prior = 0; prior < index; ++prior)
     {
-      if (initial_flags[prior].flag.target == initial_flags[index].flag.target)
+      if (initialFlags[prior].flag.target == initialFlags[index].flag.target)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_initial_state",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_initial_state",
                                    "Bootstrap lists initial value for flag '" +
-                                     initial_flags[index].flag.target.canonical() + "' more than once");
+                                     initialFlags[index].flag.target.Canonical() + "' more than once");
       }
     }
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_campaign_counter_payload(std::string_view label, std::int64_t minimum, std::int64_t maximum,
-                                               std::int64_t initial_value, const ContentLimits& limits)
+Core::Status ValidateCampaignCounterPayload(std::string_view label, std::int64_t minimum, std::int64_t maximum,
+                                            std::int64_t initialValue, const ContentLimits& limits)
 {
-  const core::Status label_status = validate_content_label(label, limits);
-  if (!label_status)
-    return label_status;
+  const Core::Status labelStatus = ValidateContentLabel(label, limits);
+  if (!labelStatus)
+    return labelStatus;
   if (minimum > maximum)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
                                "Campaign counter '" + std::string(label) + "' declares minimum greater than maximum");
   }
-  if (initial_value < minimum || initial_value > maximum)
+  if (initialValue < minimum || initialValue > maximum)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_campaign_definition",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_campaign_definition",
                                "Campaign counter '" + std::string(label) +
                                  "' initial value is outside its declared range");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_campaign_flag_payload(std::string_view label, const ContentLimits& limits)
+Core::Status ValidateCampaignFlagPayload(std::string_view label, const ContentLimits& limits)
 {
-  return validate_content_label(label, limits);
+  return ValidateContentLabel(label, limits);
 }
 
-core::Status validate_campaign_stage_payload(std::string_view label, std::string_view description,
-                                             const std::vector<CampaignTransition>& transitions,
-                                             const ContentLimits& limits)
+Core::Status ValidateCampaignStagePayload(std::string_view label, std::string_view description,
+                                          const std::vector<CampaignTransition>& transitions,
+                                          const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(label, limits);
+  Core::Status status = ValidateContentLabel(label, limits);
   if (!status)
     return status;
-  status = validate_content_description(description, limits);
+  status = ValidateContentDescription(description, limits);
   if (!status)
     return status;
-  if (transitions.size() > limits.max_transitions_per_stage)
-    return limit_error("transitions per stage", transitions.size(), limits.max_transitions_per_stage);
+  if (transitions.size() > limits.maxTransitionsPerStage)
+    return LimitError("transitions per stage", transitions.size(), limits.maxTransitionsPerStage);
   for (std::size_t index = 0; index < transitions.size(); ++index)
   {
-    status = validate_transition(transitions[index], index, limits);
+    status = ValidateTransition(transitions[index], index, limits);
     if (!status)
       return status;
     for (std::size_t prior = 0; prior < index; ++prior)
     {
       if (transitions[prior].input == transitions[index].input)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_transition",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_transition",
                                    "Stage '" + std::string(label) + "' declares transition input '" +
                                      transitions[index].input + "' more than once");
       }
     }
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_campaign_outcome_payload(std::string_view label, std::string_view description,
-                                               const ContentLimits& limits)
+Core::Status ValidateCampaignOutcomePayload(std::string_view label, std::string_view description,
+                                            const ContentLimits& limits)
 {
-  const core::Status status = validate_content_label(label, limits);
+  const Core::Status status = ValidateContentLabel(label, limits);
   if (!status)
     return status;
-  return validate_content_description(description, limits);
+  return ValidateContentDescription(description, limits);
 }
 
-core::Status validate_new_campaign_definition(const CampaignDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewCampaignDefinition(const CampaignDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignDefinitionFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_campaign_definition_payload(definition.label, definition.description, definition.profile_name,
-                                              definition.root_packages, definition.bootstrap, limits);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignDefinitionFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCampaignDefinitionPayload(definition.label, definition.description, definition.profileName,
+                                           definition.rootPackages, definition.bootstrap, limits);
 }
 
-core::Status validate_new_campaign_definition(const CampaignBootstrapDefinition& definition,
-                                              const ContentLimits& limits)
+Core::Status ValidateNewCampaignDefinition(const CampaignBootstrapDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignBootstrapFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_campaign_bootstrap_payload(definition.label, definition.initial_stage, definition.initial_counters,
-                                             definition.initial_flags, limits, definition.field_world,
-                                             definition.presentation);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignBootstrapFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCampaignBootstrapPayload(definition.label, definition.initialStage, definition.initialCounters,
+                                          definition.initialFlags, limits, definition.fieldWorld,
+                                          definition.presentation);
 }
 
-core::Status validate_new_campaign_definition(const CampaignCounterDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewCampaignDefinition(const CampaignCounterDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignCounterFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_campaign_counter_payload(definition.label, definition.minimum, definition.maximum,
-                                           definition.initial_value, limits);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignCounterFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCampaignCounterPayload(definition.label, definition.minimum, definition.maximum,
+                                        definition.initialValue, limits);
 }
 
-core::Status validate_new_campaign_definition(const CampaignFlagDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewCampaignDefinition(const CampaignFlagDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignFlagFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_campaign_flag_payload(definition.label, limits);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignFlagFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCampaignFlagPayload(definition.label, limits);
 }
 
-core::Status validate_new_campaign_definition(const CampaignStageDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewCampaignDefinition(const CampaignStageDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignStageFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_campaign_stage_payload(definition.label, definition.description, definition.transitions, limits);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignStageFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCampaignStagePayload(definition.label, definition.description, definition.transitions, limits);
 }
 
-core::Status validate_new_campaign_definition(const CampaignOutcomeDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewCampaignDefinition(const CampaignOutcomeDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignOutcomeFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_campaign_outcome_payload(definition.label, definition.description, limits);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, CampaignOutcomeFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCampaignOutcomePayload(definition.label, definition.description, limits);
 }
 
-} // namespace ct::content
+} // namespace CT::Content

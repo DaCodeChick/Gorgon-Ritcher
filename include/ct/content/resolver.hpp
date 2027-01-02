@@ -7,7 +7,7 @@
 #include <memory>
 
 /// @brief Deterministic content dependency resolution and composition.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Resolves a profile against a validated catalog into immutable content.
@@ -35,12 +35,12 @@ namespace ct::content
 /// output is unchanged, preserving previously valid content; allocation failure
 /// propagates without a universal rollback claim.
 /// @param options Resolution validation options and limits.
-/// @return Status::ok(); validation diagnostics for malformed profile, missing or
+/// @return Status::Ok(); validation diagnostics for malformed profile, missing or
 /// incompatible dependencies, cycles, namespace/duplicate conflicts, invalid references,
 /// visibility violations, composition conflicts or unavailable targets; resource_exhausted/
 /// `content.limit_exceeded` when a configured limit is exceeded.
-[[nodiscard]] core::Status resolve_content(const PackageCatalog& catalog, const ContentProfile& profile,
-                                           std::shared_ptr<const ResolvedContent>& out,
-                                           const ResolutionOptions& options = {});
+[[nodiscard]] Core::Status ResolveContent(const PackageCatalog& catalog, const ContentProfile& profile,
+                                          std::shared_ptr<const ResolvedContent>& out,
+                                          const ResolutionOptions& options = {});
 
-} // namespace ct::content
+} // namespace CT::Content

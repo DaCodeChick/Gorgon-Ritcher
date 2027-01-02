@@ -12,27 +12,27 @@
 #include <vector>
 
 /// @brief Capability-mediated pure rule-hook execution.
-namespace ct::scripting
+namespace CT::Scripting
 {
 
 /// @brief Value kinds accepted by rule-hook inputs and outputs.
 enum class RuleHookValueKind : std::uint8_t
 {
   /// Signed 64-bit integer.
-  integer,
+  Integer,
   /// Boolean.
-  boolean,
+  Boolean,
   /// Bounded UTF-8-free printable text.
-  string,
+  String,
   /// Bounded ordered list of signed 64-bit integers.
-  integers,
+  Integers,
 };
 
 /// @brief One typed, bounded rule-hook value.
 struct RuleHookValue final
 {
   /// Active kind.
-  RuleHookValueKind kind{RuleHookValueKind::integer};
+  RuleHookValueKind kind{RuleHookValueKind::Integer};
   /// Integer payload when kind is integer.
   std::int64_t integer{0};
   /// Boolean payload when kind is boolean.
@@ -43,13 +43,13 @@ struct RuleHookValue final
   std::vector<std::int64_t> integers{};
 
   /// @brief Constructs an integer value.
-  [[nodiscard]] static RuleHookValue from_integer(std::int64_t value);
+  [[nodiscard]] static RuleHookValue FromInteger(std::int64_t value);
   /// @brief Constructs a boolean value.
-  [[nodiscard]] static RuleHookValue from_boolean(bool value);
+  [[nodiscard]] static RuleHookValue FromBoolean(bool value);
   /// @brief Constructs a string value.
-  [[nodiscard]] static RuleHookValue from_string(std::string value);
+  [[nodiscard]] static RuleHookValue FromString(std::string value);
   /// @brief Constructs an integer-list value.
-  [[nodiscard]] static RuleHookValue from_integers(std::vector<std::int64_t> value);
+  [[nodiscard]] static RuleHookValue FromIntegers(std::vector<std::int64_t> value);
 };
 
 /// @brief Named input field passed to a rule hook.
@@ -70,13 +70,13 @@ struct RuleHookLimits final
   /// Shared execution limits for source, compiled artifact and VM memory accounting.
   ExecutionLimits execution{};
   /// Maximum total hook invocations accepted by the runtime.
-  std::size_t max_hook_calls{50000};
+  std::size_t maxHookCalls{50000};
   /// Maximum input fields per invocation.
-  std::size_t max_input_fields{512};
+  std::size_t maxInputFields{512};
   /// Maximum integer-list output length and input integer-list length.
-  std::size_t max_integers{512};
+  std::size_t maxIntegers{512};
   /// Maximum string output length in bytes.
-  std::size_t max_string_bytes{256};
+  std::size_t maxStringBytes{256};
 };
 
 /// @brief Resource and invocation statistics for one rule hook runtime.
@@ -85,13 +85,13 @@ struct RuleHookStats final
   /// Total hook invocations completed or attempted.
   std::uint64_t invocations{0};
   /// Cumulative Luau interrupt safepoint callbacks.
-  std::uint64_t safepoints_total{0};
+  std::uint64_t safepointsTotal{0};
   /// Current shared VM allocation bytes.
-  std::size_t vm_memory_bytes{0};
+  std::size_t vmMemoryBytes{0};
   /// Peak shared VM allocation bytes.
-  std::size_t vm_peak_memory_bytes{0};
+  std::size_t vmPeakMemoryBytes{0};
   /// Compiled artifact bytes retained.
-  std::size_t compiled_bytes{0};
+  std::size_t compiledBytes{0};
   /// Effective capability mask.
   CapabilityMask capabilities{0};
 };
@@ -116,22 +116,21 @@ public:
   /// @brief Transfers runtime ownership; the source becomes uninitialized.
   RuleRuntime& operator=(RuleRuntime&&) noexcept;
   /// @brief Releases the runtime and its shared VM.
-  void reset() noexcept;
+  void Reset() noexcept;
 
   /// @brief Creates a rule runtime for one script definition.
   /// @param resolved Resolved content containing the script and source-independent definitions.
-  /// @param script_id Script definition identity.
+  /// @param scriptID Script definition identity.
   /// @param sources Script sources keyed by normalized relative path.
-  /// @param grants Trusted capability grants; must include `rules.hook` for `script_id`.
+  /// @param grants Trusted capability grants; must include `rules.hook` for `scriptID`.
   /// @param limits Resource limits.
   /// @param out Receives the runtime only on success.
-  /// @return Status::ok(); validation/`script.invalid_content`, `script.unsupported_host_api`,
+  /// @return Status::Ok(); validation/`script.invalid_content`, `script.unsupported_host_api`,
   /// `script.unknown_capability`, `script.missing_capability`, `script.missing_source`,
   /// `script.compile_failed`, `script.load_failed`, `script.entry_missing`; refused/`script.invalid_grant`;
   /// resource_exhausted for budget failures.
-  [[nodiscard]] static core::Status create(const content::ResolvedContent& resolved,
-                                           const content::ContentId& script_id,
-                                           const std::vector<content::ScriptSource>& sources,
+  [[nodiscard]] static Core::Status Create(const Content::ResolvedContent& resolved, const Content::ContentID& scriptID,
+                                           const std::vector<Content::ScriptSource>& sources,
                                            const std::vector<CapabilityGrant>& grants, const RuleHookLimits& limits,
                                            std::unique_ptr<RuleRuntime>& out);
 
@@ -139,20 +138,20 @@ public:
   /// @param function Lowercase identifier of a global script function.
   /// @param input Typed bounded input fields.
   /// @param out Receives the typed output only on success.
-  /// @return Status::ok() or a structured validation/resource status.
-  [[nodiscard]] core::Status invoke(std::string_view function, const RuleHookInput& input, RuleHookValue& out);
+  /// @return Status::Ok() or a structured validation/resource status.
+  [[nodiscard]] Core::Status Invoke(std::string_view function, const RuleHookInput& input, RuleHookValue& out);
 
   /// @brief Returns whether a global hook function exists in the loaded script.
   /// @param function Lowercase identifier.
   /// @return True when the global is a Luau function.
-  [[nodiscard]] bool has_function(std::string_view function) const noexcept;
+  [[nodiscard]] bool HasFunction(std::string_view function) const noexcept;
 
   /// @brief Returns cumulative resource and invocation statistics.
-  [[nodiscard]] RuleHookStats stats() const noexcept;
+  [[nodiscard]] RuleHookStats Stats() const noexcept;
   /// @brief Returns the script identity bound to this runtime.
-  [[nodiscard]] const content::ContentId& script_id() const noexcept;
+  [[nodiscard]] const Content::ContentID& ScriptID() const noexcept;
   /// @brief Returns the configured limits.
-  [[nodiscard]] const RuleHookLimits& limits() const noexcept;
+  [[nodiscard]] const RuleHookLimits& Limits() const noexcept;
 
 private:
   /// @cond INTERNAL
@@ -161,4 +160,4 @@ private:
   /// @endcond
 };
 
-} // namespace ct::scripting
+} // namespace CT::Scripting

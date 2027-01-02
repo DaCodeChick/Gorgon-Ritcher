@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
@@ -17,92 +17,92 @@ namespace
 
 } // namespace
 
-const char* to_string(DefinitionStatus status) noexcept
+const char* ToString(DefinitionStatus status) noexcept
 {
   switch (status)
   {
-    case DefinitionStatus::resolved:
+    case DefinitionStatus::Resolved:
       return "resolved";
-    case DefinitionStatus::disabled:
+    case DefinitionStatus::Disabled:
       return "disabled";
-    case DefinitionStatus::removed:
+    case DefinitionStatus::Removed:
       return "removed";
   }
   return "resolved";
 }
 
-const char* to_string(CompositionHistoryOperation operation) noexcept
+const char* ToString(CompositionHistoryOperation operation) noexcept
 {
   switch (operation)
   {
-    case CompositionHistoryOperation::add:
+    case CompositionHistoryOperation::Add:
       return "add";
-    case CompositionHistoryOperation::replace:
+    case CompositionHistoryOperation::Replace:
       return "replace";
-    case CompositionHistoryOperation::overlay:
+    case CompositionHistoryOperation::Overlay:
       return "overlay";
-    case CompositionHistoryOperation::disable:
+    case CompositionHistoryOperation::Disable:
       return "disable";
-    case CompositionHistoryOperation::remove:
+    case CompositionHistoryOperation::Remove:
       return "remove";
   }
   return "add";
 }
 
-ResolvedContent::ResolvedContent(std::string profile_name, std::vector<ResolvedPackageRecord> packages,
+ResolvedContent::ResolvedContent(std::string profileName, std::vector<ResolvedPackageRecord> packages,
                                  std::vector<ResolvedDefinition> definitions,
-                                 std::vector<DefinitionProvenance> provenance_records, std::string semantic_text,
-                                 std::string provenance_text)
-    : profile_name_(std::move(profile_name))
+                                 std::vector<DefinitionProvenance> provenanceRecords, std::string semanticText,
+                                 std::string provenanceText)
+    : profileName_(std::move(profileName))
     , packages_(std::move(packages))
     , definitions_(std::move(definitions))
-    , provenance_records_(std::move(provenance_records))
-    , semantic_text_(std::move(semantic_text))
-    , provenance_text_(std::move(provenance_text))
-    , semantic_fingerprint_(core::fnv1a64(semantic_text_))
-    , provenance_fingerprint_(core::fnv1a64(provenance_text_))
-    , revision_("ct-content-v1-" + core::hex_u64(semantic_fingerprint_))
+    , provenanceRecords_(std::move(provenanceRecords))
+    , semanticText_(std::move(semanticText))
+    , provenanceText_(std::move(provenanceText))
+    , semanticFingerprint_(Core::FNV1a64(semanticText_))
+    , provenanceFingerprint_(Core::FNV1a64(provenanceText_))
+    , revision_("ct-content-v1-" + Core::HexU64(semanticFingerprint_))
 {
 }
 
-const ContentDefinition* ResolvedContent::find(const ContentId& id) const noexcept
+const ContentDefinition* ResolvedContent::Find(const ContentID& id) const noexcept
 {
-  if (!id.valid())
+  if (!id.Valid())
     return nullptr;
   const auto iterator = std::lower_bound(definitions_.begin(), definitions_.end(), id,
-                                         [](const ResolvedDefinition& definition, const ContentId& target)
-                                         { return definition_id(definition.definition) < target; });
-  if (iterator == definitions_.end() || definition_id(iterator->definition) != id)
+                                         [](const ResolvedDefinition& definition, const ContentID& target)
+                                         { return DefinitionID(definition.definition) < target; });
+  if (iterator == definitions_.end() || DefinitionID(iterator->definition) != id)
     return nullptr;
   return &iterator->definition;
 }
 
-const SyntheticTraitDefinition* ResolvedContent::find_trait(const ContentId& id) const noexcept
+const SyntheticTraitDefinition* ResolvedContent::FindTrait(const ContentID& id) const noexcept
 {
-  const ContentDefinition* definition = find(id);
+  const ContentDefinition* definition = Find(id);
   if (definition == nullptr)
     return nullptr;
   return std::get_if<SyntheticTraitDefinition>(definition);
 }
 
-const SyntheticOptionDefinition* ResolvedContent::find_option(const ContentId& id) const noexcept
+const SyntheticOptionDefinition* ResolvedContent::FindOption(const ContentID& id) const noexcept
 {
-  const ContentDefinition* definition = find(id);
+  const ContentDefinition* definition = Find(id);
   if (definition == nullptr)
     return nullptr;
   return std::get_if<SyntheticOptionDefinition>(definition);
 }
 
-const DefinitionProvenance* ResolvedContent::provenance(const ContentId& id) const noexcept
+const DefinitionProvenance* ResolvedContent::Provenance(const ContentID& id) const noexcept
 {
-  if (!id.valid())
+  if (!id.Valid())
     return nullptr;
   const auto iterator =
-    std::lower_bound(provenance_records_.begin(), provenance_records_.end(), id,
-                     [](const DefinitionProvenance& record, const ContentId& target) { return record.id < target; });
-  if (iterator == provenance_records_.end() || iterator->id != id)
+    std::lower_bound(provenanceRecords_.begin(), provenanceRecords_.end(), id,
+                     [](const DefinitionProvenance& record, const ContentID& target) { return record.id < target; });
+  if (iterator == provenanceRecords_.end() || iterator->id != id)
     return nullptr;
   return &(*iterator);
 }
 
-} // namespace ct::content
+} // namespace CT::Content

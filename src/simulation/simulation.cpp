@@ -4,13 +4,13 @@
 
 #include <utility>
 
-namespace ct::sim
+namespace CT::Sim
 {
 
 namespace
 {
 
-const char* lifecycle_name(bool created, bool stopped, bool paused) noexcept
+const char* LifecycleName(bool created, bool stopped, bool paused) noexcept
 {
   if (created)
     return "created";
@@ -23,136 +23,136 @@ const char* lifecycle_name(bool created, bool stopped, bool paused) noexcept
 
 } // namespace
 
-SimulationContext::SimulationContext(Simulation& simulation, Tick tick_index, SimulationPhase phase) noexcept
-    : simulation_(simulation), tick_index_(tick_index), phase_(phase)
+SimulationContext::SimulationContext(Simulation& simulation, Tick tickIndex, SimulationPhase phase) noexcept
+    : simulation_(simulation), tickIndex_(tickIndex), phase_(phase)
 {
 }
 
-Tick SimulationContext::tick_index() const noexcept
+Tick SimulationContext::TickIndex() const noexcept
 {
-  return tick_index_;
+  return tickIndex_;
 }
 
-SimulationPhase SimulationContext::phase() const noexcept
+SimulationPhase SimulationContext::Phase() const noexcept
 {
   return phase_;
 }
 
-EntityStore& SimulationContext::entities() noexcept
+EntityStore& SimulationContext::Entities() noexcept
 {
   return simulation_.entities_;
 }
 
-const EntityStore& SimulationContext::entities() const noexcept
+const EntityStore& SimulationContext::Entities() const noexcept
 {
   return simulation_.entities_;
 }
 
-SyntheticState& SimulationContext::state() noexcept
+SyntheticState& SimulationContext::State() noexcept
 {
   return simulation_.state_;
 }
 
-const SyntheticState& SimulationContext::state() const noexcept
+const SyntheticState& SimulationContext::State() const noexcept
 {
   return simulation_.state_;
 }
 
-core::Status SimulationContext::draw_u64(std::string_view stream, std::uint64_t& out)
+Core::Status SimulationContext::DrawU64(std::string_view stream, std::uint64_t& out)
 {
-  const core::Status status = simulation_.rng_.next_u64(stream, out);
+  const Core::Status status = simulation_.rng_.NextU64(stream, out);
   if (!status)
     return status;
-  simulation_.append_trace_rng_draw(phase_, stream, std::nullopt);
-  return core::Status::ok();
+  simulation_.AppendTraceRNGDraw(phase_, stream, std::nullopt);
+  return Core::Status::Ok();
 }
 
-core::Status SimulationContext::draw_bounded(std::string_view stream, std::uint64_t bound, std::uint64_t& out)
+Core::Status SimulationContext::DrawBounded(std::string_view stream, std::uint64_t bound, std::uint64_t& out)
 {
-  const core::Status status = simulation_.rng_.next_bounded(stream, bound, out);
+  const Core::Status status = simulation_.rng_.NextBounded(stream, bound, out);
   if (!status)
     return status;
-  simulation_.append_trace_rng_draw(phase_, stream, bound);
-  return core::Status::ok();
+  simulation_.AppendTraceRNGDraw(phase_, stream, bound);
+  return Core::Status::Ok();
 }
 
-core::Status SimulationContext::stage_handover(SyntheticHandover handover)
+Core::Status SimulationContext::StageHandover(SyntheticHandover handover)
 {
-  if (phase_ != SimulationPhase::prepare)
-    return core::Status::error(core::ErrorCategory::refused, "state.handover_phase",
+  if (phase_ != SimulationPhase::Prepare)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "state.handover_phase",
                                "Handover can only be staged in the prepare phase");
-  if (handover.from_tick != tick_index_)
-    return core::Status::error(core::ErrorCategory::validation, "state.handover_tick_mismatch",
+  if (handover.fromTick != tickIndex_)
+    return Core::Status::Error(Core::ErrorCategory::Validation, "state.handover_tick_mismatch",
                                "Handover source tick does not match the current logical tick");
   if (handover.sequence == 0)
-    return core::Status::error(core::ErrorCategory::validation, "state.handover_invalid",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "state.handover_invalid",
                                "Handover sequence must not be zero");
-  if (simulation_.pending_handover_.has_value())
-    return core::Status::error(core::ErrorCategory::refused, "state.handover_pending",
+  if (simulation_.pendingHandover_.has_value())
+    return Core::Status::Error(Core::ErrorCategory::Refused, "state.handover_pending",
                                "A handover is already pending for this tick");
 
-  simulation_.pending_handover_ = handover;
-  simulation_.append_trace_handover(TraceEventKind::handover_staged, phase_, handover);
-  return core::Status::ok();
+  simulation_.pendingHandover_ = handover;
+  simulation_.AppendTraceHandover(TraceEventKind::HandoverStaged, phase_, handover);
+  return Core::Status::Ok();
 }
 
-core::Status SimulationContext::consume_handover(SyntheticHandover& out)
+Core::Status SimulationContext::ConsumeHandover(SyntheticHandover& out)
 {
-  if (phase_ != SimulationPhase::simulate)
-    return core::Status::error(core::ErrorCategory::refused, "state.handover_phase",
+  if (phase_ != SimulationPhase::Simulate)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "state.handover_phase",
                                "Handover can only be consumed in the simulate phase");
-  if (!simulation_.pending_handover_.has_value())
-    return core::Status::error(core::ErrorCategory::validation, "state.no_handover",
+  if (!simulation_.pendingHandover_.has_value())
+    return Core::Status::Error(Core::ErrorCategory::Validation, "state.no_handover",
                                "No handover is pending for this tick");
 
-  const SyntheticHandover handover = *simulation_.pending_handover_;
-  simulation_.pending_handover_.reset();
+  const SyntheticHandover handover = *simulation_.pendingHandover_;
+  simulation_.pendingHandover_.reset();
   out = handover;
-  simulation_.append_trace_handover(TraceEventKind::handover_consumed, phase_, handover);
-  return core::Status::ok();
+  simulation_.AppendTraceHandover(TraceEventKind::HandoverConsumed, phase_, handover);
+  return Core::Status::Ok();
 }
 
-void SimulationContext::observe(std::string_view label, std::int64_t value)
+void SimulationContext::Observe(std::string_view label, std::int64_t value)
 {
-  simulation_.append_trace_event(TraceEventKind::observation, phase_, label, value);
+  simulation_.AppendTraceEvent(TraceEventKind::Observation, phase_, label, value);
 }
 
-bool SimulationContext::tracing_enabled() const noexcept
+bool SimulationContext::TracingEnabled() const noexcept
 {
-  return simulation_.trace_options_.enabled;
+  return simulation_.traceOptions_.enabled;
 }
 
-void SimulationContext::record(TraceEventKind kind, std::string_view label, std::int64_t value)
+void SimulationContext::Record(TraceEventKind kind, std::string_view label, std::int64_t value)
 {
-  simulation_.append_trace_event(kind, phase_, label, value);
+  simulation_.AppendTraceEvent(kind, phase_, label, value);
 }
 
 Simulation::Simulation() = default;
 
 Simulation::~Simulation()
 {
-  static_cast<void>(shutdown());
+  static_cast<void>(Shutdown());
 }
 
-bool Simulation::trace_append_allowed() noexcept
+bool Simulation::TraceAppendAllowed() noexcept
 {
-  if (!trace_options_.enabled)
+  if (!traceOptions_.enabled)
     return false;
-  if (trace_options_.max_events != 0 && trace_.size() >= trace_options_.max_events)
+  if (traceOptions_.maxEvents != 0 && trace_.size() >= traceOptions_.maxEvents)
   {
-    ++trace_dropped_;
+    ++traceDropped_;
     return false;
   }
   return true;
 }
 
-void Simulation::push_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string label,
-                                  std::int64_t value)
+void Simulation::PushTraceEvent(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string label,
+                                std::int64_t value)
 {
   TraceEvent event;
-  event.sequence = next_trace_sequence_;
-  ++next_trace_sequence_;
-  event.tick = clock_.current_tick();
+  event.sequence = nextTraceSequence_;
+  ++nextTraceSequence_;
+  event.tick = clock_.CurrentTick();
   event.phase = phase;
   event.kind = kind;
   event.label = std::move(label);
@@ -160,18 +160,17 @@ void Simulation::push_trace_event(TraceEventKind kind, std::optional<SimulationP
   trace_.push_back(std::move(event));
 }
 
-void Simulation::append_trace_event(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string_view label,
-                                    std::int64_t value)
+void Simulation::AppendTraceEvent(TraceEventKind kind, std::optional<SimulationPhase> phase, std::string_view label,
+                                  std::int64_t value)
 {
-  if (!trace_append_allowed())
+  if (!TraceAppendAllowed())
     return;
-  push_trace_event(kind, phase, std::string(label), value);
+  PushTraceEvent(kind, phase, std::string(label), value);
 }
 
-void Simulation::append_trace_rng_draw(SimulationPhase phase, std::string_view stream,
-                                       std::optional<std::uint64_t> bound)
+void Simulation::AppendTraceRNGDraw(SimulationPhase phase, std::string_view stream, std::optional<std::uint64_t> bound)
 {
-  if (!trace_append_allowed())
+  if (!TraceAppendAllowed())
     return;
   std::string label;
   if (bound.has_value())
@@ -184,368 +183,368 @@ void Simulation::append_trace_rng_draw(SimulationPhase phase, std::string_view s
   {
     label = std::string(stream);
   }
-  push_trace_event(TraceEventKind::rng_draw, phase, std::move(label), 0);
+  PushTraceEvent(TraceEventKind::RNGDraw, phase, std::move(label), 0);
 }
 
-void Simulation::append_trace_handover(TraceEventKind kind, SimulationPhase phase, const SyntheticHandover& handover)
+void Simulation::AppendTraceHandover(TraceEventKind kind, SimulationPhase phase, const SyntheticHandover& handover)
 {
-  if (!trace_append_allowed())
+  if (!TraceAppendAllowed())
     return;
   std::string label;
-  label += std::to_string(handover.from_tick);
+  label += std::to_string(handover.fromTick);
   label += ':';
   label += std::to_string(handover.sequence);
-  push_trace_event(kind, phase, std::move(label), handover.value);
+  PushTraceEvent(kind, phase, std::move(label), handover.value);
 }
 
-core::Status Simulation::register_system(SimulationPhase phase, std::string name, SystemFn system)
+Core::Status Simulation::RegisterSystem(SimulationPhase phase, std::string name, SystemFn system)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Systems cannot be registered while a tick is executing");
-  if (lifecycle_ != Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.registration_closed",
+  if (lifecycle_ != Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.registration_closed",
                                "Systems must be registered before simulation initialization");
   if (name.empty() || !system)
-    return core::Status::error(core::ErrorCategory::validation, "simulation.invalid_system",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "simulation.invalid_system",
                                "A system requires a non-empty name and callable");
-  for (const auto& phase_systems : systems_)
+  for (const auto& phaseSystems : systems_)
   {
-    for (const SystemEntry& entry : phase_systems)
+    for (const SystemEntry& entry : phaseSystems)
       if (entry.name == name)
-        return core::Status::error(core::ErrorCategory::validation, "simulation.duplicate_system",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "simulation.duplicate_system",
                                    "A system with this name is already registered: " + name);
   }
 
-  systems_[phase_index(phase)].push_back(SystemEntry{phase, std::move(name), std::move(system)});
-  ++system_count_;
-  return core::Status::ok();
+  systems_[PhaseIndex(phase)].push_back(SystemEntry{phase, std::move(name), std::move(system)});
+  ++systemCount_;
+  return Core::Status::Ok();
 }
 
-std::size_t Simulation::registered_system_count() const noexcept
+std::size_t Simulation::RegisteredSystemCount() const noexcept
 {
-  return system_count_;
+  return systemCount_;
 }
 
-core::Status Simulation::add_rng_stream(std::string name, std::uint64_t seed)
+Core::Status Simulation::AddRNGStream(std::string name, std::uint64_t seed)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "RNG streams cannot be added while a tick is executing");
-  if (lifecycle_ != Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.registration_closed",
+  if (lifecycle_ != Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.registration_closed",
                                "RNG streams must be registered before simulation initialization");
-  return rng_.add_stream(std::move(name), seed);
+  return rng_.AddStream(std::move(name), seed);
 }
 
-core::Status Simulation::initialize(std::shared_ptr<const content::ResolvedContent> content,
-                                    std::int64_t initial_counter)
+Core::Status Simulation::Initialize(std::shared_ptr<const Content::ResolvedContent> content,
+                                    std::int64_t initialCounter)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot be initialized during a tick");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Simulation has been stopped");
-  if (lifecycle_ != Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.already_initialized",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped", "Simulation has been stopped");
+  if (lifecycle_ != Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.already_initialized",
                                "Simulation is already initialized");
   if (content == nullptr)
-    return core::Status::error(core::ErrorCategory::validation, "content.missing", "Resolved content must not be null");
-  if (content->revision().empty())
-    return core::Status::error(core::ErrorCategory::validation, "content.empty_revision",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.missing", "Resolved content must not be null");
+  if (content->Revision().empty())
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.empty_revision",
                                "Resolved content revision must not be empty");
 
   content_ = std::move(content);
-  state_ = SyntheticState(initial_counter);
-  clock_.restore(0);
+  state_ = SyntheticState(initialCounter);
+  clock_.Restore(0);
   trace_.clear();
-  trace_dropped_ = 0;
-  next_trace_sequence_ = 0;
-  pending_handover_.reset();
-  lifecycle_ = Lifecycle::running;
-  return core::Status::ok();
+  traceDropped_ = 0;
+  nextTraceSequence_ = 0;
+  pendingHandover_.reset();
+  lifecycle_ = Lifecycle::Running;
+  return Core::Status::Ok();
 }
 
-core::Status Simulation::advance_tick()
+Core::Status Simulation::AdvanceTick()
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot advance reentrantly");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before advancing time");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped",
                                "Stopped simulation cannot advance time");
-  if (lifecycle_ == Lifecycle::paused)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.paused",
+  if (lifecycle_ == Lifecycle::Paused)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.paused",
                                "Paused simulation cannot advance time");
-  if (clock_.current_tick() == kMaxTick)
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "time.tick_overflow",
+  if (clock_.CurrentTick() == MaxTick)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "time.tick_overflow",
                                "Logical tick counter is exhausted");
 
   // Ordinary successful ticks perform no full-state snapshot or rollback copy.
   // Returned errors and thrown exceptions leave partial semantic mutations and
   // retained trace events in place; the clock advances only on success. The
   // guard always clears active execution state and any pending handover.
-  executing_tick_ = true;
+  executingTick_ = true;
   const TickExecutionGuard guard(*this);
-  const Tick tick_index = clock_.current_tick();
-  append_trace_event(TraceEventKind::tick_started, std::nullopt, "tick", 0);
+  const Tick tickIndex = clock_.CurrentTick();
+  AppendTraceEvent(TraceEventKind::TickStarted, std::nullopt, "tick", 0);
 
-  constexpr SimulationPhase phases[] = {SimulationPhase::prepare, SimulationPhase::simulate, SimulationPhase::finalize};
-  for (const SimulationPhase phase : phases)
+  constexpr SimulationPhase Phases[] = {SimulationPhase::Prepare, SimulationPhase::Simulate, SimulationPhase::Finalize};
+  for (const SimulationPhase phase : Phases)
   {
-    append_trace_event(TraceEventKind::phase_started, phase, to_string(phase), 0);
-    for (SystemEntry& entry : systems_[phase_index(phase)])
+    AppendTraceEvent(TraceEventKind::PhaseStarted, phase, ToString(phase), 0);
+    for (SystemEntry& entry : systems_[PhaseIndex(phase)])
     {
-      SimulationContext context(*this, tick_index, phase);
-      const core::Status status = entry.system(context);
+      SimulationContext context(*this, tickIndex, phase);
+      const Core::Status status = entry.system(context);
       if (!status)
         return status;
-      append_trace_event(TraceEventKind::system_executed, phase, entry.name, 0);
+      AppendTraceEvent(TraceEventKind::SystemExecuted, phase, entry.name, 0);
     }
   }
 
-  if (pending_handover_.has_value())
-    return core::Status::error(core::ErrorCategory::validation, "state.handover_unconsumed",
+  if (pendingHandover_.has_value())
+    return Core::Status::Error(Core::ErrorCategory::Validation, "state.handover_unconsumed",
                                "A staged handover was not consumed during the tick");
 
-  append_trace_event(TraceEventKind::tick_completed, std::nullopt, "tick", 0);
-  return clock_.advance();
+  AppendTraceEvent(TraceEventKind::TickCompleted, std::nullopt, "tick", 0);
+  return clock_.Advance();
 }
 
-void Simulation::record_trace_event(TraceEventKind kind, std::string_view label, std::int64_t value)
+void Simulation::RecordTraceEvent(TraceEventKind kind, std::string_view label, std::int64_t value)
 {
-  append_trace_event(kind, std::nullopt, label, value);
+  AppendTraceEvent(kind, std::nullopt, label, value);
 }
 
-core::Status Simulation::create_entity(EntityId& out)
+Core::Status Simulation::CreateEntity(EntityID& out)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Entities cannot be created during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before creating entities");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped",
                                "Stopped simulation cannot create entities");
-  return entities_.create(out);
+  return entities_.Create(out);
 }
 
-core::Status Simulation::destroy_entity(EntityId id)
+Core::Status Simulation::DestroyEntity(EntityID id)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Entities cannot be destroyed during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before destroying entities");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped",
                                "Stopped simulation cannot destroy entities");
-  return entities_.destroy(id);
+  return entities_.Destroy(id);
 }
 
-core::Status Simulation::set_entity_payload(EntityId id, EntityPayload payload)
+Core::Status Simulation::SetEntityPayload(EntityID id, EntityPayload payload)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Entity payloads cannot be changed during a tick through this interface");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before changing entity payloads");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped",
                                "Stopped simulation cannot change entity payloads");
-  return entities_.set_payload(id, payload);
+  return entities_.SetPayload(id, payload);
 }
 
-core::Status Simulation::pause()
+Core::Status Simulation::Pause()
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot pause during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before pausing");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Stopped simulation cannot pause");
-  if (lifecycle_ == Lifecycle::paused)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.already_paused",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped", "Stopped simulation cannot pause");
+  if (lifecycle_ == Lifecycle::Paused)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.already_paused",
                                "Simulation is already paused");
-  lifecycle_ = Lifecycle::paused;
-  return core::Status::ok();
+  lifecycle_ = Lifecycle::Paused;
+  return Core::Status::Ok();
 }
 
-core::Status Simulation::resume()
+Core::Status Simulation::Resume()
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot resume during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before resuming");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Stopped simulation cannot resume");
-  if (lifecycle_ != Lifecycle::paused)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_paused", "Simulation is not paused");
-  lifecycle_ = Lifecycle::running;
-  return core::Status::ok();
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped", "Stopped simulation cannot resume");
+  if (lifecycle_ != Lifecycle::Paused)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_paused", "Simulation is not paused");
+  lifecycle_ = Lifecycle::Running;
+  return Core::Status::Ok();
 }
 
-core::Status Simulation::shutdown()
+Core::Status Simulation::Shutdown()
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot shut down during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before shutdown");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped", "Simulation is already stopped");
-  pending_handover_.reset();
-  lifecycle_ = Lifecycle::stopped;
-  return core::Status::ok();
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped", "Simulation is already stopped");
+  pendingHandover_.reset();
+  lifecycle_ = Lifecycle::Stopped;
+  return Core::Status::Ok();
 }
 
-core::Status Simulation::configure_trace(TraceOptions options)
+Core::Status Simulation::ConfigureTrace(TraceOptions options)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Trace configuration cannot change during a tick");
-  trace_options_ = options;
+  traceOptions_ = options;
   trace_.clear();
-  trace_dropped_ = 0;
-  return core::Status::ok();
+  traceDropped_ = 0;
+  return Core::Status::Ok();
 }
 
-core::Status Simulation::clear_trace()
+Core::Status Simulation::ClearTrace()
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Trace cannot be cleared during a tick");
   trace_.clear();
-  trace_dropped_ = 0;
-  return core::Status::ok();
+  traceDropped_ = 0;
+  return Core::Status::Ok();
 }
 
-const TraceOptions& Simulation::trace_options() const noexcept
+const TraceOptions& Simulation::GetTraceOptions() const noexcept
 {
-  return trace_options_;
+  return traceOptions_;
 }
 
-std::size_t Simulation::trace_dropped() const noexcept
+std::size_t Simulation::TraceDropped() const noexcept
 {
-  return trace_dropped_;
+  return traceDropped_;
 }
 
-bool Simulation::is_initialized() const noexcept
+bool Simulation::IsInitialized() const noexcept
 {
-  return lifecycle_ == Lifecycle::running || lifecycle_ == Lifecycle::paused;
+  return lifecycle_ == Lifecycle::Running || lifecycle_ == Lifecycle::Paused;
 }
 
-bool Simulation::is_paused() const noexcept
+bool Simulation::IsPaused() const noexcept
 {
-  return lifecycle_ == Lifecycle::paused;
+  return lifecycle_ == Lifecycle::Paused;
 }
 
-bool Simulation::is_stopped() const noexcept
+bool Simulation::IsStopped() const noexcept
 {
-  return lifecycle_ == Lifecycle::stopped;
+  return lifecycle_ == Lifecycle::Stopped;
 }
 
-bool Simulation::is_running() const noexcept
+bool Simulation::IsRunning() const noexcept
 {
-  return lifecycle_ == Lifecycle::running;
+  return lifecycle_ == Lifecycle::Running;
 }
 
-Tick Simulation::current_tick() const noexcept
+Tick Simulation::CurrentTick() const noexcept
 {
-  return clock_.current_tick();
+  return clock_.CurrentTick();
 }
 
-const content::ResolvedContent* Simulation::resolved_content() const noexcept
+const Content::ResolvedContent* Simulation::ResolvedContent() const noexcept
 {
   return content_.get();
 }
 
-const EntityStore& Simulation::entities() const noexcept
+const EntityStore& Simulation::Entities() const noexcept
 {
   return entities_;
 }
 
-const RngService& Simulation::rng() const noexcept
+const RNGService& Simulation::RNG() const noexcept
 {
   return rng_;
 }
 
-const SyntheticState& Simulation::state() const noexcept
+const SyntheticState& Simulation::State() const noexcept
 {
   return state_;
 }
 
-const std::vector<TraceEvent>& Simulation::trace() const noexcept
+const std::vector<TraceEvent>& Simulation::Trace() const noexcept
 {
   return trace_;
 }
 
-std::string Simulation::trace_text() const
+std::string Simulation::TraceText() const
 {
-  return ct::sim::trace_text(trace_);
+  return CT::Sim::TraceText(trace_);
 }
 
-std::uint64_t Simulation::trace_fingerprint() const
+std::uint64_t Simulation::TraceFingerprint() const
 {
-  return ct::sim::trace_fingerprint(trace_);
+  return CT::Sim::TraceFingerprint(trace_);
 }
 
-std::uint64_t Simulation::state_fingerprint() const
+std::uint64_t Simulation::StateFingerprint() const
 {
   std::string canonical;
   canonical += "ct-state-v2\n";
   canonical += "content=";
   if (content_ != nullptr)
-    core::append_canonical_text(canonical, content_->revision());
+    Core::AppendCanonicalText(canonical, content_->Revision());
   canonical += '\n';
   canonical += "tick=";
-  canonical += std::to_string(clock_.current_tick());
+  canonical += std::to_string(clock_.CurrentTick());
   canonical += '\n';
   canonical += "mode=";
   canonical +=
-    lifecycle_name(lifecycle_ == Lifecycle::created, lifecycle_ == Lifecycle::stopped, lifecycle_ == Lifecycle::paused);
+    LifecycleName(lifecycle_ == Lifecycle::Created, lifecycle_ == Lifecycle::Stopped, lifecycle_ == Lifecycle::Paused);
   canonical += '\n';
 
-  const std::vector<RngStreamSnapshot> rng_snapshot = rng_.capture();
+  const std::vector<RNGStreamSnapshot> rngSnapshot = rng_.Capture();
   canonical += "rng_count=";
-  canonical += std::to_string(rng_snapshot.size());
+  canonical += std::to_string(rngSnapshot.size());
   canonical += '\n';
-  for (const RngStreamSnapshot& entry : rng_snapshot)
+  for (const RNGStreamSnapshot& entry : rngSnapshot)
   {
     canonical += "rng name=";
-    core::append_canonical_text(canonical, entry.name);
+    Core::AppendCanonicalText(canonical, entry.name);
     canonical += " seed=";
-    canonical += hex_u64(entry.seed);
+    canonical += HexU64(entry.seed);
     canonical += " state=";
-    canonical += hex_u64(entry.state);
+    canonical += HexU64(entry.state);
     canonical += '\n';
   }
 
-  const EntityStoreSnapshot entity_snapshot = entities_.capture();
+  const EntityStoreSnapshot entitySnapshot = entities_.Capture();
   canonical += "entity_record_version=";
-  canonical += std::to_string(entity_snapshot.version);
+  canonical += std::to_string(entitySnapshot.version);
   canonical += '\n';
   canonical += "entity_count=";
-  canonical += std::to_string(entity_snapshot.records.size());
+  canonical += std::to_string(entitySnapshot.records.size());
   canonical += '\n';
-  for (const EntitySnapshotRecord& record : entity_snapshot.records)
+  for (const EntitySnapshotRecord& record : entitySnapshot.records)
   {
     canonical += "entity payload=";
     if (record.payload.has_value())
     {
       canonical += "tag:";
-      canonical += hex_u64(record.payload->tag);
+      canonical += HexU64(record.payload->tag);
       canonical += ":value:";
       canonical += std::to_string(record.payload->value);
     }
@@ -556,80 +555,80 @@ std::uint64_t Simulation::state_fingerprint() const
     canonical += '\n';
   }
 
-  const SyntheticStateSnapshot state_snapshot = state_.capture();
+  const SyntheticStateSnapshot stateSnapshot = state_.Capture();
   canonical += "state counter=";
-  canonical += std::to_string(state_snapshot.counter);
+  canonical += std::to_string(stateSnapshot.counter);
   canonical += " updates=";
-  canonical += std::to_string(state_snapshot.updates);
+  canonical += std::to_string(stateSnapshot.updates);
   canonical += '\n';
-  return core::fnv1a64(canonical);
+  return Core::FNV1a64(canonical);
 }
 
-core::Status Simulation::snapshot(SimulationSnapshot& out) const
+Core::Status Simulation::Snapshot(SimulationSnapshot& out) const
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot be snapshotted during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before snapshot");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped",
                                "Stopped simulation cannot be snapshotted");
 
   SimulationSnapshot result;
-  result.content_revision = content_->revision();
-  result.completed_ticks = clock_.current_tick();
-  result.paused = lifecycle_ == Lifecycle::paused;
-  result.entities = entities_.capture();
-  result.rng_streams = rng_.capture();
-  result.state = state_.capture();
-  result.next_trace_sequence = next_trace_sequence_;
+  result.contentRevision = content_->Revision();
+  result.completedTicks = clock_.CurrentTick();
+  result.paused = lifecycle_ == Lifecycle::Paused;
+  result.entities = entities_.Capture();
+  result.rngStreams = rng_.Capture();
+  result.state = state_.Capture();
+  result.nextTraceSequence = nextTraceSequence_;
   out = std::move(result);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status Simulation::restore(const SimulationSnapshot& snapshot)
+Core::Status Simulation::Restore(const SimulationSnapshot& snapshot)
 {
-  if (executing_tick_)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.reentrant",
+  if (executingTick_)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.reentrant",
                                "Simulation cannot restore a snapshot during a tick");
-  if (lifecycle_ == Lifecycle::created)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.not_initialized",
+  if (lifecycle_ == Lifecycle::Created)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.not_initialized",
                                "Simulation must be initialized before snapshot restore");
-  if (lifecycle_ == Lifecycle::stopped)
-    return core::Status::error(core::ErrorCategory::refused, "simulation.stopped",
+  if (lifecycle_ == Lifecycle::Stopped)
+    return Core::Status::Error(Core::ErrorCategory::Refused, "simulation.stopped",
                                "Stopped simulation cannot restore a snapshot");
-  if (content_ == nullptr || snapshot.content_revision != content_->revision())
-    return core::Status::error(core::ErrorCategory::validation, "snapshot.content_mismatch",
+  if (content_ == nullptr || snapshot.contentRevision != content_->Revision())
+    return Core::Status::Error(Core::ErrorCategory::Validation, "snapshot.content_mismatch",
                                "Snapshot content revision does not match this simulation");
 
-  const core::Status rng_validation = rng_.validate_snapshot(snapshot.rng_streams);
-  if (!rng_validation)
-    return rng_validation;
-  const core::Status entity_validation = entities_.validate_snapshot(snapshot.entities);
-  if (!entity_validation)
-    return entity_validation;
+  const Core::Status rngValidation = rng_.ValidateSnapshot(snapshot.rngStreams);
+  if (!rngValidation)
+    return rngValidation;
+  const Core::Status entityValidation = entities_.ValidateSnapshot(snapshot.entities);
+  if (!entityValidation)
+    return entityValidation;
 
   // Validation completed before mutation. A successful entity restore advances
   // the entity-store restoration epoch, invalidating all earlier handles. An
   // allocation failure while mutating propagates and leaves fail-stop partial
   // state for the caller to discard; no rollback failure is swallowed.
-  const core::Status entity_restore = entities_.restore(snapshot.entities);
-  if (!entity_restore)
-    return entity_restore;
-  const core::Status rng_restore = rng_.restore(snapshot.rng_streams);
-  if (!rng_restore)
-    return rng_restore;
+  const Core::Status entityRestore = entities_.Restore(snapshot.entities);
+  if (!entityRestore)
+    return entityRestore;
+  const Core::Status rngRestore = rng_.Restore(snapshot.rngStreams);
+  if (!rngRestore)
+    return rngRestore;
 
-  clock_.restore(snapshot.completed_ticks);
-  state_.restore(snapshot.state);
-  lifecycle_ = snapshot.paused ? Lifecycle::paused : Lifecycle::running;
-  pending_handover_.reset();
+  clock_.Restore(snapshot.completedTicks);
+  state_.Restore(snapshot.state);
+  lifecycle_ = snapshot.paused ? Lifecycle::Paused : Lifecycle::Running;
+  pendingHandover_.reset();
   trace_.clear();
-  trace_dropped_ = 0;
-  next_trace_sequence_ = snapshot.next_trace_sequence;
-  return core::Status::ok();
+  traceDropped_ = 0;
+  nextTraceSequence_ = snapshot.nextTraceSequence;
+  return Core::Status::Ok();
 }
 
-} // namespace ct::sim
+} // namespace CT::Sim

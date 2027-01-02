@@ -2,7 +2,7 @@
 
 // Internal simulation-only access boundary for native systems that need direct
 // EnTT registry/views/component access without exposing EnTT in public headers.
-// This header is not installed or part of the public ct::sim include surface.
+// This header is not installed or part of the public CT::sim include surface.
 
 #include <ct/sim/entity_store.hpp>
 #include <ct/sim/simulation.hpp>
@@ -10,7 +10,7 @@
 #include <entt/entt.hpp>
 
 /// @brief Internal simulation implementation details not part of the public API.
-namespace ct::sim::detail
+namespace CT::Sim::Detail
 {
 
 /// @brief Friend-mediated internal access to an `EntityStore`'s EnTT registry.
@@ -28,20 +28,20 @@ public:
   /// @return Mutable reference to the store-owned registry.
   /// @warning Direct registry mutation bypasses `EntityStore` live-order, owner-token and
   /// snapshot invariants unless the caller maintains them exactly.
-  [[nodiscard]] static entt::registry& registry(EntityStore& store) noexcept;
+  [[nodiscard]] static entt::registry& Registry(EntityStore& store) noexcept;
   /// @brief Returns the read-only EnTT registry of a live store.
   /// @param store Store whose registry is accessed; must outlive the returned reference.
   /// @return Const reference to the store-owned registry.
-  [[nodiscard]] static const entt::registry& registry(const EntityStore& store) noexcept;
+  [[nodiscard]] static const entt::registry& Registry(const EntityStore& store) noexcept;
 
   /// @brief Validates runtime ownership, restoration epoch and EnTT liveness before
   /// returning the underlying EnTT entity.
   /// @param store Store that must own the handle.
   /// @param id Candidate runtime handle.
   /// @param out Receives the underlying entity on success, or `entt::null` on failure.
-  /// @return Status::ok(); validation errors `entity.invalid_handle`, `entity.foreign_handle`
+  /// @return Status::Ok(); validation errors `entity.invalid_handle`, `entity.foreign_handle`
   /// or `entity.stale_handle`; internal_defect/`entity.store_unavailable`.
-  [[nodiscard]] static core::Status resolve(const EntityStore& store, EntityId id, entt::entity& out) noexcept;
+  [[nodiscard]] static Core::Status Resolve(const EntityStore& store, EntityID id, entt::entity& out) noexcept;
 };
 
 /// @brief Friend-mediated internal access to a `Simulation`'s mutable entity store.
@@ -56,7 +56,7 @@ public:
   /// @brief Returns the mutable entity store owned by a simulation.
   /// @param simulation Simulation whose store is accessed; must outlive the reference.
   /// @return Mutable reference to the simulation-owned entity store.
-  [[nodiscard]] static EntityStore& entities(Simulation& simulation) noexcept { return simulation.entities_; }
+  [[nodiscard]] static EntityStore& Entities(Simulation& simulation) noexcept { return simulation.entities_; }
 };
 
-} // namespace ct::sim::detail
+} // namespace CT::Sim::Detail

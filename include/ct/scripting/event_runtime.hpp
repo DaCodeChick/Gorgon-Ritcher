@@ -16,7 +16,7 @@
 
 /// @brief Host-managed event execution, Luau embedding, capability enforcement and
 /// resource accounting.
-namespace ct::scripting
+namespace CT::Scripting
 {
 
 /// @brief Stable host API capability tokens.
@@ -26,27 +26,27 @@ namespace ct::scripting
 enum class Capability : std::uint8_t
 {
   /// Read the logical simulation tick.
-  time_read,
+  TimeRead,
   /// Read authorized host campaign counters and flags.
-  state_read,
+  StateRead,
   /// Request authorized host campaign counter and flag mutations.
-  state_write,
+  StateWrite,
   /// Inspect the live actor subject of an actor-scoped context.
-  actor_inspect,
+  ActorInspect,
   /// Request deterministic bounded draws from the session campaign RNG stream.
-  rng_draw,
+  RNGDraw,
   /// Request host-managed logical-tick waits.
-  wait_request,
+  WaitRequest,
   /// Request host-mediated nested event invocations.
-  event_emit,
+  EventEmit,
   /// Read authorized field runtime state through host field operations.
-  field_read,
+  FieldRead,
   /// Request authorized field runtime mutations through host field operations.
-  field_write,
+  FieldWrite,
   /// Emit presentation-only logical signal tokens through the host presentation boundary.
-  presentation_emit,
+  PresentationEmit,
   /// Execute declared pure gameplay rule hooks through a rule runtime.
-  rules_hook,
+  RulesHook,
 };
 
 /// @brief Bitmask of effective capabilities held by one execution context.
@@ -55,31 +55,31 @@ using CapabilityMask = std::uint32_t;
 /// @brief Returns the stable host API token for a capability.
 /// @param capability Capability to name.
 /// @return Static lowercase token such as `"state.read"`.
-[[nodiscard]] const char* to_string(Capability capability) noexcept;
+[[nodiscard]] const char* ToString(Capability capability) noexcept;
 
 /// @brief Resolves a stable host API token to a capability.
 /// @param token Capability token.
 /// @return Matching capability, or empty for an unknown or malformed token.
-[[nodiscard]] std::optional<Capability> capability_from_token(std::string_view token) noexcept;
+[[nodiscard]] std::optional<Capability> CapabilityFromToken(std::string_view token) noexcept;
 
 /// @brief Returns the single-bit mask of a capability.
 /// @param capability Capability to convert.
 /// @return `1u << static_cast<unsigned>(capability)`.
-[[nodiscard]] constexpr CapabilityMask capability_bit(Capability capability) noexcept
+[[nodiscard]] constexpr CapabilityMask CapabilityBit(Capability capability) noexcept
 {
   return CapabilityMask{1u} << static_cast<unsigned>(capability);
 }
 
 /// @brief Returns the complete set of all defined capability bits.
 /// @return Mask with every defined capability bit set.
-[[nodiscard]] constexpr CapabilityMask all_capability_bits() noexcept
+[[nodiscard]] constexpr CapabilityMask AllCapabilityBits() noexcept
 {
-  return capability_bit(Capability::time_read) | capability_bit(Capability::state_read) |
-         capability_bit(Capability::state_write) | capability_bit(Capability::actor_inspect) |
-         capability_bit(Capability::rng_draw) | capability_bit(Capability::wait_request) |
-         capability_bit(Capability::event_emit) | capability_bit(Capability::field_read) |
-         capability_bit(Capability::field_write) | capability_bit(Capability::presentation_emit) |
-         capability_bit(Capability::rules_hook);
+  return CapabilityBit(Capability::TimeRead) | CapabilityBit(Capability::StateRead) |
+         CapabilityBit(Capability::StateWrite) | CapabilityBit(Capability::ActorInspect) |
+         CapabilityBit(Capability::RNGDraw) | CapabilityBit(Capability::WaitRequest) |
+         CapabilityBit(Capability::EventEmit) | CapabilityBit(Capability::FieldRead) |
+         CapabilityBit(Capability::FieldWrite) | CapabilityBit(Capability::PresentationEmit) |
+         CapabilityBit(Capability::RulesHook);
 }
 
 /// @brief Configurable resource and execution limits for one event runtime.
@@ -92,29 +92,29 @@ using CapabilityMask = std::uint32_t;
 struct ExecutionLimits final
 {
   /// Maximum accepted byte length of one referenced Luau source file.
-  std::size_t max_source_bytes{64u * 1024u};
+  std::size_t maxSourceBytes{64u * 1024u};
   /// Maximum number of referenced script sources accepted by one runtime.
-  std::size_t max_source_files{64};
+  std::size_t maxSourceFiles{64};
   /// Maximum total bytes of in-memory compiled Luau artifacts across active scripts.
-  std::size_t max_compiled_bytes{4u * 1024u * 1024u};
+  std::size_t maxCompiledBytes{4u * 1024u * 1024u};
   /// Maximum simultaneously retained execution contexts, including terminal diagnostics.
-  std::size_t max_contexts{64};
+  std::size_t maxContexts{64};
   /// Maximum context resumes accepted in one logical tick.
-  std::size_t max_resumes_per_tick{64};
+  std::size_t maxResumesPerTick{64};
   /// Maximum nested event invocation depth; top-level events have depth zero.
-  std::size_t max_nesting_depth{8};
+  std::size_t maxNestingDepth{8};
   /// Maximum Luau interrupt safepoint callbacks counted for one resume.
-  std::size_t max_safepoints_per_resume{200000};
+  std::size_t maxSafepointsPerResume{200000};
   /// Maximum cumulative Luau interrupt safepoint callbacks counted for one context.
-  std::size_t max_safepoints_total{2000000};
+  std::size_t maxSafepointsTotal{2000000};
   /// Maximum capability-authorized host operation invocations attempted per context.
-  std::size_t max_host_calls{10000};
+  std::size_t maxHostCalls{10000};
   /// Maximum bytes in the shared Luau VM allocation domain of this runtime.
-  std::size_t max_memory_bytes{16u * 1024u * 1024u};
+  std::size_t maxMemoryBytes{16u * 1024u * 1024u};
   /// Maximum logical ticks accepted by one host wait request.
-  std::uint64_t max_wait_ticks{1000000};
+  std::uint64_t maxWaitTicks{1000000};
   /// Maximum retained bytes of one diagnostic message excerpt.
-  std::size_t max_diagnostic_length{256};
+  std::size_t maxDiagnosticLength{256};
 };
 
 /// @brief Trusted policy grant of capability tokens to a script content identity.
@@ -125,7 +125,7 @@ struct ExecutionLimits final
 struct CapabilityGrant final
 {
   /// Script definition identity receiving the grant.
-  content::ContentId script{};
+  Content::ContentID script{};
   /// Granted capability tokens; unknown or malformed tokens are rejected at creation.
   std::vector<std::string> capabilities{};
 };
@@ -134,64 +134,64 @@ struct CapabilityGrant final
 ///
 /// All callbacks must be non-null at runtime creation and must remain valid for the
 /// runtime lifetime. Calls occur only on the engine thread inside event execution ticks.
-/// Callbacks validate model targets and return errors through `core::Status`; capability
+/// Callbacks validate model targets and return errors through `Core::Status`; capability
 /// checks, argument validation and accounting happen in the runtime before a callback.
 struct HostCallbacks final
 {
   /// Opaque host pointer passed to every callback.
   void* context{nullptr};
   /// Reads one host campaign counter.
-  core::Status (*read_counter)(void*, const content::ContentId&, std::int64_t&){nullptr};
+  Core::Status (*readCounter)(void*, const Content::ContentID&, std::int64_t&){nullptr};
   /// Reads one host campaign flag.
-  core::Status (*read_flag)(void*, const content::ContentId&, bool&){nullptr};
+  Core::Status (*readFlag)(void*, const Content::ContentID&, bool&){nullptr};
   /// Writes one host campaign counter value after range validation by the host.
-  core::Status (*write_counter)(void*, const content::ContentId&, std::int64_t){nullptr};
+  Core::Status (*writeCounter)(void*, const Content::ContentID&, std::int64_t){nullptr};
   /// Writes one host campaign flag value.
-  core::Status (*write_flag)(void*, const content::ContentId&, bool){nullptr};
-  /// Reads the live actor subject's synthetic payload when present; sets `has_payload`.
-  core::Status (*actor_info)(void*, sim::EntityId, sim::EntityPayload&, bool&){nullptr};
+  Core::Status (*writeFlag)(void*, const Content::ContentID&, bool){nullptr};
+  /// Reads the live actor subject's synthetic payload when present; sets `HasPayload`.
+  Core::Status (*actorInfo)(void*, Sim::EntityID, Sim::EntityPayload&, bool&){nullptr};
   /// Reads the active field place local name.
-  core::Status (*field_place)(void*, std::string&){nullptr};
+  Core::Status (*fieldPlace)(void*, std::string&){nullptr};
   /// Reads the active leader coordinates and movement step count.
-  core::Status (*field_leader)(void*, std::int32_t&, std::int32_t&, std::uint64_t&){nullptr};
+  Core::Status (*fieldLeader)(void*, std::int32_t&, std::int32_t&, std::uint64_t&){nullptr};
   /// Reads whether an active field object is solid.
-  core::Status (*field_object_solid)(void*, std::string_view, bool&){nullptr};
+  Core::Status (*fieldObjectSolid)(void*, std::string_view, bool&){nullptr};
   /// Reads whether a field object is active in the current scene.
-  core::Status (*field_object_present)(void*, std::string_view, bool&){nullptr};
+  Core::Status (*fieldObjectPresent)(void*, std::string_view, bool&){nullptr};
   /// Reads whether a field actor is active in the current scene.
-  core::Status (*field_actor_present)(void*, std::string_view, bool&){nullptr};
+  Core::Status (*fieldActorPresent)(void*, std::string_view, bool&){nullptr};
   /// Changes whether an active field object is solid.
-  core::Status (*field_set_object_solid)(void*, std::string_view, bool){nullptr};
+  Core::Status (*fieldSetObjectSolid)(void*, std::string_view, bool){nullptr};
   /// Records a bounded presentation-only signal token; must not mutate simulation state.
-  core::Status (*presentation_emit)(void*, std::string_view){nullptr};
+  Core::Status (*presentationEmit)(void*, std::string_view){nullptr};
 };
 
 /// @brief Monotonic host-owned execution context identifier.
-using ContextId = std::uint64_t;
+using ContextID = std::uint64_t;
 
 /// @brief Lifecycle state of one host-owned event execution context.
 enum class ContextState : std::uint8_t
 {
   /// Context is queued for its first execution.
-  queued,
+  Queued,
   /// Context is currently executing on the engine thread.
-  running,
+  Running,
   /// Context is suspended on a host-owned logical-tick wait.
-  waiting,
+  Waiting,
   /// Context completed successfully.
-  completed,
+  Completed,
   /// Context failed and was isolated; it never resumes.
-  failed,
+  Failed,
   /// Context was explicitly cancelled by the host; it never resumes.
-  cancelled,
+  Cancelled,
   /// Context was invalidated by actor destruction or session termination.
-  invalidated,
+  Invalidated,
 };
 
 /// @brief Returns the stable lowercase context state name.
 /// @param state State to name.
 /// @return Static string such as `"waiting"`.
-[[nodiscard]] const char* to_string(ContextState state) noexcept;
+[[nodiscard]] const char* ToString(ContextState state) noexcept;
 
 /// @brief Snapshot-style diagnostic view of one host-owned execution context.
 ///
@@ -200,51 +200,51 @@ enum class ContextState : std::uint8_t
 struct EventContextInfo final
 {
   /// Monotonic context identity.
-  ContextId id{0};
+  ContextID id{0};
   /// Current lifecycle state.
-  ContextState state{ContextState::queued};
+  ContextState state{ContextState::Queued};
   /// Event definition identity.
-  content::ContentId event_id{};
+  Content::ContentID eventID{};
   /// Script definition identity.
-  content::ContentId script_id{};
+  Content::ContentID scriptID{};
   /// Trigger token that created this context.
   std::string trigger{};
   /// Normalized source path of the executed script.
-  std::string source_path{};
+  std::string sourcePath{};
   /// Entry function path of the executed script.
   std::string entry{};
   /// Whether the context has an actor subject.
-  bool has_actor{false};
-  /// Actor handle when `has_actor` is true; may have become stale after failure.
-  sim::EntityId actor{};
+  bool hasActor{false};
+  /// Actor handle when `hasActor` is true; may have become stale after failure.
+  Sim::EntityID actor{};
   /// Logical tick at which the invocation was created.
-  std::uint64_t created_tick{0};
+  std::uint64_t createdTick{0};
   /// Logical tick deadline for a wait; zero when not waiting.
-  std::uint64_t wait_deadline{0};
+  std::uint64_t waitDeadline{0};
   /// Nested invocation depth; top-level events have depth zero.
-  std::uint32_t nesting_depth{0};
+  std::uint32_t nestingDepth{0};
   /// Effective capability bitmask computed from declaration intersection with policy.
   CapabilityMask capabilities{0};
   /// Number of host-controlled resumes performed.
   std::uint64_t resumes{0};
   /// Cumulative Luau interrupt safepoints counted for this context.
-  std::uint64_t safepoints_total{0};
+  std::uint64_t safepointsTotal{0};
   /// Number of capability-authorized host operation invocations attempted for this
   /// context; includes calls later rejected for argument or host-state errors.
-  std::uint64_t host_calls{0};
+  std::uint64_t hostCalls{0};
   /// Bounded diagnostic failure code; empty unless failed, cancelled or invalidated.
-  std::string diagnostic_code{};
+  std::string diagnosticCode{};
   /// Bounded diagnostic message excerpt.
-  std::string diagnostic_message{};
+  std::string diagnosticMessage{};
   /// Source line associated with a failure; zero when unavailable.
-  std::uint32_t diagnostic_line{0};
+  std::uint32_t diagnosticLine{0};
 };
 
 /// @brief Owns one session's Luau VM, compiled script artifacts, host-managed event
 /// contexts, deterministic scheduling, continuations, capabilities and budgets.
 ///
 /// One instance owns at most one Luau VM and creates it only when created through
-/// `create`; no VM is created per tick. Compiled artifacts are produced once from
+/// `Create`; no VM is created per tick. Compiled artifacts are produced once from
 /// validated source through Luau's embedded compiler and cached in memory. Module
 /// top-level setup runs once per context on first resume to build its isolated global
 /// environment. All contexts share the single VM allocation domain; memory limits
@@ -259,7 +259,7 @@ public:
   EventRuntime(EventRuntime&&) = delete;
   EventRuntime& operator=(EventRuntime&&) = delete;
   /// @brief Destroys the VM, compiled artifacts and all contexts, and disarms the
-  /// simulation callback registered by `create`.
+  /// simulation callback registered by `Create`.
   ~EventRuntime();
 
   /// @brief Validates script content, compiles referenced active scripts once and
@@ -282,13 +282,13 @@ public:
   /// @param limits Resource and execution limits.
   /// @param callbacks Borrowed host-state callbacks.
   /// @param out Receives the runtime only on success; unchanged on error.
-  /// @return Status::ok(); validation/`script.invalid_content`, `script.missing_source`,
+  /// @return Status::Ok(); validation/`script.invalid_content`, `script.missing_source`,
   /// `script.unknown_capability`, `script.unsupported_host_api`,
   /// `script.diagnostic_limit`, `script.invalid_grant`, compile/load/entry codes;
   /// resource_exhausted/`script.source_limit_exceeded`, `script.compiled_limit_exceeded`,
   /// `script.memory_budget_exhausted`; simulation registration statuses.
-  [[nodiscard]] static core::Status create(const content::ResolvedContent& resolved, sim::Simulation& simulation,
-                                           const std::vector<content::ScriptSource>& sources,
+  [[nodiscard]] static Core::Status Create(const Content::ResolvedContent& resolved, Sim::Simulation& simulation,
+                                           const std::vector<Content::ScriptSource>& sources,
                                            const std::vector<CapabilityGrant>& grants, const ExecutionLimits& limits,
                                            const HostCallbacks& callbacks, std::unique_ptr<EventRuntime>& out);
 
@@ -297,45 +297,45 @@ public:
   /// @param actor Optional actor handle required by actor-scoped events and refused for
   /// campaign-scoped events.
   /// @param out Receives the new context identity only on success; unchanged on error.
-  /// @return Status::ok(); refused/`event.unknown_trigger`, `event.actor_required`,
+  /// @return Status::Ok(); refused/`event.unknown_trigger`, `event.actor_required`,
   /// `event.actor_not_allowed`, `simulation.stopped`; validation/`event.invalid_actor`;
   /// resource_exhausted/`script.context_limit_exceeded`.
-  [[nodiscard]] core::Status submit(std::string_view trigger, std::optional<sim::EntityId> actor, ContextId& out);
+  [[nodiscard]] Core::Status Submit(std::string_view trigger, std::optional<Sim::EntityID> actor, ContextID& out);
   /// @brief Cancels a queued, waiting or running context by host request.
   /// @param id Context identity.
-  /// @return Status::ok(); validation/`event.invalid_context` for an unknown identity;
+  /// @return Status::Ok(); validation/`event.invalid_context` for an unknown identity;
   /// refused/`event.context_terminal` for a terminal context.
-  [[nodiscard]] core::Status cancel(ContextId id);
+  [[nodiscard]] Core::Status Cancel(ContextID id);
   /// @brief Invalidates all non-terminal contexts associated with a destroyed actor.
   /// @param actor Destroyed actor handle.
   /// @return Number of contexts invalidated.
-  std::size_t invalidate_actor(sim::EntityId actor);
+  std::size_t InvalidateActor(Sim::EntityID actor);
   /// @brief Invalidates all non-terminal contexts with a bounded diagnostic code.
   /// @param code Diagnostic code such as `"session.terminated"`.
   /// @param message Bounded diagnostic message.
   /// @return Number of contexts invalidated.
-  std::size_t invalidate_all(std::string_view code, std::string_view message);
+  std::size_t InvalidateAll(std::string_view code, std::string_view message);
   /// @brief Returns copied inspection views of all retained contexts in identity order.
-  [[nodiscard]] std::vector<EventContextInfo> contexts() const;
+  [[nodiscard]] std::vector<EventContextInfo> Contexts() const;
   /// @brief Returns one context inspection view.
   /// @param id Context identity.
   /// @return Copy of the context view, or empty when the identity is not retained.
-  [[nodiscard]] std::optional<EventContextInfo> context(ContextId id) const;
+  [[nodiscard]] std::optional<EventContextInfo> Context(ContextID id) const;
   /// @brief Appends canonical semantic execution state text for session fingerprints.
   ///
   /// Covers context metadata, diagnostics, resource counters and per-context ledger
   /// hashes of authorized host operation arguments/results. Excludes trace data, pointers
   /// and raw actor entity tokens.
   /// @param out Text buffer appended in place.
-  void append_semantic_text(std::string& out) const;
+  void AppendSemanticText(std::string& out) const;
   /// @brief Returns the configured limits.
-  [[nodiscard]] const ExecutionLimits& limits() const noexcept;
+  [[nodiscard]] const ExecutionLimits& Limits() const noexcept;
   /// @brief Returns the number of compiled active script artifacts retained in memory.
-  [[nodiscard]] std::size_t compiled_script_count() const noexcept;
+  [[nodiscard]] std::size_t CompiledScriptCount() const noexcept;
   /// @brief Returns current allocated bytes in the VM allocation domain.
-  [[nodiscard]] std::size_t vm_memory_bytes() const noexcept;
+  [[nodiscard]] std::size_t VMMemoryBytes() const noexcept;
   /// @brief Returns peak allocated bytes observed in the VM allocation domain.
-  [[nodiscard]] std::size_t vm_peak_memory_bytes() const noexcept;
+  [[nodiscard]] std::size_t VMPeakMemoryBytes() const noexcept;
 
 private:
   struct Impl;
@@ -343,4 +343,4 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
-} // namespace ct::scripting
+} // namespace CT::Scripting

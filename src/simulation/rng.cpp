@@ -3,38 +3,38 @@
 #include <algorithm>
 #include <utility>
 
-namespace ct::sim
+namespace CT::Sim
 {
 
-core::Status RandomStream::next_bounded(std::uint64_t bound, std::uint64_t& out)
+Core::Status RandomStream::NextBounded(std::uint64_t bound, std::uint64_t& out)
 {
   if (bound == 0)
-    return core::Status::error(core::ErrorCategory::validation, "rng.invalid_bound", "RNG bound must be at least one");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.invalid_bound", "RNG bound must be at least one");
   if (bound == 1)
   {
     out = 0;
-    return core::Status::ok();
+    return Core::Status::Ok();
   }
 
   const std::uint64_t threshold = (0ULL - bound) % bound;
   while (true)
   {
-    const std::uint64_t candidate = next_u64();
+    const std::uint64_t candidate = NextU64();
     if (candidate >= threshold)
     {
       out = candidate % bound;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
   }
 }
 
-core::Status RngService::add_stream(std::string name, std::uint64_t seed)
+Core::Status RNGService::AddStream(std::string name, std::uint64_t seed)
 {
   if (name.empty())
-    return core::Status::error(core::ErrorCategory::validation, "rng.invalid_name",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.invalid_name",
                                "RNG stream name must not be empty");
-  if (find(name) != nullptr)
-    return core::Status::error(core::ErrorCategory::validation, "rng.duplicate_stream",
+  if (Find(name) != nullptr)
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.duplicate_stream",
                                "RNG stream already exists: " + name);
 
   Stream stream;
@@ -42,101 +42,101 @@ core::Status RngService::add_stream(std::string name, std::uint64_t seed)
   stream.seed = seed;
   stream.random = RandomStream(seed);
   streams_.push_back(std::move(stream));
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status RngService::next_u64(std::string_view name, std::uint64_t& out)
+Core::Status RNGService::NextU64(std::string_view name, std::uint64_t& out)
 {
-  Stream* stream = find(name);
+  Stream* stream = Find(name);
   if (stream == nullptr)
-    return core::Status::error(core::ErrorCategory::validation, "rng.unknown_stream",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.unknown_stream",
                                "Unknown RNG stream: " + std::string(name));
-  out = stream->random.next_u64();
-  return core::Status::ok();
+  out = stream->random.NextU64();
+  return Core::Status::Ok();
 }
 
-core::Status RngService::next_bounded(std::string_view name, std::uint64_t bound, std::uint64_t& out)
+Core::Status RNGService::NextBounded(std::string_view name, std::uint64_t bound, std::uint64_t& out)
 {
-  Stream* stream = find(name);
+  Stream* stream = Find(name);
   if (stream == nullptr)
-    return core::Status::error(core::ErrorCategory::validation, "rng.unknown_stream",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.unknown_stream",
                                "Unknown RNG stream: " + std::string(name));
-  return stream->random.next_bounded(bound, out);
+  return stream->random.NextBounded(bound, out);
 }
 
-core::Status RngService::state(std::string_view name, std::uint64_t& out) const
+Core::Status RNGService::State(std::string_view name, std::uint64_t& out) const
 {
-  const Stream* stream = find(name);
+  const Stream* stream = Find(name);
   if (stream == nullptr)
-    return core::Status::error(core::ErrorCategory::validation, "rng.unknown_stream",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.unknown_stream",
                                "Unknown RNG stream: " + std::string(name));
-  out = stream->random.state();
-  return core::Status::ok();
+  out = stream->random.State();
+  return Core::Status::Ok();
 }
 
-core::Status RngService::restore_state(std::string_view name, std::uint64_t state_value)
+Core::Status RNGService::RestoreState(std::string_view name, std::uint64_t stateValue)
 {
-  Stream* stream = find(name);
+  Stream* stream = Find(name);
   if (stream == nullptr)
-    return core::Status::error(core::ErrorCategory::validation, "rng.unknown_stream",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.unknown_stream",
                                "Unknown RNG stream: " + std::string(name));
-  stream->random.restore_state(state_value);
-  return core::Status::ok();
+  stream->random.RestoreState(stateValue);
+  return Core::Status::Ok();
 }
 
-std::vector<RngStreamSnapshot> RngService::capture() const
+std::vector<RNGStreamSnapshot> RNGService::Capture() const
 {
-  std::vector<RngStreamSnapshot> snapshot;
+  std::vector<RNGStreamSnapshot> snapshot;
   snapshot.reserve(streams_.size());
   for (const Stream& stream : streams_)
-    snapshot.push_back(RngStreamSnapshot{stream.name, stream.seed, stream.random.state()});
+    snapshot.push_back(RNGStreamSnapshot{stream.name, stream.seed, stream.random.State()});
 
   std::sort(snapshot.begin(), snapshot.end(),
-            [](const RngStreamSnapshot& lhs, const RngStreamSnapshot& rhs) { return lhs.name < rhs.name; });
+            [](const RNGStreamSnapshot& lhs, const RNGStreamSnapshot& rhs) { return lhs.name < rhs.name; });
   return snapshot;
 }
 
-core::Status RngService::validate_snapshot(const std::vector<RngStreamSnapshot>& snapshot) const
+Core::Status RNGService::ValidateSnapshot(const std::vector<RNGStreamSnapshot>& snapshot) const
 {
-  const std::vector<RngStreamSnapshot> current = capture();
+  const std::vector<RNGStreamSnapshot> current = Capture();
   if (snapshot.size() != current.size())
-    return core::Status::error(core::ErrorCategory::validation, "rng.snapshot_mismatch",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "rng.snapshot_mismatch",
                                "RNG snapshot stream count does not match this simulation");
   for (std::size_t index = 0; index < snapshot.size(); ++index)
   {
     if (index > 0 && !(snapshot[index - 1].name < snapshot[index].name))
-      return core::Status::error(core::ErrorCategory::validation, "rng.snapshot_mismatch",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "rng.snapshot_mismatch",
                                  "RNG snapshot streams are not in canonical order");
     if (snapshot[index].name != current[index].name || snapshot[index].seed != current[index].seed)
-      return core::Status::error(core::ErrorCategory::validation, "rng.snapshot_mismatch",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "rng.snapshot_mismatch",
                                  "RNG snapshot streams or seeds do not match this simulation");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status RngService::restore(const std::vector<RngStreamSnapshot>& snapshot)
+Core::Status RNGService::Restore(const std::vector<RNGStreamSnapshot>& snapshot)
 {
-  const core::Status validation = validate_snapshot(snapshot);
+  const Core::Status validation = ValidateSnapshot(snapshot);
   if (!validation)
     return validation;
 
-  for (const RngStreamSnapshot& entry : snapshot)
+  for (const RNGStreamSnapshot& entry : snapshot)
   {
-    Stream* stream = find(entry.name);
+    Stream* stream = Find(entry.name);
     if (stream == nullptr)
-      return core::Status::error(core::ErrorCategory::internal_defect, "rng.snapshot_mismatch",
+      return Core::Status::Error(Core::ErrorCategory::InternalDefect, "rng.snapshot_mismatch",
                                  "Validated RNG snapshot stream disappeared");
-    stream->random.restore_state(entry.state);
+    stream->random.RestoreState(entry.state);
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-std::size_t RngService::stream_count() const noexcept
+std::size_t RNGService::StreamCount() const noexcept
 {
   return streams_.size();
 }
 
-const RngService::Stream* RngService::find(std::string_view name) const noexcept
+const RNGService::Stream* RNGService::Find(std::string_view name) const noexcept
 {
   for (const Stream& stream : streams_)
     if (stream.name == name)
@@ -144,7 +144,7 @@ const RngService::Stream* RngService::find(std::string_view name) const noexcept
   return nullptr;
 }
 
-RngService::Stream* RngService::find(std::string_view name) noexcept
+RNGService::Stream* RNGService::Find(std::string_view name) noexcept
 {
   for (Stream& stream : streams_)
     if (stream.name == name)
@@ -152,4 +152,4 @@ RngService::Stream* RngService::find(std::string_view name) noexcept
   return nullptr;
 }
 
-} // namespace ct::sim
+} // namespace CT::Sim

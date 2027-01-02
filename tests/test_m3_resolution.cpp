@@ -15,774 +15,767 @@
 namespace
 {
 
-using ct::content::CompositionHistoryOperation;
-using ct::content::ContentDefinition;
-using ct::content::ContentId;
-using ct::content::ContentLimits;
-using ct::content::ContentOperation;
-using ct::content::ContentPackage;
-using ct::content::ContentProfile;
-using ct::content::ContentReference;
-using ct::content::DefinitionStatus;
-using ct::content::DisableOperation;
-using ct::content::PackageCatalog;
-using ct::content::PackageDependency;
-using ct::content::PackageId;
-using ct::content::RemoveOperation;
-using ct::content::ResolutionOptions;
-using ct::content::ResolvedContent;
-using ct::content::SyntheticOptionDefinition;
-using ct::content::SyntheticOptionOverlay;
-using ct::content::SyntheticOptionReplacement;
-using ct::content::SyntheticTraitDefinition;
-using ct::content::SyntheticTraitOverlay;
-using ct::content::SyntheticTraitReplacement;
-using ct::core::ErrorCategory;
-using test_m3_support::make_constraint;
-using test_m3_support::make_contributor;
-using test_m3_support::make_family;
-using test_m3_support::make_option;
-using test_m3_support::make_option_id;
-using test_m3_support::make_package;
-using test_m3_support::make_package_id;
-using test_m3_support::make_trait;
-using test_m3_support::make_trait_id;
-using test_m3_support::make_trait_reference;
-using test_m3_support::make_version;
+using CT::Content::CompositionHistoryOperation;
+using CT::Content::ContentDefinition;
+using CT::Content::ContentID;
+using CT::Content::ContentLimits;
+using CT::Content::ContentOperation;
+using CT::Content::ContentPackage;
+using CT::Content::ContentProfile;
+using CT::Content::ContentReference;
+using CT::Content::DefinitionStatus;
+using CT::Content::DisableOperation;
+using CT::Content::PackageCatalog;
+using CT::Content::PackageDependency;
+using CT::Content::PackageID;
+using CT::Content::RemoveOperation;
+using CT::Content::ResolutionOptions;
+using CT::Content::ResolvedContent;
+using CT::Content::SyntheticOptionDefinition;
+using CT::Content::SyntheticOptionOverlay;
+using CT::Content::SyntheticOptionReplacement;
+using CT::Content::SyntheticTraitDefinition;
+using CT::Content::SyntheticTraitOverlay;
+using CT::Content::SyntheticTraitReplacement;
+using CT::Core::ErrorCategory;
+using TestM3Support::MakeConstraint;
+using TestM3Support::MakeContributor;
+using TestM3Support::MakeFamily;
+using TestM3Support::MakeOption;
+using TestM3Support::MakeOptionID;
+using TestM3Support::MakePackage;
+using TestM3Support::MakePackageID;
+using TestM3Support::MakeTrait;
+using TestM3Support::MakeTraitID;
+using TestM3Support::MakeTraitReference;
+using TestM3Support::MakeVersion;
 
-ContentProfile make_profile(std::string name, std::initializer_list<std::string_view> roots)
+ContentProfile MakeProfile(std::string name, std::initializer_list<std::string_view> roots)
 {
   ContentProfile profile;
   profile.name = std::move(name);
   for (const std::string_view root : roots)
-    profile.packages.push_back(make_package_id(root));
+    profile.packages.push_back(MakePackageID(root));
   return profile;
 }
 
-bool test_valid_resolution_and_canonical_trace()
+bool TestValidResolutionAndCanonicalTrace()
 {
-  ContentPackage base = make_package("base_campaign", "1.2.0", "alice", "starlight.core");
+  ContentPackage base = MakePackage("base_campaign", "1.2.0", "alice", "starlight.core");
   base.definitions.push_back(ContentDefinition{
-    make_option("starlight.core", "starter", "Starter", 7, make_trait_reference("starlight.core", "spark"))});
-  base.definitions.push_back(ContentDefinition{make_trait("starlight.core", "spark", "Spark", 5)});
+    MakeOption("starlight.core", "starter", "Starter", 7, MakeTraitReference("starlight.core", "spark"))});
+  base.definitions.push_back(ContentDefinition{MakeTrait("starlight.core", "spark", "Spark", 5)});
 
-  ContentPackage expansion = make_package("expansion_pack", "2.0.0", "bob", "starlight.expansion");
-  expansion.dependencies.push_back(
-    PackageDependency{make_package_id("base_campaign"), make_constraint(">=1.0.0"), false});
+  ContentPackage expansion = MakePackage("expansion_pack", "2.0.0", "bob", "starlight.expansion");
+  expansion.dependencies.push_back(PackageDependency{MakePackageID("base_campaign"), MakeConstraint(">=1.0.0"), false});
   expansion.definitions.push_back(ContentDefinition{
-    make_option("starlight.expansion", "combo", "Combo", 9, make_trait_reference("starlight.core", "spark"))});
-  expansion.definitions.push_back(ContentDefinition{make_trait("starlight.expansion", "echo", "Echo", 3)});
+    MakeOption("starlight.expansion", "combo", "Combo", 9, MakeTraitReference("starlight.core", "spark"))});
+  expansion.definitions.push_back(ContentDefinition{MakeTrait("starlight.expansion", "echo", "Echo", 3)});
 
   PackageCatalog catalog;
-  TEST_OK(catalog.add(base));
-  TEST_OK(catalog.add(expansion));
-  TEST_CHECK(catalog.size() == 2u);
-  TEST_CHECK(catalog.find(base.id) != nullptr);
-  TEST_CHECK(catalog.find(expansion.id) != nullptr);
-  TEST_CHECK(catalog.find(make_package_id("absent_pack")) == nullptr);
+  TEST_OK(catalog.Add(base));
+  TEST_OK(catalog.Add(expansion));
+  TEST_CHECK(catalog.Size() == 2u);
+  TEST_CHECK(catalog.Find(base.id) != nullptr);
+  TEST_CHECK(catalog.Find(expansion.id) != nullptr);
+  TEST_CHECK(catalog.Find(MakePackageID("absent_pack")) == nullptr);
 
-  const ContentProfile profile = make_profile("starlight_demo", {"expansion_pack"});
+  const ContentProfile profile = MakeProfile("starlight_demo", {"expansion_pack"});
   std::shared_ptr<const ResolvedContent> content;
-  TEST_OK(ct::content::resolve_content(catalog, profile, content));
+  TEST_OK(CT::Content::ResolveContent(catalog, profile, content));
   TEST_CHECK(content != nullptr);
-  TEST_CHECK(content->profile_name() == "starlight_demo");
-  TEST_CHECK(content->definition_count() == 4u);
-  TEST_CHECK(content->definitions().size() == 4u);
-  TEST_CHECK(content->packages().size() == 2u);
-  TEST_CHECK(content->packages()[0].id == make_package_id("base_campaign"));
-  TEST_CHECK(content->packages()[0].version == make_version("1.2.0"));
-  TEST_CHECK(content->packages()[0].contributor == make_contributor("alice"));
-  TEST_CHECK(content->packages()[1].id == make_package_id("expansion_pack"));
-  TEST_CHECK(content->packages()[1].version == make_version("2.0.0"));
-  TEST_CHECK(content->packages()[1].contributor == make_contributor("bob"));
-  TEST_CHECK(content->packages()[1].dependencies.size() == 1u);
-  TEST_CHECK(content->packages()[1].dependencies[0].id == make_package_id("base_campaign"));
-  TEST_CHECK(content->packages()[1].dependencies[0].selected);
-  TEST_CHECK(!content->packages()[1].dependencies[0].optional);
+  TEST_CHECK(content->ProfileName() == "starlight_demo");
+  TEST_CHECK(content->DefinitionCount() == 4u);
+  TEST_CHECK(content->Definitions().size() == 4u);
+  TEST_CHECK(content->Packages().size() == 2u);
+  TEST_CHECK(content->Packages()[0].id == MakePackageID("base_campaign"));
+  TEST_CHECK(content->Packages()[0].version == MakeVersion("1.2.0"));
+  TEST_CHECK(content->Packages()[0].contributor == MakeContributor("alice"));
+  TEST_CHECK(content->Packages()[1].id == MakePackageID("expansion_pack"));
+  TEST_CHECK(content->Packages()[1].version == MakeVersion("2.0.0"));
+  TEST_CHECK(content->Packages()[1].contributor == MakeContributor("bob"));
+  TEST_CHECK(content->Packages()[1].dependencies.size() == 1u);
+  TEST_CHECK(content->Packages()[1].dependencies[0].id == MakePackageID("base_campaign"));
+  TEST_CHECK(content->Packages()[1].dependencies[0].selected);
+  TEST_CHECK(!content->Packages()[1].dependencies[0].optional);
 
-  const ContentId starter_id = make_option_id("starlight.core", "starter");
-  const ContentId spark_id = make_trait_id("starlight.core", "spark");
-  const ContentId combo_id = make_option_id("starlight.expansion", "combo");
-  const ContentId echo_id = make_trait_id("starlight.expansion", "echo");
-  const std::vector<ContentId> expected_order{starter_id, spark_id, combo_id, echo_id};
-  TEST_CHECK(content->definitions().size() == expected_order.size());
-  for (std::size_t index = 0; index < expected_order.size(); ++index)
-    TEST_CHECK(ct::content::definition_id(content->definitions()[index].definition) == expected_order[index]);
+  const ContentID starterID = MakeOptionID("starlight.core", "starter");
+  const ContentID sparkID = MakeTraitID("starlight.core", "spark");
+  const ContentID comboID = MakeOptionID("starlight.expansion", "combo");
+  const ContentID echoID = MakeTraitID("starlight.expansion", "echo");
+  const std::vector<ContentID> expectedOrder{starterID, sparkID, comboID, echoID};
+  TEST_CHECK(content->Definitions().size() == expectedOrder.size());
+  for (std::size_t index = 0; index < expectedOrder.size(); ++index)
+    TEST_CHECK(CT::Content::DefinitionID(content->Definitions()[index].definition) == expectedOrder[index]);
 
-  const SyntheticTraitDefinition* spark = content->find_trait(spark_id);
+  const SyntheticTraitDefinition* spark = content->FindTrait(sparkID);
   TEST_CHECK(spark != nullptr);
   TEST_CHECK(spark->label == "Spark");
   TEST_CHECK(spark->magnitude == 5);
-  const SyntheticOptionDefinition* starter = content->find_option(starter_id);
+  const SyntheticOptionDefinition* starter = content->FindOption(starterID);
   TEST_CHECK(starter != nullptr);
   TEST_CHECK(starter->label == "Starter");
   TEST_CHECK(starter->value == 7);
   TEST_CHECK(starter->trait.has_value());
-  TEST_CHECK(starter->trait->expected_family.value() == "synthetic.trait");
-  TEST_CHECK(starter->trait->target == spark_id);
-  TEST_CHECK(content->find_trait(starter->trait->target) == spark);
-  TEST_CHECK(content->find_option(spark_id) == nullptr);
-  TEST_CHECK(content->find_trait(starter_id) == nullptr);
-  TEST_CHECK(content->find(make_option_id("starlight.expansion", "combo")) != nullptr);
-  TEST_CHECK(content->find(make_trait_id("starlight.core", "absent")) == nullptr);
-  TEST_CHECK(content->find(ContentId{}) == nullptr);
+  TEST_CHECK(starter->trait->expectedFamily.Value() == "synthetic.trait");
+  TEST_CHECK(starter->trait->target == sparkID);
+  TEST_CHECK(content->FindTrait(starter->trait->target) == spark);
+  TEST_CHECK(content->FindOption(sparkID) == nullptr);
+  TEST_CHECK(content->FindTrait(starterID) == nullptr);
+  TEST_CHECK(content->Find(MakeOptionID("starlight.expansion", "combo")) != nullptr);
+  TEST_CHECK(content->Find(MakeTraitID("starlight.core", "absent")) == nullptr);
+  TEST_CHECK(content->Find(ContentID{}) == nullptr);
 
-  const auto* spark_provenance = content->provenance(spark_id);
-  TEST_CHECK(spark_provenance != nullptr);
-  TEST_CHECK(spark_provenance->status == DefinitionStatus::resolved);
-  TEST_CHECK(spark_provenance->history.size() == 1u);
-  TEST_CHECK(spark_provenance->history[0].contributor == make_contributor("alice"));
-  TEST_CHECK(spark_provenance->history[0].package == make_package_id("base_campaign"));
-  TEST_CHECK(spark_provenance->history[0].version == make_version("1.2.0"));
-  TEST_CHECK(spark_provenance->history[0].operation == CompositionHistoryOperation::add);
-  const auto* combo_provenance = content->provenance(combo_id);
-  TEST_CHECK(combo_provenance != nullptr);
-  TEST_CHECK(combo_provenance->history[0].contributor == make_contributor("bob"));
-  TEST_CHECK(combo_provenance->history[0].package == make_package_id("expansion_pack"));
-  TEST_CHECK(content->provenance(make_trait_id("starlight.core", "absent")) == nullptr);
+  const auto* sparkProvenance = content->Provenance(sparkID);
+  TEST_CHECK(sparkProvenance != nullptr);
+  TEST_CHECK(sparkProvenance->status == DefinitionStatus::Resolved);
+  TEST_CHECK(sparkProvenance->history.size() == 1u);
+  TEST_CHECK(sparkProvenance->history[0].contributor == MakeContributor("alice"));
+  TEST_CHECK(sparkProvenance->history[0].package == MakePackageID("base_campaign"));
+  TEST_CHECK(sparkProvenance->history[0].version == MakeVersion("1.2.0"));
+  TEST_CHECK(sparkProvenance->history[0].operation == CompositionHistoryOperation::Add);
+  const auto* comboProvenance = content->Provenance(comboID);
+  TEST_CHECK(comboProvenance != nullptr);
+  TEST_CHECK(comboProvenance->history[0].contributor == MakeContributor("bob"));
+  TEST_CHECK(comboProvenance->history[0].package == MakePackageID("expansion_pack"));
+  TEST_CHECK(content->Provenance(MakeTraitID("starlight.core", "absent")) == nullptr);
 
-  TEST_CHECK(content->revision().starts_with("ct-content-v1-"));
-  TEST_CHECK(content->revision().size() == 30u);
-  TEST_CHECK(content->semantic_fingerprint() != 0u);
-  TEST_CHECK(content->provenance_fingerprint() != 0u);
-  TEST_CHECK(content->semantic_fingerprint() != content->provenance_fingerprint());
-  TEST_CHECK(content->semantic_text().starts_with("ct-content-semantic-v1\n"));
-  TEST_CHECK(content->provenance_text().starts_with("ct-content-trace-v1\n"));
+  TEST_CHECK(content->Revision().starts_with("ct-content-v1-"));
+  TEST_CHECK(content->Revision().size() == 30u);
+  TEST_CHECK(content->SemanticFingerprint() != 0u);
+  TEST_CHECK(content->ProvenanceFingerprint() != 0u);
+  TEST_CHECK(content->SemanticFingerprint() != content->ProvenanceFingerprint());
+  TEST_CHECK(content->SemanticText().starts_with("ct-content-semantic-v1\n"));
+  TEST_CHECK(content->ProvenanceText().starts_with("ct-content-trace-v1\n"));
 
   // Semantic text excludes provenance, profile and package selection data.
-  TEST_CHECK(content->semantic_text().find("alice") == std::string::npos);
-  TEST_CHECK(content->semantic_text().find("bob") == std::string::npos);
-  TEST_CHECK(content->semantic_text().find("base_campaign") == std::string::npos);
-  TEST_CHECK(content->semantic_text().find("expansion_pack") == std::string::npos);
-  TEST_CHECK(content->semantic_text().find("starlight_demo") == std::string::npos);
-  TEST_CHECK(content->semantic_text().find("history") == std::string::npos);
-  TEST_CHECK(content->provenance_text().find("profile=starlight_demo") != std::string::npos);
-  TEST_CHECK(content->provenance_text().find("package id=base_campaign") != std::string::npos);
-  TEST_CHECK(content->provenance_text().find("contributor=alice") != std::string::npos);
-  TEST_CHECK(content->provenance_text().find("dependency package=expansion_pack target=base_campaign") !=
+  TEST_CHECK(content->SemanticText().find("alice") == std::string::npos);
+  TEST_CHECK(content->SemanticText().find("bob") == std::string::npos);
+  TEST_CHECK(content->SemanticText().find("base_campaign") == std::string::npos);
+  TEST_CHECK(content->SemanticText().find("expansion_pack") == std::string::npos);
+  TEST_CHECK(content->SemanticText().find("starlight_demo") == std::string::npos);
+  TEST_CHECK(content->SemanticText().find("history") == std::string::npos);
+  TEST_CHECK(content->ProvenanceText().find("profile=starlight_demo") != std::string::npos);
+  TEST_CHECK(content->ProvenanceText().find("package id=base_campaign") != std::string::npos);
+  TEST_CHECK(content->ProvenanceText().find("contributor=alice") != std::string::npos);
+  TEST_CHECK(content->ProvenanceText().find("dependency package=expansion_pack target=base_campaign") !=
              std::string::npos);
-  TEST_CHECK(content->provenance_text().find("optional=0 selected=1") != std::string::npos);
-  TEST_CHECK(content->provenance_text().find("operation=add") != std::string::npos);
+  TEST_CHECK(content->ProvenanceText().find("optional=0 selected=1") != std::string::npos);
+  TEST_CHECK(content->ProvenanceText().find("operation=add") != std::string::npos);
 
   // Repeated resolution from equivalent inputs produces the same graph and traces.
   std::shared_ptr<const ResolvedContent> repeated;
-  TEST_OK(ct::content::resolve_content(catalog, profile, repeated));
+  TEST_OK(CT::Content::ResolveContent(catalog, profile, repeated));
   TEST_CHECK(repeated != nullptr);
-  TEST_CHECK(repeated->revision() == content->revision());
-  TEST_CHECK(repeated->semantic_fingerprint() == content->semantic_fingerprint());
-  TEST_CHECK(repeated->provenance_fingerprint() == content->provenance_fingerprint());
-  TEST_CHECK(repeated->semantic_text() == content->semantic_text());
-  TEST_CHECK(repeated->provenance_text() == content->provenance_text());
-  TEST_CHECK(repeated->packages() == content->packages());
-  TEST_CHECK(repeated->definitions() == content->definitions());
-  TEST_CHECK(repeated->provenance_records() == content->provenance_records());
+  TEST_CHECK(repeated->Revision() == content->Revision());
+  TEST_CHECK(repeated->SemanticFingerprint() == content->SemanticFingerprint());
+  TEST_CHECK(repeated->ProvenanceFingerprint() == content->ProvenanceFingerprint());
+  TEST_CHECK(repeated->SemanticText() == content->SemanticText());
+  TEST_CHECK(repeated->ProvenanceText() == content->ProvenanceText());
+  TEST_CHECK(repeated->Packages() == content->Packages());
+  TEST_CHECK(repeated->Definitions() == content->Definitions());
+  TEST_CHECK(repeated->ProvenanceRecords() == content->ProvenanceRecords());
   return true;
 }
 
-bool test_reference_diagnostics()
+bool TestReferenceDiagnostics()
 {
   // Missing target identity.
   {
-    ContentPackage package = make_package("alpha_pack", "1.0.0", "alice", "alpha.one");
+    ContentPackage package = MakePackage("alpha_pack", "1.0.0", "alice", "alpha.one");
     package.definitions.push_back(
-      ContentDefinition{make_option("alpha.one", "broken", "Broken", 1, make_trait_reference("alpha.two", "missing"))});
+      ContentDefinition{MakeOption("alpha.one", "broken", "Broken", 1, MakeTraitReference("alpha.two", "missing"))});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(package));
+    TEST_OK(catalog.Add(package));
     std::shared_ptr<const ResolvedContent> out;
-    const auto status = ct::content::resolve_content(catalog, make_profile("alpha_profile", {"alpha_pack"}), out);
-    TEST_ERROR_MESSAGE(status, ErrorCategory::validation, "content.reference_unresolved",
+    const auto status = CT::Content::ResolveContent(catalog, MakeProfile("alpha_profile", {"alpha_pack"}), out);
+    TEST_ERROR_MESSAGE(status, ErrorCategory::Validation, "content.reference_unresolved",
                        "alpha.one:synthetic.option/broken");
-    TEST_CHECK(status.diagnostics().front().message.find("alpha.two:synthetic.trait/missing") != std::string::npos);
-    TEST_CHECK(status.diagnostics().front().message.find("alpha_pack") != std::string::npos);
-    TEST_CHECK(status.diagnostics().front().message.find("alice") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find("alpha.two:synthetic.trait/missing") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find("alpha_pack") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find("alice") != std::string::npos);
     TEST_CHECK(out == nullptr);
   }
 
   // Declared expected family does not match the target identity family.
   {
-    ContentPackage package = make_package("family_pack", "1.0.0", "alice", "family.ns");
-    package.definitions.push_back(ContentDefinition{make_option("family.ns", "other", "Other", 1)});
+    ContentPackage package = MakePackage("family_pack", "1.0.0", "alice", "family.ns");
+    package.definitions.push_back(ContentDefinition{MakeOption("family.ns", "other", "Other", 1)});
     package.definitions.push_back(ContentDefinition{
-      make_option("family.ns", "subject", "Subject", 2,
-                  ContentReference{make_family("synthetic.trait"), make_option_id("family.ns", "other")})});
+      MakeOption("family.ns", "subject", "Subject", 2,
+                 ContentReference{MakeFamily("synthetic.trait"), MakeOptionID("family.ns", "other")})});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(package));
+    TEST_OK(catalog.Add(package));
     std::shared_ptr<const ResolvedContent> out;
-    const auto status = ct::content::resolve_content(catalog, make_profile("family_profile", {"family_pack"}), out);
-    TEST_ERROR_MESSAGE(status, ErrorCategory::validation, "content.reference_family_mismatch",
+    const auto status = CT::Content::ResolveContent(catalog, MakeProfile("family_profile", {"family_pack"}), out);
+    TEST_ERROR_MESSAGE(status, ErrorCategory::Validation, "content.reference_family_mismatch",
                        "family.ns:synthetic.option/subject");
-    TEST_CHECK(status.diagnostics().front().message.find("synthetic.trait") != std::string::npos);
-    TEST_CHECK(status.diagnostics().front().message.find("synthetic.option") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find("synthetic.trait") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find("synthetic.option") != std::string::npos);
     TEST_CHECK(out == nullptr);
   }
 
   // Synthetic option trait references must declare the synthetic.trait family.
   {
-    ContentPackage package = make_package("schema_pack", "1.0.0", "alice", "schema.ns");
-    package.definitions.push_back(ContentDefinition{make_option("schema.ns", "other", "Other", 1)});
+    ContentPackage package = MakePackage("schema_pack", "1.0.0", "alice", "schema.ns");
+    package.definitions.push_back(ContentDefinition{MakeOption("schema.ns", "other", "Other", 1)});
     package.definitions.push_back(ContentDefinition{
-      make_option("schema.ns", "subject", "Subject", 2,
-                  ContentReference{make_family("synthetic.option"), make_option_id("schema.ns", "other")})});
+      MakeOption("schema.ns", "subject", "Subject", 2,
+                 ContentReference{MakeFamily("synthetic.option"), MakeOptionID("schema.ns", "other")})});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(package));
+    TEST_OK(catalog.Add(package));
     std::shared_ptr<const ResolvedContent> out;
-    const auto status = ct::content::resolve_content(catalog, make_profile("schema_profile", {"schema_pack"}), out);
-    TEST_ERROR_MESSAGE(status, ErrorCategory::validation, "content.reference_family_mismatch",
+    const auto status = CT::Content::ResolveContent(catalog, MakeProfile("schema_profile", {"schema_pack"}), out);
+    TEST_ERROR_MESSAGE(status, ErrorCategory::Validation, "content.reference_family_mismatch",
                        "require family 'synthetic.trait'");
     TEST_CHECK(out == nullptr);
   }
 
   // Target exists but belongs to a package that is not a declared dependency.
   {
-    ContentPackage alpha = make_package("alpha_pack", "1.0.0", "alice", "alpha.one");
+    ContentPackage alpha = MakePackage("alpha_pack", "1.0.0", "alice", "alpha.one");
     alpha.definitions.push_back(
-      ContentDefinition{make_option("alpha.one", "viewer", "Viewer", 1, make_trait_reference("beta.one", "secret"))});
-    ContentPackage beta = make_package("beta_pack", "1.0.0", "bob", "beta.one");
-    beta.definitions.push_back(ContentDefinition{make_trait("beta.one", "secret", "Secret", 4)});
+      ContentDefinition{MakeOption("alpha.one", "viewer", "Viewer", 1, MakeTraitReference("beta.one", "secret"))});
+    ContentPackage beta = MakePackage("beta_pack", "1.0.0", "bob", "beta.one");
+    beta.definitions.push_back(ContentDefinition{MakeTrait("beta.one", "secret", "Secret", 4)});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(alpha));
-    TEST_OK(catalog.add(beta));
+    TEST_OK(catalog.Add(alpha));
+    TEST_OK(catalog.Add(beta));
 
     std::shared_ptr<const ResolvedContent> out;
-    const auto hidden_status =
-      ct::content::resolve_content(catalog, make_profile("hidden_profile", {"alpha_pack", "beta_pack"}), out);
-    TEST_ERROR_MESSAGE(hidden_status, ErrorCategory::validation, "content.reference_not_visible",
+    const auto hiddenStatus =
+      CT::Content::ResolveContent(catalog, MakeProfile("hidden_profile", {"alpha_pack", "beta_pack"}), out);
+    TEST_ERROR_MESSAGE(hiddenStatus, ErrorCategory::Validation, "content.reference_not_visible",
                        "alpha.one:synthetic.option/viewer");
-    TEST_CHECK(hidden_status.diagnostics().front().message.find("beta_pack") != std::string::npos);
+    TEST_CHECK(hiddenStatus.Diagnostics().front().message.find("beta_pack") != std::string::npos);
     TEST_CHECK(out == nullptr);
 
-    const auto absent_status =
-      ct::content::resolve_content(catalog, make_profile("alpha_profile", {"alpha_pack"}), out);
-    TEST_ERROR(absent_status, ErrorCategory::validation, "content.reference_unresolved");
+    const auto absentStatus = CT::Content::ResolveContent(catalog, MakeProfile("alpha_profile", {"alpha_pack"}), out);
+    TEST_ERROR(absentStatus, ErrorCategory::Validation, "content.reference_unresolved");
     TEST_CHECK(out == nullptr);
   }
 
   // Structurally invalid reference values are rejected during package validation.
   {
-    ContentPackage package = make_package("shape_pack", "1.0.0", "alice", "shape.ns");
-    package.definitions.push_back(ContentDefinition{make_option("shape.ns", "bad", "Bad", 1, ContentReference{})});
+    ContentPackage package = MakePackage("shape_pack", "1.0.0", "alice", "shape.ns");
+    package.definitions.push_back(ContentDefinition{MakeOption("shape.ns", "bad", "Bad", 1, ContentReference{})});
     PackageCatalog catalog;
-    TEST_ERROR(catalog.add(package), ErrorCategory::validation, "content.invalid_reference");
-    TEST_CHECK(catalog.size() == 0u);
+    TEST_ERROR(catalog.Add(package), ErrorCategory::Validation, "content.invalid_reference");
+    TEST_CHECK(catalog.Size() == 0u);
 
-    ContentPackage operation_package = make_package("operation_pack", "1.0.0", "alice", "operation.ns");
-    operation_package.operations.push_back(ContentOperation{
-      make_option_id("shape.ns", "target"), SyntheticOptionReplacement{"Label", 1, ContentReference{}}});
-    TEST_ERROR(catalog.add(operation_package), ErrorCategory::validation, "content.invalid_reference");
-    TEST_CHECK(catalog.size() == 0u);
+    ContentPackage operationPackage = MakePackage("operation_pack", "1.0.0", "alice", "operation.ns");
+    operationPackage.operations.push_back(
+      ContentOperation{MakeOptionID("shape.ns", "target"), SyntheticOptionReplacement{"Label", 1, ContentReference{}}});
+    TEST_ERROR(catalog.Add(operationPackage), ErrorCategory::Validation, "content.invalid_reference");
+    TEST_CHECK(catalog.Size() == 0u);
   }
 
   // Disabled target referenced by an active definition.
   {
-    ContentPackage base = make_package("core_pack", "1.0.0", "alice", "core.ns");
-    base.definitions.push_back(ContentDefinition{make_trait("core.ns", "target", "Target", 1)});
+    ContentPackage base = MakePackage("core_pack", "1.0.0", "alice", "core.ns");
+    base.definitions.push_back(ContentDefinition{MakeTrait("core.ns", "target", "Target", 1)});
     base.definitions.push_back(
-      ContentDefinition{make_option("core.ns", "holder", "Holder", 1, make_trait_reference("core.ns", "target"))});
-    ContentPackage override_package = make_package("override_pack", "1.0.0", "bob", "override.ns");
-    override_package.dependencies.push_back(
-      PackageDependency{make_package_id("core_pack"), make_constraint(">=1.0.0"), false});
-    override_package.operations.push_back(ContentOperation{make_trait_id("core.ns", "target"), DisableOperation{}});
-    PackageCatalog disabled_catalog;
-    TEST_OK(disabled_catalog.add(base));
-    TEST_OK(disabled_catalog.add(override_package));
+      ContentDefinition{MakeOption("core.ns", "holder", "Holder", 1, MakeTraitReference("core.ns", "target"))});
+    ContentPackage overridePackage = MakePackage("override_pack", "1.0.0", "bob", "override.ns");
+    overridePackage.dependencies.push_back(
+      PackageDependency{MakePackageID("core_pack"), MakeConstraint(">=1.0.0"), false});
+    overridePackage.operations.push_back(ContentOperation{MakeTraitID("core.ns", "target"), DisableOperation{}});
+    PackageCatalog disabledCatalog;
+    TEST_OK(disabledCatalog.Add(base));
+    TEST_OK(disabledCatalog.Add(overridePackage));
 
     std::shared_ptr<const ResolvedContent> out;
-    const auto disabled_status =
-      ct::content::resolve_content(disabled_catalog, make_profile("disabled_profile", {"override_pack"}), out);
-    TEST_ERROR_MESSAGE(disabled_status, ErrorCategory::validation, "content.reference_disabled",
+    const auto disabledStatus =
+      CT::Content::ResolveContent(disabledCatalog, MakeProfile("disabled_profile", {"override_pack"}), out);
+    TEST_ERROR_MESSAGE(disabledStatus, ErrorCategory::Validation, "content.reference_disabled",
                        "core.ns:synthetic.option/holder");
-    TEST_CHECK(disabled_status.diagnostics().front().message.find("core.ns:synthetic.trait/target") !=
+    TEST_CHECK(disabledStatus.Diagnostics().front().message.find("core.ns:synthetic.trait/target") !=
                std::string::npos);
     TEST_CHECK(out == nullptr);
 
-    ContentPackage remove_package = override_package;
-    remove_package.operations[0] = ContentOperation{make_trait_id("core.ns", "target"), RemoveOperation{}};
-    PackageCatalog removed_catalog;
-    TEST_OK(removed_catalog.add(base));
-    TEST_OK(removed_catalog.add(remove_package));
-    const auto removed_status =
-      ct::content::resolve_content(removed_catalog, make_profile("removed_profile", {"override_pack"}), out);
-    TEST_ERROR_MESSAGE(removed_status, ErrorCategory::validation, "content.reference_removed",
+    ContentPackage removePackage = overridePackage;
+    removePackage.operations[0] = ContentOperation{MakeTraitID("core.ns", "target"), RemoveOperation{}};
+    PackageCatalog removedCatalog;
+    TEST_OK(removedCatalog.Add(base));
+    TEST_OK(removedCatalog.Add(removePackage));
+    const auto removedStatus =
+      CT::Content::ResolveContent(removedCatalog, MakeProfile("removed_profile", {"override_pack"}), out);
+    TEST_ERROR_MESSAGE(removedStatus, ErrorCategory::Validation, "content.reference_removed",
                        "core.ns:synthetic.option/holder");
     TEST_CHECK(out == nullptr);
   }
   return true;
 }
 
-bool test_dependencies_cycles_and_deterministic_order()
+bool TestDependenciesCyclesAndDeterministicOrder()
 {
   // Missing required dependency fails with package, contributor and constraint context.
   {
-    ContentPackage root = make_package("root_pkg", "1.0.0", "carol", "root.ns");
-    root.dependencies.push_back(PackageDependency{make_package_id("missing_dep"), make_constraint(">=1.0.0"), false});
-    root.definitions.push_back(ContentDefinition{make_trait("root.ns", "item", "Item", 1)});
+    ContentPackage root = MakePackage("root_pkg", "1.0.0", "carol", "root.ns");
+    root.dependencies.push_back(PackageDependency{MakePackageID("missing_dep"), MakeConstraint(">=1.0.0"), false});
+    root.definitions.push_back(ContentDefinition{MakeTrait("root.ns", "item", "Item", 1)});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(root));
+    TEST_OK(catalog.Add(root));
     std::shared_ptr<const ResolvedContent> out;
-    const auto status = ct::content::resolve_content(catalog, make_profile("root_profile", {"root_pkg"}), out);
-    TEST_ERROR_MESSAGE(status, ErrorCategory::validation, "content.missing_dependency", "missing_dep");
-    TEST_CHECK(status.diagnostics().front().message.find("root_pkg") != std::string::npos);
-    TEST_CHECK(status.diagnostics().front().message.find("carol") != std::string::npos);
-    TEST_CHECK(status.diagnostics().front().message.find(">=1.0.0") != std::string::npos);
+    const auto status = CT::Content::ResolveContent(catalog, MakeProfile("root_profile", {"root_pkg"}), out);
+    TEST_ERROR_MESSAGE(status, ErrorCategory::Validation, "content.missing_dependency", "missing_dep");
+    TEST_CHECK(status.Diagnostics().front().message.find("root_pkg") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find("carol") != std::string::npos);
+    TEST_CHECK(status.Diagnostics().front().message.find(">=1.0.0") != std::string::npos);
     TEST_CHECK(out == nullptr);
   }
 
   // Absent optional dependency is skipped and recorded as unselected.
   {
-    ContentPackage root = make_package("optional_root", "1.0.0", "carol", "optional.ns");
-    root.dependencies.push_back(
-      PackageDependency{make_package_id("optional_absent"), make_constraint(">=1.0.0"), true});
-    root.definitions.push_back(ContentDefinition{make_trait("optional.ns", "item", "Item", 1)});
+    ContentPackage root = MakePackage("optional_root", "1.0.0", "carol", "optional.ns");
+    root.dependencies.push_back(PackageDependency{MakePackageID("optional_absent"), MakeConstraint(">=1.0.0"), true});
+    root.definitions.push_back(ContentDefinition{MakeTrait("optional.ns", "item", "Item", 1)});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(root));
+    TEST_OK(catalog.Add(root));
     std::shared_ptr<const ResolvedContent> out;
-    TEST_OK(ct::content::resolve_content(catalog, make_profile("optional_profile", {"optional_root"}), out));
+    TEST_OK(CT::Content::ResolveContent(catalog, MakeProfile("optional_profile", {"optional_root"}), out));
     TEST_CHECK(out != nullptr);
-    TEST_CHECK(out->packages().size() == 1u);
-    TEST_CHECK(out->packages()[0].dependencies.size() == 1u);
-    TEST_CHECK(out->packages()[0].dependencies[0].optional);
-    TEST_CHECK(!out->packages()[0].dependencies[0].selected);
-    TEST_CHECK(out->provenance_text().find("optional=1 selected=0") != std::string::npos);
+    TEST_CHECK(out->Packages().size() == 1u);
+    TEST_CHECK(out->Packages()[0].dependencies.size() == 1u);
+    TEST_CHECK(out->Packages()[0].dependencies[0].optional);
+    TEST_CHECK(!out->Packages()[0].dependencies[0].selected);
+    TEST_CHECK(out->ProvenanceText().find("optional=1 selected=0") != std::string::npos);
   }
 
   // Required version mismatch and present-but-incompatible optional dependency fail explicitly.
   {
-    ContentPackage dependency = make_package("dep_pkg", "1.5.0", "dave", "dep.ns");
-    dependency.definitions.push_back(ContentDefinition{make_trait("dep.ns", "thing", "Thing", 1)});
-    ContentPackage root = make_package("version_root", "1.0.0", "carol", "version.ns");
-    root.dependencies.push_back(PackageDependency{make_package_id("dep_pkg"), make_constraint(">=2.0.0"), false});
+    ContentPackage dependency = MakePackage("dep_pkg", "1.5.0", "dave", "dep.ns");
+    dependency.definitions.push_back(ContentDefinition{MakeTrait("dep.ns", "thing", "Thing", 1)});
+    ContentPackage root = MakePackage("version_root", "1.0.0", "carol", "version.ns");
+    root.dependencies.push_back(PackageDependency{MakePackageID("dep_pkg"), MakeConstraint(">=2.0.0"), false});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(dependency));
-    TEST_OK(catalog.add(root));
+    TEST_OK(catalog.Add(dependency));
+    TEST_OK(catalog.Add(root));
     std::shared_ptr<const ResolvedContent> out;
-    const auto mismatch = ct::content::resolve_content(catalog, make_profile("version_profile", {"version_root"}), out);
-    TEST_ERROR_MESSAGE(mismatch, ErrorCategory::validation, "content.dependency_version_mismatch", "dep_pkg");
-    TEST_CHECK(mismatch.diagnostics().front().message.find("1.5.0") != std::string::npos);
-    TEST_CHECK(mismatch.diagnostics().front().message.find(">=2.0.0") != std::string::npos);
+    const auto mismatch = CT::Content::ResolveContent(catalog, MakeProfile("version_profile", {"version_root"}), out);
+    TEST_ERROR_MESSAGE(mismatch, ErrorCategory::Validation, "content.dependency_version_mismatch", "dep_pkg");
+    TEST_CHECK(mismatch.Diagnostics().front().message.find("1.5.0") != std::string::npos);
+    TEST_CHECK(mismatch.Diagnostics().front().message.find(">=2.0.0") != std::string::npos);
     TEST_CHECK(out == nullptr);
 
-    ContentPackage optional_root = root;
-    optional_root.id = make_package_id("optional_version_root");
-    optional_root.owned_namespaces = {test_m3_support::make_namespace("optional_version.ns")};
-    optional_root.definitions = {ContentDefinition{make_trait("optional_version.ns", "item", "Item", 1)}};
-    optional_root.dependencies[0].optional = true;
-    TEST_OK(catalog.add(optional_root));
-    const auto optional_mismatch =
-      ct::content::resolve_content(catalog, make_profile("optional_version_profile", {"optional_version_root"}), out);
-    TEST_ERROR(optional_mismatch, ErrorCategory::validation, "content.dependency_version_mismatch");
+    ContentPackage optionalRoot = root;
+    optionalRoot.id = MakePackageID("optional_version_root");
+    optionalRoot.ownedNamespaces = {TestM3Support::MakeNamespace("optional_version.ns")};
+    optionalRoot.definitions = {ContentDefinition{MakeTrait("optional_version.ns", "item", "Item", 1)}};
+    optionalRoot.dependencies[0].optional = true;
+    TEST_OK(catalog.Add(optionalRoot));
+    const auto optionalMismatch =
+      CT::Content::ResolveContent(catalog, MakeProfile("optional_version_profile", {"optional_version_root"}), out);
+    TEST_ERROR(optionalMismatch, ErrorCategory::Validation, "content.dependency_version_mismatch");
     TEST_CHECK(out == nullptr);
   }
 
   // Present optional dependency satisfying its constraint is selected transitively.
   {
-    ContentPackage dependency = make_package("optional_dep", "1.5.0", "dave", "optional_dep.ns");
-    dependency.definitions.push_back(ContentDefinition{make_trait("optional_dep.ns", "thing", "Thing", 1)});
-    ContentPackage root = make_package("optional_present", "1.0.0", "carol", "optional_present.ns");
-    root.dependencies.push_back(PackageDependency{make_package_id("optional_dep"), make_constraint(">=1.0.0"), true});
+    ContentPackage dependency = MakePackage("optional_dep", "1.5.0", "dave", "optional_dep.ns");
+    dependency.definitions.push_back(ContentDefinition{MakeTrait("optional_dep.ns", "thing", "Thing", 1)});
+    ContentPackage root = MakePackage("optional_present", "1.0.0", "carol", "optional_present.ns");
+    root.dependencies.push_back(PackageDependency{MakePackageID("optional_dep"), MakeConstraint(">=1.0.0"), true});
     root.definitions.push_back(ContentDefinition{
-      make_option("optional_present.ns", "uses", "Uses", 1, make_trait_reference("optional_dep.ns", "thing"))});
+      MakeOption("optional_present.ns", "uses", "Uses", 1, MakeTraitReference("optional_dep.ns", "thing"))});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(dependency));
-    TEST_OK(catalog.add(root));
+    TEST_OK(catalog.Add(dependency));
+    TEST_OK(catalog.Add(root));
     std::shared_ptr<const ResolvedContent> out;
-    TEST_OK(ct::content::resolve_content(catalog, make_profile("optional_present_profile", {"optional_present"}), out));
-    TEST_CHECK(out->packages().size() == 2u);
-    TEST_CHECK(out->packages()[0].id == make_package_id("optional_dep"));
-    TEST_CHECK(out->packages()[1].dependencies[0].selected);
-    TEST_CHECK(out->find(make_option_id("optional_present.ns", "uses")) != nullptr);
-    TEST_CHECK(out->provenance_text().find("optional=1 selected=1") != std::string::npos);
+    TEST_OK(CT::Content::ResolveContent(catalog, MakeProfile("optional_present_profile", {"optional_present"}), out));
+    TEST_CHECK(out->Packages().size() == 2u);
+    TEST_CHECK(out->Packages()[0].id == MakePackageID("optional_dep"));
+    TEST_CHECK(out->Packages()[1].dependencies[0].selected);
+    TEST_CHECK(out->Find(MakeOptionID("optional_present.ns", "uses")) != nullptr);
+    TEST_CHECK(out->ProvenanceText().find("optional=1 selected=1") != std::string::npos);
   }
 
   // Explicit dependency cycle produces a deterministic cycle path.
   {
-    ContentPackage a = make_package("cycle_a", "1.0.0", "alice", "cycle.a");
-    a.dependencies.push_back(PackageDependency{make_package_id("cycle_b"), make_constraint(">=1.0.0"), false});
-    ContentPackage b = make_package("cycle_b", "1.0.0", "bob", "cycle.b");
-    b.dependencies.push_back(PackageDependency{make_package_id("cycle_c"), make_constraint(">=1.0.0"), false});
-    ContentPackage c = make_package("cycle_c", "1.0.0", "carol", "cycle.c");
-    c.dependencies.push_back(PackageDependency{make_package_id("cycle_a"), make_constraint(">=1.0.0"), false});
+    ContentPackage a = MakePackage("cycle_a", "1.0.0", "alice", "cycle.a");
+    a.dependencies.push_back(PackageDependency{MakePackageID("cycle_b"), MakeConstraint(">=1.0.0"), false});
+    ContentPackage b = MakePackage("cycle_b", "1.0.0", "bob", "cycle.b");
+    b.dependencies.push_back(PackageDependency{MakePackageID("cycle_c"), MakeConstraint(">=1.0.0"), false});
+    ContentPackage c = MakePackage("cycle_c", "1.0.0", "carol", "cycle.c");
+    c.dependencies.push_back(PackageDependency{MakePackageID("cycle_a"), MakeConstraint(">=1.0.0"), false});
     PackageCatalog catalog;
-    TEST_OK(catalog.add(a));
-    TEST_OK(catalog.add(b));
-    TEST_OK(catalog.add(c));
+    TEST_OK(catalog.Add(a));
+    TEST_OK(catalog.Add(b));
+    TEST_OK(catalog.Add(c));
     std::shared_ptr<const ResolvedContent> out;
-    const auto first = ct::content::resolve_content(catalog, make_profile("cycle_profile", {"cycle_a"}), out);
-    TEST_ERROR_MESSAGE(first, ErrorCategory::validation, "content.dependency_cycle",
+    const auto first = CT::Content::ResolveContent(catalog, MakeProfile("cycle_profile", {"cycle_a"}), out);
+    TEST_ERROR_MESSAGE(first, ErrorCategory::Validation, "content.dependency_cycle",
                        "cycle_a -> cycle_b -> cycle_c -> cycle_a");
     TEST_CHECK(out == nullptr);
-    const auto second =
-      ct::content::resolve_content(catalog, make_profile("cycle_profile", {"cycle_c", "cycle_a"}), out);
-    TEST_ERROR_MESSAGE(second, ErrorCategory::validation, "content.dependency_cycle",
+    const auto second = CT::Content::ResolveContent(catalog, MakeProfile("cycle_profile", {"cycle_c", "cycle_a"}), out);
+    TEST_ERROR_MESSAGE(second, ErrorCategory::Validation, "content.dependency_cycle",
                        "cycle_a -> cycle_b -> cycle_c -> cycle_a");
-    TEST_CHECK(first.diagnostics().front().message == second.diagnostics().front().message);
+    TEST_CHECK(first.Diagnostics().front().message == second.Diagnostics().front().message);
   }
 
   // Equivalent inputs under different enumeration orders resolve to identical content.
   {
     auto build = [](bool reversed)
     {
-      ContentPackage leaf = make_package("leaf_pkg", "1.0.0", "leaf_author", "leaf.ns");
-      leaf.owned_namespaces = {test_m3_support::make_namespace(reversed ? "leaf.aux" : "leaf.ns"),
-                               test_m3_support::make_namespace(reversed ? "leaf.ns" : "leaf.aux")};
-      leaf.definitions = {ContentDefinition{make_trait("leaf.ns", "root", "Root", 1)}};
+      ContentPackage leaf = MakePackage("leaf_pkg", "1.0.0", "leaf_author", "leaf.ns");
+      leaf.ownedNamespaces = {TestM3Support::MakeNamespace(reversed ? "leaf.aux" : "leaf.ns"),
+                              TestM3Support::MakeNamespace(reversed ? "leaf.ns" : "leaf.aux")};
+      leaf.definitions = {ContentDefinition{MakeTrait("leaf.ns", "root", "Root", 1)}};
 
-      ContentPackage base = make_package("base_campaign", "1.2.0", "alice", "base.ns");
-      base.owned_namespaces = {test_m3_support::make_namespace(reversed ? "base.aux" : "base.ns"),
-                               test_m3_support::make_namespace(reversed ? "base.ns" : "base.aux")};
-      base.dependencies.push_back(PackageDependency{make_package_id("leaf_pkg"), make_constraint(">=1.0.0"), false});
+      ContentPackage base = MakePackage("base_campaign", "1.2.0", "alice", "base.ns");
+      base.ownedNamespaces = {TestM3Support::MakeNamespace(reversed ? "base.aux" : "base.ns"),
+                              TestM3Support::MakeNamespace(reversed ? "base.ns" : "base.aux")};
+      base.dependencies.push_back(PackageDependency{MakePackageID("leaf_pkg"), MakeConstraint(">=1.0.0"), false});
       const ContentDefinition starter{
-        make_option("base.ns", "starter", "Starter", 7, make_trait_reference("base.ns", "spark"))};
-      const ContentDefinition spark{make_trait("base.ns", "spark", "Spark", 5)};
+        MakeOption("base.ns", "starter", "Starter", 7, MakeTraitReference("base.ns", "spark"))};
+      const ContentDefinition spark{MakeTrait("base.ns", "spark", "Spark", 5)};
       if (reversed)
         base.definitions = {starter, spark};
       else
         base.definitions = {spark, starter};
 
-      ContentPackage expansion = make_package("expansion_pack", "2.0.0", "bob", "exp.ns");
-      expansion.owned_namespaces = {test_m3_support::make_namespace(reversed ? "exp.aux" : "exp.ns"),
-                                    test_m3_support::make_namespace(reversed ? "exp.ns" : "exp.aux")};
-      const PackageDependency base_dependency{make_package_id("base_campaign"), make_constraint(">=1.0.0"), false};
-      const PackageDependency leaf_dependency{make_package_id("leaf_pkg"), make_constraint(">=1.0.0"), false};
+      ContentPackage expansion = MakePackage("expansion_pack", "2.0.0", "bob", "exp.ns");
+      expansion.ownedNamespaces = {TestM3Support::MakeNamespace(reversed ? "exp.aux" : "exp.ns"),
+                                   TestM3Support::MakeNamespace(reversed ? "exp.ns" : "exp.aux")};
+      const PackageDependency baseDependency{MakePackageID("base_campaign"), MakeConstraint(">=1.0.0"), false};
+      const PackageDependency leafDependency{MakePackageID("leaf_pkg"), MakeConstraint(">=1.0.0"), false};
       if (reversed)
-        expansion.dependencies = {leaf_dependency, base_dependency};
+        expansion.dependencies = {leafDependency, baseDependency};
       else
-        expansion.dependencies = {base_dependency, leaf_dependency};
+        expansion.dependencies = {baseDependency, leafDependency};
       expansion.definitions = {
-        ContentDefinition{make_option("exp.ns", "combo", "Combo", 9, make_trait_reference("base.ns", "spark"))},
-        ContentDefinition{make_trait("exp.ns", "echo", "Echo", 3)}};
+        ContentDefinition{MakeOption("exp.ns", "combo", "Combo", 9, MakeTraitReference("base.ns", "spark"))},
+        ContentDefinition{MakeTrait("exp.ns", "echo", "Echo", 3)}};
       if (reversed)
         std::swap(expansion.definitions[0], expansion.definitions[1]);
 
-      ContentPackage side = make_package("side_pack", "1.0.0", "side_author", "side.ns");
-      side.dependencies.push_back(PackageDependency{make_package_id("leaf_pkg"), make_constraint(">=1.0.0"), false});
-      side.definitions = {ContentDefinition{make_trait("side.ns", "marker", "Marker", 1)}};
+      ContentPackage side = MakePackage("side_pack", "1.0.0", "side_author", "side.ns");
+      side.dependencies.push_back(PackageDependency{MakePackageID("leaf_pkg"), MakeConstraint(">=1.0.0"), false});
+      side.definitions = {ContentDefinition{MakeTrait("side.ns", "marker", "Marker", 1)}};
 
       PackageCatalog catalog;
       if (reversed)
       {
-        test_m3_support::require_ok(catalog.add(expansion), "add expansion");
-        test_m3_support::require_ok(catalog.add(base), "add base");
-        test_m3_support::require_ok(catalog.add(leaf), "add leaf");
-        test_m3_support::require_ok(catalog.add(side), "add side");
+        TestM3Support::RequireOk(catalog.Add(expansion), "add expansion");
+        TestM3Support::RequireOk(catalog.Add(base), "add base");
+        TestM3Support::RequireOk(catalog.Add(leaf), "add leaf");
+        TestM3Support::RequireOk(catalog.Add(side), "add side");
       }
       else
       {
-        test_m3_support::require_ok(catalog.add(leaf), "add leaf");
-        test_m3_support::require_ok(catalog.add(base), "add base");
-        test_m3_support::require_ok(catalog.add(expansion), "add expansion");
-        test_m3_support::require_ok(catalog.add(side), "add side");
+        TestM3Support::RequireOk(catalog.Add(leaf), "add leaf");
+        TestM3Support::RequireOk(catalog.Add(base), "add base");
+        TestM3Support::RequireOk(catalog.Add(expansion), "add expansion");
+        TestM3Support::RequireOk(catalog.Add(side), "add side");
       }
-      ContentProfile profile = make_profile("permuted_profile", {"expansion_pack", "side_pack"});
+      ContentProfile profile = MakeProfile("permuted_profile", {"expansion_pack", "side_pack"});
       if (reversed)
         std::swap(profile.packages[0], profile.packages[1]);
       return std::pair<PackageCatalog, ContentProfile>{std::move(catalog), std::move(profile)};
     };
 
-    auto first_inputs = build(false);
-    auto second_inputs = build(true);
+    auto firstInputs = build(false);
+    auto secondInputs = build(true);
     std::shared_ptr<const ResolvedContent> first;
     std::shared_ptr<const ResolvedContent> second;
-    TEST_OK(ct::content::resolve_content(first_inputs.first, first_inputs.second, first));
-    TEST_OK(ct::content::resolve_content(second_inputs.first, second_inputs.second, second));
+    TEST_OK(CT::Content::ResolveContent(firstInputs.first, firstInputs.second, first));
+    TEST_OK(CT::Content::ResolveContent(secondInputs.first, secondInputs.second, second));
     TEST_CHECK(first != nullptr);
     TEST_CHECK(second != nullptr);
-    TEST_CHECK(first->revision() == second->revision());
-    TEST_CHECK(first->semantic_fingerprint() == second->semantic_fingerprint());
-    TEST_CHECK(first->provenance_fingerprint() == second->provenance_fingerprint());
-    TEST_CHECK(first->semantic_text() == second->semantic_text());
-    TEST_CHECK(first->provenance_text() == second->provenance_text());
-    TEST_CHECK(first->packages() == second->packages());
-    TEST_CHECK(first->definitions() == second->definitions());
-    TEST_CHECK(first->provenance_records() == second->provenance_records());
-    TEST_CHECK(first->packages().size() == 4u);
-    TEST_CHECK(first->packages()[0].id == make_package_id("leaf_pkg"));
-    TEST_CHECK(first->packages()[1].id == make_package_id("base_campaign"));
-    TEST_CHECK(first->packages()[2].id == make_package_id("expansion_pack"));
-    TEST_CHECK(first->packages()[3].id == make_package_id("side_pack"));
-    TEST_CHECK(first->packages()[1].owned_namespaces.size() == 2u);
-    TEST_CHECK(first->packages()[1].owned_namespaces[0].value() == "base.aux");
-    TEST_CHECK(first->packages()[1].owned_namespaces[1].value() == "base.ns");
-    TEST_CHECK(first->packages()[2].dependencies.size() == 2u);
-    TEST_CHECK(first->packages()[2].dependencies[0].id == make_package_id("base_campaign"));
-    TEST_CHECK(first->packages()[2].dependencies[1].id == make_package_id("leaf_pkg"));
+    TEST_CHECK(first->Revision() == second->Revision());
+    TEST_CHECK(first->SemanticFingerprint() == second->SemanticFingerprint());
+    TEST_CHECK(first->ProvenanceFingerprint() == second->ProvenanceFingerprint());
+    TEST_CHECK(first->SemanticText() == second->SemanticText());
+    TEST_CHECK(first->ProvenanceText() == second->ProvenanceText());
+    TEST_CHECK(first->Packages() == second->Packages());
+    TEST_CHECK(first->Definitions() == second->Definitions());
+    TEST_CHECK(first->ProvenanceRecords() == second->ProvenanceRecords());
+    TEST_CHECK(first->Packages().size() == 4u);
+    TEST_CHECK(first->Packages()[0].id == MakePackageID("leaf_pkg"));
+    TEST_CHECK(first->Packages()[1].id == MakePackageID("base_campaign"));
+    TEST_CHECK(first->Packages()[2].id == MakePackageID("expansion_pack"));
+    TEST_CHECK(first->Packages()[3].id == MakePackageID("side_pack"));
+    TEST_CHECK(first->Packages()[1].ownedNamespaces.size() == 2u);
+    TEST_CHECK(first->Packages()[1].ownedNamespaces[0].Value() == "base.aux");
+    TEST_CHECK(first->Packages()[1].ownedNamespaces[1].Value() == "base.ns");
+    TEST_CHECK(first->Packages()[2].dependencies.size() == 2u);
+    TEST_CHECK(first->Packages()[2].dependencies[0].id == MakePackageID("base_campaign"));
+    TEST_CHECK(first->Packages()[2].dependencies[1].id == MakePackageID("leaf_pkg"));
   }
 
   // Deterministic missing-dependency diagnostics do not depend on catalog insertion order.
   {
-    ContentPackage root = make_package("diag_root", "1.0.0", "diagnostic_author", "diag.ns");
-    root.dependencies.push_back(PackageDependency{make_package_id("diag_missing"), make_constraint(">=1.0.0"), false});
-    ContentPackage unrelated = make_package("unrelated", "1.0.0", "other_author", "unrelated.ns");
-    PackageCatalog first_catalog;
-    TEST_OK(first_catalog.add(root));
-    TEST_OK(first_catalog.add(unrelated));
-    PackageCatalog second_catalog;
-    TEST_OK(second_catalog.add(unrelated));
-    TEST_OK(second_catalog.add(root));
+    ContentPackage root = MakePackage("diag_root", "1.0.0", "diagnostic_author", "diag.ns");
+    root.dependencies.push_back(PackageDependency{MakePackageID("diag_missing"), MakeConstraint(">=1.0.0"), false});
+    ContentPackage unrelated = MakePackage("unrelated", "1.0.0", "other_author", "unrelated.ns");
+    PackageCatalog firstCatalog;
+    TEST_OK(firstCatalog.Add(root));
+    TEST_OK(firstCatalog.Add(unrelated));
+    PackageCatalog secondCatalog;
+    TEST_OK(secondCatalog.Add(unrelated));
+    TEST_OK(secondCatalog.Add(root));
     std::shared_ptr<const ResolvedContent> out;
-    const auto first = ct::content::resolve_content(first_catalog, make_profile("diag_profile", {"diag_root"}), out);
-    const auto second = ct::content::resolve_content(second_catalog, make_profile("diag_profile", {"diag_root"}), out);
-    TEST_ERROR(first, ErrorCategory::validation, "content.missing_dependency");
-    TEST_ERROR(second, ErrorCategory::validation, "content.missing_dependency");
-    TEST_CHECK(first.diagnostics().front().message == second.diagnostics().front().message);
+    const auto first = CT::Content::ResolveContent(firstCatalog, MakeProfile("diag_profile", {"diag_root"}), out);
+    const auto second = CT::Content::ResolveContent(secondCatalog, MakeProfile("diag_profile", {"diag_root"}), out);
+    TEST_ERROR(first, ErrorCategory::Validation, "content.missing_dependency");
+    TEST_ERROR(second, ErrorCategory::Validation, "content.missing_dependency");
+    TEST_CHECK(first.Diagnostics().front().message == second.Diagnostics().front().message);
   }
   return true;
 }
 
-bool test_package_duplicate_name_and_profile_errors()
+bool TestPackageDuplicateNameAndProfileErrors()
 {
-  ContentPackage package = make_package("dup_pack", "1.0.0", "alice", "dup.ns");
-  package.definitions = {ContentDefinition{make_trait("dup.ns", "item", "Item", 1)}};
+  ContentPackage package = MakePackage("dup_pack", "1.0.0", "alice", "dup.ns");
+  package.definitions = {ContentDefinition{MakeTrait("dup.ns", "item", "Item", 1)}};
   PackageCatalog catalog;
-  TEST_OK(catalog.add(package));
+  TEST_OK(catalog.Add(package));
   ContentPackage duplicate = package;
-  duplicate.version = make_version("9.0.0");
-  TEST_ERROR_MESSAGE(catalog.add(duplicate), ErrorCategory::validation, "content.duplicate_package", "dup_pack");
-  TEST_CHECK(catalog.size() == 1u);
-  TEST_CHECK(catalog.find(package.id)->version == make_version("1.0.0"));
+  duplicate.version = MakeVersion("9.0.0");
+  TEST_ERROR_MESSAGE(catalog.Add(duplicate), ErrorCategory::Validation, "content.duplicate_package", "dup_pack");
+  TEST_CHECK(catalog.Size() == 1u);
+  TEST_CHECK(catalog.Find(package.id)->version == MakeVersion("1.0.0"));
 
-  ContentPackage duplicate_definition = make_package("dup_def_pack", "1.0.0", "alice", "dup_def.ns");
-  const ContentDefinition definition{make_trait("dup_def.ns", "item", "Item", 1)};
-  duplicate_definition.definitions = {definition, definition};
-  TEST_ERROR_MESSAGE(catalog.add(duplicate_definition), ErrorCategory::validation, "content.duplicate_definition",
+  ContentPackage duplicateDefinition = MakePackage("dup_def_pack", "1.0.0", "alice", "dup_def.ns");
+  const ContentDefinition definition{MakeTrait("dup_def.ns", "item", "Item", 1)};
+  duplicateDefinition.definitions = {definition, definition};
+  TEST_ERROR_MESSAGE(catalog.Add(duplicateDefinition), ErrorCategory::Validation, "content.duplicate_definition",
                      "dup_def.ns:synthetic.trait/item");
-  TEST_CHECK(catalog.size() == 1u);
+  TEST_CHECK(catalog.Size() == 1u);
 
-  ContentPackage not_owned = make_package("owner_pack", "1.0.0", "alice", "owned.ns");
-  not_owned.definitions = {ContentDefinition{make_trait("other.ns", "item", "Item", 1)}};
-  TEST_ERROR_MESSAGE(catalog.add(not_owned), ErrorCategory::validation, "content.identity_not_owned", "other.ns");
-  TEST_CHECK(catalog.size() == 1u);
+  ContentPackage notOwned = MakePackage("owner_pack", "1.0.0", "alice", "owned.ns");
+  notOwned.definitions = {ContentDefinition{MakeTrait("other.ns", "item", "Item", 1)}};
+  TEST_ERROR_MESSAGE(catalog.Add(notOwned), ErrorCategory::Validation, "content.identity_not_owned", "other.ns");
+  TEST_CHECK(catalog.Size() == 1u);
 
-  ContentPackage wrong_family = make_package("family_def_pack", "1.0.0", "alice", "family_def.ns");
-  SyntheticTraitDefinition mismatched = make_trait("family_def.ns", "item", "Item", 1);
-  mismatched.id = make_option_id("family_def.ns", "item");
-  wrong_family.definitions = {ContentDefinition{mismatched}};
-  TEST_ERROR_MESSAGE(catalog.add(wrong_family), ErrorCategory::validation, "content.definition_family_mismatch",
+  ContentPackage wrongFamily = MakePackage("family_def_pack", "1.0.0", "alice", "family_def.ns");
+  SyntheticTraitDefinition mismatched = MakeTrait("family_def.ns", "item", "Item", 1);
+  mismatched.id = MakeOptionID("family_def.ns", "item");
+  wrongFamily.definitions = {ContentDefinition{mismatched}};
+  TEST_ERROR_MESSAGE(catalog.Add(wrongFamily), ErrorCategory::Validation, "content.definition_family_mismatch",
                      "family_def.ns:synthetic.option/item");
-  TEST_CHECK(catalog.size() == 1u);
+  TEST_CHECK(catalog.Size() == 1u);
 
-  ContentPackage first_conflict = make_package("conflict_one", "1.0.0", "alice", "shared.ns");
-  first_conflict.definitions = {ContentDefinition{make_trait("shared.ns", "one", "One", 1)}};
-  ContentPackage second_conflict = make_package("conflict_two", "1.0.0", "bob", "shared.ns");
-  second_conflict.definitions = {ContentDefinition{make_trait("shared.ns", "two", "Two", 2)}};
-  PackageCatalog conflict_catalog;
-  TEST_OK(conflict_catalog.add(first_conflict));
-  TEST_OK(conflict_catalog.add(second_conflict));
+  ContentPackage firstConflict = MakePackage("conflict_one", "1.0.0", "alice", "shared.ns");
+  firstConflict.definitions = {ContentDefinition{MakeTrait("shared.ns", "one", "One", 1)}};
+  ContentPackage secondConflict = MakePackage("conflict_two", "1.0.0", "bob", "shared.ns");
+  secondConflict.definitions = {ContentDefinition{MakeTrait("shared.ns", "two", "Two", 2)}};
+  PackageCatalog conflictCatalog;
+  TEST_OK(conflictCatalog.Add(firstConflict));
+  TEST_OK(conflictCatalog.Add(secondConflict));
   std::shared_ptr<const ResolvedContent> out;
-  const auto conflict_status = ct::content::resolve_content(
-    conflict_catalog, make_profile("conflict_profile", {"conflict_one", "conflict_two"}), out);
-  TEST_ERROR_MESSAGE(conflict_status, ErrorCategory::validation, "content.namespace_conflict", "shared.ns");
-  TEST_CHECK(conflict_status.diagnostics().front().message.find("conflict_one") != std::string::npos);
-  TEST_CHECK(conflict_status.diagnostics().front().message.find("conflict_two") != std::string::npos);
+  const auto conflictStatus = CT::Content::ResolveContent(
+    conflictCatalog, MakeProfile("conflict_profile", {"conflict_one", "conflict_two"}), out);
+  TEST_ERROR_MESSAGE(conflictStatus, ErrorCategory::Validation, "content.namespace_conflict", "shared.ns");
+  TEST_CHECK(conflictStatus.Diagnostics().front().message.find("conflict_one") != std::string::npos);
+  TEST_CHECK(conflictStatus.Diagnostics().front().message.find("conflict_two") != std::string::npos);
   TEST_CHECK(out == nullptr);
-  TEST_OK(ct::content::resolve_content(conflict_catalog, make_profile("one_profile", {"conflict_one"}), out));
+  TEST_OK(CT::Content::ResolveContent(conflictCatalog, MakeProfile("one_profile", {"conflict_one"}), out));
   TEST_CHECK(out != nullptr);
-  TEST_CHECK(out->definition_count() == 1u);
+  TEST_CHECK(out->DefinitionCount() == 1u);
 
   // Profile validation failures.
   out.reset();
-  const auto bad_name = ct::content::resolve_content(catalog, ContentProfile{"BadProfile", {package.id}}, out);
-  TEST_ERROR(bad_name, ErrorCategory::validation, "content.invalid_profile");
+  const auto badName = CT::Content::ResolveContent(catalog, ContentProfile{"BadProfile", {package.id}}, out);
+  TEST_ERROR(badName, ErrorCategory::Validation, "content.invalid_profile");
   TEST_CHECK(out == nullptr);
 
-  const auto duplicate_root =
-    ct::content::resolve_content(catalog, make_profile("dup_root", {"dup_pack", "dup_pack"}), out);
-  TEST_ERROR_MESSAGE(duplicate_root, ErrorCategory::validation, "content.invalid_profile", "dup_pack");
+  const auto duplicateRoot =
+    CT::Content::ResolveContent(catalog, MakeProfile("dup_root", {"dup_pack", "dup_pack"}), out);
+  TEST_ERROR_MESSAGE(duplicateRoot, ErrorCategory::Validation, "content.invalid_profile", "dup_pack");
   TEST_CHECK(out == nullptr);
 
-  ContentProfile invalid_root;
-  invalid_root.name = "invalid_root";
-  invalid_root.packages.push_back(PackageId{});
-  TEST_ERROR(ct::content::resolve_content(catalog, invalid_root, out), ErrorCategory::validation,
+  ContentProfile invalidRoot;
+  invalidRoot.name = "invalid_root";
+  invalidRoot.packages.push_back(PackageID{});
+  TEST_ERROR(CT::Content::ResolveContent(catalog, invalidRoot, out), ErrorCategory::Validation,
              "content.invalid_profile");
   TEST_CHECK(out == nullptr);
 
-  const auto missing_root = ct::content::resolve_content(catalog, make_profile("missing_root", {"absent_pack"}), out);
-  TEST_ERROR_MESSAGE(missing_root, ErrorCategory::validation, "content.missing_dependency", "absent_pack");
+  const auto missingRoot = CT::Content::ResolveContent(catalog, MakeProfile("missing_root", {"absent_pack"}), out);
+  TEST_ERROR_MESSAGE(missingRoot, ErrorCategory::Validation, "content.missing_dependency", "absent_pack");
   TEST_CHECK(out == nullptr);
 
   // Empty profile resolves a valid empty graph deterministically.
-  const auto empty_status = ct::content::resolve_content(catalog, make_profile("empty_profile", {}), out);
-  TEST_OK(empty_status);
+  const auto emptyStatus = CT::Content::ResolveContent(catalog, MakeProfile("empty_profile", {}), out);
+  TEST_OK(emptyStatus);
   TEST_CHECK(out != nullptr);
-  TEST_CHECK(out->definition_count() == 0u);
-  TEST_CHECK(out->packages().empty());
-  TEST_CHECK(out->semantic_text().starts_with("ct-content-semantic-v1\ndefinitions=0\n"));
-  TEST_CHECK(out->revision().starts_with("ct-content-v1-"));
+  TEST_CHECK(out->DefinitionCount() == 0u);
+  TEST_CHECK(out->Packages().empty());
+  TEST_CHECK(out->SemanticText().starts_with("ct-content-semantic-v1\ndefinitions=0\n"));
+  TEST_CHECK(out->Revision().starts_with("ct-content-v1-"));
 
   // Failed resolution preserves previously published valid content.
   std::shared_ptr<const ResolvedContent> existing;
-  TEST_OK(ct::content::resolve_content(catalog, make_profile("valid_profile", {"dup_pack"}), existing));
-  const std::shared_ptr<const ResolvedContent> snapshot_pointer = existing;
-  const std::string snapshot_revision = existing->revision();
-  const std::string snapshot_provenance = existing->provenance_text();
-  const auto failed = ct::content::resolve_content(catalog, make_profile("failed_profile", {"absent_pack"}), existing);
-  TEST_ERROR(failed, ErrorCategory::validation, "content.missing_dependency");
-  TEST_CHECK(existing == snapshot_pointer);
-  TEST_CHECK(existing->revision() == snapshot_revision);
-  TEST_CHECK(existing->provenance_text() == snapshot_provenance);
+  TEST_OK(CT::Content::ResolveContent(catalog, MakeProfile("valid_profile", {"dup_pack"}), existing));
+  const std::shared_ptr<const ResolvedContent> snapshotPointer = existing;
+  const std::string snapshotRevision = existing->Revision();
+  const std::string snapshotProvenance = existing->ProvenanceText();
+  const auto failed = CT::Content::ResolveContent(catalog, MakeProfile("failed_profile", {"absent_pack"}), existing);
+  TEST_ERROR(failed, ErrorCategory::Validation, "content.missing_dependency");
+  TEST_CHECK(existing == snapshotPointer);
+  TEST_CHECK(existing->Revision() == snapshotRevision);
+  TEST_CHECK(existing->ProvenanceText() == snapshotProvenance);
   return true;
 }
 
-bool test_limits_and_structural_validation()
+bool TestLimitsAndStructuralValidation()
 {
   // Per-package limits.
   {
     ContentLimits tight;
-    tight.max_definitions_per_package = 1;
+    tight.maxDefinitionsPerPackage = 1;
     PackageCatalog catalog(tight);
-    ContentPackage package = make_package("limit_defs", "1.0.0", "alice", "limit.defs");
-    package.definitions = {ContentDefinition{make_trait("limit.defs", "one", "One", 1)},
-                           ContentDefinition{make_trait("limit.defs", "two", "Two", 2)}};
-    TEST_ERROR_MESSAGE(catalog.add(package), ErrorCategory::resource_exhausted, "content.limit_exceeded",
+    ContentPackage package = MakePackage("limit_defs", "1.0.0", "alice", "limit.defs");
+    package.definitions = {ContentDefinition{MakeTrait("limit.defs", "one", "One", 1)},
+                           ContentDefinition{MakeTrait("limit.defs", "two", "Two", 2)}};
+    TEST_ERROR_MESSAGE(catalog.Add(package), ErrorCategory::ResourceExhausted, "content.limit_exceeded",
                        "definition limit");
-    TEST_CHECK(catalog.size() == 0u);
+    TEST_CHECK(catalog.Size() == 0u);
 
-    ContentLimits namespace_limits;
-    namespace_limits.max_namespaces_per_package = 1;
-    PackageCatalog namespace_catalog(namespace_limits);
-    ContentPackage namespaces = make_package("limit_ns", "1.0.0", "alice", "limit.ns1");
-    namespaces.owned_namespaces.push_back(test_m3_support::make_namespace("limit.ns2"));
-    TEST_ERROR_MESSAGE(namespace_catalog.add(namespaces), ErrorCategory::resource_exhausted, "content.limit_exceeded",
+    ContentLimits namespaceLimits;
+    namespaceLimits.maxNamespacesPerPackage = 1;
+    PackageCatalog namespaceCatalog(namespaceLimits);
+    ContentPackage namespaces = MakePackage("limit_ns", "1.0.0", "alice", "limit.ns1");
+    namespaces.ownedNamespaces.push_back(TestM3Support::MakeNamespace("limit.ns2"));
+    TEST_ERROR_MESSAGE(namespaceCatalog.Add(namespaces), ErrorCategory::ResourceExhausted, "content.limit_exceeded",
                        "owned namespace limit");
 
-    ContentLimits dependency_limits;
-    dependency_limits.max_dependencies_per_package = 1;
-    PackageCatalog dependency_catalog(dependency_limits);
-    ContentPackage dependencies = make_package("limit_deps", "1.0.0", "alice", "limit.deps");
-    dependencies.dependencies.push_back(PackageDependency{make_package_id("dep_one"), make_constraint("any"), false});
-    dependencies.dependencies.push_back(PackageDependency{make_package_id("dep_two"), make_constraint("any"), false});
-    TEST_ERROR_MESSAGE(dependency_catalog.add(dependencies), ErrorCategory::resource_exhausted,
-                       "content.limit_exceeded", "dependency limit");
+    ContentLimits dependencyLimits;
+    dependencyLimits.maxDependenciesPerPackage = 1;
+    PackageCatalog dependencyCatalog(dependencyLimits);
+    ContentPackage dependencies = MakePackage("limit_deps", "1.0.0", "alice", "limit.deps");
+    dependencies.dependencies.push_back(PackageDependency{MakePackageID("dep_one"), MakeConstraint("any"), false});
+    dependencies.dependencies.push_back(PackageDependency{MakePackageID("dep_two"), MakeConstraint("any"), false});
+    TEST_ERROR_MESSAGE(dependencyCatalog.Add(dependencies), ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                       "dependency limit");
 
-    ContentLimits operation_limits;
-    operation_limits.max_operations_per_package = 1;
-    PackageCatalog operation_catalog(operation_limits);
-    ContentPackage operations = make_package("limit_ops", "1.0.0", "alice", "limit.ops");
-    operations.operations.push_back(ContentOperation{make_trait_id("target.ns", "one"), DisableOperation{}});
-    operations.operations.push_back(ContentOperation{make_trait_id("target.ns", "two"), DisableOperation{}});
-    TEST_ERROR_MESSAGE(operation_catalog.add(operations), ErrorCategory::resource_exhausted, "content.limit_exceeded",
+    ContentLimits operationLimits;
+    operationLimits.maxOperationsPerPackage = 1;
+    PackageCatalog operationCatalog(operationLimits);
+    ContentPackage operations = MakePackage("limit_ops", "1.0.0", "alice", "limit.ops");
+    operations.operations.push_back(ContentOperation{MakeTraitID("target.ns", "one"), DisableOperation{}});
+    operations.operations.push_back(ContentOperation{MakeTraitID("target.ns", "two"), DisableOperation{}});
+    TEST_ERROR_MESSAGE(operationCatalog.Add(operations), ErrorCategory::ResourceExhausted, "content.limit_exceeded",
                        "operation limit");
   }
 
   // Resolution limits.
   {
-    ContentPackage first = make_package("first_limit", "1.0.0", "alice", "first.limit");
-    first.definitions = {ContentDefinition{make_trait("first.limit", "one", "One", 1)}};
-    ContentPackage second = make_package("second_limit", "1.0.0", "bob", "second.limit");
-    second.definitions = {ContentDefinition{make_trait("second.limit", "two", "Two", 2)}};
+    ContentPackage first = MakePackage("first_limit", "1.0.0", "alice", "first.limit");
+    first.definitions = {ContentDefinition{MakeTrait("first.limit", "one", "One", 1)}};
+    ContentPackage second = MakePackage("second_limit", "1.0.0", "bob", "second.limit");
+    second.definitions = {ContentDefinition{MakeTrait("second.limit", "two", "Two", 2)}};
     PackageCatalog catalog;
-    TEST_OK(catalog.add(first));
-    TEST_OK(catalog.add(second));
+    TEST_OK(catalog.Add(first));
+    TEST_OK(catalog.Add(second));
 
     ResolutionOptions options;
-    options.limits.max_packages = 1;
+    options.limits.maxPackages = 1;
     std::shared_ptr<const ResolvedContent> out;
-    TEST_ERROR_MESSAGE(ct::content::resolve_content(
-                         catalog, make_profile("package_limit", {"first_limit", "second_limit"}), out, options),
-                       ErrorCategory::resource_exhausted, "content.limit_exceeded", "package limit");
-
-    options = ResolutionOptions{};
-    options.limits.max_total_definitions = 1;
-    TEST_ERROR_MESSAGE(ct::content::resolve_content(
-                         catalog, make_profile("definition_limit", {"first_limit", "second_limit"}), out, options),
-                       ErrorCategory::resource_exhausted, "content.limit_exceeded", "definition limit");
-
-    options = ResolutionOptions{};
-    options.limits.max_total_references = 0;
-    ContentPackage referenced = make_package("reference_limit", "1.0.0", "carol", "reference.limit");
-    referenced.definitions = {ContentDefinition{make_trait("reference.limit", "target", "Target", 1)},
-                              ContentDefinition{make_option("reference.limit", "holder", "Holder", 1,
-                                                            make_trait_reference("reference.limit", "target"))}};
-    PackageCatalog reference_catalog;
-    TEST_OK(reference_catalog.add(referenced));
-    TEST_ERROR_MESSAGE(ct::content::resolve_content(
-                         reference_catalog, make_profile("reference_profile", {"reference_limit"}), out, options),
-                       ErrorCategory::resource_exhausted, "content.limit_exceeded", "reference limit");
-
-    options = ResolutionOptions{};
-    options.limits.max_history_entries_per_definition = 1;
-    ContentPackage base = make_package("history_base", "1.0.0", "alice", "history.ns");
-    base.definitions = {ContentDefinition{make_trait("history.ns", "target", "Target", 1)}};
-    ContentPackage modifier = make_package("history_mod", "1.0.0", "bob", "history.mod");
-    modifier.dependencies.push_back(PackageDependency{make_package_id("history_base"), make_constraint("any"), false});
-    modifier.operations.push_back(
-      ContentOperation{make_trait_id("history.ns", "target"), SyntheticTraitOverlay{std::nullopt, 5}});
-    PackageCatalog history_catalog;
-    TEST_OK(history_catalog.add(base));
-    TEST_OK(history_catalog.add(modifier));
     TEST_ERROR_MESSAGE(
-      ct::content::resolve_content(history_catalog, make_profile("history_profile", {"history_mod"}), out, options),
-      ErrorCategory::resource_exhausted, "content.limit_exceeded", "history");
+      CT::Content::ResolveContent(catalog, MakeProfile("package_limit", {"first_limit", "second_limit"}), out, options),
+      ErrorCategory::ResourceExhausted, "content.limit_exceeded", "package limit");
 
     options = ResolutionOptions{};
-    options.limits.max_history_entries_per_definition = 0;
-    TEST_ERROR(ct::content::resolve_content(history_catalog, make_profile("history_base_profile", {"history_base"}),
-                                            out, options),
-               ErrorCategory::resource_exhausted, "content.limit_exceeded");
+    options.limits.maxTotalDefinitions = 1;
+    TEST_ERROR_MESSAGE(CT::Content::ResolveContent(
+                         catalog, MakeProfile("definition_limit", {"first_limit", "second_limit"}), out, options),
+                       ErrorCategory::ResourceExhausted, "content.limit_exceeded", "definition limit");
+
+    options = ResolutionOptions{};
+    options.limits.maxTotalReferences = 0;
+    ContentPackage referenced = MakePackage("reference_limit", "1.0.0", "carol", "reference.limit");
+    referenced.definitions = {ContentDefinition{MakeTrait("reference.limit", "target", "Target", 1)},
+                              ContentDefinition{MakeOption("reference.limit", "holder", "Holder", 1,
+                                                           MakeTraitReference("reference.limit", "target"))}};
+    PackageCatalog referenceCatalog;
+    TEST_OK(referenceCatalog.Add(referenced));
+    TEST_ERROR_MESSAGE(CT::Content::ResolveContent(referenceCatalog,
+                                                   MakeProfile("reference_profile", {"reference_limit"}), out, options),
+                       ErrorCategory::ResourceExhausted, "content.limit_exceeded", "reference limit");
+
+    options = ResolutionOptions{};
+    options.limits.maxHistoryEntriesPerDefinition = 1;
+    ContentPackage base = MakePackage("history_base", "1.0.0", "alice", "history.ns");
+    base.definitions = {ContentDefinition{MakeTrait("history.ns", "target", "Target", 1)}};
+    ContentPackage modifier = MakePackage("history_mod", "1.0.0", "bob", "history.mod");
+    modifier.dependencies.push_back(PackageDependency{MakePackageID("history_base"), MakeConstraint("any"), false});
+    modifier.operations.push_back(
+      ContentOperation{MakeTraitID("history.ns", "target"), SyntheticTraitOverlay{std::nullopt, 5}});
+    PackageCatalog historyCatalog;
+    TEST_OK(historyCatalog.Add(base));
+    TEST_OK(historyCatalog.Add(modifier));
+    TEST_ERROR_MESSAGE(
+      CT::Content::ResolveContent(historyCatalog, MakeProfile("history_profile", {"history_mod"}), out, options),
+      ErrorCategory::ResourceExhausted, "content.limit_exceeded", "history");
+
+    options = ResolutionOptions{};
+    options.limits.maxHistoryEntriesPerDefinition = 0;
+    TEST_ERROR(
+      CT::Content::ResolveContent(historyCatalog, MakeProfile("history_base_profile", {"history_base"}), out, options),
+      ErrorCategory::ResourceExhausted, "content.limit_exceeded");
   }
 
   // Structural package validation rejects malformed labels, operations and origins.
   {
     PackageCatalog catalog;
-    ContentPackage bad_label = make_package("label_pack", "1.0.0", "alice", "label.ns");
-    bad_label.definitions = {ContentDefinition{make_trait("label.ns", "item", "", 1)}};
-    TEST_ERROR(catalog.add(bad_label), ErrorCategory::validation, "content.invalid_label");
+    ContentPackage badLabel = MakePackage("label_pack", "1.0.0", "alice", "label.ns");
+    badLabel.definitions = {ContentDefinition{MakeTrait("label.ns", "item", "", 1)}};
+    TEST_ERROR(catalog.Add(badLabel), ErrorCategory::Validation, "content.invalid_label");
 
-    ContentLimits label_limits;
-    label_limits.max_label_length = 3;
-    PackageCatalog label_catalog(label_limits);
-    ContentPackage long_label = make_package("long_label", "1.0.0", "alice", "long.label");
-    long_label.definitions = {ContentDefinition{make_trait("long.label", "item", "long", 1)}};
-    TEST_ERROR(label_catalog.add(long_label), ErrorCategory::validation, "content.invalid_label");
+    ContentLimits labelLimits;
+    labelLimits.maxLabelLength = 3;
+    PackageCatalog labelCatalog(labelLimits);
+    ContentPackage longLabel = MakePackage("long_label", "1.0.0", "alice", "long.label");
+    longLabel.definitions = {ContentDefinition{MakeTrait("long.label", "item", "long", 1)}};
+    TEST_ERROR(labelCatalog.Add(longLabel), ErrorCategory::Validation, "content.invalid_label");
 
-    ContentPackage control_label = make_package("control_label", "1.0.0", "alice", "control.label");
-    control_label.definitions = {ContentDefinition{make_trait("control.label", "item",
-                                                              std::string("bad\x01"
-                                                                          "label"),
-                                                              1)}};
-    TEST_ERROR(catalog.add(control_label), ErrorCategory::validation, "content.invalid_label");
+    ContentPackage controlLabel = MakePackage("control_label", "1.0.0", "alice", "control.label");
+    controlLabel.definitions = {ContentDefinition{MakeTrait("control.label", "item",
+                                                            std::string("bad\x01"
+                                                                        "label"),
+                                                            1)}};
+    TEST_ERROR(catalog.Add(controlLabel), ErrorCategory::Validation, "content.invalid_label");
 
-    ContentPackage invalid_operation = make_package("op_pack", "1.0.0", "alice", "op.ns");
-    invalid_operation.operations.push_back(
-      ContentOperation{make_trait_id("op.ns", "target"), SyntheticTraitOverlay{std::nullopt, std::nullopt}});
-    TEST_ERROR(catalog.add(invalid_operation), ErrorCategory::validation, "content.invalid_operation");
+    ContentPackage invalidOperation = MakePackage("op_pack", "1.0.0", "alice", "op.ns");
+    invalidOperation.operations.push_back(
+      ContentOperation{MakeTraitID("op.ns", "target"), SyntheticTraitOverlay{std::nullopt, std::nullopt}});
+    TEST_ERROR(catalog.Add(invalidOperation), ErrorCategory::Validation, "content.invalid_operation");
 
-    ContentPackage empty_option_overlay = make_package("op_option_pack", "1.0.0", "alice", "op_option.ns");
-    empty_option_overlay.operations.push_back(
-      ContentOperation{make_option_id("op_option.ns", "target"),
-                       SyntheticOptionOverlay{std::nullopt, std::nullopt, std::nullopt, false}});
-    TEST_ERROR(catalog.add(empty_option_overlay), ErrorCategory::validation, "content.invalid_operation");
+    ContentPackage emptyOptionOverlay = MakePackage("op_option_pack", "1.0.0", "alice", "op_option.ns");
+    emptyOptionOverlay.operations.push_back(ContentOperation{
+      MakeOptionID("op_option.ns", "target"), SyntheticOptionOverlay{std::nullopt, std::nullopt, std::nullopt, false}});
+    TEST_ERROR(catalog.Add(emptyOptionOverlay), ErrorCategory::Validation, "content.invalid_operation");
 
-    ContentPackage contradictory_overlay = make_package("op_overlay_pack", "1.0.0", "alice", "op_overlay.ns");
-    contradictory_overlay.operations.push_back(ContentOperation{
-      make_option_id("op_overlay.ns", "target"),
-      SyntheticOptionOverlay{std::nullopt, std::nullopt, make_trait_reference("op_overlay.ns", "trait"), true}});
-    TEST_ERROR(catalog.add(contradictory_overlay), ErrorCategory::validation, "content.invalid_operation");
+    ContentPackage contradictoryOverlay = MakePackage("op_overlay_pack", "1.0.0", "alice", "op_overlay.ns");
+    contradictoryOverlay.operations.push_back(ContentOperation{
+      MakeOptionID("op_overlay.ns", "target"),
+      SyntheticOptionOverlay{std::nullopt, std::nullopt, MakeTraitReference("op_overlay.ns", "trait"), true}});
+    TEST_ERROR(catalog.Add(contradictoryOverlay), ErrorCategory::Validation, "content.invalid_operation");
 
-    ContentPackage invalid_target = make_package("invalid_target", "1.0.0", "alice", "invalid_target.ns");
-    invalid_target.operations.push_back(ContentOperation{ContentId{}, DisableOperation{}});
-    TEST_ERROR(catalog.add(invalid_target), ErrorCategory::validation, "content.invalid_identity");
+    ContentPackage invalidTarget = MakePackage("invalid_target", "1.0.0", "alice", "invalid_target.ns");
+    invalidTarget.operations.push_back(ContentOperation{ContentID{}, DisableOperation{}});
+    TEST_ERROR(catalog.Add(invalidTarget), ErrorCategory::Validation, "content.invalid_identity");
 
-    ContentPackage duplicate_operation = make_package("dup_op_pack", "1.0.0", "alice", "dup_op.ns");
-    duplicate_operation.operations.push_back(
-      ContentOperation{make_trait_id("dup_op.ns", "target"), DisableOperation{}});
-    duplicate_operation.operations.push_back(ContentOperation{make_trait_id("dup_op.ns", "target"), RemoveOperation{}});
-    TEST_ERROR(catalog.add(duplicate_operation), ErrorCategory::validation, "content.duplicate_operation");
+    ContentPackage duplicateOperation = MakePackage("dup_op_pack", "1.0.0", "alice", "dup_op.ns");
+    duplicateOperation.operations.push_back(ContentOperation{MakeTraitID("dup_op.ns", "target"), DisableOperation{}});
+    duplicateOperation.operations.push_back(ContentOperation{MakeTraitID("dup_op.ns", "target"), RemoveOperation{}});
+    TEST_ERROR(catalog.Add(duplicateOperation), ErrorCategory::Validation, "content.duplicate_operation");
 
-    ContentPackage duplicate_dependency = make_package("dup_dep_pack", "1.0.0", "alice", "dup_dep.ns");
-    duplicate_dependency.dependencies.push_back(
-      PackageDependency{make_package_id("dep_a"), make_constraint("any"), false});
-    duplicate_dependency.dependencies.push_back(
-      PackageDependency{make_package_id("dep_a"), make_constraint(">=1.0.0"), true});
-    TEST_ERROR(catalog.add(duplicate_dependency), ErrorCategory::validation, "content.duplicate_dependency");
+    ContentPackage duplicateDependency = MakePackage("dup_dep_pack", "1.0.0", "alice", "dup_dep.ns");
+    duplicateDependency.dependencies.push_back(PackageDependency{MakePackageID("dep_a"), MakeConstraint("any"), false});
+    duplicateDependency.dependencies.push_back(
+      PackageDependency{MakePackageID("dep_a"), MakeConstraint(">=1.0.0"), true});
+    TEST_ERROR(catalog.Add(duplicateDependency), ErrorCategory::Validation, "content.duplicate_dependency");
 
-    ContentPackage duplicate_namespace = make_package("dup_ns_pack", "1.0.0", "alice", "dup_ns.ns");
-    duplicate_namespace.owned_namespaces.push_back(test_m3_support::make_namespace("dup_ns.ns"));
-    TEST_ERROR(catalog.add(duplicate_namespace), ErrorCategory::validation, "content.duplicate_namespace");
+    ContentPackage duplicateNamespace = MakePackage("dup_ns_pack", "1.0.0", "alice", "dup_ns.ns");
+    duplicateNamespace.ownedNamespaces.push_back(TestM3Support::MakeNamespace("dup_ns.ns"));
+    TEST_ERROR(catalog.Add(duplicateNamespace), ErrorCategory::Validation, "content.duplicate_namespace");
 
-    ContentPackage bad_origin = make_package("origin_pack", "1.0.0", "alice", "origin.ns");
-    bad_origin.source_origin = ct::content::SourceOrigin{"converted", "../unsafe"};
-    TEST_ERROR_MESSAGE(catalog.add(bad_origin), ErrorCategory::validation, "content.invalid_origin", "origin_pack");
+    ContentPackage badOrigin = MakePackage("origin_pack", "1.0.0", "alice", "origin.ns");
+    badOrigin.sourceOrigin = CT::Content::SourceOrigin{"converted", "../unsafe"};
+    TEST_ERROR_MESSAGE(catalog.Add(badOrigin), ErrorCategory::Validation, "content.invalid_origin", "origin_pack");
   }
   return true;
 }
@@ -791,15 +784,15 @@ bool test_limits_and_structural_validation()
 
 int main()
 {
-  if (!test_valid_resolution_and_canonical_trace())
+  if (!TestValidResolutionAndCanonicalTrace())
     return 1;
-  if (!test_reference_diagnostics())
+  if (!TestReferenceDiagnostics())
     return 2;
-  if (!test_dependencies_cycles_and_deterministic_order())
+  if (!TestDependenciesCyclesAndDeterministicOrder())
     return 3;
-  if (!test_package_duplicate_name_and_profile_errors())
+  if (!TestPackageDuplicateNameAndProfileErrors())
     return 4;
-  if (!test_limits_and_structural_validation())
+  if (!TestLimitsAndStructuralValidation())
     return 5;
   return 0;
 }

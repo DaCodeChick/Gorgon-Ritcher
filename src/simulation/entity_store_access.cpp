@@ -2,27 +2,27 @@
 
 #include "entity_store_internal.hpp"
 
-namespace ct::sim::detail
+namespace CT::Sim::Detail
 {
 
-entt::registry& EntityStoreAccess::registry(EntityStore& store) noexcept
-{
-  return store.impl_->registry;
-}
-
-const entt::registry& EntityStoreAccess::registry(const EntityStore& store) noexcept
+entt::registry& EntityStoreAccess::Registry(EntityStore& store) noexcept
 {
   return store.impl_->registry;
 }
 
-core::Status EntityStoreAccess::resolve(const EntityStore& store, EntityId id, entt::entity& out) noexcept
+const entt::registry& EntityStoreAccess::Registry(const EntityStore& store) noexcept
+{
+  return store.impl_->registry;
+}
+
+Core::Status EntityStoreAccess::Resolve(const EntityStore& store, EntityID id, entt::entity& out) noexcept
 {
   out = entt::null;
-  const core::Status status = store.validate_handle(id);
+  const Core::Status status = store.ValidateHandle(id);
   if (!status)
     return status;
-  out = static_cast<entt::entity>(id.entity_bits_);
-  return core::Status::ok();
+  out = static_cast<entt::entity>(id.entityBits_);
+  return Core::Status::Ok();
 }
 
-} // namespace ct::sim::detail
+} // namespace CT::Sim::Detail

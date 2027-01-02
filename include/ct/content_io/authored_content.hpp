@@ -15,7 +15,7 @@
 
 /// @brief Filesystem ingestion, parsing and canonical serialization for editable authored
 /// content packages.
-namespace ct::content_io
+namespace CT::ContentIO
 {
 
 /// @brief Configurable safety and resource limits for authored content text and
@@ -26,46 +26,46 @@ namespace ct::content_io
 struct AuthoredContentLimits final
 {
   /// Maximum accepted size of one authored package text file in bytes.
-  std::size_t max_file_bytes{256u * 1024u};
+  std::size_t maxFileBytes{256u * 1024u};
   /// Maximum accepted byte length of one logical line after CR removal.
-  std::size_t max_line_length{1024};
+  std::size_t maxLineLength{1024};
   /// Maximum number of `.ctpkg` files loaded from one campaign root directory.
-  std::size_t max_files{128};
+  std::size_t maxFiles{128};
   /// Maximum subdirectory depth below the selected root directory.
-  std::size_t max_directory_depth{4};
+  std::size_t maxDirectoryDepth{4};
   /// Maximum nested block depth during parsing (definition/operation plus transition).
-  std::size_t max_block_depth{4};
+  std::size_t maxBlockDepth{4};
   /// Maximum accepted size of one referenced Luau source file in bytes.
-  std::size_t max_source_bytes{64u * 1024u};
+  std::size_t maxSourceBytes{64u * 1024u};
   /// Maximum number of referenced Luau source files loaded for one ingestion.
-  std::size_t max_source_files{64};
+  std::size_t maxSourceFiles{64};
   /// Content-level limits applied to parsed package validation.
-  ct::content::ContentLimits content_limits{};
+  CT::Content::ContentLimits contentLimits{};
 };
 
 /// @brief One successfully parsed authored package together with its logical source id.
 struct AuthoredContentFile final
 {
   /// Safe relative forward-slash logical source identifier within the ingested root.
-  std::string relative_path{};
+  std::string relativePath{};
   /// Validated logical package parsed from the file.
-  ct::content::ContentPackage package{};
+  CT::Content::ContentPackage package{};
 
   friend bool operator==(const AuthoredContentFile&, const AuthoredContentFile&) = default;
 };
 
 /// @brief One validated Luau source file referenced by a declared script definition.
-using ScriptSourceFile = ct::content::ScriptSource;
+using ScriptSourceFile = CT::Content::ScriptSource;
 
 /// @brief Deterministically ingested authored packages and their logical catalog.
 struct AuthoredContentSet final
 {
-  /// Parsed files sorted by `relative_path`.
+  /// Parsed files sorted by `relativePath`.
   std::vector<AuthoredContentFile> files{};
   /// Validated logical catalog containing all parsed packages.
-  ct::content::PackageCatalog catalog{};
+  CT::Content::PackageCatalog catalog{};
   /// Validated Luau sources referenced by parsed script definitions, sorted by path.
-  std::vector<ScriptSourceFile> script_sources{};
+  std::vector<ScriptSourceFile> scriptSources{};
 };
 
 /// @brief Parses one authored package text as `ct-authored-content-v1`.
@@ -78,18 +78,17 @@ struct AuthoredContentSet final
 /// fallback. No filesystem access is performed.
 ///
 /// @param text Complete package text. CRLF line endings are accepted and normalized.
-/// @param source_id Logical source identifier reported in diagnostics.
+/// @param sourceID Logical source identifier reported in diagnostics.
 /// @param out Receives the normalized validated package only on success; unchanged on
 /// error.
 /// @param limits Safety and content validation limits.
-/// @return Status::ok(); malformed_input/`content_io.invalid_format`,
+/// @return Status::Ok(); malformed_input/`content_io.invalid_format`,
 /// `content_io.invalid_text`, `content_io.invalid_field`, `content_io.missing_field`,
 /// `content_io.duplicate_field`, `content_io.unknown_construct`,
 /// `content_io.unsupported_operation`; resource_exhausted/`content_io.limit_exceeded`;
 /// validation/`content_io.invalid_content` or contextualized content validation codes.
-[[nodiscard]] core::Status parse_package_text(std::string_view text, std::string_view source_id,
-                                              ct::content::ContentPackage& out,
-                                              const AuthoredContentLimits& limits = {});
+[[nodiscard]] Core::Status ParsePackageText(std::string_view text, std::string_view sourceID,
+                                            CT::Content::ContentPackage& out, const AuthoredContentLimits& limits = {});
 
 /// @brief Serializes one logical package as canonical `ct-authored-content-v1` text.
 ///
@@ -99,12 +98,12 @@ struct AuthoredContentSet final
 /// Labels, descriptions and other text fields use restricted double-quoted escaping.
 /// Parsing canonical output yields a package equal to the normalized input package.
 ///
-/// @param package Logical package to serialize; must satisfy `validate_package` with
+/// @param package Logical package to serialize; must satisfy `ValidatePackage` with
 /// default content limits.
 /// @param out Receives canonical text only on success; unchanged on error.
-/// @return Status::ok(); validation status from `validate_package` for an invalid package.
+/// @return Status::Ok(); validation status from `ValidatePackage` for an invalid package.
 /// Allocation failure propagates.
-[[nodiscard]] core::Status serialize_package_canonical(const ct::content::ContentPackage& package, std::string& out);
+[[nodiscard]] Core::Status SerializePackageCanonical(const CT::Content::ContentPackage& package, std::string& out);
 
 /// @brief Ingests all `.ctpkg` files below a campaign root directory deterministically.
 ///
@@ -127,33 +126,33 @@ struct AuthoredContentSet final
 /// @param root Campaign root directory.
 /// @param out Receives the complete set and catalog only on success; unchanged on error.
 /// @param limits Safety and content validation limits.
-/// @return Status::ok(); validation/`content_io.invalid_root`,
+/// @return Status::Ok(); validation/`content_io.invalid_root`,
 /// `content_io.symlink_rejected`, `content_io.unsafe_path`, `content_io.io_error`,
 /// `content_io.invalid_source`, `content_io.missing_source`, `content.duplicate_package`;
 /// resource_exhausted/`content_io.limit_exceeded`; parse statuses from
-/// `parse_package_text`.
-[[nodiscard]] core::Status ingest_authored_content_directory(const std::filesystem::path& root, AuthoredContentSet& out,
-                                                             const AuthoredContentLimits& limits = {});
+/// `ParsePackageText`.
+[[nodiscard]] Core::Status IngestAuthoredContentDirectory(const std::filesystem::path& root, AuthoredContentSet& out,
+                                                          const AuthoredContentLimits& limits = {});
 
 /// @brief Resolves the content profile declared by an authored campaign definition.
 ///
-/// Locates the unique base `campaign.definition` with identity `campaign_id` in the
-/// catalog, constructs its declared `ContentProfile` from `profile_name` and
-/// `root_packages`, and resolves it through the deterministic content resolver. The
+/// Locates the unique base `campaign.definition` with identity `campaignID` in the
+/// catalog, constructs its declared `ContentProfile` from `profileName` and
+/// `rootPackages`, and resolves it through the deterministic content resolver. The
 /// resolved content is published only when the campaign definition remains active, is a
 /// `campaign.definition`, and its resolved profile name still matches the profile used.
 ///
 /// @param catalog Validated logical package catalog.
-/// @param campaign_id Campaign definition identity (`campaign.definition` family).
+/// @param campaignID Campaign definition identity (`campaign.definition` family).
 /// @param out Receives immutable resolved content only on success; unchanged on error.
 /// @param options Resolution validation options and limits.
-/// @return Status::ok(); validation/`content.invalid_identity`,
+/// @return Status::Ok(); validation/`content.invalid_identity`,
 /// `content.missing_campaign`, `content.ambiguous_campaign`,
 /// `content.campaign_unavailable`, `content.campaign_profile_mismatch`, resolution
-/// statuses from `resolve_content`.
-[[nodiscard]] core::Status resolve_authored_campaign(const ct::content::PackageCatalog& catalog,
-                                                     const ct::content::ContentId& campaign_id,
-                                                     std::shared_ptr<const ct::content::ResolvedContent>& out,
-                                                     const ct::content::ResolutionOptions& options = {});
+/// statuses from `ResolveContent`.
+[[nodiscard]] Core::Status ResolveAuthoredCampaign(const CT::Content::PackageCatalog& catalog,
+                                                   const CT::Content::ContentID& campaignID,
+                                                   std::shared_ptr<const CT::Content::ResolvedContent>& out,
+                                                   const CT::Content::ResolutionOptions& options = {});
 
-} // namespace ct::content_io
+} // namespace CT::ContentIO

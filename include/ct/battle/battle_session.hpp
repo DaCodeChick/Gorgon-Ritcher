@@ -18,42 +18,42 @@
 #include <vector>
 
 /// @brief Generic deterministic battle simulation and replaceable rule-provider boundary.
-namespace ct::battle
+namespace CT::Battle
 {
 
 /// @brief Canonical battle lifecycle states.
 enum class BattleLifecycle : std::uint8_t
 {
   /// Battle initialized and accepting actions.
-  active,
+  Active,
   /// Terminal outcome reached.
-  completed,
+  Completed,
   /// Provider or resource failure left the battle unusable.
-  failed,
+  Failed,
 };
 
 /// @brief Returns the canonical lowercase token of a lifecycle state.
-[[nodiscard]] const char* to_string(BattleLifecycle value) noexcept;
+[[nodiscard]] const char* ToString(BattleLifecycle value) noexcept;
 
 /// @brief Independently justified engineering resource limits for one battle.
 struct BattleLimits final
 {
   /// Maximum battle participants accepted from one encounter.
-  std::size_t max_participants{256};
+  std::size_t maxParticipants{256};
   /// Maximum status entries on one participant.
-  std::size_t max_statuses_per_participant{64};
+  std::size_t maxStatusesPerParticipant{64};
   /// Maximum actions in one participant loadout.
-  std::size_t max_actions_per_participant{128};
+  std::size_t maxActionsPerParticipant{128};
   /// Maximum attributes on one participant.
-  std::size_t max_attributes_per_participant{128};
+  std::size_t maxAttributesPerParticipant{128};
   /// Maximum staged pending actions across the battle.
-  std::size_t max_pending_actions{256};
+  std::size_t maxPendingActions{256};
   /// Maximum logical ticks processed in one battle.
-  std::size_t max_ticks{10000};
+  std::size_t maxTicks{10000};
   /// Maximum rule-hook calls per logical tick.
-  std::size_t max_hook_calls_per_tick{100000};
+  std::size_t maxHookCallsPerTick{100000};
   /// Maximum flat [attribute-index, delta] pairs accepted from one hook output.
-  std::size_t max_deltas_per_hook_output{256};
+  std::size_t maxDeltasPerHookOutput{256};
 };
 
 /// @brief Battle construction options.
@@ -62,17 +62,17 @@ struct BattleOptions final
   /// Explicit deterministic seed for the isolated `battle` RNG stream.
   std::uint64_t seed{1};
   /// Stable host-supplied battle identifier used in outcome tokens.
-  std::string battle_id{"battle"};
+  std::string battleID{"battle"};
   /// Enable bounded diagnostic tracing without changing semantics.
-  bool enable_trace{false};
+  bool enableTrace{false};
   /// Maximum retained trace events when tracing is enabled.
-  std::size_t max_trace_events{1024};
+  std::size_t maxTraceEvents{1024};
   /// Script source files carried from content ingestion.
-  std::vector<content::ScriptSource> script_sources{};
+  std::vector<Content::ScriptSource> scriptSources{};
   /// Trusted host capability grants for the provider script.
-  std::vector<scripting::CapabilityGrant> script_grants{};
+  std::vector<Scripting::CapabilityGrant> scriptGrants{};
   /// Rule-hook VM and invocation limits.
-  scripting::RuleHookLimits hook_limits{};
+  Scripting::RuleHookLimits hookLimits{};
   /// Native battle engineering limits.
   BattleLimits limits{};
 };
@@ -81,7 +81,7 @@ struct BattleOptions final
 struct BattleAttributeValue final
 {
   /// Attribute local identity.
-  content::ContentId id{};
+  Content::ContentID id{};
   /// Current stored base value.
   std::int64_t value{0};
   /// Effective value including equipment, status modifiers and derived hook delta.
@@ -93,7 +93,7 @@ struct BattleAttributeValue final
 struct BattleStatusValue final
 {
   /// Status local identity.
-  content::ContentId id{};
+  Content::ContentID id{};
   /// Remaining logical ticks.
   std::int64_t remaining{0};
   friend bool operator==(const BattleStatusValue&, const BattleStatusValue&) = default;
@@ -103,17 +103,17 @@ struct BattleStatusValue final
 struct BattleParticipantInfo final
 {
   /// Runtime entity handle owned by the battle simulation.
-  sim::EntityId handle{};
+  Sim::EntityID handle{};
   /// Stable participant index assigned at initialization.
   std::size_t index{0};
   /// Encounter-local slot token.
   std::string slot{};
   /// Character template identity.
-  content::ContentId character{};
+  Content::ContentID character{};
   /// Team or affiliation token.
   std::string team{};
   /// Decision controller.
-  content::BattleController controller{content::BattleController::manual};
+  Content::BattleController controller{Content::BattleController::Manual};
   /// Whether the participant is alive.
   bool alive{true};
   /// Logical battle position X.
@@ -125,17 +125,17 @@ struct BattleParticipantInfo final
   /// Whether the participant acted in the current round.
   bool acted{false};
   /// Whether an action is staged for this participant.
-  bool action_pending{false};
+  bool actionPending{false};
   /// Staged action identity when present.
-  std::optional<content::ContentId> pending_action{};
+  std::optional<Content::ContentID> pendingAction{};
   /// Ordered attributes.
   std::vector<BattleAttributeValue> attributes{};
   /// Ordered active statuses.
   std::vector<BattleStatusValue> statuses{};
   /// Equipped equipment identities in canonical order.
-  std::vector<content::ContentId> equipment{};
+  std::vector<Content::ContentID> equipment{};
   /// Available loadout actions in canonical order.
-  std::vector<content::ContentId> actions{};
+  std::vector<Content::ContentID> actions{};
   /// Character semantic tags.
   std::vector<std::string> tags{};
   friend bool operator==(const BattleParticipantInfo&, const BattleParticipantInfo&) = default;
@@ -147,7 +147,7 @@ struct BattleReward final
   /// Reward declaration token.
   std::string token{};
   /// Typed campaign counter reference.
-  content::ContentReference counter{};
+  Content::ContentReference counter{};
   /// Final nonnegative amount.
   std::int64_t amount{0};
   friend bool operator==(const BattleReward&, const BattleReward&) = default;
@@ -159,7 +159,7 @@ struct BattleConsequence final
   /// Consequence declaration token.
   std::string token{};
   /// Typed campaign flag reference.
-  content::ContentReference flag{};
+  Content::ContentReference flag{};
   /// Requested flag value.
   bool value{true};
   friend bool operator==(const BattleConsequence&, const BattleConsequence&) = default;
@@ -169,7 +169,7 @@ struct BattleConsequence final
 struct BattleProgressionGrant final
 {
   /// Character template identity.
-  content::ContentId character{};
+  Content::ContentID character{};
   /// Experience amount granted by progress-flagged rewards.
   std::int64_t experience{0};
   friend bool operator==(const BattleProgressionGrant&, const BattleProgressionGrant&) = default;
@@ -179,15 +179,15 @@ struct BattleProgressionGrant final
 struct BattleOutcome final
 {
   /// Deterministic duplicate-application prevention token.
-  std::string battle_token{};
+  std::string battleToken{};
   /// Declared outcome token.
   std::string outcome{};
   /// Whether this outcome counts as success.
   bool success{false};
   /// Provider identity that produced the outcome.
-  content::ContentId provider{};
+  Content::ContentID provider{};
   /// Encounter identity.
-  content::ContentId encounter{};
+  Content::ContentID encounter{};
   /// Ordered rewards.
   std::vector<BattleReward> rewards{};
   /// Ordered accepted campaign consequences.
@@ -221,23 +221,23 @@ struct BattleCampaignState final
   struct RosterEntry final
   {
     /// Character identity.
-    content::ContentId character{};
+    Content::ContentID character{};
     /// Accumulated experience.
     std::int64_t experience{0};
     /// Current level attribute value.
     std::int64_t level{1};
     /// Persistent equipment identities.
-    std::vector<content::ContentId> equipment{};
+    std::vector<Content::ContentID> equipment{};
     friend bool operator==(const RosterEntry&, const RosterEntry&) = default;
   };
   /// Canonical roster entries sorted by character identity.
   std::vector<RosterEntry> roster{};
   /// Applied outcome tokens preventing duplicate rewards/consequences.
-  std::vector<std::string> applied_outcomes{};
+  std::vector<std::string> appliedOutcomes{};
   /// Campaign counter adjustments resulting from applied outcomes.
-  std::vector<std::pair<content::ContentId, std::int64_t>> counter_totals{};
+  std::vector<std::pair<Content::ContentID, std::int64_t>> counterTotals{};
   /// Campaign flags set by applied outcomes.
-  std::vector<std::pair<content::ContentId, bool>> flag_values{};
+  std::vector<std::pair<Content::ContentID, bool>> flagValues{};
   friend bool operator==(const BattleCampaignState&, const BattleCampaignState&) = default;
 };
 
@@ -245,15 +245,15 @@ struct BattleCampaignState final
 /// @param resolved Immutable resolved content used to validate campaign counter/flag targets and provider progression policy.
 /// @param outcome Outcome to apply.
 /// @param state Persistent state mutated only after full validation.
-/// @return Status::ok(); refused/`battle.outcome_already_applied` for duplicate token;
+/// @return Status::Ok(); refused/`battle.outcome_already_applied` for duplicate token;
 /// validation/`battle.invalid_outcome` for unknown provider/encounter, invalid reward or
 /// consequence reference, arithmetic overflow or bounds violation. No mutation on error.
-[[nodiscard]] core::Status apply_battle_outcome(const content::ResolvedContent& resolved, const BattleOutcome& outcome,
-                                                BattleCampaignState& state);
+[[nodiscard]] Core::Status ApplyBattleOutcome(const Content::ResolvedContent& resolved, const BattleOutcome& outcome,
+                                              BattleCampaignState& state);
 
 /// @brief Deterministic battle runtime owning EnTT-backed participants and isolated RNG.
 ///
-/// Each session owns one `sim::Simulation`, one battle controller entity and one entity per
+/// Each session owns one `Sim::Simulation`, one battle controller entity and one entity per
 /// participant using native EnTT components. Runtime handles are owned by the session
 /// simulation and must not be used with other sessions. Scripts are pure hooks executed
 /// in a host-managed Luau VM and receive no engine handles or authoritative RNG. Ordinary
@@ -270,93 +270,92 @@ public:
 
   /// @brief Creates and initializes one battle from immutable resolved content.
   /// @param resolved Immutable resolved content containing provider, script and encounters.
-  /// @param provider_id Identity of an active `battle.profile` definition.
-  /// @param encounter_id Local `battle.encounter` identity inside the provider profile.
+  /// @param providerID Identity of an active `battle.profile` definition.
+  /// @param encounterID Local `battle.encounter` identity inside the provider profile.
   /// @param options Seed, limits, grants and trace configuration.
   /// @param out Receives the session only on success.
-  /// @return Status::ok(); validation/`battle.provider_missing`, `battle.encounter_missing`,
+  /// @return Status::Ok(); validation/`battle.provider_missing`, `battle.encounter_missing`,
   /// `battle.invalid_content`, `battle.hook_function_missing`, `battle.limit_exceeded`,
   /// `battle.arithmetic_overflow`; script runtime statuses for capability/script failure;
   /// resource_exhausted statuses from construction.
-  [[nodiscard]] static core::Status create(std::shared_ptr<const content::ResolvedContent> resolved,
-                                           const content::ContentId& provider_id,
-                                           const content::ContentId& encounter_id, BattleOptions options,
-                                           std::unique_ptr<BattleSession>& out);
+  [[nodiscard]] static Core::Status Create(std::shared_ptr<const Content::ResolvedContent> resolved,
+                                           const Content::ContentID& providerID, const Content::ContentID& encounterID,
+                                           BattleOptions options, std::unique_ptr<BattleSession>& out);
 
   /// @brief Advances one deterministic logical tick.
-  /// @return Status::ok(); refused/`battle.not_active` when not active; validation for
+  /// @return Status::Ok(); refused/`battle.not_active` when not active; validation for
   /// provider/decision/resource errors; resource_exhausted/`battle.tick_limit_exceeded`
   /// when the configured tick bound is exhausted. Late failures retain tick mutations
   /// already applied; no transactional rollback is promised.
-  [[nodiscard]] core::Status advance_tick();
+  [[nodiscard]] Core::Status AdvanceTick();
 
   /// @brief Stages a validated action for a participant until its next scheduled turn.
   /// @param actor Live participant entity handle owned by this session.
   /// @param action Action identity present in the actor loadout.
   /// @param target Optional explicit live target participant handle.
-  /// @return Status::ok(); validation/`battle.invalid_participant`, `battle.invalid_action`,
+  /// @return Status::Ok(); validation/`battle.invalid_participant`, `battle.invalid_action`,
   /// `battle.invalid_target`, `battle.insufficient_resource`, `battle.limit_exceeded`,
   /// `battle.action_not_eligible`, `battle.action_already_pending`, `battle.arithmetic_overflow`;
   /// refused/`battle.not_active`, `battle.invalid_decision`.
-  [[nodiscard]] core::Status submit_action(sim::EntityId actor, const content::ContentId& action,
-                                           std::optional<sim::EntityId> target = std::nullopt);
+  [[nodiscard]] Core::Status SubmitAction(Sim::EntityID actor, const Content::ContentID& action,
+                                          std::optional<Sim::EntityID> target = std::nullopt);
 
   /// @brief Cancels a staged action for a participant.
-  /// @return Status::ok(); validation/`battle.invalid_participant`, `battle.no_pending_action`;
+  /// @return Status::Ok(); validation/`battle.invalid_participant`, `battle.no_pending_action`;
   /// refused/`battle.not_active`.
-  [[nodiscard]] core::Status cancel_action(sim::EntityId actor);
+  [[nodiscard]] Core::Status CancelAction(Sim::EntityID actor);
 
   /// @brief Requests an explicit battle-local movement through the provider movement hook.
   /// @param actor Live participant handle.
   /// @param dx Requested X delta.
   /// @param dy Requested Y delta.
-  /// @return Status::ok(); validation/`battle.invalid_participant`, `battle.invalid_movement`;
+  /// @return Status::Ok(); validation/`battle.invalid_participant`, `battle.invalid_movement`;
   /// refused/`battle.movement_refused`, `battle.not_active`; provider hook statuses.
-  [[nodiscard]] core::Status request_move(sim::EntityId actor, std::int64_t dx, std::int64_t dy);
+  [[nodiscard]] Core::Status RequestMove(Sim::EntityID actor, std::int64_t dx, std::int64_t dy);
 
   /// @brief Equips an authored equipment definition on a living participant.
   /// @param actor Live participant handle.
   /// @param equipment Equipment identity from the provider profile.
-  /// @return Status::ok(); validation/`battle.invalid_participant`, `battle.unknown_equipment`,
+  /// @return Status::Ok(); validation/`battle.invalid_participant`, `battle.unknown_equipment`,
   /// `battle.ineligible_equipment`, `battle.arithmetic_overflow`; refused/`battle.not_active`.
-  [[nodiscard]] core::Status equip(sim::EntityId actor, const content::ContentId& equipment);
+  [[nodiscard]] Core::Status Equip(Sim::EntityID actor, const Content::ContentID& equipment);
 
   /// @brief Returns the current lifecycle state.
-  [[nodiscard]] BattleLifecycle lifecycle() const noexcept;
+  [[nodiscard]] BattleLifecycle Lifecycle() const noexcept;
   /// @brief Returns the terminal outcome when completed.
-  [[nodiscard]] const std::optional<BattleOutcome>& outcome() const noexcept;
+  [[nodiscard]] const std::optional<BattleOutcome>& Outcome() const noexcept;
   /// @brief Returns the provider/profile identity.
-  [[nodiscard]] const content::ContentId& provider_id() const noexcept;
+  [[nodiscard]] const Content::ContentID& ProviderID() const noexcept;
   /// @brief Returns the encounter identity.
-  [[nodiscard]] const content::ContentId& encounter_id() const noexcept;
+  [[nodiscard]] const Content::ContentID& EncounterID() const noexcept;
   /// @brief Returns the provider version.
-  [[nodiscard]] std::uint32_t provider_version() const noexcept;
+  [[nodiscard]] std::uint32_t ProviderVersion() const noexcept;
   /// @brief Returns the provider implementation tag.
-  [[nodiscard]] std::string_view provider_tag() const noexcept;
+  [[nodiscard]] std::string_view ProviderTag() const noexcept;
   /// @brief Returns the completed logical tick count.
-  [[nodiscard]] std::uint64_t tick() const noexcept;
+  [[nodiscard]] std::uint64_t Tick() const noexcept;
   /// @brief Returns the current round index.
-  [[nodiscard]] std::uint64_t round() const noexcept;
+  [[nodiscard]] std::uint64_t Round() const noexcept;
   /// @brief Returns participant count.
-  [[nodiscard]] std::size_t participant_count() const noexcept;
+  [[nodiscard]] std::size_t ParticipantCount() const noexcept;
   /// @brief Returns ordered participant views.
-  [[nodiscard]] std::vector<BattleParticipantInfo> participants() const;
+  [[nodiscard]] std::vector<BattleParticipantInfo> Participants() const;
   /// @brief Returns one participant view by handle, or null when invalid/not owned.
-  [[nodiscard]] std::optional<BattleParticipantInfo> participant(sim::EntityId handle) const;
+  [[nodiscard]] std::optional<BattleParticipantInfo> Participant(Sim::EntityID handle) const;
   /// @brief Returns ordered semantic observations recorded by this session.
-  [[nodiscard]] const std::vector<BattleObservation>& observations() const noexcept;
+  [[nodiscard]] const std::vector<BattleObservation>& Observations() const noexcept;
   /// @brief Returns rule-hook resource statistics.
-  [[nodiscard]] scripting::RuleHookStats hook_stats() const;
+  [[nodiscard]] Scripting::RuleHookStats HookStats() const;
   /// @brief Returns the owning deterministic simulation.
-  [[nodiscard]] const sim::Simulation& simulation() const noexcept;
+  [[nodiscard]] const Sim::Simulation& Simulation() const noexcept;
   /// @brief Returns the provider profile definition copied into this session.
-  [[nodiscard]] const content::BattleProfileDefinition& profile() const noexcept;
+  [[nodiscard]] const Content::BattleProfileDefinition& Profile() const noexcept;
   /// @brief Applies runtime trace configuration while not executing a tick.
-  [[nodiscard]] core::Status configure_trace(bool enabled, std::size_t max_events);
+  [[nodiscard]] Core::Status ConfigureTrace(bool enabled, std::size_t maxEvents);
   /// @brief Returns canonical deterministic semantic state text excluding trace data.
-  [[nodiscard]] std::string semantic_text() const;
-  /// @brief Returns FNV-1a 64 semantic fingerprint over `semantic_text()`.
-  [[nodiscard]] std::uint64_t semantic_fingerprint() const;
+  [[nodiscard]] std::string SemanticText() const;
+  /// @brief Returns FNV-1a 64 semantic fingerprint over `SemanticText()`.
+  [[nodiscard]] std::uint64_t SemanticFingerprint() const;
 
 private:
   /// @cond INTERNAL
@@ -375,18 +374,18 @@ struct FieldBattleHandover final
   /// Deterministic handover token.
   std::string token{};
   /// Battle provider identity.
-  content::ContentId provider{};
+  Content::ContentID provider{};
   /// Encounter local identity.
-  content::ContentId encounter{};
+  Content::ContentID encounter{};
   /// Battle seed.
   std::uint64_t seed{0};
   /// Number of field actors retained and suspended while battle is active.
-  std::size_t suspended_field_actors{0};
+  std::size_t suspendedFieldActors{0};
   /// Whether a field command was pending when battle began.
-  bool field_command_pending{false};
+  bool fieldCommandPending{false};
   /// Whether an interaction observation was pending when battle began.
-  bool field_interaction_pending{false};
+  bool fieldInteractionPending{false};
   friend bool operator==(const FieldBattleHandover&, const FieldBattleHandover&) = default;
 };
 
-} // namespace ct::battle
+} // namespace CT::Battle

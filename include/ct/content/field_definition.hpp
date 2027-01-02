@@ -10,35 +10,35 @@
 #include <vector>
 
 /// @brief Authored spatial world, place, map, actor and object definitions.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Canonical family name for authored spatial world definitions.
-inline constexpr std::string_view kFieldWorldFamily = "field.world";
+inline constexpr std::string_view FieldWorldFamily = "field.world";
 
 /// @brief Cardinal movement direction used by authored placement and movement policies.
 enum class FieldDirection : std::uint8_t
 {
   /// Negative y direction.
-  north,
+  North,
   /// Positive x direction.
-  east,
+  East,
   /// Positive y direction.
-  south,
+  South,
   /// Negative x direction.
-  west,
+  West,
 };
 
 /// @brief Returns the canonical lowercase direction token.
-[[nodiscard]] const char* to_string(FieldDirection direction) noexcept;
+[[nodiscard]] const char* ToString(FieldDirection direction) noexcept;
 /// @brief Parses a direction token from authored content.
-[[nodiscard]] std::optional<FieldDirection> field_direction_from_token(std::string_view token) noexcept;
+[[nodiscard]] std::optional<FieldDirection> FieldDirectionFromToken(std::string_view token) noexcept;
 
 /// @brief Reports whether an authored map tile permits ordinary traversal.
 ///
 /// `.` and `+` are open floor cells; `#` and `~` are impassable cells. Traversal policy
 /// may apply additional object and actor occupancy constraints at runtime.
-[[nodiscard]] constexpr bool field_tile_passable(char tile) noexcept
+[[nodiscard]] constexpr bool FieldTilePassable(char tile) noexcept
 {
   return tile == '.' || tile == '+';
 }
@@ -47,15 +47,15 @@ enum class FieldDirection : std::uint8_t
 enum class FieldActorRole : std::uint8_t
 {
   /// Controllable session leader.
-  leader,
+  Leader,
   /// Scene-local or persistent non-player actor.
-  npc,
+  NPC,
 };
 
 /// @brief Returns the canonical lowercase actor role token.
-[[nodiscard]] const char* to_string(FieldActorRole role) noexcept;
+[[nodiscard]] const char* ToString(FieldActorRole role) noexcept;
 /// @brief Parses an actor role token from authored content.
-[[nodiscard]] std::optional<FieldActorRole> field_actor_role_from_token(std::string_view token) noexcept;
+[[nodiscard]] std::optional<FieldActorRole> FieldActorRoleFromToken(std::string_view token) noexcept;
 
 /// @brief Directed place connection from an occupied cell to a destination place cell.
 ///
@@ -65,15 +65,15 @@ enum class FieldActorRole : std::uint8_t
 struct FieldConnection final
 {
   /// Source x coordinate in the owning place map.
-  std::int32_t from_x{0};
+  std::int32_t fromX{0};
   /// Source y coordinate in the owning place map.
-  std::int32_t from_y{0};
+  std::int32_t fromY{0};
   /// Local name of the destination place.
-  std::string target_place{};
+  std::string targetPlace{};
   /// Destination x coordinate in the destination place map.
-  std::int32_t to_x{0};
+  std::int32_t toX{0};
   /// Destination y coordinate in the destination place map.
-  std::int32_t to_y{0};
+  std::int32_t toY{0};
 
   friend bool operator==(const FieldConnection&, const FieldConnection&) = default;
 };
@@ -122,19 +122,19 @@ struct FieldActorDefinition final
   /// Non-empty display label.
   std::string label{};
   /// Controllable leader or non-player actor.
-  FieldActorRole role{FieldActorRole::npc};
+  FieldActorRole role{FieldActorRole::NPC};
   /// Whether semantic state is retained across scene handovers.
   bool persistent{false};
   /// Local place name for a non-player actor; empty for the leader.
   std::string place{};
   /// Whether explicit initial coordinates are present; false only for the leader.
-  bool has_position{false};
-  /// Initial x coordinate when `has_position` is true.
+  bool hasPosition{false};
+  /// Initial x coordinate when `hasPosition` is true.
   std::int32_t x{0};
-  /// Initial y coordinate when `has_position` is true.
+  /// Initial y coordinate when `hasPosition` is true.
   std::int32_t y{0};
   /// Initial facing direction for instantiated scene entities.
-  FieldDirection facing{FieldDirection::south};
+  FieldDirection facing{FieldDirection::South};
   /// Optional typed reference to an actor-scoped interaction event definition.
   std::optional<ContentReference> interaction{};
 
@@ -173,17 +173,17 @@ struct FieldObjectDefinition final
 struct FieldWorldDefinition final
 {
   /// Semantic identity of this definition.
-  ContentId id{};
+  ContentID id{};
   /// Non-empty display label.
   std::string label{};
   /// Optional bounded description.
   std::string description{};
   /// Local place where the leader initially appears.
-  std::string start_place{};
+  std::string startPlace{};
   /// Initial leader x coordinate.
-  std::int32_t start_x{0};
+  std::int32_t startX{0};
   /// Initial leader y coordinate.
-  std::int32_t start_y{0};
+  std::int32_t startY{0};
   /// Local actor name of the unique leader definition.
   std::string leader{};
   /// Authored map definitions.
@@ -200,14 +200,14 @@ struct FieldWorldDefinition final
 
 /// @brief Canonicalizes unordered authored world collections in place.
 /// @param world World definition to normalize; rows preserve authored row order.
-void normalize_field_world_definition(FieldWorldDefinition& world);
+void NormalizeFieldWorldDefinition(FieldWorldDefinition& world);
 
 /// @brief Validates field-world payload fields independent of identity/family.
-[[nodiscard]] core::Status validate_field_world_payload(const FieldWorldDefinition& payload,
-                                                        const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateFieldWorldPayload(const FieldWorldDefinition& payload,
+                                                     const ContentLimits& limits = {});
 
 /// @brief Validates a brand-new field-world definition including identity/family.
-[[nodiscard]] core::Status validate_new_field_world_definition(const FieldWorldDefinition& definition,
-                                                               const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateNewFieldWorldDefinition(const FieldWorldDefinition& definition,
+                                                           const ContentLimits& limits = {});
 
-} // namespace ct::content
+} // namespace CT::Content

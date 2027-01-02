@@ -17,24 +17,24 @@
 /// content-required tokens outside the built-in catalog. Negotiation evaluates content
 /// requirements against a provider declaration, honors only explicitly declared
 /// fallbacks and never mutates simulation state.
-namespace ct::presentation
+namespace CT::Presentation
 {
 
 /// @brief Semantic category of one logical presentation capability.
 enum class CapabilityCategory : std::uint8_t
 {
   /// Engine-required baseline logical presentation capability.
-  core,
+  Core,
   /// Standardized logical capability expected from conforming providers.
-  standardized,
+  Standardized,
   /// Optional modern capability; providers may expose it without changing other layers.
-  optional,
+  Optional,
   /// Content-required capability token outside the built-in catalog.
-  content_required,
+  ContentRequired,
 };
 
 /// @brief Returns the canonical lowercase capability category token.
-[[nodiscard]] const char* to_string(CapabilityCategory category) noexcept;
+[[nodiscard]] const char* ToString(CapabilityCategory category) noexcept;
 
 /// @brief Built-in capability descriptor with stable token, version and category.
 struct CapabilityDescriptor final
@@ -44,7 +44,7 @@ struct CapabilityDescriptor final
   /// Positive capability version.
   std::uint32_t version{1};
   /// Category reported for this built-in token.
-  CapabilityCategory category{CapabilityCategory::core};
+  CapabilityCategory category{CapabilityCategory::Core};
 
   friend bool operator==(const CapabilityDescriptor&, const CapabilityDescriptor&) = default;
 };
@@ -53,17 +53,17 @@ struct CapabilityDescriptor final
 ///
 /// The catalog is an engine vocabulary, not a universal ceiling. A provider may declare
 /// additional `content_required` tokens and content may require them.
-[[nodiscard]] const std::vector<CapabilityDescriptor>& builtin_capabilities();
+[[nodiscard]] const std::vector<CapabilityDescriptor>& BuiltinCapabilities();
 
 /// @brief Looks up a built-in capability descriptor by token.
-[[nodiscard]] std::optional<CapabilityDescriptor> find_builtin_capability(std::string_view token);
+[[nodiscard]] std::optional<CapabilityDescriptor> FindBuiltinCapability(std::string_view token);
 
 /// @brief Categorizes a capability token; unknown tokens are `content_required`.
-[[nodiscard]] CapabilityCategory categorize_capability(std::string_view token) noexcept;
+[[nodiscard]] CapabilityCategory CategorizeCapability(std::string_view token) noexcept;
 
 /// @brief Validates a lowercase dot-separated capability token.
-/// @return Status::ok(); validation/`presentation.invalid_capability_token` otherwise.
-[[nodiscard]] core::Status validate_capability_token(std::string_view token);
+/// @return Status::Ok(); validation/`presentation.invalid_capability_token` otherwise.
+[[nodiscard]] Core::Status ValidateCapabilityToken(std::string_view token);
 
 /// @brief One capability declaration made by a presentation provider.
 struct ProviderCapability final
@@ -86,40 +86,40 @@ struct ProviderDeclaration final
 };
 
 /// @brief Validates and canonicalizes a provider declaration in place.
-/// @return Status::ok(); validation/`presentation.invalid_provider` for malformed names,
+/// @return Status::Ok(); validation/`presentation.invalid_provider` for malformed names,
 /// tokens or duplicate tokens after sorting.
-[[nodiscard]] core::Status normalize_and_validate_provider(ProviderDeclaration& declaration);
+[[nodiscard]] Core::Status NormalizeAndValidateProvider(ProviderDeclaration& declaration);
 
 /// @brief Deterministic outcome of evaluating one capability requirement.
 enum class NegotiationStatus : std::uint8_t
 {
   /// Provider supports the required token at a sufficient version.
-  supported,
+  Supported,
   /// Provider does not satisfy the requirement and content declared a permitted fallback
   /// that the provider supports.
-  fallback,
+  Fallback,
   /// Provider does not declare the required token.
-  refused_missing,
+  RefusedMissing,
   /// Provider declares the token but below the required minimum version.
-  refused_version,
+  RefusedVersion,
   /// Requirement or fallback declaration is structurally invalid.
-  invalid,
+  Invalid,
 };
 
 /// @brief Returns the canonical lowercase negotiation status token.
-[[nodiscard]] const char* to_string(NegotiationStatus status) noexcept;
+[[nodiscard]] const char* ToString(NegotiationStatus status) noexcept;
 
 /// @brief One evaluated requirement with its deterministic result.
 struct NegotiationEntry final
 {
   /// Original requirement in canonical order.
-  content::PresentationCapabilityRequirement requirement{};
+  Content::PresentationCapabilityRequirement requirement{};
   /// Result status.
-  NegotiationStatus status{NegotiationStatus::supported};
+  NegotiationStatus status{NegotiationStatus::Supported};
   /// Effective capability token used by the provider; empty when refused or invalid.
-  std::string resolved_token{};
+  std::string resolvedToken{};
   /// Effective capability version; zero when refused or invalid.
-  std::uint32_t resolved_version{0};
+  std::uint32_t resolvedVersion{0};
 
   friend bool operator==(const NegotiationEntry&, const NegotiationEntry&) = default;
 };
@@ -145,20 +145,20 @@ struct NegotiationResult final
 /// requirements are refused without degradation. This function does not mutate external
 /// state and has no dependency on simulation time, RNG or provider handles.
 [[nodiscard]] NegotiationResult
-negotiate_capabilities(std::vector<content::PresentationCapabilityRequirement> requirements,
-                       const ProviderDeclaration& provider);
+NegotiateCapabilities(std::vector<Content::PresentationCapabilityRequirement> requirements,
+                      const ProviderDeclaration& provider);
 
 /// @brief Returns a canonical text rendering of a negotiation result.
-[[nodiscard]] std::string negotiation_text(const NegotiationResult& result);
+[[nodiscard]] std::string NegotiationText(const NegotiationResult& result);
 
-/// @brief Returns the FNV-1a 64-bit fingerprint of `negotiation_text(result)`.
-[[nodiscard]] std::uint64_t negotiation_fingerprint(const NegotiationResult& result);
+/// @brief Returns the FNV-1a 64-bit fingerprint of `NegotiationText(result)`.
+[[nodiscard]] std::uint64_t NegotiationFingerprint(const NegotiationResult& result);
 
 /// @brief Converts a refused negotiation result into a structured status.
 ///
 /// Returns status/`presentation.capability_unsupported` for a missing token or
 /// `presentation.capability_version_unsupported` for an insufficient version, with a
 /// diagnostic naming the first refused requirement in canonical order.
-[[nodiscard]] core::Status negotiation_status(const NegotiationResult& result);
+[[nodiscard]] Core::Status ValidateNegotiationStatus(const NegotiationResult& result);
 
-} // namespace ct::presentation
+} // namespace CT::Presentation

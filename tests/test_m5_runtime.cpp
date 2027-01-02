@@ -28,41 +28,41 @@
 namespace
 {
 
-using ct::content::ContentFamily;
-using ct::content::ContentId;
-using ct::content::ContentPackage;
-using ct::content::ContentProfile;
-using ct::content::ContentReference;
-using ct::content::EventContextKind;
-using ct::content::EventDefinition;
-using ct::content::PackageCatalog;
-using ct::content::ResolvedContent;
-using ct::content::ScriptDefinition;
-using ct::content::ScriptSource;
-using ct::core::ErrorCategory;
-using ct::core::Status;
-using ct::scripting::Capability;
-using ct::scripting::CapabilityGrant;
-using ct::scripting::ContextId;
-using ct::scripting::ContextState;
-using ct::scripting::EventContextInfo;
-using ct::scripting::EventRuntime;
-using ct::scripting::ExecutionLimits;
-using ct::scripting::HostCallbacks;
-using ct::sim::EntityId;
-using ct::sim::EntityPayload;
-using ct::sim::Simulation;
-using ct::sim::TraceEvent;
-using ct::sim::TraceEventKind;
+using CT::Content::ContentFamily;
+using CT::Content::ContentID;
+using CT::Content::ContentPackage;
+using CT::Content::ContentProfile;
+using CT::Content::ContentReference;
+using CT::Content::EventContextKind;
+using CT::Content::EventDefinition;
+using CT::Content::PackageCatalog;
+using CT::Content::ResolvedContent;
+using CT::Content::ScriptDefinition;
+using CT::Content::ScriptSource;
+using CT::Core::ErrorCategory;
+using CT::Core::Status;
+using CT::Scripting::Capability;
+using CT::Scripting::CapabilityGrant;
+using CT::Scripting::ContextID;
+using CT::Scripting::ContextState;
+using CT::Scripting::EventContextInfo;
+using CT::Scripting::EventRuntime;
+using CT::Scripting::ExecutionLimits;
+using CT::Scripting::HostCallbacks;
+using CT::Sim::EntityID;
+using CT::Sim::EntityPayload;
+using CT::Sim::Simulation;
+using CT::Sim::TraceEvent;
+using CT::Sim::TraceEventKind;
 
-constexpr std::string_view kCounter = "test.m5:campaign.counter/supplies";
-constexpr std::string_view kFlag = "test.m5:campaign.flag/marker";
-constexpr std::string_view kSecondFlag = "test.m5:campaign.flag/second";
+constexpr std::string_view Counter = "test.m5:campaign.counter/supplies";
+constexpr std::string_view Flag = "test.m5:campaign.flag/marker";
+constexpr std::string_view SecondFlag = "test.m5:campaign.flag/second";
 
-ContentId id(std::string_view text)
+ContentID ID(std::string_view text)
 {
-  ContentId value;
-  const Status status = ContentId::parse(text, value);
+  ContentID value;
+  const Status status = ContentID::Parse(text, value);
   if (!status)
     std::abort();
   return value;
@@ -72,10 +72,10 @@ struct ScriptSpec final
 {
   std::string name{};
   std::string entry{"entry"};
-  std::string source_path{};
+  std::string sourcePath{};
   std::string source{};
   std::vector<std::string> capabilities{};
-  std::uint32_t host_api{ct::content::kScriptHostApiVersion};
+  std::uint32_t hostAPI{CT::Content::ScriptHostAPIVersion};
 };
 
 struct EventSpec final
@@ -92,39 +92,39 @@ struct Fixture final
   std::vector<ScriptSource> sources{};
 };
 
-Fixture make_fixture(const std::vector<ScriptSpec>& scripts, const std::vector<EventSpec>& events)
+Fixture MakeFixture(const std::vector<ScriptSpec>& scripts, const std::vector<EventSpec>& events)
 {
   Fixture fixture;
   ContentPackage package;
-  Status status = ct::content::parse_package_id("m5_runtime_fixture", package.id);
+  Status status = CT::Content::ParsePackageID("m5_runtime_fixture", package.id);
   if (!status)
     std::abort();
-  status = ct::content::PackageVersion::parse("1.0.0", package.version);
+  status = CT::Content::PackageVersion::Parse("1.0.0", package.version);
   if (!status)
     std::abort();
-  status = ct::content::parse_contributor_id("m5_runtime_author", package.contributor);
+  status = CT::Content::ParseContributorID("m5_runtime_author", package.contributor);
   if (!status)
     std::abort();
-  ct::content::ContentNamespace name_space;
-  status = ct::content::parse_content_namespace("test.m5", name_space);
+  CT::Content::ContentNamespace nameSpace;
+  status = CT::Content::ParseContentNamespace("test.m5", nameSpace);
   if (!status)
     std::abort();
-  package.owned_namespaces.push_back(name_space);
-  ContentFamily script_family;
-  status = ct::content::parse_content_family(ct::content::kScriptDefinitionFamily, script_family);
+  package.ownedNamespaces.push_back(nameSpace);
+  ContentFamily scriptFamily;
+  status = CT::Content::ParseContentFamily(CT::Content::ScriptDefinitionFamily, scriptFamily);
   if (!status)
     std::abort();
 
   for (const ScriptSpec& spec : scripts)
   {
     ScriptDefinition definition;
-    definition.id = id("test.m5:script.definition/" + spec.name);
+    definition.id = ID("test.m5:script.definition/" + spec.name);
     definition.label = "Script " + spec.name;
     definition.description = "";
-    definition.source = spec.source_path.empty() ? "scripts/" + spec.name + ".luau" : spec.source_path;
+    definition.source = spec.sourcePath.empty() ? "scripts/" + spec.name + ".luau" : spec.sourcePath;
     definition.entry = spec.entry;
-    definition.host_api_version = spec.host_api;
-    definition.requested_capabilities = spec.capabilities;
+    definition.hostAPIVersion = spec.hostAPI;
+    definition.requestedCapabilities = spec.capabilities;
     package.definitions.emplace_back(definition);
     ScriptSource source;
     source.path = definition.source;
@@ -135,31 +135,31 @@ Fixture make_fixture(const std::vector<ScriptSpec>& scripts, const std::vector<E
   for (const EventSpec& spec : events)
   {
     EventDefinition definition;
-    definition.id = id("test.m5:event.definition/" + spec.name);
+    definition.id = ID("test.m5:event.definition/" + spec.name);
     definition.label = "Event " + spec.name;
     definition.description = "";
     definition.trigger = spec.trigger;
-    definition.context = spec.actor ? EventContextKind::actor : EventContextKind::campaign;
-    definition.script = ContentReference{script_family, id("test.m5:script.definition/" + spec.script)};
+    definition.context = spec.actor ? EventContextKind::Actor : EventContextKind::Campaign;
+    definition.script = ContentReference{scriptFamily, ID("test.m5:script.definition/" + spec.script)};
     package.definitions.emplace_back(definition);
   }
 
   PackageCatalog catalog;
-  status = catalog.add(package);
+  status = catalog.Add(package);
   if (!status)
   {
-    std::cerr << "fixture package error: " << status.diagnostics().front().code << ": "
-              << status.diagnostics().front().message << '\n';
+    std::cerr << "fixture package error: " << status.Diagnostics().front().code << ": "
+              << status.Diagnostics().front().message << '\n';
     std::abort();
   }
   ContentProfile profile;
   profile.name = "m5_runtime_profile";
   profile.packages.push_back(package.id);
-  status = ct::content::resolve_content(catalog, profile, fixture.content);
+  status = CT::Content::ResolveContent(catalog, profile, fixture.content);
   if (!status)
   {
-    std::cerr << "fixture resolve error: " << status.diagnostics().front().code << ": "
-              << status.diagnostics().front().message << '\n';
+    std::cerr << "fixture resolve error: " << status.Diagnostics().front().code << ": "
+              << status.Diagnostics().front().message << '\n';
     std::abort();
   }
   return fixture;
@@ -167,306 +167,306 @@ Fixture make_fixture(const std::vector<ScriptSpec>& scripts, const std::vector<E
 
 struct HostStore final
 {
-  std::map<ContentId, std::int64_t> counters{};
-  std::map<ContentId, bool> flags{};
+  std::map<ContentID, std::int64_t> counters{};
+  std::map<ContentID, bool> flags{};
   Simulation* simulation{nullptr};
-  bool throw_on_read_counter{false};
+  bool throwOnReadCounter{false};
 };
 
-Status store_read_counter(void* context, const ContentId& counter_id, std::int64_t& out)
+Status StoreReadCounter(void* context, const ContentID& counterID, std::int64_t& out)
 {
   HostStore* store = static_cast<HostStore*>(context);
-  if (store->throw_on_read_counter)
+  if (store->throwOnReadCounter)
     throw std::runtime_error("host callback failure");
-  const auto iterator = store->counters.find(counter_id);
+  const auto iterator = store->counters.find(counterID);
   if (iterator == store->counters.end())
-    return Status::error(ErrorCategory::validation, "campaign.unknown_counter", "Counter is unknown");
+    return Status::Error(ErrorCategory::Validation, "campaign.unknown_counter", "Counter is unknown");
   out = iterator->second;
-  return Status::ok();
+  return Status::Ok();
 }
 
-Status store_read_flag(void* context, const ContentId& flag_id, bool& out)
+Status StoreReadFlag(void* context, const ContentID& flagID, bool& out)
 {
   HostStore* store = static_cast<HostStore*>(context);
-  const auto iterator = store->flags.find(flag_id);
+  const auto iterator = store->flags.find(flagID);
   if (iterator == store->flags.end())
-    return Status::error(ErrorCategory::validation, "campaign.unknown_flag", "Flag is unknown");
+    return Status::Error(ErrorCategory::Validation, "campaign.unknown_flag", "Flag is unknown");
   out = iterator->second;
-  return Status::ok();
+  return Status::Ok();
 }
 
-Status store_write_counter(void* context, const ContentId& counter_id, std::int64_t value)
+Status StoreWriteCounter(void* context, const ContentID& counterID, std::int64_t value)
 {
   HostStore* store = static_cast<HostStore*>(context);
-  const auto iterator = store->counters.find(counter_id);
+  const auto iterator = store->counters.find(counterID);
   if (iterator == store->counters.end())
-    return Status::error(ErrorCategory::validation, "campaign.unknown_counter", "Counter is unknown");
+    return Status::Error(ErrorCategory::Validation, "campaign.unknown_counter", "Counter is unknown");
   if (value < -1000000000 || value > 1000000000)
-    return Status::error(ErrorCategory::validation, "campaign.counter_out_of_range", "Counter value is out of range");
+    return Status::Error(ErrorCategory::Validation, "campaign.counter_out_of_range", "Counter value is out of range");
   iterator->second = value;
-  return Status::ok();
+  return Status::Ok();
 }
 
-Status store_write_flag(void* context, const ContentId& flag_id, bool value)
+Status StoreWriteFlag(void* context, const ContentID& flagID, bool value)
 {
   HostStore* store = static_cast<HostStore*>(context);
-  const auto iterator = store->flags.find(flag_id);
+  const auto iterator = store->flags.find(flagID);
   if (iterator == store->flags.end())
-    return Status::error(ErrorCategory::validation, "campaign.unknown_flag", "Flag is unknown");
+    return Status::Error(ErrorCategory::Validation, "campaign.unknown_flag", "Flag is unknown");
   iterator->second = value;
-  return Status::ok();
+  return Status::Ok();
 }
 
-Status store_actor_info(void* context, EntityId actor, EntityPayload& payload, bool& has_payload)
+Status StoreActorInfo(void* context, EntityID actor, EntityPayload& payload, bool& hasPayload)
 {
   HostStore* store = static_cast<HostStore*>(context);
-  if (store->simulation == nullptr || !store->simulation->entities().is_alive(actor))
-    return Status::error(ErrorCategory::validation, "actor.invalidated", "Actor handle is not live");
-  has_payload = false;
-  if (!store->simulation->entities().has_payload(actor))
-    return Status::ok();
-  const Status status = store->simulation->entities().get_payload(actor, payload);
+  if (store->simulation == nullptr || !store->simulation->Entities().IsAlive(actor))
+    return Status::Error(ErrorCategory::Validation, "actor.invalidated", "Actor handle is not live");
+  hasPayload = false;
+  if (!store->simulation->Entities().HasPayload(actor))
+    return Status::Ok();
+  const Status status = store->simulation->Entities().GetPayload(actor, payload);
   if (!status)
     return status;
-  has_payload = true;
-  return Status::ok();
+  hasPayload = true;
+  return Status::Ok();
 }
 
-HostCallbacks callbacks_for(HostStore& store)
+HostCallbacks CallbacksFor(HostStore& store)
 {
   HostCallbacks callbacks;
   callbacks.context = &store;
-  callbacks.read_counter = &store_read_counter;
-  callbacks.read_flag = &store_read_flag;
-  callbacks.write_counter = &store_write_counter;
-  callbacks.write_flag = &store_write_flag;
-  callbacks.actor_info = &store_actor_info;
+  callbacks.readCounter = &StoreReadCounter;
+  callbacks.readFlag = &StoreReadFlag;
+  callbacks.writeCounter = &StoreWriteCounter;
+  callbacks.writeFlag = &StoreWriteFlag;
+  callbacks.actorInfo = &StoreActorInfo;
   return callbacks;
 }
 
-CapabilityGrant grant(std::string_view script_name, std::initializer_list<const char*> capabilities)
+CapabilityGrant Grant(std::string_view scriptName, std::initializer_list<const char*> capabilities)
 {
   CapabilityGrant result;
-  result.script = id("test.m5:script.definition/" + std::string(script_name));
+  result.script = ID("test.m5:script.definition/" + std::string(scriptName));
   for (const char* capability : capabilities)
     result.capabilities.emplace_back(capability);
   return result;
 }
 
-bool report_failure(const char* stage, const Status& status)
+bool ReportFailure(const char* stage, const Status& status)
 {
   if (status)
     return true;
-  std::cerr << "FAIL " << stage << ": " << status.diagnostics().front().code << ": "
-            << status.diagnostics().front().message << '\n';
+  std::cerr << "FAIL " << stage << ": " << status.Diagnostics().front().code << ": "
+            << status.Diagnostics().front().message << '\n';
   return false;
 }
 
-bool start_scenario(const Fixture& fixture, Simulation& simulation, HostStore& store,
-                    const std::vector<CapabilityGrant>& grants, const ExecutionLimits& limits,
-                    std::unique_ptr<EventRuntime>& runtime, bool trace_enabled = false)
+bool StartScenario(const Fixture& fixture, Simulation& simulation, HostStore& store,
+                   const std::vector<CapabilityGrant>& grants, const ExecutionLimits& limits,
+                   std::unique_ptr<EventRuntime>& runtime, bool traceEnabled = false)
 {
   store.simulation = &simulation;
-  if (trace_enabled)
+  if (traceEnabled)
   {
-    if (!report_failure("configure_trace", simulation.configure_trace(ct::sim::TraceOptions{true, 4096})))
+    if (!ReportFailure("configure_trace", simulation.ConfigureTrace(CT::Sim::TraceOptions{true, 4096})))
       return false;
   }
-  if (!report_failure("add_rng_stream", simulation.add_rng_stream("campaign", 12345)))
+  if (!ReportFailure("add_rng_stream", simulation.AddRNGStream("campaign", 12345)))
     return false;
-  HostCallbacks callbacks = callbacks_for(store);
-  if (!report_failure("EventRuntime::create", EventRuntime::create(*fixture.content, simulation, fixture.sources,
-                                                                   grants, limits, callbacks, runtime)))
+  HostCallbacks callbacks = CallbacksFor(store);
+  if (!ReportFailure("EventRuntime::create", EventRuntime::Create(*fixture.content, simulation, fixture.sources, grants,
+                                                                  limits, callbacks, runtime)))
     return false;
   if (runtime == nullptr)
     return false;
-  if (!report_failure("initialize", simulation.initialize(fixture.content, 0)))
+  if (!ReportFailure("initialize", simulation.Initialize(fixture.content, 0)))
     return false;
   return true;
 }
 
-std::optional<EventContextInfo> info_for(const EventRuntime& runtime, ContextId context_id)
+std::optional<EventContextInfo> InfoFor(const EventRuntime& runtime, ContextID contextID)
 {
-  return runtime.context(context_id);
+  return runtime.Context(contextID);
 }
 
-bool trace_contains(const Simulation& simulation, TraceEventKind kind, std::string_view label)
+bool TraceContains(const Simulation& simulation, TraceEventKind kind, std::string_view label)
 {
-  for (const TraceEvent& event : simulation.trace())
+  for (const TraceEvent& event : simulation.Trace())
     if (event.kind == kind && event.label == label)
       return true;
   return false;
 }
 
-bool test_creation_validation_and_compile_errors()
+bool TestCreationValidationAndCompileErrors()
 {
-  const Fixture valid = make_fixture({ScriptSpec{"ok",
-                                                 "entry",
-                                                 "",
-                                                 R"LUAU(function entry()
+  const Fixture valid = MakeFixture({ScriptSpec{"ok",
+                                                "entry",
+                                                "",
+                                                R"LUAU(function entry()
 end
 )LUAU",
-                                                 {},
-                                                 ct::content::kScriptHostApiVersion}},
-                                     {EventSpec{"go", "go", "ok", false}});
+                                                {},
+                                                CT::Content::ScriptHostAPIVersion}},
+                                    {EventSpec{"go", "go", "ok", false}});
   Simulation simulation;
   HostStore store;
   std::unique_ptr<EventRuntime> runtime;
-  HostCallbacks callbacks = callbacks_for(store);
-  TEST_OK(EventRuntime::create(*valid.content, simulation, valid.sources, {}, ExecutionLimits{}, callbacks, runtime));
+  HostCallbacks callbacks = CallbacksFor(store);
+  TEST_OK(EventRuntime::Create(*valid.content, simulation, valid.sources, {}, ExecutionLimits{}, callbacks, runtime));
   TEST_CHECK(runtime != nullptr);
-  TEST_CHECK(runtime->compiled_script_count() == 1u);
-  TEST_CHECK(runtime->vm_memory_bytes() > 0u);
-  TEST_CHECK(runtime->vm_peak_memory_bytes() >= runtime->vm_memory_bytes());
-  TEST_CHECK(simulation.registered_system_count() == 1u);
-  TEST_CHECK(runtime->contexts().empty());
+  TEST_CHECK(runtime->CompiledScriptCount() == 1u);
+  TEST_CHECK(runtime->VMMemoryBytes() > 0u);
+  TEST_CHECK(runtime->VMPeakMemoryBytes() >= runtime->VMMemoryBytes());
+  TEST_CHECK(simulation.RegisteredSystemCount() == 1u);
+  TEST_CHECK(runtime->Contexts().empty());
   EventRuntime* const original = runtime.get();
   {
     EventRuntime* unchanged = runtime.get();
     std::vector<ScriptSource> missing;
-    TEST_ERROR(EventRuntime::create(*valid.content, simulation, missing, {}, ExecutionLimits{}, callbacks, runtime),
-               ErrorCategory::validation, "script.missing_source");
+    TEST_ERROR(EventRuntime::Create(*valid.content, simulation, missing, {}, ExecutionLimits{}, callbacks, runtime),
+               ErrorCategory::Validation, "script.missing_source");
     TEST_CHECK(runtime.get() == unchanged);
     (void)original;
   }
 
-  const Fixture syntax_error = make_fixture({ScriptSpec{"broken",
-                                                        "entry",
-                                                        "",
-                                                        R"LUAU(function entry( end
+  const Fixture syntaxError = MakeFixture({ScriptSpec{"broken",
+                                                      "entry",
+                                                      "",
+                                                      R"LUAU(function entry( end
 )LUAU",
-                                                        {},
-                                                        ct::content::kScriptHostApiVersion}},
-                                            {EventSpec{"go", "go", "broken", false}});
+                                                      {},
+                                                      CT::Content::ScriptHostAPIVersion}},
+                                          {EventSpec{"go", "go", "broken", false}});
   {
     Simulation fresh;
     ExecutionLimits limits;
-    limits.max_diagnostic_length = 24;
+    limits.maxDiagnosticLength = 24;
     const Status failed =
-      EventRuntime::create(*syntax_error.content, fresh, syntax_error.sources, {}, limits, callbacks, runtime);
-    TEST_ERROR(failed, ErrorCategory::validation, "script.compile_failed");
-    TEST_CHECK(failed.diagnostics().front().message.size() <= limits.max_diagnostic_length);
+      EventRuntime::Create(*syntaxError.content, fresh, syntaxError.sources, {}, limits, callbacks, runtime);
+    TEST_ERROR(failed, ErrorCategory::Validation, "script.compile_failed");
+    TEST_CHECK(failed.Diagnostics().front().message.size() <= limits.maxDiagnosticLength);
   }
 
-  const Fixture missing_entry = make_fixture({ScriptSpec{"badentry",
-                                                         "entry",
-                                                         "",
-                                                         R"LUAU(function other()
+  const Fixture missingEntry = MakeFixture({ScriptSpec{"badentry",
+                                                       "entry",
+                                                       "",
+                                                       R"LUAU(function other()
 end
 )LUAU",
-                                                         {},
-                                                         ct::content::kScriptHostApiVersion}},
-                                             {EventSpec{"go", "go", "badentry", false}});
+                                                       {},
+                                                       CT::Content::ScriptHostAPIVersion}},
+                                           {EventSpec{"go", "go", "badentry", false}});
   {
     Simulation fresh;
     ExecutionLimits limits;
-    limits.max_diagnostic_length = 24;
+    limits.maxDiagnosticLength = 24;
     const Status status =
-      EventRuntime::create(*missing_entry.content, fresh, missing_entry.sources, {}, limits, callbacks, runtime);
-    TEST_ERROR(status, ErrorCategory::validation, "script.invalid_entry");
+      EventRuntime::Create(*missingEntry.content, fresh, missingEntry.sources, {}, limits, callbacks, runtime);
+    TEST_ERROR(status, ErrorCategory::Validation, "script.invalid_entry");
   }
 
-  const Fixture top_error = make_fixture({ScriptSpec{"top",
-                                                     "entry",
-                                                     "",
-                                                     R"LUAU(error("boot failure")
+  const Fixture topError = MakeFixture({ScriptSpec{"top",
+                                                   "entry",
+                                                   "",
+                                                   R"LUAU(error("boot failure")
 function entry()
 end
 )LUAU",
-                                                     {},
-                                                     ct::content::kScriptHostApiVersion}},
-                                         {EventSpec{"go", "go", "top", false}});
+                                                   {},
+                                                   CT::Content::ScriptHostAPIVersion}},
+                                       {EventSpec{"go", "go", "top", false}});
   {
     Simulation fresh;
     TEST_ERROR(
-      EventRuntime::create(*top_error.content, fresh, top_error.sources, {}, ExecutionLimits{}, callbacks, runtime),
-      ErrorCategory::validation, "script.load_failed");
+      EventRuntime::Create(*topError.content, fresh, topError.sources, {}, ExecutionLimits{}, callbacks, runtime),
+      ErrorCategory::Validation, "script.load_failed");
   }
 
-  const Fixture top_host = make_fixture({ScriptSpec{"tophost",
-                                                    "entry",
-                                                    "",
-                                                    R"LUAU(local _ = host.time()
+  const Fixture topHost = MakeFixture({ScriptSpec{"tophost",
+                                                  "entry",
+                                                  "",
+                                                  R"LUAU(local _ = host.time()
 function entry()
 end
 )LUAU",
-                                                    {"time.read"},
-                                                    ct::content::kScriptHostApiVersion}},
-                                        {EventSpec{"go", "go", "tophost", false}});
+                                                  {"time.read"},
+                                                  CT::Content::ScriptHostAPIVersion}},
+                                      {EventSpec{"go", "go", "tophost", false}});
   {
     Simulation fresh;
-    const std::vector<CapabilityGrant> grants = {grant("tophost", {"time.read"})};
+    const std::vector<CapabilityGrant> grants = {Grant("tophost", {"time.read"})};
     TEST_ERROR(
-      EventRuntime::create(*top_host.content, fresh, top_host.sources, grants, ExecutionLimits{}, callbacks, runtime),
-      ErrorCategory::validation, "script.host_unavailable");
+      EventRuntime::Create(*topHost.content, fresh, topHost.sources, grants, ExecutionLimits{}, callbacks, runtime),
+      ErrorCategory::Validation, "script.host_unavailable");
   }
 
-  const Fixture unknown_capability = make_fixture({ScriptSpec{"unknowncap",
-                                                              "entry",
-                                                              "",
-                                                              R"LUAU(function entry()
+  const Fixture unknownCapability = MakeFixture({ScriptSpec{"unknowncap",
+                                                            "entry",
+                                                            "",
+                                                            R"LUAU(function entry()
 end
 )LUAU",
-                                                              {"magic.read"},
-                                                              ct::content::kScriptHostApiVersion}},
-                                                  {EventSpec{"go", "go", "unknowncap", false}});
+                                                            {"magic.read"},
+                                                            CT::Content::ScriptHostAPIVersion}},
+                                                {EventSpec{"go", "go", "unknowncap", false}});
   {
     Simulation fresh;
-    TEST_ERROR(EventRuntime::create(*unknown_capability.content, fresh, unknown_capability.sources, {},
-                                    ExecutionLimits{}, callbacks, runtime),
-               ErrorCategory::validation, "script.unknown_capability");
-    CapabilityGrant bad_grant;
-    bad_grant.script = id("test.m5:campaign.counter/supplies");
-    bad_grant.capabilities = {"state.read"};
+    TEST_ERROR(EventRuntime::Create(*unknownCapability.content, fresh, unknownCapability.sources, {}, ExecutionLimits{},
+                                    callbacks, runtime),
+               ErrorCategory::Validation, "script.unknown_capability");
+    CapabilityGrant badGrant;
+    badGrant.script = ID("test.m5:campaign.counter/supplies");
+    badGrant.capabilities = {"state.read"};
     TEST_ERROR(
-      EventRuntime::create(*valid.content, fresh, valid.sources, {bad_grant}, ExecutionLimits{}, callbacks, runtime),
-      ErrorCategory::validation, "script.invalid_grant");
-    CapabilityGrant bad_token = grant("ok", {"magic.read"});
+      EventRuntime::Create(*valid.content, fresh, valid.sources, {badGrant}, ExecutionLimits{}, callbacks, runtime),
+      ErrorCategory::Validation, "script.invalid_grant");
+    CapabilityGrant badToken = Grant("ok", {"magic.read"});
     TEST_ERROR(
-      EventRuntime::create(*valid.content, fresh, valid.sources, {bad_token}, ExecutionLimits{}, callbacks, runtime),
-      ErrorCategory::validation, "script.invalid_grant");
+      EventRuntime::Create(*valid.content, fresh, valid.sources, {badToken}, ExecutionLimits{}, callbacks, runtime),
+      ErrorCategory::Validation, "script.invalid_grant");
   }
 
   {
     Simulation fresh;
     HostCallbacks empty;
-    TEST_ERROR(EventRuntime::create(*valid.content, fresh, valid.sources, {}, ExecutionLimits{}, empty, runtime),
-               ErrorCategory::validation, "script.invalid_content");
+    TEST_ERROR(EventRuntime::Create(*valid.content, fresh, valid.sources, {}, ExecutionLimits{}, empty, runtime),
+               ErrorCategory::Validation, "script.invalid_content");
   }
 
   {
     Simulation fresh;
     ExecutionLimits limits;
-    limits.max_source_bytes = 5;
-    TEST_ERROR(EventRuntime::create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
-               ErrorCategory::resource_exhausted, "script.source_limit_exceeded");
+    limits.maxSourceBytes = 5;
+    TEST_ERROR(EventRuntime::Create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
+               ErrorCategory::ResourceExhausted, "script.source_limit_exceeded");
     limits = ExecutionLimits{};
-    limits.max_source_files = 0;
-    TEST_ERROR(EventRuntime::create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
-               ErrorCategory::resource_exhausted, "script.source_limit_exceeded");
+    limits.maxSourceFiles = 0;
+    TEST_ERROR(EventRuntime::Create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
+               ErrorCategory::ResourceExhausted, "script.source_limit_exceeded");
     limits = ExecutionLimits{};
-    limits.max_compiled_bytes = 1;
-    TEST_ERROR(EventRuntime::create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
-               ErrorCategory::resource_exhausted, "script.compiled_limit_exceeded");
+    limits.maxCompiledBytes = 1;
+    TEST_ERROR(EventRuntime::Create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
+               ErrorCategory::ResourceExhausted, "script.compiled_limit_exceeded");
     limits = ExecutionLimits{};
-    limits.max_memory_bytes = 256;
-    TEST_ERROR(EventRuntime::create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
-               ErrorCategory::resource_exhausted, "script.memory_budget_exhausted");
+    limits.maxMemoryBytes = 256;
+    TEST_ERROR(EventRuntime::Create(*valid.content, fresh, valid.sources, {}, limits, callbacks, runtime),
+               ErrorCategory::ResourceExhausted, "script.memory_budget_exhausted");
   }
 
   {
     Simulation fresh;
     std::vector<ScriptSource> duplicate = valid.sources;
     duplicate.push_back(valid.sources.front());
-    TEST_ERROR(EventRuntime::create(*valid.content, fresh, duplicate, {}, ExecutionLimits{}, callbacks, runtime),
-               ErrorCategory::validation, "script.invalid_content");
+    TEST_ERROR(EventRuntime::Create(*valid.content, fresh, duplicate, {}, ExecutionLimits{}, callbacks, runtime),
+               ErrorCategory::Validation, "script.invalid_content");
   }
   return true;
 }
 
-bool test_execution_wait_capabilities_and_actor()
+bool TestExecutionWaitCapabilitiesAndActor()
 {
-  const Fixture fixture = make_fixture(
+  const Fixture fixture = MakeFixture(
     {ScriptSpec{"waiter",
                 "entry",
                 "",
@@ -485,7 +485,7 @@ function entry()
 end
 )LUAU",
                 {"state.read", "state.write", "actor.inspect", "rng.draw", "wait.request", "time.read"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"zero",
                 "entry",
                 "",
@@ -496,7 +496,7 @@ function entry()
 end
 )LUAU",
                 {"state.write", "wait.request"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"neg",
                 "entry",
                 "",
@@ -505,7 +505,7 @@ end
 end
 )LUAU",
                 {"wait.request"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"frac",
                 "entry",
                 "",
@@ -514,7 +514,7 @@ end
 end
 )LUAU",
                 {"wait.request"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"huge",
                 "entry",
                 "",
@@ -523,7 +523,7 @@ end
 end
 )LUAU",
                 {"wait.request"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"inner",
                 "entry",
                 "",
@@ -534,362 +534,361 @@ end
 end
 )LUAU",
                 {"wait.request"},
-                ct::content::kScriptHostApiVersion}},
+                CT::Content::ScriptHostAPIVersion}},
     {EventSpec{"go_actor", "go_actor", "waiter", true}, EventSpec{"go_campaign", "go_campaign", "waiter", false},
      EventSpec{"zero_wait", "zero_wait", "zero", false}, EventSpec{"neg_wait", "neg_wait", "neg", false},
      EventSpec{"frac_wait", "frac_wait", "frac", false}, EventSpec{"huge_wait", "huge_wait", "huge", false},
      EventSpec{"inner_wait", "inner_wait", "inner", false}});
   Simulation simulation;
   HostStore store;
-  store.counters[id(kCounter)] = 7;
-  store.flags[id(kFlag)] = false;
+  store.counters[ID(Counter)] = 7;
+  store.flags[ID(Flag)] = false;
   const std::vector<CapabilityGrant> grants = {
-    grant("waiter", {"state.read", "state.write", "actor.inspect", "rng.draw", "wait.request", "time.read"}),
-    grant("zero", {"state.write", "wait.request"}),
-    grant("neg", {"wait.request"}),
-    grant("frac", {"wait.request"}),
-    grant("huge", {"wait.request"}),
-    grant("inner", {"wait.request"})};
+    Grant("waiter", {"state.read", "state.write", "actor.inspect", "rng.draw", "wait.request", "time.read"}),
+    Grant("zero", {"state.write", "wait.request"}),
+    Grant("neg", {"wait.request"}),
+    Grant("frac", {"wait.request"}),
+    Grant("huge", {"wait.request"}),
+    Grant("inner", {"wait.request"})};
   ExecutionLimits limits;
-  limits.max_wait_ticks = 3;
+  limits.maxWaitTicks = 3;
   std::unique_ptr<EventRuntime> runtime;
-  TEST_CHECK(start_scenario(fixture, simulation, store, grants, limits, runtime, true));
+  TEST_CHECK(StartScenario(fixture, simulation, store, grants, limits, runtime, true));
 
-  EntityId actor;
-  TEST_OK(simulation.create_entity(actor));
-  TEST_OK(simulation.set_entity_payload(actor, EntityPayload{9, 90}));
-  ContextId actor_context = 0;
-  TEST_ERROR(runtime->submit("go_actor", std::nullopt, actor_context), ErrorCategory::refused, "event.actor_required");
-  TEST_ERROR(runtime->submit("go_campaign", actor, actor_context), ErrorCategory::refused, "event.actor_not_allowed");
-  TEST_ERROR(runtime->submit("missing", std::nullopt, actor_context), ErrorCategory::refused, "event.unknown_trigger");
+  EntityID actor;
+  TEST_OK(simulation.CreateEntity(actor));
+  TEST_OK(simulation.SetEntityPayload(actor, EntityPayload{9, 90}));
+  ContextID actorContext = 0;
+  TEST_ERROR(runtime->Submit("go_actor", std::nullopt, actorContext), ErrorCategory::Refused, "event.actor_required");
+  TEST_ERROR(runtime->Submit("go_campaign", actor, actorContext), ErrorCategory::Refused, "event.actor_not_allowed");
+  TEST_ERROR(runtime->Submit("missing", std::nullopt, actorContext), ErrorCategory::Refused, "event.unknown_trigger");
 
-  ct::sim::EntityStore foreign_store;
-  EntityId foreign_actor;
-  TEST_OK(foreign_store.create(foreign_actor));
-  TEST_ERROR(runtime->submit("go_actor", foreign_actor, actor_context), ErrorCategory::validation,
-             "event.invalid_actor");
+  CT::Sim::EntityStore foreignStore;
+  EntityID foreignActor;
+  TEST_OK(foreignStore.Create(foreignActor));
+  TEST_ERROR(runtime->Submit("go_actor", foreignActor, actorContext), ErrorCategory::Validation, "event.invalid_actor");
 
-  TEST_OK(runtime->submit("go_actor", actor, actor_context));
-  TEST_CHECK(actor_context == 1u);
-  TEST_OK(simulation.advance_tick());
-  const std::optional<EventContextInfo> waiting = info_for(*runtime, actor_context);
+  TEST_OK(runtime->Submit("go_actor", actor, actorContext));
+  TEST_CHECK(actorContext == 1u);
+  TEST_OK(simulation.AdvanceTick());
+  const std::optional<EventContextInfo> waiting = InfoFor(*runtime, actorContext);
   TEST_CHECK(waiting.has_value());
-  TEST_CHECK(waiting->state == ContextState::waiting);
-  TEST_CHECK(waiting->wait_deadline == 2u);
+  TEST_CHECK(waiting->state == ContextState::Waiting);
+  TEST_CHECK(waiting->waitDeadline == 2u);
   TEST_CHECK(waiting->resumes == 1u);
-  TEST_CHECK(waiting->created_tick == 0u);
-  TEST_CHECK(waiting->has_actor);
+  TEST_CHECK(waiting->createdTick == 0u);
+  TEST_CHECK(waiting->hasActor);
   TEST_CHECK(waiting->actor == actor);
   TEST_CHECK(waiting->trigger == "go_actor");
-  TEST_CHECK(waiting->source_path == "scripts/waiter.luau");
+  TEST_CHECK(waiting->sourcePath == "scripts/waiter.luau");
   TEST_CHECK(waiting->entry == "entry");
-  TEST_CHECK(waiting->nesting_depth == 0u);
+  TEST_CHECK(waiting->nestingDepth == 0u);
   TEST_CHECK(waiting->capabilities == 63u);
-  TEST_CHECK(waiting->safepoints_total > 0u);
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, actor_context)->state == ContextState::waiting);
-  TEST_OK(simulation.advance_tick());
-  const std::optional<EventContextInfo> completed = info_for(*runtime, actor_context);
+  TEST_CHECK(waiting->safepointsTotal > 0u);
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, actorContext)->state == ContextState::Waiting);
+  TEST_OK(simulation.AdvanceTick());
+  const std::optional<EventContextInfo> completed = InfoFor(*runtime, actorContext);
   TEST_CHECK(completed.has_value());
-  TEST_CHECK(completed->state == ContextState::completed);
+  TEST_CHECK(completed->state == ContextState::Completed);
   TEST_CHECK(completed->resumes == 2u);
-  TEST_CHECK(completed->wait_deadline == 0u);
-  TEST_CHECK(completed->host_calls == 9u);
-  TEST_CHECK(completed->diagnostic_code.empty());
-  TEST_CHECK(store.flags[id(kFlag)]);
-  TEST_CHECK(store.counters[id(kCounter)] >= 97 && store.counters[id(kCounter)] <= 101);
-  TEST_CHECK(simulation.current_tick() == 3u);
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::context_waiting, "go_actor"));
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::context_resumed, "go_actor"));
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::event_completed, "go_actor"));
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::host_operation, "counter:test.m5:campaign.counter/supplies"));
+  TEST_CHECK(completed->waitDeadline == 0u);
+  TEST_CHECK(completed->hostCalls == 9u);
+  TEST_CHECK(completed->diagnosticCode.empty());
+  TEST_CHECK(store.flags[ID(Flag)]);
+  TEST_CHECK(store.counters[ID(Counter)] >= 97 && store.counters[ID(Counter)] <= 101);
+  TEST_CHECK(simulation.CurrentTick() == 3u);
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::ContextWaiting, "go_actor"));
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::ContextResumed, "go_actor"));
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::EventCompleted, "go_actor"));
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::HostOperation, "counter:test.m5:campaign.counter/supplies"));
 
-  store.flags[id(kFlag)] = false;
-  ContextId zero_context = 0;
-  TEST_OK(runtime->submit("zero_wait", std::nullopt, zero_context));
-  TEST_OK(simulation.advance_tick());
-  const std::optional<EventContextInfo> zero_done = info_for(*runtime, zero_context);
-  TEST_CHECK(zero_done.has_value());
-  TEST_CHECK(zero_done->state == ContextState::completed);
-  TEST_CHECK(zero_done->resumes == 1u);
-  TEST_CHECK(store.flags[id(kFlag)]);
+  store.flags[ID(Flag)] = false;
+  ContextID zeroContext = 0;
+  TEST_OK(runtime->Submit("zero_wait", std::nullopt, zeroContext));
+  TEST_OK(simulation.AdvanceTick());
+  const std::optional<EventContextInfo> zeroDone = InfoFor(*runtime, zeroContext);
+  TEST_CHECK(zeroDone.has_value());
+  TEST_CHECK(zeroDone->state == ContextState::Completed);
+  TEST_CHECK(zeroDone->resumes == 1u);
+  TEST_CHECK(store.flags[ID(Flag)]);
 
-  ContextId neg_context = 0;
-  ContextId frac_context = 0;
-  ContextId huge_context = 0;
-  ContextId inner_context = 0;
-  TEST_OK(runtime->submit("neg_wait", std::nullopt, neg_context));
-  TEST_OK(runtime->submit("frac_wait", std::nullopt, frac_context));
-  TEST_OK(runtime->submit("huge_wait", std::nullopt, huge_context));
-  TEST_OK(runtime->submit("inner_wait", std::nullopt, inner_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, neg_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, neg_context)->diagnostic_code == "script.invalid_wait");
-  TEST_CHECK(info_for(*runtime, frac_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, frac_context)->diagnostic_code == "script.invalid_argument");
-  TEST_CHECK(info_for(*runtime, huge_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, huge_context)->diagnostic_code == "script.invalid_wait");
-  TEST_CHECK(info_for(*runtime, inner_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, inner_context)->diagnostic_code == "script.invalid_yield");
-  TEST_CHECK(info_for(*runtime, inner_context)->diagnostic_line > 0u);
-  TEST_CHECK(info_for(*runtime, actor_context)->state == ContextState::completed);
+  ContextID negContext = 0;
+  ContextID fracContext = 0;
+  ContextID hugeContext = 0;
+  ContextID innerContext = 0;
+  TEST_OK(runtime->Submit("neg_wait", std::nullopt, negContext));
+  TEST_OK(runtime->Submit("frac_wait", std::nullopt, fracContext));
+  TEST_OK(runtime->Submit("huge_wait", std::nullopt, hugeContext));
+  TEST_OK(runtime->Submit("inner_wait", std::nullopt, innerContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, negContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, negContext)->diagnosticCode == "script.invalid_wait");
+  TEST_CHECK(InfoFor(*runtime, fracContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, fracContext)->diagnosticCode == "script.invalid_argument");
+  TEST_CHECK(InfoFor(*runtime, hugeContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, hugeContext)->diagnosticCode == "script.invalid_wait");
+  TEST_CHECK(InfoFor(*runtime, innerContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, innerContext)->diagnosticCode == "script.invalid_yield");
+  TEST_CHECK(InfoFor(*runtime, innerContext)->diagnosticLine > 0u);
+  TEST_CHECK(InfoFor(*runtime, actorContext)->state == ContextState::Completed);
   return true;
 }
 
-bool test_scheduling_fairness_and_nesting()
+bool TestSchedulingFairnessAndNesting()
 {
   const Fixture scheduling =
-    make_fixture({ScriptSpec{"wait2",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+    MakeFixture({ScriptSpec{"wait2",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.wait(2)
 end
 )LUAU",
-                             {"wait.request"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"simple",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"wait.request"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"simple",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
 end
 )LUAU",
-                             {},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"wait_ev", "wait_ev", "wait2", false}, EventSpec{"simple", "simple", "simple", false},
-                  EventSpec{"simple_c", "simple_c", "simple", false}});
+                            {},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"wait_ev", "wait_ev", "wait2", false}, EventSpec{"simple", "simple", "simple", false},
+                 EventSpec{"simple_c", "simple_c", "simple", false}});
   {
     Simulation simulation;
     HostStore store;
-    const std::vector<CapabilityGrant> grants = {grant("wait2", {"wait.request"})};
+    const std::vector<CapabilityGrant> grants = {Grant("wait2", {"wait.request"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(scheduling, simulation, store, grants, ExecutionLimits{}, runtime, true));
-    ContextId wait_context = 0;
-    ContextId simple_context = 0;
-    TEST_OK(runtime->submit("wait_ev", std::nullopt, wait_context));
-    TEST_OK(runtime->submit("simple", std::nullopt, simple_context));
-    TEST_OK(simulation.advance_tick());
-    std::vector<std::string> resumed_labels;
-    for (const TraceEvent& event : simulation.trace())
-      if (event.kind == TraceEventKind::context_resumed)
-        resumed_labels.push_back(event.label);
-    TEST_CHECK(resumed_labels.size() == 2u);
-    TEST_CHECK(resumed_labels[0] == "wait_ev");
-    TEST_CHECK(resumed_labels[1] == "simple");
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, wait_context)->state == ContextState::waiting);
-    TEST_OK(simulation.clear_trace());
-    ContextId third_context = 0;
-    TEST_OK(runtime->submit("simple_c", std::nullopt, third_context));
-    TEST_OK(simulation.advance_tick());
-    resumed_labels.clear();
-    for (const TraceEvent& event : simulation.trace())
-      if (event.kind == TraceEventKind::context_resumed)
-        resumed_labels.push_back(event.label);
-    TEST_CHECK(resumed_labels.size() == 2u);
-    TEST_CHECK(resumed_labels[0] == "simple_c");
-    TEST_CHECK(resumed_labels[1] == "wait_ev");
-    TEST_CHECK(info_for(*runtime, wait_context)->state == ContextState::completed);
-    TEST_CHECK(info_for(*runtime, wait_context)->resumes == 2u);
+    TEST_CHECK(StartScenario(scheduling, simulation, store, grants, ExecutionLimits{}, runtime, true));
+    ContextID waitContext = 0;
+    ContextID simpleContext = 0;
+    TEST_OK(runtime->Submit("wait_ev", std::nullopt, waitContext));
+    TEST_OK(runtime->Submit("simple", std::nullopt, simpleContext));
+    TEST_OK(simulation.AdvanceTick());
+    std::vector<std::string> resumedLabels;
+    for (const TraceEvent& event : simulation.Trace())
+      if (event.kind == TraceEventKind::ContextResumed)
+        resumedLabels.push_back(event.label);
+    TEST_CHECK(resumedLabels.size() == 2u);
+    TEST_CHECK(resumedLabels[0] == "wait_ev");
+    TEST_CHECK(resumedLabels[1] == "simple");
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, waitContext)->state == ContextState::Waiting);
+    TEST_OK(simulation.ClearTrace());
+    ContextID thirdContext = 0;
+    TEST_OK(runtime->Submit("simple_c", std::nullopt, thirdContext));
+    TEST_OK(simulation.AdvanceTick());
+    resumedLabels.clear();
+    for (const TraceEvent& event : simulation.Trace())
+      if (event.kind == TraceEventKind::ContextResumed)
+        resumedLabels.push_back(event.label);
+    TEST_CHECK(resumedLabels.size() == 2u);
+    TEST_CHECK(resumedLabels[0] == "simple_c");
+    TEST_CHECK(resumedLabels[1] == "wait_ev");
+    TEST_CHECK(InfoFor(*runtime, waitContext)->state == ContextState::Completed);
+    TEST_CHECK(InfoFor(*runtime, waitContext)->resumes == 2u);
   }
 
   {
-    const Fixture marker = make_fixture({ScriptSpec{"marker",
-                                                    "entry",
-                                                    "",
-                                                    R"LUAU(function entry()
+    const Fixture marker = MakeFixture({ScriptSpec{"marker",
+                                                   "entry",
+                                                   "",
+                                                   R"LUAU(function entry()
 end
 )LUAU",
-                                                    {},
-                                                    ct::content::kScriptHostApiVersion}},
-                                        {EventSpec{"mark", "mark", "marker", false}});
+                                                   {},
+                                                   CT::Content::ScriptHostAPIVersion}},
+                                       {EventSpec{"mark", "mark", "marker", false}});
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_resumes_per_tick = 1;
+    limits.maxResumesPerTick = 1;
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(marker, simulation, store, {}, limits, runtime, true));
-    ContextId first = 0;
-    ContextId second = 0;
-    ContextId third = 0;
-    TEST_OK(runtime->submit("mark", std::nullopt, first));
-    TEST_OK(runtime->submit("mark", std::nullopt, second));
-    TEST_OK(runtime->submit("mark", std::nullopt, third));
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, first)->state == ContextState::completed);
-    TEST_CHECK(info_for(*runtime, second)->state == ContextState::queued);
-    TEST_CHECK(info_for(*runtime, third)->state == ContextState::queued);
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, second)->state == ContextState::completed);
-    TEST_CHECK(info_for(*runtime, third)->state == ContextState::queued);
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, third)->state == ContextState::completed);
+    TEST_CHECK(StartScenario(marker, simulation, store, {}, limits, runtime, true));
+    ContextID first = 0;
+    ContextID second = 0;
+    ContextID third = 0;
+    TEST_OK(runtime->Submit("mark", std::nullopt, first));
+    TEST_OK(runtime->Submit("mark", std::nullopt, second));
+    TEST_OK(runtime->Submit("mark", std::nullopt, third));
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, first)->state == ContextState::Completed);
+    TEST_CHECK(InfoFor(*runtime, second)->state == ContextState::Queued);
+    TEST_CHECK(InfoFor(*runtime, third)->state == ContextState::Queued);
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, second)->state == ContextState::Completed);
+    TEST_CHECK(InfoFor(*runtime, third)->state == ContextState::Queued);
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, third)->state == ContextState::Completed);
   }
 
   const Fixture nested =
-    make_fixture({ScriptSpec{"parent",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+    MakeFixture({ScriptSpec{"parent",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   host.emit("child")
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                             {"event.emit", "state.write"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"child",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/second"
+                            {"event.emit", "state.write"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"child",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/second"
 function entry()
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"child_wait",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"child_wait",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.wait(1)
 end
 )LUAU",
-                             {"wait.request"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"parent_actor",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"wait.request"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"parent_actor",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.emit("actor_child")
 end
 )LUAU",
-                             {"event.emit"},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"parent", "parent", "parent", false}, EventSpec{"child", "child", "child", false},
-                  EventSpec{"actor_child", "actor_child", "child_wait", true},
-                  EventSpec{"parent_actor", "parent_actor", "parent_actor", false}});
+                            {"event.emit"},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"parent", "parent", "parent", false}, EventSpec{"child", "child", "child", false},
+                 EventSpec{"actor_child", "actor_child", "child_wait", true},
+                 EventSpec{"parent_actor", "parent_actor", "parent_actor", false}});
   {
     Simulation simulation;
     HostStore store;
-    store.flags[id(kFlag)] = false;
-    store.flags[id(kSecondFlag)] = false;
-    const std::vector<CapabilityGrant> grants = {grant("parent", {"event.emit", "state.write"}),
-                                                 grant("child", {"state.write"}), grant("child_wait", {"wait.request"}),
-                                                 grant("parent_actor", {"event.emit"})};
+    store.flags[ID(Flag)] = false;
+    store.flags[ID(SecondFlag)] = false;
+    const std::vector<CapabilityGrant> grants = {Grant("parent", {"event.emit", "state.write"}),
+                                                 Grant("child", {"state.write"}), Grant("child_wait", {"wait.request"}),
+                                                 Grant("parent_actor", {"event.emit"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(nested, simulation, store, grants, ExecutionLimits{}, runtime, true));
-    ContextId parent_context = 0;
-    TEST_OK(runtime->submit("parent", std::nullopt, parent_context));
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, parent_context)->state == ContextState::completed);
-    TEST_CHECK(store.flags[id(kFlag)]);
-    TEST_CHECK(store.flags[id(kSecondFlag)]);
-    TEST_CHECK(runtime->contexts().size() == 2u);
-    const EventContextInfo child_info = runtime->contexts()[1];
-    TEST_CHECK(child_info.trigger == "child");
-    TEST_CHECK(child_info.nesting_depth == 1u);
-    TEST_CHECK(child_info.created_tick == 0u);
-    TEST_CHECK(child_info.state == ContextState::completed);
-    TEST_CHECK(trace_contains(simulation, TraceEventKind::invocation_queued, "child"));
+    TEST_CHECK(StartScenario(nested, simulation, store, grants, ExecutionLimits{}, runtime, true));
+    ContextID parentContext = 0;
+    TEST_OK(runtime->Submit("parent", std::nullopt, parentContext));
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, parentContext)->state == ContextState::Completed);
+    TEST_CHECK(store.flags[ID(Flag)]);
+    TEST_CHECK(store.flags[ID(SecondFlag)]);
+    TEST_CHECK(runtime->Contexts().size() == 2u);
+    const EventContextInfo childInfo = runtime->Contexts()[1];
+    TEST_CHECK(childInfo.trigger == "child");
+    TEST_CHECK(childInfo.nestingDepth == 1u);
+    TEST_CHECK(childInfo.createdTick == 0u);
+    TEST_CHECK(childInfo.state == ContextState::Completed);
+    TEST_CHECK(TraceContains(simulation, TraceEventKind::InvocationQueued, "child"));
   }
 
-  const Fixture chain = make_fixture({ScriptSpec{"parent",
-                                                 "entry",
-                                                 "",
-                                                 R"LUAU(function entry()
+  const Fixture chain = MakeFixture({ScriptSpec{"parent",
+                                                "entry",
+                                                "",
+                                                R"LUAU(function entry()
   host.emit("child_chain")
 end
 )LUAU",
-                                                 {"event.emit"},
-                                                 ct::content::kScriptHostApiVersion},
-                                      ScriptSpec{"child",
-                                                 "entry",
-                                                 "",
-                                                 R"LUAU(function entry()
+                                                {"event.emit"},
+                                                CT::Content::ScriptHostAPIVersion},
+                                     ScriptSpec{"child",
+                                                "entry",
+                                                "",
+                                                R"LUAU(function entry()
   host.emit("grandchild")
 end
 )LUAU",
-                                                 {"event.emit"},
-                                                 ct::content::kScriptHostApiVersion},
-                                      ScriptSpec{"grandchild",
-                                                 "entry",
-                                                 "",
-                                                 R"LUAU(function entry()
+                                                {"event.emit"},
+                                                CT::Content::ScriptHostAPIVersion},
+                                     ScriptSpec{"grandchild",
+                                                "entry",
+                                                "",
+                                                R"LUAU(function entry()
 end
 )LUAU",
-                                                 {},
-                                                 ct::content::kScriptHostApiVersion}},
-                                     {EventSpec{"chain_parent", "chain_parent", "parent", false},
-                                      EventSpec{"chain_child", "child_chain", "child", false},
-                                      EventSpec{"chain_grandchild", "grandchild", "grandchild", false}});
+                                                {},
+                                                CT::Content::ScriptHostAPIVersion}},
+                                    {EventSpec{"chain_parent", "chain_parent", "parent", false},
+                                     EventSpec{"chain_child", "child_chain", "child", false},
+                                     EventSpec{"chain_grandchild", "grandchild", "grandchild", false}});
   {
     Simulation simulation;
     HostStore store;
-    const std::vector<CapabilityGrant> grants = {grant("parent", {"event.emit"}), grant("child", {"event.emit"})};
+    const std::vector<CapabilityGrant> grants = {Grant("parent", {"event.emit"}), Grant("child", {"event.emit"})};
     ExecutionLimits limits;
-    limits.max_nesting_depth = 1;
+    limits.maxNestingDepth = 1;
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(chain, simulation, store, grants, limits, runtime, true));
-    ContextId parent_context = 0;
-    TEST_OK(runtime->submit("chain_parent", std::nullopt, parent_context));
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, parent_context)->state == ContextState::completed);
-    TEST_CHECK(runtime->contexts().size() == 2u);
-    const EventContextInfo child_info = runtime->contexts()[1];
-    TEST_CHECK(child_info.trigger == "child_chain");
-    TEST_CHECK(child_info.state == ContextState::failed);
-    TEST_CHECK(child_info.diagnostic_code == "script.nesting_budget_exhausted");
-    TEST_CHECK(child_info.nesting_depth == 1u);
-    TEST_CHECK(trace_contains(simulation, TraceEventKind::budget_exhausted, "nesting_depth"));
+    TEST_CHECK(StartScenario(chain, simulation, store, grants, limits, runtime, true));
+    ContextID parentContext = 0;
+    TEST_OK(runtime->Submit("chain_parent", std::nullopt, parentContext));
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, parentContext)->state == ContextState::Completed);
+    TEST_CHECK(runtime->Contexts().size() == 2u);
+    const EventContextInfo childInfo = runtime->Contexts()[1];
+    TEST_CHECK(childInfo.trigger == "child_chain");
+    TEST_CHECK(childInfo.state == ContextState::Failed);
+    TEST_CHECK(childInfo.diagnosticCode == "script.nesting_budget_exhausted");
+    TEST_CHECK(childInfo.nestingDepth == 1u);
+    TEST_CHECK(TraceContains(simulation, TraceEventKind::BudgetExhausted, "nesting_depth"));
   }
 
   {
     Simulation simulation;
     HostStore store;
-    const std::vector<CapabilityGrant> grants = {grant("parent_actor", {"event.emit"}),
-                                                 grant("child_wait", {"wait.request"})};
+    const std::vector<CapabilityGrant> grants = {Grant("parent_actor", {"event.emit"}),
+                                                 Grant("child_wait", {"wait.request"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(nested, simulation, store, grants, ExecutionLimits{}, runtime));
-    ContextId parent_context = 0;
-    TEST_OK(runtime->submit("parent_actor", std::nullopt, parent_context));
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, parent_context)->state == ContextState::failed);
-    TEST_CHECK(info_for(*runtime, parent_context)->diagnostic_code == "event.actor_required");
+    TEST_CHECK(StartScenario(nested, simulation, store, grants, ExecutionLimits{}, runtime));
+    ContextID parentContext = 0;
+    TEST_OK(runtime->Submit("parent_actor", std::nullopt, parentContext));
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, parentContext)->state == ContextState::Failed);
+    TEST_CHECK(InfoFor(*runtime, parentContext)->diagnosticCode == "event.actor_required");
   }
   return true;
 }
 
-bool test_capability_sandbox_and_cross_session()
+bool TestCapabilitySandboxAndCrossSession()
 {
-  const Fixture capability_fixture =
-    make_fixture({ScriptSpec{"blocked",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+  const Fixture capabilityFixture =
+    MakeFixture({ScriptSpec{"blocked",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   local ok = pcall(function() return host.flag(flag_id) end)
   host.set_flag(flag_id, true)
   if ok then return 1 end
 end
 )LUAU",
-                             {"state.read", "state.write"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"readonly",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+                            {"state.read", "state.write"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"readonly",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   local ok = pcall(function() host.extra = 1 end)
   if ok then host.set_flag(flag_id, true) end
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"sandbox",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"sandbox",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   local function must_be_nil(value, name)
     if value ~= nil then error("prohibited global " .. name) end
@@ -920,240 +919,239 @@ function entry()
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"self_grant",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"self_grant",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.time()
 end
 )LUAU",
-                             {},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"unknown_counter",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"unknown_counter",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.set_counter("test.m5:campaign.counter/missing", 1)
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"unknown_emit",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"unknown_emit",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.emit("missing")
 end
 )LUAU",
-                             {"event.emit"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"not_actor",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"event.emit"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"not_actor",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.actor()
 end
 )LUAU",
-                             {"actor.inspect"},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"blocked_cap", "blocked_cap", "blocked", false},
-                  EventSpec{"readonly_host", "readonly_host", "readonly", false},
-                  EventSpec{"sandbox_probe", "sandbox_probe", "sandbox", false},
-                  EventSpec{"self_grant", "self_grant", "self_grant", false},
-                  EventSpec{"unknown_counter", "unknown_counter", "unknown_counter", false},
-                  EventSpec{"unknown_emit", "unknown_emit", "unknown_emit", false},
-                  EventSpec{"not_actor", "not_actor", "not_actor", false}});
+                            {"actor.inspect"},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"blocked_cap", "blocked_cap", "blocked", false},
+                 EventSpec{"readonly_host", "readonly_host", "readonly", false},
+                 EventSpec{"sandbox_probe", "sandbox_probe", "sandbox", false},
+                 EventSpec{"self_grant", "self_grant", "self_grant", false},
+                 EventSpec{"unknown_counter", "unknown_counter", "unknown_counter", false},
+                 EventSpec{"unknown_emit", "unknown_emit", "unknown_emit", false},
+                 EventSpec{"not_actor", "not_actor", "not_actor", false}});
   Simulation simulation;
   HostStore store;
-  store.counters[id(kCounter)] = 1;
-  store.flags[id(kFlag)] = false;
+  store.counters[ID(Counter)] = 1;
+  store.flags[ID(Flag)] = false;
   const std::vector<CapabilityGrant> grants = {
-    grant("blocked", {"state.write"}),         grant("readonly", {"state.write"}),
-    grant("sandbox", {"state.write"}),         grant("self_grant", {"state.write"}),
-    grant("unknown_counter", {"state.write"}), grant("unknown_emit", {"event.emit"}),
-    grant("not_actor", {"actor.inspect"})};
+    Grant("blocked", {"state.write"}),         Grant("readonly", {"state.write"}),
+    Grant("sandbox", {"state.write"}),         Grant("self_grant", {"state.write"}),
+    Grant("unknown_counter", {"state.write"}), Grant("unknown_emit", {"event.emit"}),
+    Grant("not_actor", {"actor.inspect"})};
   std::unique_ptr<EventRuntime> runtime;
-  TEST_CHECK(start_scenario(capability_fixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
+  TEST_CHECK(StartScenario(capabilityFixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
 
-  ContextId blocked_context = 0;
-  TEST_OK(runtime->submit("blocked_cap", std::nullopt, blocked_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, blocked_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, blocked_context)->diagnostic_code == "capability.denied");
-  TEST_CHECK(info_for(*runtime, blocked_context)->diagnostic_line == 3u);
-  TEST_CHECK(info_for(*runtime, blocked_context)->capabilities ==
-             ct::scripting::capability_bit(Capability::state_write));
-  TEST_CHECK(!store.flags[id(kFlag)]);
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::capability_denied, "capability:state.read"));
+  ContextID blockedContext = 0;
+  TEST_OK(runtime->Submit("blocked_cap", std::nullopt, blockedContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, blockedContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, blockedContext)->diagnosticCode == "capability.denied");
+  TEST_CHECK(InfoFor(*runtime, blockedContext)->diagnosticLine == 3u);
+  TEST_CHECK(InfoFor(*runtime, blockedContext)->capabilities == CT::Scripting::CapabilityBit(Capability::StateWrite));
+  TEST_CHECK(!store.flags[ID(Flag)]);
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::CapabilityDenied, "capability:state.read"));
 
-  ContextId readonly_context = 0;
-  TEST_OK(runtime->submit("readonly_host", std::nullopt, readonly_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, readonly_context)->state == ContextState::completed);
-  TEST_CHECK(!store.flags[id(kFlag)]);
+  ContextID readonlyContext = 0;
+  TEST_OK(runtime->Submit("readonly_host", std::nullopt, readonlyContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, readonlyContext)->state == ContextState::Completed);
+  TEST_CHECK(!store.flags[ID(Flag)]);
 
-  ContextId sandbox_context = 0;
-  TEST_OK(runtime->submit("sandbox_probe", std::nullopt, sandbox_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, sandbox_context)->state == ContextState::completed);
-  TEST_CHECK(store.flags[id(kFlag)]);
+  ContextID sandboxContext = 0;
+  TEST_OK(runtime->Submit("sandbox_probe", std::nullopt, sandboxContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, sandboxContext)->state == ContextState::Completed);
+  TEST_CHECK(store.flags[ID(Flag)]);
 
-  ContextId self_grant_context = 0;
-  TEST_OK(runtime->submit("self_grant", std::nullopt, self_grant_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, self_grant_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, self_grant_context)->diagnostic_code == "capability.denied");
-  TEST_CHECK(info_for(*runtime, self_grant_context)->capabilities == 0u);
+  ContextID selfGrantContext = 0;
+  TEST_OK(runtime->Submit("self_grant", std::nullopt, selfGrantContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, selfGrantContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, selfGrantContext)->diagnosticCode == "capability.denied");
+  TEST_CHECK(InfoFor(*runtime, selfGrantContext)->capabilities == 0u);
 
-  ContextId unknown_counter_context = 0;
-  ContextId unknown_emit_context = 0;
-  ContextId not_actor_context = 0;
-  TEST_OK(runtime->submit("unknown_counter", std::nullopt, unknown_counter_context));
-  TEST_OK(runtime->submit("unknown_emit", std::nullopt, unknown_emit_context));
-  TEST_OK(runtime->submit("not_actor", std::nullopt, not_actor_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, unknown_counter_context)->diagnostic_code == "campaign.unknown_counter");
-  TEST_CHECK(info_for(*runtime, unknown_emit_context)->diagnostic_code == "event.unknown_trigger");
-  TEST_CHECK(info_for(*runtime, not_actor_context)->diagnostic_code == "actor.not_scoped");
+  ContextID unknownCounterContext = 0;
+  ContextID unknownEmitContext = 0;
+  ContextID notActorContext = 0;
+  TEST_OK(runtime->Submit("unknown_counter", std::nullopt, unknownCounterContext));
+  TEST_OK(runtime->Submit("unknown_emit", std::nullopt, unknownEmitContext));
+  TEST_OK(runtime->Submit("not_actor", std::nullopt, notActorContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, unknownCounterContext)->diagnosticCode == "campaign.unknown_counter");
+  TEST_CHECK(InfoFor(*runtime, unknownEmitContext)->diagnosticCode == "event.unknown_trigger");
+  TEST_CHECK(InfoFor(*runtime, notActorContext)->diagnosticCode == "actor.not_scoped");
 
-  const Fixture cross = make_fixture({ScriptSpec{"mutator",
-                                                 "entry",
-                                                 "",
-                                                 R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+  const Fixture cross = MakeFixture({ScriptSpec{"mutator",
+                                                "entry",
+                                                "",
+                                                R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                                                 {"state.write"},
-                                                 ct::content::kScriptHostApiVersion}},
-                                     {EventSpec{"mutate", "mutate", "mutator", false}});
-  Simulation first_simulation;
-  Simulation second_simulation;
-  HostStore first_store;
-  HostStore second_store;
-  first_store.flags[id(kFlag)] = false;
-  second_store.flags[id(kFlag)] = false;
-  const std::vector<CapabilityGrant> mutate_grants = {grant("mutator", {"state.write"})};
-  std::unique_ptr<EventRuntime> first_runtime;
-  std::unique_ptr<EventRuntime> second_runtime;
-  TEST_CHECK(start_scenario(cross, first_simulation, first_store, mutate_grants, ExecutionLimits{}, first_runtime));
-  TEST_CHECK(start_scenario(cross, second_simulation, second_store, mutate_grants, ExecutionLimits{}, second_runtime));
-  TEST_CHECK(first_runtime.get() != second_runtime.get());
-  ContextId first_context = 0;
-  TEST_OK(first_runtime->submit("mutate", std::nullopt, first_context));
-  TEST_OK(first_simulation.advance_tick());
-  TEST_CHECK(first_store.flags[id(kFlag)]);
-  TEST_CHECK(!second_store.flags[id(kFlag)]);
-  TEST_CHECK(second_simulation.current_tick() == 0u);
-  first_runtime.reset();
-  ContextId second_context = 0;
-  TEST_OK(second_runtime->submit("mutate", std::nullopt, second_context));
-  TEST_OK(second_simulation.advance_tick());
-  TEST_CHECK(second_store.flags[id(kFlag)]);
-  TEST_CHECK(info_for(*second_runtime, second_context)->state == ContextState::completed);
+                                                {"state.write"},
+                                                CT::Content::ScriptHostAPIVersion}},
+                                    {EventSpec{"mutate", "mutate", "mutator", false}});
+  Simulation firstSimulation;
+  Simulation secondSimulation;
+  HostStore firstStore;
+  HostStore secondStore;
+  firstStore.flags[ID(Flag)] = false;
+  secondStore.flags[ID(Flag)] = false;
+  const std::vector<CapabilityGrant> mutateGrants = {Grant("mutator", {"state.write"})};
+  std::unique_ptr<EventRuntime> firstRuntime;
+  std::unique_ptr<EventRuntime> secondRuntime;
+  TEST_CHECK(StartScenario(cross, firstSimulation, firstStore, mutateGrants, ExecutionLimits{}, firstRuntime));
+  TEST_CHECK(StartScenario(cross, secondSimulation, secondStore, mutateGrants, ExecutionLimits{}, secondRuntime));
+  TEST_CHECK(firstRuntime.get() != secondRuntime.get());
+  ContextID firstContext = 0;
+  TEST_OK(firstRuntime->Submit("mutate", std::nullopt, firstContext));
+  TEST_OK(firstSimulation.AdvanceTick());
+  TEST_CHECK(firstStore.flags[ID(Flag)]);
+  TEST_CHECK(!secondStore.flags[ID(Flag)]);
+  TEST_CHECK(secondSimulation.CurrentTick() == 0u);
+  firstRuntime.reset();
+  ContextID secondContext = 0;
+  TEST_OK(secondRuntime->Submit("mutate", std::nullopt, secondContext));
+  TEST_OK(secondSimulation.AdvanceTick());
+  TEST_CHECK(secondStore.flags[ID(Flag)]);
+  TEST_CHECK(InfoFor(*secondRuntime, secondContext)->state == ContextState::Completed);
   return true;
 }
 
-bool test_budgets_and_diagnostics()
+bool TestBudgetsAndDiagnostics()
 {
-  const Fixture step_fixture = make_fixture({ScriptSpec{"spin",
-                                                        "entry",
-                                                        "",
-                                                        R"LUAU(function entry()
+  const Fixture stepFixture = MakeFixture({ScriptSpec{"spin",
+                                                      "entry",
+                                                      "",
+                                                      R"LUAU(function entry()
   while true do end
 end
 )LUAU",
-                                                        {},
-                                                        ct::content::kScriptHostApiVersion}},
-                                            {EventSpec{"spin", "spin", "spin", false}});
+                                                      {},
+                                                      CT::Content::ScriptHostAPIVersion}},
+                                          {EventSpec{"spin", "spin", "spin", false}});
   {
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_safepoints_per_resume = 300;
+    limits.maxSafepointsPerResume = 300;
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(step_fixture, simulation, store, {}, limits, runtime, true));
-    ContextId spin_context = 0;
-    TEST_OK(runtime->submit("spin", std::nullopt, spin_context));
-    TEST_OK(simulation.advance_tick());
-    const std::optional<EventContextInfo> info = info_for(*runtime, spin_context);
+    TEST_CHECK(StartScenario(stepFixture, simulation, store, {}, limits, runtime, true));
+    ContextID spinContext = 0;
+    TEST_OK(runtime->Submit("spin", std::nullopt, spinContext));
+    TEST_OK(simulation.AdvanceTick());
+    const std::optional<EventContextInfo> info = InfoFor(*runtime, spinContext);
     TEST_CHECK(info.has_value());
-    TEST_CHECK(info->state == ContextState::failed);
-    TEST_CHECK(info->diagnostic_code == "script.step_budget_exhausted");
-    TEST_CHECK(info->safepoints_total > 0u);
-    TEST_CHECK(trace_contains(simulation, TraceEventKind::budget_exhausted, "safepoints"));
+    TEST_CHECK(info->state == ContextState::Failed);
+    TEST_CHECK(info->diagnosticCode == "script.step_budget_exhausted");
+    TEST_CHECK(info->safepointsTotal > 0u);
+    TEST_CHECK(TraceContains(simulation, TraceEventKind::BudgetExhausted, "safepoints"));
   }
 
-  const Fixture yield_fixture = make_fixture({ScriptSpec{"yielder",
-                                                         "entry",
-                                                         "",
-                                                         R"LUAU(function entry()
+  const Fixture yieldFixture = MakeFixture({ScriptSpec{"yielder",
+                                                       "entry",
+                                                       "",
+                                                       R"LUAU(function entry()
   for i = 1, 100 do
     host.wait(1)
   end
 end
 )LUAU",
-                                                         {"wait.request"},
-                                                         ct::content::kScriptHostApiVersion}},
-                                             {EventSpec{"yield", "yield", "yielder", false}});
+                                                       {"wait.request"},
+                                                       CT::Content::ScriptHostAPIVersion}},
+                                           {EventSpec{"yield", "yield", "yielder", false}});
   {
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_safepoints_total = 30;
-    const std::vector<CapabilityGrant> grants = {grant("yielder", {"wait.request"})};
+    limits.maxSafepointsTotal = 30;
+    const std::vector<CapabilityGrant> grants = {Grant("yielder", {"wait.request"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(yield_fixture, simulation, store, grants, limits, runtime));
-    ContextId yield_context = 0;
-    TEST_OK(runtime->submit("yield", std::nullopt, yield_context));
+    TEST_CHECK(StartScenario(yieldFixture, simulation, store, grants, limits, runtime));
+    ContextID yieldContext = 0;
+    TEST_OK(runtime->Submit("yield", std::nullopt, yieldContext));
     bool terminal = false;
     for (int step = 0; step < 60 && !terminal; ++step)
     {
-      TEST_OK(simulation.advance_tick());
-      const std::optional<EventContextInfo> info = info_for(*runtime, yield_context);
+      TEST_OK(simulation.AdvanceTick());
+      const std::optional<EventContextInfo> info = InfoFor(*runtime, yieldContext);
       TEST_CHECK(info.has_value());
-      terminal = info->state == ContextState::failed || info->state == ContextState::completed;
+      terminal = info->state == ContextState::Failed || info->state == ContextState::Completed;
     }
     TEST_CHECK(terminal);
-    const std::optional<EventContextInfo> info = info_for(*runtime, yield_context);
-    TEST_CHECK(info->state == ContextState::failed);
-    TEST_CHECK(info->diagnostic_code == "script.step_budget_exhausted");
+    const std::optional<EventContextInfo> info = InfoFor(*runtime, yieldContext);
+    TEST_CHECK(info->state == ContextState::Failed);
+    TEST_CHECK(info->diagnosticCode == "script.step_budget_exhausted");
     TEST_CHECK(info->resumes < 100u);
   }
 
-  const Fixture host_call_fixture = make_fixture({ScriptSpec{"caller",
-                                                             "entry",
-                                                             "",
-                                                             R"LUAU(function entry()
+  const Fixture hostCallFixture = MakeFixture({ScriptSpec{"caller",
+                                                          "entry",
+                                                          "",
+                                                          R"LUAU(function entry()
   for i = 1, 50 do
     host.time()
   end
 end
 )LUAU",
-                                                             {"time.read"},
-                                                             ct::content::kScriptHostApiVersion}},
-                                                 {EventSpec{"call", "call", "caller", false}});
+                                                          {"time.read"},
+                                                          CT::Content::ScriptHostAPIVersion}},
+                                              {EventSpec{"call", "call", "caller", false}});
   {
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_host_calls = 4;
-    const std::vector<CapabilityGrant> grants = {grant("caller", {"time.read"})};
+    limits.maxHostCalls = 4;
+    const std::vector<CapabilityGrant> grants = {Grant("caller", {"time.read"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(host_call_fixture, simulation, store, grants, limits, runtime, true));
-    ContextId call_context = 0;
-    TEST_OK(runtime->submit("call", std::nullopt, call_context));
-    TEST_OK(simulation.advance_tick());
-    const std::optional<EventContextInfo> info = info_for(*runtime, call_context);
-    TEST_CHECK(info->state == ContextState::failed);
-    TEST_CHECK(info->diagnostic_code == "script.host_call_budget_exhausted");
-    TEST_CHECK(info->host_calls == 4u);
-    TEST_CHECK(trace_contains(simulation, TraceEventKind::budget_exhausted, "host_calls"));
+    TEST_CHECK(StartScenario(hostCallFixture, simulation, store, grants, limits, runtime, true));
+    ContextID callContext = 0;
+    TEST_OK(runtime->Submit("call", std::nullopt, callContext));
+    TEST_OK(simulation.AdvanceTick());
+    const std::optional<EventContextInfo> info = InfoFor(*runtime, callContext);
+    TEST_CHECK(info->state == ContextState::Failed);
+    TEST_CHECK(info->diagnosticCode == "script.host_call_budget_exhausted");
+    TEST_CHECK(info->hostCalls == 4u);
+    TEST_CHECK(TraceContains(simulation, TraceEventKind::BudgetExhausted, "host_calls"));
   }
 
-  const Fixture marker = make_fixture(
+  const Fixture marker = MakeFixture(
     {ScriptSpec{"marker",
                 "entry",
                 "",
@@ -1161,7 +1159,7 @@ end
 end
 )LUAU",
                 {},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"long_error",
                 "entry",
                 "",
@@ -1171,7 +1169,7 @@ end
 end
 )LUAU",
                 {},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"parent_emit",
                 "entry",
                 "",
@@ -1180,102 +1178,102 @@ end
 end
 )LUAU",
                 {"event.emit"},
-                ct::content::kScriptHostApiVersion}},
+                CT::Content::ScriptHostAPIVersion}},
     {EventSpec{"mark", "mark", "marker", false}, EventSpec{"long_error", "long_error", "long_error", false}});
   {
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_contexts = 2;
-    limits.max_diagnostic_length = 32;
+    limits.maxContexts = 2;
+    limits.maxDiagnosticLength = 32;
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(marker, simulation, store, {}, limits, runtime));
-    ContextId first = 0;
-    ContextId second = 0;
-    ContextId refused = 0;
-    TEST_OK(runtime->submit("mark", std::nullopt, first));
-    TEST_OK(runtime->submit("mark", std::nullopt, second));
-    TEST_ERROR(runtime->submit("mark", std::nullopt, refused), ErrorCategory::resource_exhausted,
+    TEST_CHECK(StartScenario(marker, simulation, store, {}, limits, runtime));
+    ContextID first = 0;
+    ContextID second = 0;
+    ContextID refused = 0;
+    TEST_OK(runtime->Submit("mark", std::nullopt, first));
+    TEST_OK(runtime->Submit("mark", std::nullopt, second));
+    TEST_ERROR(runtime->Submit("mark", std::nullopt, refused), ErrorCategory::ResourceExhausted,
                "script.context_limit_exceeded");
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(runtime->contexts().size() == 2u);
-    ContextId third = 0;
-    TEST_OK(runtime->submit("mark", std::nullopt, third));
-    TEST_CHECK(runtime->contexts().size() == 2u);
-    TEST_CHECK(runtime->contexts()[0].id == second);
-    TEST_CHECK(runtime->contexts()[1].id == third);
-    TEST_CHECK(!runtime->context(1).has_value());
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(runtime->Contexts().size() == 2u);
+    ContextID third = 0;
+    TEST_OK(runtime->Submit("mark", std::nullopt, third));
+    TEST_CHECK(runtime->Contexts().size() == 2u);
+    TEST_CHECK(runtime->Contexts()[0].id == second);
+    TEST_CHECK(runtime->Contexts()[1].id == third);
+    TEST_CHECK(!runtime->Context(1).has_value());
 
-    ContextId error_context = 0;
-    TEST_OK(runtime->submit("long_error", std::nullopt, error_context));
-    TEST_OK(simulation.advance_tick());
-    const std::optional<EventContextInfo> error_info = info_for(*runtime, error_context);
-    TEST_CHECK(error_info->state == ContextState::failed);
-    TEST_CHECK(error_info->diagnostic_code == "script.runtime_error");
-    TEST_CHECK(error_info->diagnostic_message.size() <= limits.max_diagnostic_length);
-    TEST_CHECK(error_info->diagnostic_line == 3u);
+    ContextID errorContext = 0;
+    TEST_OK(runtime->Submit("long_error", std::nullopt, errorContext));
+    TEST_OK(simulation.AdvanceTick());
+    const std::optional<EventContextInfo> errorInfo = InfoFor(*runtime, errorContext);
+    TEST_CHECK(errorInfo->state == ContextState::Failed);
+    TEST_CHECK(errorInfo->diagnosticCode == "script.runtime_error");
+    TEST_CHECK(errorInfo->diagnosticMessage.size() <= limits.maxDiagnosticLength);
+    TEST_CHECK(errorInfo->diagnosticLine == 3u);
   }
 
   {
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_memory_bytes = 2u * 1024u * 1024u;
+    limits.maxMemoryBytes = 2u * 1024u * 1024u;
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(step_fixture, simulation, store, {}, limits, runtime));
-    TEST_CHECK(runtime->vm_memory_bytes() < limits.max_memory_bytes);
+    TEST_CHECK(StartScenario(stepFixture, simulation, store, {}, limits, runtime));
+    TEST_CHECK(runtime->VMMemoryBytes() < limits.maxMemoryBytes);
   }
-  const Fixture memory_fixture =
-    make_fixture({ScriptSpec{"allocate",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+  const Fixture memoryFixture =
+    MakeFixture({ScriptSpec{"allocate",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   local values = {}
   for i = 1, 200000 do
     values[i] = string.rep("x", 128)
   end
 end
 )LUAU",
-                             {},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"mark",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+                            {},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"mark",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"allocate", "allocate", "allocate", false}, EventSpec{"mark", "mark", "mark", false}});
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"allocate", "allocate", "allocate", false}, EventSpec{"mark", "mark", "mark", false}});
   {
     Simulation simulation;
     HostStore store;
-    store.flags[id(kFlag)] = false;
+    store.flags[ID(Flag)] = false;
     ExecutionLimits limits;
-    limits.max_memory_bytes = 2u * 1024u * 1024u;
-    const std::vector<CapabilityGrant> grants = {grant("mark", {"state.write"})};
+    limits.maxMemoryBytes = 2u * 1024u * 1024u;
+    const std::vector<CapabilityGrant> grants = {Grant("mark", {"state.write"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(memory_fixture, simulation, store, grants, limits, runtime, true));
-    ContextId hog_context = 0;
-    ContextId mark_context = 0;
-    TEST_OK(runtime->submit("allocate", std::nullopt, hog_context));
-    TEST_OK(runtime->submit("mark", std::nullopt, mark_context));
-    TEST_OK(simulation.advance_tick());
-    const std::optional<EventContextInfo> hog_info = info_for(*runtime, hog_context);
-    TEST_CHECK(hog_info->state == ContextState::failed);
-    TEST_CHECK(hog_info->diagnostic_code == "script.memory_budget_exhausted");
-    TEST_CHECK(info_for(*runtime, mark_context)->state == ContextState::completed);
-    TEST_CHECK(store.flags[id(kFlag)]);
-    TEST_CHECK(runtime->vm_peak_memory_bytes() <= limits.max_memory_bytes);
+    TEST_CHECK(StartScenario(memoryFixture, simulation, store, grants, limits, runtime, true));
+    ContextID hogContext = 0;
+    ContextID markContext = 0;
+    TEST_OK(runtime->Submit("allocate", std::nullopt, hogContext));
+    TEST_OK(runtime->Submit("mark", std::nullopt, markContext));
+    TEST_OK(simulation.AdvanceTick());
+    const std::optional<EventContextInfo> hogInfo = InfoFor(*runtime, hogContext);
+    TEST_CHECK(hogInfo->state == ContextState::Failed);
+    TEST_CHECK(hogInfo->diagnosticCode == "script.memory_budget_exhausted");
+    TEST_CHECK(InfoFor(*runtime, markContext)->state == ContextState::Completed);
+    TEST_CHECK(store.flags[ID(Flag)]);
+    TEST_CHECK(runtime->VMPeakMemoryBytes() <= limits.maxMemoryBytes);
   }
   return true;
 }
 
-bool test_failure_isolation_cancellation_and_invalidation()
+bool TestFailureIsolationCancellationAndInvalidation()
 {
-  const Fixture fixture = make_fixture(
+  const Fixture fixture = MakeFixture(
     {ScriptSpec{"crash",
                 "entry",
                 "",
@@ -1284,7 +1282,7 @@ bool test_failure_isolation_cancellation_and_invalidation()
 end
 )LUAU",
                 {},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"okflag",
                 "entry",
                 "",
@@ -1294,7 +1292,7 @@ function entry()
 end
 )LUAU",
                 {"state.write"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"waitlong",
                 "entry",
                 "",
@@ -1303,7 +1301,7 @@ end
 end
 )LUAU",
                 {"wait.request"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"yieldbad",
                 "entry",
                 "",
@@ -1312,7 +1310,7 @@ end
 end
 )LUAU",
                 {"wait.request"},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"childcrash",
                 "entry",
                 "",
@@ -1321,7 +1319,7 @@ end
 end
 )LUAU",
                 {},
-                ct::content::kScriptHostApiVersion},
+                CT::Content::ScriptHostAPIVersion},
      ScriptSpec{"parent",
                 "entry",
                 "",
@@ -1332,175 +1330,175 @@ function entry()
 end
 )LUAU",
                 {"event.emit", "state.write"},
-                ct::content::kScriptHostApiVersion}},
+                CT::Content::ScriptHostAPIVersion}},
     {EventSpec{"crash", "crash", "crash", false}, EventSpec{"okflag", "okflag", "okflag", false},
      EventSpec{"wait_ev", "wait_ev", "waitlong", false}, EventSpec{"wait_actor", "wait_actor", "waitlong", true},
      EventSpec{"yieldbad", "yieldbad", "yieldbad", false}, EventSpec{"parent", "parent", "parent", false},
      EventSpec{"child_crash", "child_crash", "childcrash", false}});
   Simulation simulation;
   HostStore store;
-  store.flags[id(kFlag)] = false;
-  const std::vector<CapabilityGrant> grants = {grant("okflag", {"state.write"}), grant("waitlong", {"wait.request"}),
-                                               grant("yieldbad", {"wait.request"}),
-                                               grant("parent", {"event.emit", "state.write"})};
+  store.flags[ID(Flag)] = false;
+  const std::vector<CapabilityGrant> grants = {Grant("okflag", {"state.write"}), Grant("waitlong", {"wait.request"}),
+                                               Grant("yieldbad", {"wait.request"}),
+                                               Grant("parent", {"event.emit", "state.write"})};
   std::unique_ptr<EventRuntime> runtime;
-  TEST_CHECK(start_scenario(fixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
+  TEST_CHECK(StartScenario(fixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
 
-  ContextId crash_context = 0;
-  ContextId ok_context = 0;
-  TEST_OK(runtime->submit("crash", std::nullopt, crash_context));
-  TEST_OK(runtime->submit("okflag", std::nullopt, ok_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, crash_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, crash_context)->diagnostic_code == "script.runtime_error");
-  TEST_CHECK(info_for(*runtime, crash_context)->diagnostic_line == 2u);
-  TEST_CHECK(info_for(*runtime, ok_context)->state == ContextState::completed);
-  TEST_CHECK(store.flags[id(kFlag)]);
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::event_failed, "crash:script.runtime_error"));
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::event_completed, "okflag"));
+  ContextID crashContext = 0;
+  ContextID okContext = 0;
+  TEST_OK(runtime->Submit("crash", std::nullopt, crashContext));
+  TEST_OK(runtime->Submit("okflag", std::nullopt, okContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, crashContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, crashContext)->diagnosticCode == "script.runtime_error");
+  TEST_CHECK(InfoFor(*runtime, crashContext)->diagnosticLine == 2u);
+  TEST_CHECK(InfoFor(*runtime, okContext)->state == ContextState::Completed);
+  TEST_CHECK(store.flags[ID(Flag)]);
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::EventFailed, "crash:script.runtime_error"));
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::EventCompleted, "okflag"));
 
-  store.flags[id(kFlag)] = false;
-  ContextId parent_context = 0;
-  TEST_OK(runtime->submit("parent", std::nullopt, parent_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, parent_context)->state == ContextState::completed);
-  TEST_CHECK(store.flags[id(kFlag)]);
-  TEST_CHECK(runtime->contexts().size() == 4u);
-  const EventContextInfo child_info = runtime->contexts()[3];
-  TEST_CHECK(child_info.trigger == "child_crash");
-  TEST_CHECK(child_info.state == ContextState::failed);
-  TEST_CHECK(child_info.diagnostic_code == "script.runtime_error");
-  TEST_CHECK(child_info.nesting_depth == 1u);
+  store.flags[ID(Flag)] = false;
+  ContextID parentContext = 0;
+  TEST_OK(runtime->Submit("parent", std::nullopt, parentContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, parentContext)->state == ContextState::Completed);
+  TEST_CHECK(store.flags[ID(Flag)]);
+  TEST_CHECK(runtime->Contexts().size() == 4u);
+  const EventContextInfo childInfo = runtime->Contexts()[3];
+  TEST_CHECK(childInfo.trigger == "child_crash");
+  TEST_CHECK(childInfo.state == ContextState::Failed);
+  TEST_CHECK(childInfo.diagnosticCode == "script.runtime_error");
+  TEST_CHECK(childInfo.nestingDepth == 1u);
 
-  ContextId yield_context = 0;
-  TEST_OK(runtime->submit("yieldbad", std::nullopt, yield_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, yield_context)->state == ContextState::failed);
-  TEST_CHECK(info_for(*runtime, yield_context)->diagnostic_code == "script.invalid_yield");
+  ContextID yieldContext = 0;
+  TEST_OK(runtime->Submit("yieldbad", std::nullopt, yieldContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, yieldContext)->state == ContextState::Failed);
+  TEST_CHECK(InfoFor(*runtime, yieldContext)->diagnosticCode == "script.invalid_yield");
 
-  ContextId wait_context = 0;
-  TEST_OK(runtime->submit("wait_ev", std::nullopt, wait_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, wait_context)->state == ContextState::waiting);
-  TEST_OK(runtime->cancel(wait_context));
-  TEST_CHECK(info_for(*runtime, wait_context)->state == ContextState::cancelled);
-  TEST_CHECK(info_for(*runtime, wait_context)->diagnostic_code == "event.cancelled");
-  TEST_ERROR(runtime->cancel(wait_context), ErrorCategory::refused, "event.context_terminal");
-  TEST_ERROR(runtime->cancel(9999), ErrorCategory::validation, "event.invalid_context");
+  ContextID waitContext = 0;
+  TEST_OK(runtime->Submit("wait_ev", std::nullopt, waitContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, waitContext)->state == ContextState::Waiting);
+  TEST_OK(runtime->Cancel(waitContext));
+  TEST_CHECK(InfoFor(*runtime, waitContext)->state == ContextState::Cancelled);
+  TEST_CHECK(InfoFor(*runtime, waitContext)->diagnosticCode == "event.cancelled");
+  TEST_ERROR(runtime->Cancel(waitContext), ErrorCategory::Refused, "event.context_terminal");
+  TEST_ERROR(runtime->Cancel(9999), ErrorCategory::Validation, "event.invalid_context");
   for (int step = 0; step < 12; ++step)
-    TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, wait_context)->state == ContextState::cancelled);
-  TEST_CHECK(info_for(*runtime, wait_context)->resumes == 1u);
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::event_cancelled, "wait_ev:event.cancelled"));
+    TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, waitContext)->state == ContextState::Cancelled);
+  TEST_CHECK(InfoFor(*runtime, waitContext)->resumes == 1u);
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::EventCancelled, "wait_ev:event.cancelled"));
 
-  EntityId actor;
-  TEST_OK(simulation.create_entity(actor));
-  TEST_OK(simulation.set_entity_payload(actor, EntityPayload{3, 30}));
-  ContextId actor_context = 0;
-  TEST_OK(runtime->submit("wait_actor", actor, actor_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, actor_context)->state == ContextState::waiting);
-  TEST_OK(simulation.destroy_entity(actor));
-  TEST_CHECK(runtime->invalidate_actor(actor) == 1u);
-  TEST_CHECK(info_for(*runtime, actor_context)->state == ContextState::invalidated);
-  TEST_CHECK(info_for(*runtime, actor_context)->diagnostic_code == "actor.invalidated");
-  TEST_ERROR(runtime->submit("wait_actor", actor, actor_context), ErrorCategory::validation, "event.invalid_actor");
-  TEST_CHECK(trace_contains(simulation, TraceEventKind::context_invalidated, "wait_actor:actor.invalidated"));
+  EntityID actor;
+  TEST_OK(simulation.CreateEntity(actor));
+  TEST_OK(simulation.SetEntityPayload(actor, EntityPayload{3, 30}));
+  ContextID actorContext = 0;
+  TEST_OK(runtime->Submit("wait_actor", actor, actorContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, actorContext)->state == ContextState::Waiting);
+  TEST_OK(simulation.DestroyEntity(actor));
+  TEST_CHECK(runtime->InvalidateActor(actor) == 1u);
+  TEST_CHECK(InfoFor(*runtime, actorContext)->state == ContextState::Invalidated);
+  TEST_CHECK(InfoFor(*runtime, actorContext)->diagnosticCode == "actor.invalidated");
+  TEST_ERROR(runtime->Submit("wait_actor", actor, actorContext), ErrorCategory::Validation, "event.invalid_actor");
+  TEST_CHECK(TraceContains(simulation, TraceEventKind::ContextInvalidated, "wait_actor:actor.invalidated"));
 
-  EntityId second_actor;
-  TEST_OK(simulation.create_entity(second_actor));
-  TEST_OK(simulation.set_entity_payload(second_actor, EntityPayload{4, 40}));
-  ContextId auto_context = 0;
-  TEST_OK(runtime->submit("wait_actor", second_actor, auto_context));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, auto_context)->state == ContextState::waiting);
-  TEST_OK(simulation.destroy_entity(second_actor));
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, auto_context)->state == ContextState::invalidated);
-  TEST_CHECK(info_for(*runtime, auto_context)->diagnostic_code == "actor.invalidated");
+  EntityID secondActor;
+  TEST_OK(simulation.CreateEntity(secondActor));
+  TEST_OK(simulation.SetEntityPayload(secondActor, EntityPayload{4, 40}));
+  ContextID autoContext = 0;
+  TEST_OK(runtime->Submit("wait_actor", secondActor, autoContext));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, autoContext)->state == ContextState::Waiting);
+  TEST_OK(simulation.DestroyEntity(secondActor));
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, autoContext)->state == ContextState::Invalidated);
+  TEST_CHECK(InfoFor(*runtime, autoContext)->diagnosticCode == "actor.invalidated");
 
-  ContextId live_context = 0;
-  TEST_OK(runtime->submit("okflag", std::nullopt, live_context));
-  TEST_CHECK(runtime->invalidate_all("session.terminated", "Session terminated") >= 1u);
-  TEST_CHECK(info_for(*runtime, live_context)->state == ContextState::invalidated);
-  TEST_CHECK(info_for(*runtime, live_context)->diagnostic_code == "session.terminated");
-  TEST_OK(simulation.advance_tick());
-  TEST_CHECK(info_for(*runtime, live_context)->state == ContextState::invalidated);
+  ContextID liveContext = 0;
+  TEST_OK(runtime->Submit("okflag", std::nullopt, liveContext));
+  TEST_CHECK(runtime->InvalidateAll("session.terminated", "Session terminated") >= 1u);
+  TEST_CHECK(InfoFor(*runtime, liveContext)->state == ContextState::Invalidated);
+  TEST_CHECK(InfoFor(*runtime, liveContext)->diagnosticCode == "session.terminated");
+  TEST_OK(simulation.AdvanceTick());
+  TEST_CHECK(InfoFor(*runtime, liveContext)->state == ContextState::Invalidated);
   return true;
 }
 
-bool test_runtime_cleanup_exceptions_and_shared_heap()
+bool TestRuntimeCleanupExceptionsAndSharedHeap()
 {
-  const Fixture cleanup_fixture = make_fixture({ScriptSpec{"simple",
-                                                           "entry",
-                                                           "",
-                                                           R"LUAU(function entry()
+  const Fixture cleanupFixture = MakeFixture({ScriptSpec{"simple",
+                                                         "entry",
+                                                         "",
+                                                         R"LUAU(function entry()
 end
 )LUAU",
-                                                           {},
-                                                           ct::content::kScriptHostApiVersion}},
-                                               {EventSpec{"simple", "simple", "simple", false}});
+                                                         {},
+                                                         CT::Content::ScriptHostAPIVersion}},
+                                             {EventSpec{"simple", "simple", "simple", false}});
   {
     Simulation simulation;
     HostStore store;
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(cleanup_fixture, simulation, store, {}, ExecutionLimits{}, runtime));
-    ContextId context = 0;
-    TEST_OK(runtime->submit("simple", std::nullopt, context));
+    TEST_CHECK(StartScenario(cleanupFixture, simulation, store, {}, ExecutionLimits{}, runtime));
+    ContextID context = 0;
+    TEST_OK(runtime->Submit("simple", std::nullopt, context));
     runtime.reset();
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(simulation.current_tick() == 1u);
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(simulation.CurrentTick() == 1u);
   }
 
-  const Fixture exception_fixture =
-    make_fixture({ScriptSpec{"thrower",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+  const Fixture exceptionFixture =
+    MakeFixture({ScriptSpec{"thrower",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   host.counter("test.m5:campaign.counter/supplies")
 end
 )LUAU",
-                             {"state.read"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"mark",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
+                            {"state.read"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"mark",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"throw_ev", "throw_ev", "thrower", false}, EventSpec{"mark", "mark", "mark", false}});
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"throw_ev", "throw_ev", "thrower", false}, EventSpec{"mark", "mark", "mark", false}});
   {
     Simulation simulation;
     HostStore store;
-    store.counters[id(kCounter)] = 7;
-    store.flags[id(kFlag)] = false;
-    store.throw_on_read_counter = true;
-    const std::vector<CapabilityGrant> grants = {grant("thrower", {"state.read"}), grant("mark", {"state.write"})};
+    store.counters[ID(Counter)] = 7;
+    store.flags[ID(Flag)] = false;
+    store.throwOnReadCounter = true;
+    const std::vector<CapabilityGrant> grants = {Grant("thrower", {"state.read"}), Grant("mark", {"state.write"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(exception_fixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
-    ContextId throw_context = 0;
-    ContextId mark_context = 0;
-    TEST_OK(runtime->submit("throw_ev", std::nullopt, throw_context));
-    TEST_OK(runtime->submit("mark", std::nullopt, mark_context));
-    TEST_OK(simulation.advance_tick());
-    const std::optional<EventContextInfo> throw_info = info_for(*runtime, throw_context);
-    TEST_CHECK(throw_info->state == ContextState::failed);
-    TEST_CHECK(throw_info->diagnostic_code == "script.runtime_error");
-    TEST_CHECK(throw_info->host_calls == 1u);
-    TEST_CHECK(info_for(*runtime, mark_context)->state == ContextState::completed);
-    TEST_CHECK(store.flags[id(kFlag)]);
-    TEST_CHECK(runtime->vm_memory_bytes() <= runtime->limits().max_memory_bytes);
+    TEST_CHECK(StartScenario(exceptionFixture, simulation, store, grants, ExecutionLimits{}, runtime, true));
+    ContextID throwContext = 0;
+    ContextID markContext = 0;
+    TEST_OK(runtime->Submit("throw_ev", std::nullopt, throwContext));
+    TEST_OK(runtime->Submit("mark", std::nullopt, markContext));
+    TEST_OK(simulation.AdvanceTick());
+    const std::optional<EventContextInfo> throwInfo = InfoFor(*runtime, throwContext);
+    TEST_CHECK(throwInfo->state == ContextState::Failed);
+    TEST_CHECK(throwInfo->diagnosticCode == "script.runtime_error");
+    TEST_CHECK(throwInfo->hostCalls == 1u);
+    TEST_CHECK(InfoFor(*runtime, markContext)->state == ContextState::Completed);
+    TEST_CHECK(store.flags[ID(Flag)]);
+    TEST_CHECK(runtime->VMMemoryBytes() <= runtime->Limits().maxMemoryBytes);
   }
 
-  const Fixture memory_fixture =
-    make_fixture({ScriptSpec{"retain",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+  const Fixture memoryFixture =
+    MakeFixture({ScriptSpec{"retain",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   local retained = string.rep("x", 1024 * 1024)
   host.wait(1)
   if #retained ~= 1024 * 1024 then
@@ -1508,61 +1506,61 @@ end
   end
 end
 )LUAU",
-                             {"wait.request"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"large",
-                             "entry",
-                             "",
-                             R"LUAU(function entry()
+                            {"wait.request"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"large",
+                            "entry",
+                            "",
+                            R"LUAU(function entry()
   local temp = string.rep("y", 3584 * 1024)
   if #temp ~= 3584 * 1024 then
     error("short allocation")
   end
 end
 )LUAU",
-                             {},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"retain", "retain", "retain", false}, EventSpec{"large", "large", "large", false}});
+                            {},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"retain", "retain", "retain", false}, EventSpec{"large", "large", "large", false}});
   {
     Simulation simulation;
     HostStore store;
     ExecutionLimits limits;
-    limits.max_memory_bytes = 4u * 1024u * 1024u;
-    const std::vector<CapabilityGrant> grants = {grant("retain", {"wait.request"})};
+    limits.maxMemoryBytes = 4u * 1024u * 1024u;
+    const std::vector<CapabilityGrant> grants = {Grant("retain", {"wait.request"})};
     std::unique_ptr<EventRuntime> runtime;
-    TEST_CHECK(start_scenario(memory_fixture, simulation, store, grants, limits, runtime, true));
-    ContextId retain_context = 0;
-    ContextId large_context = 0;
-    TEST_OK(runtime->submit("retain", std::nullopt, retain_context));
-    TEST_OK(runtime->submit("large", std::nullopt, large_context));
-    TEST_OK(simulation.advance_tick());
-    TEST_CHECK(info_for(*runtime, retain_context)->state == ContextState::waiting);
-    const std::optional<EventContextInfo> large_info = info_for(*runtime, large_context);
-    TEST_CHECK(large_info->state == ContextState::failed);
-    TEST_CHECK(large_info->diagnostic_code == "script.memory_budget_exhausted");
-    TEST_CHECK(trace_contains(simulation, TraceEventKind::budget_exhausted, "memory"));
-    TEST_CHECK(runtime->vm_peak_memory_bytes() <= limits.max_memory_bytes);
-    TEST_OK(runtime->cancel(retain_context));
-    TEST_CHECK(info_for(*runtime, retain_context)->state == ContextState::cancelled);
+    TEST_CHECK(StartScenario(memoryFixture, simulation, store, grants, limits, runtime, true));
+    ContextID retainContext = 0;
+    ContextID largeContext = 0;
+    TEST_OK(runtime->Submit("retain", std::nullopt, retainContext));
+    TEST_OK(runtime->Submit("large", std::nullopt, largeContext));
+    TEST_OK(simulation.AdvanceTick());
+    TEST_CHECK(InfoFor(*runtime, retainContext)->state == ContextState::Waiting);
+    const std::optional<EventContextInfo> largeInfo = InfoFor(*runtime, largeContext);
+    TEST_CHECK(largeInfo->state == ContextState::Failed);
+    TEST_CHECK(largeInfo->diagnosticCode == "script.memory_budget_exhausted");
+    TEST_CHECK(TraceContains(simulation, TraceEventKind::BudgetExhausted, "memory"));
+    TEST_CHECK(runtime->VMPeakMemoryBytes() <= limits.maxMemoryBytes);
+    TEST_OK(runtime->Cancel(retainContext));
+    TEST_CHECK(InfoFor(*runtime, retainContext)->state == ContextState::Cancelled);
   }
   return true;
 }
 
-bool test_determinism_tracing_and_capability_tokens()
+bool TestDeterminismTracingAndCapabilityTokens()
 {
-  TEST_CHECK(std::string_view(ct::scripting::to_string(Capability::time_read)) == "time.read");
-  TEST_CHECK(std::string_view(ct::scripting::to_string(Capability::event_emit)) == "event.emit");
-  TEST_CHECK(ct::scripting::capability_from_token("state.write").has_value());
-  TEST_CHECK(ct::scripting::capability_from_token("rng.draw") == Capability::rng_draw);
-  TEST_CHECK(!ct::scripting::capability_from_token("magic.read").has_value());
-  TEST_CHECK(ct::scripting::capability_bit(Capability::state_read) == 2u);
-  TEST_CHECK(ct::scripting::all_capability_bits() == 2047u);
+  TEST_CHECK(std::string_view(CT::Scripting::ToString(Capability::TimeRead)) == "time.read");
+  TEST_CHECK(std::string_view(CT::Scripting::ToString(Capability::EventEmit)) == "event.emit");
+  TEST_CHECK(CT::Scripting::CapabilityFromToken("state.write").has_value());
+  TEST_CHECK(CT::Scripting::CapabilityFromToken("rng.draw") == Capability::RNGDraw);
+  TEST_CHECK(!CT::Scripting::CapabilityFromToken("magic.read").has_value());
+  TEST_CHECK(CT::Scripting::CapabilityBit(Capability::StateRead) == 2u);
+  TEST_CHECK(CT::Scripting::AllCapabilityBits() == 2047u);
 
   const Fixture fixture =
-    make_fixture({ScriptSpec{"draw",
-                             "entry",
-                             "",
-                             R"LUAU(local counter_id = "test.m5:campaign.counter/supplies"
+    MakeFixture({ScriptSpec{"draw",
+                            "entry",
+                            "",
+                            R"LUAU(local counter_id = "test.m5:campaign.counter/supplies"
 local flag_id = "test.m5:campaign.flag/marker"
 function entry()
   local roll = host.random(1000000000)
@@ -1571,99 +1569,99 @@ function entry()
   host.set_flag(flag_id, roll > 0)
 end
 )LUAU",
-                             {"rng.draw", "state.write", "wait.request"},
-                             ct::content::kScriptHostApiVersion},
-                  ScriptSpec{"simple",
-                             "entry",
-                             "",
-                             R"LUAU(local flag_id = "test.m5:campaign.flag/second"
+                            {"rng.draw", "state.write", "wait.request"},
+                            CT::Content::ScriptHostAPIVersion},
+                 ScriptSpec{"simple",
+                            "entry",
+                            "",
+                            R"LUAU(local flag_id = "test.m5:campaign.flag/second"
 function entry()
   host.set_flag(flag_id, true)
 end
 )LUAU",
-                             {"state.write"},
-                             ct::content::kScriptHostApiVersion}},
-                 {EventSpec{"draw", "draw", "draw", false}, EventSpec{"simple", "simple", "simple", false}});
-  const std::vector<CapabilityGrant> grants = {grant("draw", {"rng.draw", "state.write", "wait.request"}),
-                                               grant("simple", {"state.write"})};
+                            {"state.write"},
+                            CT::Content::ScriptHostAPIVersion}},
+                {EventSpec{"draw", "draw", "draw", false}, EventSpec{"simple", "simple", "simple", false}});
+  const std::vector<CapabilityGrant> grants = {Grant("draw", {"rng.draw", "state.write", "wait.request"}),
+                                               Grant("simple", {"state.write"})};
 
-  auto run = [&](std::uint64_t seed, bool trace_enabled, bool reverse_sources, std::string& semantic_text,
-                 std::string& trace_text, std::int64_t& counter_value, bool& flag_value,
-                 std::uint64_t& simulation_fingerprint) -> bool
+  auto run = [&](std::uint64_t seed, bool traceEnabled, bool reverseSources, std::string& semanticText,
+                 std::string& traceText, std::int64_t& counterValue, bool& flagValue,
+                 std::uint64_t& simulationFingerprint) -> bool
   {
     Simulation simulation;
     HostStore store;
-    store.counters[id(kCounter)] = 0;
-    store.flags[id(kFlag)] = false;
-    store.flags[id(kSecondFlag)] = false;
+    store.counters[ID(Counter)] = 0;
+    store.flags[ID(Flag)] = false;
+    store.flags[ID(SecondFlag)] = false;
     store.simulation = &simulation;
-    if (trace_enabled)
-      if (!report_failure("configure_trace", simulation.configure_trace(ct::sim::TraceOptions{true, 4096})))
+    if (traceEnabled)
+      if (!ReportFailure("configure_trace", simulation.ConfigureTrace(CT::Sim::TraceOptions{true, 4096})))
         return false;
-    if (!report_failure("add_rng_stream", simulation.add_rng_stream("campaign", seed)))
+    if (!ReportFailure("add_rng_stream", simulation.AddRNGStream("campaign", seed)))
       return false;
     std::vector<ScriptSource> sources = fixture.sources;
-    if (reverse_sources)
+    if (reverseSources)
       std::reverse(sources.begin(), sources.end());
-    HostCallbacks callbacks = callbacks_for(store);
+    HostCallbacks callbacks = CallbacksFor(store);
     std::unique_ptr<EventRuntime> runtime;
-    if (!report_failure("EventRuntime::create", EventRuntime::create(*fixture.content, simulation, sources, grants,
-                                                                     ExecutionLimits{}, callbacks, runtime)))
+    if (!ReportFailure("EventRuntime::create", EventRuntime::Create(*fixture.content, simulation, sources, grants,
+                                                                    ExecutionLimits{}, callbacks, runtime)))
       return false;
-    if (!report_failure("initialize", simulation.initialize(fixture.content, 0)))
+    if (!ReportFailure("initialize", simulation.Initialize(fixture.content, 0)))
       return false;
-    ContextId draw_context = 0;
-    ContextId simple_context = 0;
-    if (!report_failure("submit draw", runtime->submit("draw", std::nullopt, draw_context)))
+    ContextID drawContext = 0;
+    ContextID simpleContext = 0;
+    if (!ReportFailure("submit draw", runtime->Submit("draw", std::nullopt, drawContext)))
       return false;
-    if (!report_failure("submit simple", runtime->submit("simple", std::nullopt, simple_context)))
+    if (!ReportFailure("submit simple", runtime->Submit("simple", std::nullopt, simpleContext)))
       return false;
-    if (!report_failure("advance 1", simulation.advance_tick()))
+    if (!ReportFailure("advance 1", simulation.AdvanceTick()))
       return false;
-    if (!report_failure("advance 2", simulation.advance_tick()))
+    if (!ReportFailure("advance 2", simulation.AdvanceTick()))
       return false;
-    const std::optional<EventContextInfo> info = runtime->context(draw_context);
-    if (!info.has_value() || info->state != ContextState::completed)
+    const std::optional<EventContextInfo> info = runtime->Context(drawContext);
+    if (!info.has_value() || info->state != ContextState::Completed)
       return false;
-    semantic_text.clear();
-    runtime->append_semantic_text(semantic_text);
-    trace_text = simulation.trace_text();
-    counter_value = store.counters[id(kCounter)];
-    flag_value = store.flags[id(kFlag)];
-    simulation_fingerprint = simulation.state_fingerprint();
+    semanticText.clear();
+    runtime->AppendSemanticText(semanticText);
+    traceText = simulation.TraceText();
+    counterValue = store.counters[ID(Counter)];
+    flagValue = store.flags[ID(Flag)];
+    simulationFingerprint = simulation.StateFingerprint();
     return true;
   };
 
-  std::string first_text;
-  std::string first_trace;
-  std::int64_t first_counter = 0;
-  bool first_flag = false;
-  std::uint64_t first_fingerprint = 0;
-  std::string second_text;
-  std::string second_trace;
-  std::int64_t second_counter = 0;
-  bool second_flag = false;
-  std::uint64_t second_fingerprint = 0;
-  TEST_CHECK(run(12345, false, false, first_text, first_trace, first_counter, first_flag, first_fingerprint));
-  TEST_CHECK(run(12345, true, true, second_text, second_trace, second_counter, second_flag, second_fingerprint));
-  TEST_CHECK(first_text == second_text);
-  TEST_CHECK(first_counter == second_counter);
-  TEST_CHECK(second_counter > 0);
-  TEST_CHECK(first_flag == second_flag);
-  TEST_CHECK(first_fingerprint == second_fingerprint);
-  TEST_CHECK(first_trace.empty());
-  TEST_CHECK(second_trace.find("host_operation") != std::string::npos);
-  TEST_CHECK(second_trace.find("random:1000000000") != std::string::npos);
-  TEST_CHECK(second_trace.find("context_waiting") != std::string::npos);
+  std::string firstText;
+  std::string firstTrace;
+  std::int64_t firstCounter = 0;
+  bool firstFlag = false;
+  std::uint64_t firstFingerprint = 0;
+  std::string secondText;
+  std::string secondTrace;
+  std::int64_t secondCounter = 0;
+  bool secondFlag = false;
+  std::uint64_t secondFingerprint = 0;
+  TEST_CHECK(run(12345, false, false, firstText, firstTrace, firstCounter, firstFlag, firstFingerprint));
+  TEST_CHECK(run(12345, true, true, secondText, secondTrace, secondCounter, secondFlag, secondFingerprint));
+  TEST_CHECK(firstText == secondText);
+  TEST_CHECK(firstCounter == secondCounter);
+  TEST_CHECK(secondCounter > 0);
+  TEST_CHECK(firstFlag == secondFlag);
+  TEST_CHECK(firstFingerprint == secondFingerprint);
+  TEST_CHECK(firstTrace.empty());
+  TEST_CHECK(secondTrace.find("host_operation") != std::string::npos);
+  TEST_CHECK(secondTrace.find("random:1000000000") != std::string::npos);
+  TEST_CHECK(secondTrace.find("context_waiting") != std::string::npos);
 
-  std::string third_text;
-  std::string third_trace;
-  std::int64_t third_counter = 0;
-  bool third_flag = false;
-  std::uint64_t third_fingerprint = 0;
-  TEST_CHECK(run(54321, false, false, third_text, third_trace, third_counter, third_flag, third_fingerprint));
-  TEST_CHECK(third_counter != second_counter);
-  TEST_CHECK(third_text != second_text);
+  std::string thirdText;
+  std::string thirdTrace;
+  std::int64_t thirdCounter = 0;
+  bool thirdFlag = false;
+  std::uint64_t thirdFingerprint = 0;
+  TEST_CHECK(run(54321, false, false, thirdText, thirdTrace, thirdCounter, thirdFlag, thirdFingerprint));
+  TEST_CHECK(thirdCounter != secondCounter);
+  TEST_CHECK(thirdText != secondText);
   return true;
 }
 
@@ -1671,21 +1669,21 @@ end
 
 int main()
 {
-  if (!test_creation_validation_and_compile_errors())
+  if (!TestCreationValidationAndCompileErrors())
     return 1;
-  if (!test_execution_wait_capabilities_and_actor())
+  if (!TestExecutionWaitCapabilitiesAndActor())
     return 1;
-  if (!test_scheduling_fairness_and_nesting())
+  if (!TestSchedulingFairnessAndNesting())
     return 1;
-  if (!test_capability_sandbox_and_cross_session())
+  if (!TestCapabilitySandboxAndCrossSession())
     return 1;
-  if (!test_budgets_and_diagnostics())
+  if (!TestBudgetsAndDiagnostics())
     return 1;
-  if (!test_failure_isolation_cancellation_and_invalidation())
+  if (!TestFailureIsolationCancellationAndInvalidation())
     return 1;
-  if (!test_runtime_cleanup_exceptions_and_shared_heap())
+  if (!TestRuntimeCleanupExceptionsAndSharedHeap())
     return 1;
-  if (!test_determinism_tracing_and_capability_tokens())
+  if (!TestDeterminismTracingAndCapabilityTokens())
     return 1;
   std::cout << "m5-runtime: all checks passed\n";
   return 0;

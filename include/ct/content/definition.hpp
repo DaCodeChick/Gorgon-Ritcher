@@ -16,7 +16,7 @@
 
 /// @brief Typed synthetic and campaign content definitions used by content resolution and
 /// composition.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Canonical family name for the synthetic trait definition family.
@@ -24,10 +24,10 @@ namespace ct::content
 /// Synthetic families are bounded schemas for exercising reference resolution and
 /// composition, not production gameplay content families. Family-specific native schemas
 /// are outside this interface and do not inherit these shapes.
-inline constexpr std::string_view kSyntheticTraitFamily = "synthetic.trait";
+inline constexpr std::string_view SyntheticTraitFamily = "synthetic.trait";
 
 /// @brief Canonical family name for the synthetic option definition family.
-inline constexpr std::string_view kSyntheticOptionFamily = "synthetic.option";
+inline constexpr std::string_view SyntheticOptionFamily = "synthetic.option";
 
 /// @brief Synthetic trait definition carrying a label and signed magnitude.
 ///
@@ -36,7 +36,7 @@ inline constexpr std::string_view kSyntheticOptionFamily = "synthetic.option";
 struct SyntheticTraitDefinition final
 {
   /// Semantic identity of this definition.
-  ContentId id{};
+  ContentID id{};
   /// Non-empty bounded display label.
   std::string label{};
   /// Signed synthetic magnitude; no platform-derived width or capacity limit applies.
@@ -53,7 +53,7 @@ struct SyntheticTraitDefinition final
 struct SyntheticOptionDefinition final
 {
   /// Semantic identity of this definition.
-  ContentId id{};
+  ContentID id{};
   /// Non-empty bounded display label.
   std::string label{};
   /// Signed synthetic option value; no platform-derived width or capacity limit applies.
@@ -81,54 +81,53 @@ using ContentDefinition =
                CampaignCounterDefinition, CampaignFlagDefinition, CampaignStageDefinition, CampaignOutcomeDefinition,
                ScriptDefinition, EventDefinition, FieldWorldDefinition, PresentationVisualDefinition,
                PresentationAnimationDefinition, PresentationSceneDefinition, PresentationFontDefinition,
-               PresentationTextDefinition, PresentationUiDefinition, PresentationAudioDefinition,
+               PresentationTextDefinition, PresentationUIDefinition, PresentationAudioDefinition,
                PresentationCueDefinition, PresentationShowDefinition, BattleProfileDefinition>;
 
 /// @brief Returns the semantic identity of a synthetic definition.
 /// @param definition Definition to inspect.
 /// @return Reference owned by the caller's definition value.
-[[nodiscard]] const ContentId& definition_id(const SyntheticDefinition& definition) noexcept;
+[[nodiscard]] const ContentID& DefinitionID(const SyntheticDefinition& definition) noexcept;
 
 /// @brief Returns the semantic identity of a content definition.
 /// @param definition Definition to inspect.
 /// @return Reference owned by the caller's definition value.
-[[nodiscard]] const ContentId& definition_id(const ContentDefinition& definition) noexcept;
+[[nodiscard]] const ContentID& DefinitionID(const ContentDefinition& definition) noexcept;
 
 /// @brief Returns the canonical family name required by a synthetic definition variant.
 /// @param definition Definition to inspect.
 /// @return `synthetic.trait` or `synthetic.option`.
-[[nodiscard]] std::string_view synthetic_family_name(const SyntheticDefinition& definition) noexcept;
+[[nodiscard]] std::string_view SyntheticFamilyName(const SyntheticDefinition& definition) noexcept;
 
 /// @brief Returns the canonical family name required by a content definition variant.
 /// @param definition Definition to inspect.
 /// @return Family name such as `synthetic.trait`, `campaign.stage` or `campaign.outcome`.
-[[nodiscard]] std::string_view definition_family_name(const ContentDefinition& definition) noexcept;
+[[nodiscard]] std::string_view DefinitionFamilyName(const ContentDefinition& definition) noexcept;
 
 /// @brief Validates a definition label.
-/// @param label Candidate label; must be non-empty, at most `max_label_length` bytes and
+/// @param label Candidate label; must be non-empty, at most `maxLabelLength` bytes and
 /// contain no ASCII control bytes.
 /// @param limits Length limits.
-/// @return Status::ok(); validation/`content.invalid_label` for an invalid label.
-[[nodiscard]] core::Status validate_content_label(std::string_view label, const ContentLimits& limits = {});
+/// @return Status::Ok(); validation/`content.invalid_label` for an invalid label.
+[[nodiscard]] Core::Status ValidateContentLabel(std::string_view label, const ContentLimits& limits = {});
 
 /// @brief Validates the structural shape of a brand new synthetic definition.
 /// @param definition Definition to validate.
 /// @param limits Structural limits.
-/// @return Status::ok(); validation/`content.definition_family_mismatch` when the
+/// @return Status::Ok(); validation/`content.definition_family_mismatch` when the
 /// identity family does not match the definition variant, or a label/reference
 /// validation status. Semantic reference existence and visibility are checked during
 /// resolution, not here.
-[[nodiscard]] core::Status validate_new_definition(const SyntheticDefinition& definition,
-                                                   const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateNewDefinition(const SyntheticDefinition& definition,
+                                                 const ContentLimits& limits = {});
 
 /// @brief Validates the structural shape of a brand new typed content definition.
 /// @param definition Definition to validate.
 /// @param limits Structural limits.
-/// @return Status::ok(); validation/`content.definition_family_mismatch` when the
+/// @return Status::Ok(); validation/`content.definition_family_mismatch` when the
 /// identity family does not match the definition variant, or a payload validation status.
 /// Semantic reference existence, visibility and cross-definition state rules are checked
 /// during resolution, not here.
-[[nodiscard]] core::Status validate_new_definition(const ContentDefinition& definition,
-                                                   const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateNewDefinition(const ContentDefinition& definition, const ContentLimits& limits = {});
 
-} // namespace ct::content
+} // namespace CT::Content

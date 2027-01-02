@@ -10,81 +10,81 @@
 #include <vector>
 
 /// @brief Typed authored gameplay-rule profile definitions.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Canonical family name for authored battle rule profile definitions.
-inline constexpr std::string_view kBattleProfileFamily = "battle.profile";
+inline constexpr std::string_view BattleProfileFamily = "battle.profile";
 
 /// @brief Semantic local identity families used inside a battle profile.
-inline constexpr std::string_view kBattleAttributeFamily = "battle.attribute";
+inline constexpr std::string_view BattleAttributeFamily = "battle.attribute";
 /// @brief Semantic local identity family for status definitions.
-inline constexpr std::string_view kBattleStatusFamily = "battle.status";
+inline constexpr std::string_view BattleStatusFamily = "battle.status";
 /// @brief Semantic local identity family for action definitions.
-inline constexpr std::string_view kBattleActionFamily = "battle.action";
+inline constexpr std::string_view BattleActionFamily = "battle.action";
 /// @brief Semantic local identity family for equipment definitions.
-inline constexpr std::string_view kBattleEquipmentFamily = "battle.equipment";
+inline constexpr std::string_view BattleEquipmentFamily = "battle.equipment";
 /// @brief Semantic local identity family for character definitions.
-inline constexpr std::string_view kBattleCharacterFamily = "battle.character";
+inline constexpr std::string_view BattleCharacterFamily = "battle.character";
 /// @brief Semantic local identity family for encounter definitions.
-inline constexpr std::string_view kBattleEncounterFamily = "battle.encounter";
+inline constexpr std::string_view BattleEncounterFamily = "battle.encounter";
 
 /// @brief Supported battle scheduling policies.
 enum class BattleScheduling : std::uint8_t
 {
   /// Continuous readiness-gauge accumulation policy.
-  atb,
+  ATB,
   /// Round-based initiative ordering policy.
-  round,
+  Round,
 };
 
 /// @brief Target cardinality and affiliation policy for an action.
 enum class BattleTargetMode : std::uint8_t
 {
   /// Exactly one living opponent.
-  enemy,
+  Enemy,
   /// Exactly one living ally, including the actor.
-  ally,
+  Ally,
   /// The acting participant only.
-  self,
+  Self,
   /// Every living opponent.
-  all_enemies,
+  AllEnemies,
 };
 
 /// @brief Who chooses the action of an encounter participant.
 enum class BattleController : std::uint8_t
 {
   /// Host submits an action or the deterministic fallback chooses one.
-  manual,
+  Manual,
   /// The provider enemy-decision hook chooses an action and target.
-  enemy,
+  Enemy,
 };
 
 /// @brief Status stacking behavior when the same status is applied again.
 enum class BattleStacking : std::uint8_t
 {
   /// Refresh duration and keep existing modifiers.
-  refresh,
+  Refresh,
   /// Add an entry up to the engineering status limit.
-  stack,
+  Stack,
   /// Replace the existing entry and reset its duration.
-  replace,
+  Replace,
 };
 
 /// @brief Returns the canonical token of a scheduling policy.
-[[nodiscard]] const char* to_string(BattleScheduling value) noexcept;
+[[nodiscard]] const char* ToString(BattleScheduling value) noexcept;
 /// @brief Returns the canonical token of a target mode.
-[[nodiscard]] const char* to_string(BattleTargetMode value) noexcept;
+[[nodiscard]] const char* ToString(BattleTargetMode value) noexcept;
 /// @brief Returns the canonical token of a controller policy.
-[[nodiscard]] const char* to_string(BattleController value) noexcept;
+[[nodiscard]] const char* ToString(BattleController value) noexcept;
 /// @brief Returns the canonical token of a stacking policy.
-[[nodiscard]] const char* to_string(BattleStacking value) noexcept;
+[[nodiscard]] const char* ToString(BattleStacking value) noexcept;
 
 /// @brief Attribute identity and signed delta pair.
 struct BattleDelta final
 {
   /// Local semantic attribute identity.
-  ContentId attribute{};
+  ContentID attribute{};
   /// Signed adjustment amount.
   std::int64_t amount{0};
   friend bool operator==(const BattleDelta&, const BattleDelta&) = default;
@@ -94,7 +94,7 @@ struct BattleDelta final
 struct BattleAttributeDefinition final
 {
   /// Local identity `battle.attribute/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Inclusive minimum.
@@ -104,7 +104,7 @@ struct BattleAttributeDefinition final
   /// Default initial value for participants that do not override it.
   std::int64_t initial{0};
   /// Whether reaching the minimum value marks the participant defeated.
-  bool defeat_at_minimum{false};
+  bool defeatAtMinimum{false};
   friend bool operator==(const BattleAttributeDefinition&, const BattleAttributeDefinition&) = default;
 };
 
@@ -112,15 +112,15 @@ struct BattleAttributeDefinition final
 struct BattleStatusDefinition final
 {
   /// Local identity `battle.status/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Positive duration in logical ticks.
   std::int64_t duration{1};
   /// Re-application policy.
-  BattleStacking stacking{BattleStacking::refresh};
+  BattleStacking stacking{BattleStacking::Refresh};
   /// Whether an active instance blocks action submission by its owner.
-  bool prevents_action{false};
+  bool preventsAction{false};
   /// Effective attribute modifiers while active.
   std::vector<BattleDelta> modifiers{};
   /// Periodic adjustments applied by the provider status hook.
@@ -132,25 +132,25 @@ struct BattleStatusDefinition final
 struct BattleActionDefinition final
 {
   /// Local identity `battle.action/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Ordered positive resource costs.
   std::vector<BattleDelta> costs{};
   /// Native target eligibility policy.
-  BattleTargetMode target_mode{BattleTargetMode::enemy};
+  BattleTargetMode targetMode{BattleTargetMode::Enemy};
   /// Ordered base adjustments applied to every selected target.
-  std::vector<BattleDelta> base_deltas{};
+  std::vector<BattleDelta> baseDeltas{};
   /// Optional status applied to every selected target.
-  std::optional<ContentId> applies_status{};
+  std::optional<ContentID> appliesStatus{};
   /// Positive duration for the applied status.
-  std::int64_t status_turns{0};
+  std::int64_t statusTurns{0};
   /// Movement request applied to the actor on resolution.
-  std::int64_t move_dx{0};
+  std::int64_t moveDx{0};
   /// Movement request Y delta applied to the actor on resolution.
-  std::int64_t move_dy{0};
+  std::int64_t moveDy{0};
   /// When positive, the engine draws a bounded battle-stream value in [0, bound).
-  std::int64_t roll_bound{0};
+  std::int64_t rollBound{0};
   friend bool operator==(const BattleActionDefinition&, const BattleActionDefinition&) = default;
 };
 
@@ -158,7 +158,7 @@ struct BattleActionDefinition final
 struct BattleEquipmentDefinition final
 {
   /// Local identity `battle.equipment/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Slot token.
@@ -172,17 +172,17 @@ struct BattleEquipmentDefinition final
 struct BattleCharacterDefinition final
 {
   /// Local identity `battle.character/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Base attribute overrides and additions; omitted attributes use their declaration default.
   std::vector<BattleDelta> attributes{};
   /// Available loadout actions in canonical order.
-  std::vector<ContentId> actions{};
+  std::vector<ContentID> actions{};
   /// Initially equipped equipment in canonical order.
-  std::vector<ContentId> equipment{};
+  std::vector<ContentID> equipment{};
   /// Equipment slots the character accepts.
-  std::vector<std::string> equipment_slots{};
+  std::vector<std::string> equipmentSlots{};
   /// Free-form semantic tags used by authored policies and observations.
   std::vector<std::string> tags{};
   friend bool operator==(const BattleCharacterDefinition&, const BattleCharacterDefinition&) = default;
@@ -194,17 +194,17 @@ struct BattleEncounterParticipant final
   /// Encounter-local slot token, unique inside the encounter.
   std::string slot{};
   /// Referenced character template.
-  ContentId character{};
+  ContentID character{};
   /// Team or affiliation token.
   std::string team{};
   /// Decision controller.
-  BattleController controller{BattleController::manual};
+  BattleController controller{BattleController::Manual};
   /// Initial logical battle position X.
   std::int64_t x{0};
   /// Initial logical battle position Y.
   std::int64_t y{0};
   /// Optional equipment override; empty uses the character defaults.
-  std::vector<ContentId> equipment{};
+  std::vector<ContentID> equipment{};
   friend bool operator==(const BattleEncounterParticipant&, const BattleEncounterParticipant&) = default;
 };
 
@@ -238,7 +238,7 @@ struct BattleConsequenceDefinition final
 struct BattleEncounterDefinition final
 {
   /// Local identity `battle.encounter/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Ordered participant declarations.
@@ -274,33 +274,33 @@ struct BattleOutcomeDefinition final
 struct BattleProfileDefinition final
 {
   /// Profile/provider identity `battle.profile/<token>`.
-  ContentId id{};
+  ContentID id{};
   /// Display label.
   std::string label{};
   /// Description.
   std::string description{};
   /// Positive provider contract version.
-  std::uint32_t provider_version{1};
+  std::uint32_t providerVersion{1};
   /// Provider behavior script.
   ContentReference script{};
   /// Free-form provider implementation tag for diagnostics.
-  std::string provider_tag{};
+  std::string providerTag{};
   /// Authored team token that receives progression grants.
-  std::string player_team{"party"};
+  std::string playerTeam{"party"};
   /// Scheduling policy.
-  BattleScheduling scheduling{BattleScheduling::atb};
+  BattleScheduling scheduling{BattleScheduling::ATB};
   /// Readiness threshold for ATB or minimum initiative for round scheduling.
-  std::int64_t ready_threshold{100};
+  std::int64_t readyThreshold{100};
   /// Readiness retained after an action under ATB scheduling.
-  std::int64_t ready_reset{0};
+  std::int64_t readyReset{0};
   /// Initial readiness before the initialize hook adjustment.
-  std::int64_t initial_readiness{0};
+  std::int64_t initialReadiness{0};
   /// Authored party active-participant limit.
-  std::uint32_t party_max_active{3};
+  std::uint32_t partyMaxActive{3};
   /// Experience required per level increase.
-  std::int64_t progression_xp_per_level{100};
+  std::int64_t progressionXpPerLevel{100};
   /// Attribute incremented on level increase.
-  ContentId progression_attribute{};
+  ContentID progressionAttribute{};
   /// Hook bindings sorted by hook name.
   std::vector<BattleHookBinding> hooks{};
   /// Terminal outcome declarations sorted by token.
@@ -321,16 +321,16 @@ struct BattleProfileDefinition final
 };
 
 /// @brief Returns the ordered catalog of supported rule-hook names.
-[[nodiscard]] const std::vector<std::string_view>& battle_hook_catalog() noexcept;
+[[nodiscard]] const std::vector<std::string_view>& BattleHookCatalog() noexcept;
 
 /// @brief Validates structural shape and local references of a battle profile definition.
 /// @param definition Profile to validate.
 /// @param limits Content length limits.
-/// @return Status::ok() or a structured validation status.
-[[nodiscard]] core::Status validate_battle_profile(const BattleProfileDefinition& definition,
-                                                   const struct ContentLimits& limits);
+/// @return Status::Ok() or a structured validation status.
+[[nodiscard]] Core::Status ValidateBattleProfile(const BattleProfileDefinition& definition,
+                                                 const struct ContentLimits& limits);
 
 /// @brief Sorts unordered collections into canonical form while preserving semantic order fields.
-void normalize_battle_profile(BattleProfileDefinition& definition);
+void NormalizeBattleProfile(BattleProfileDefinition& definition);
 
-} // namespace ct::content
+} // namespace CT::Content

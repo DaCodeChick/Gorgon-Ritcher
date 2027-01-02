@@ -6,7 +6,7 @@
 namespace
 {
 
-void print_usage(std::ostream& out)
+void PrintUsage(std::ostream& out)
 {
   out << "Usage: gorgon-ritcher [--headless] [--help]\n";
 }
@@ -24,28 +24,28 @@ int main(int argc, char** argv)
       headless = true;
     else if (argument == "--help" || argument == "-h")
     {
-      print_usage(std::cout);
+      PrintUsage(std::cout);
       return 0;
     }
     else
     {
       std::cerr << "gorgon-ritcher: unknown option: " << argument << '\n';
-      print_usage(std::cerr);
+      PrintUsage(std::cerr);
       return 2;
     }
   }
 
-  ct::platform::SdlLifecycle lifecycle;
-  ct::core::Status status = lifecycle.initialize();
+  CT::Platform::SDLLifecycle lifecycle;
+  CT::Core::Status status = lifecycle.Initialize();
   if (!status)
   {
-    const ct::core::Diagnostic& diagnostic = status.diagnostics().front();
+    const CT::Core::Diagnostic& diagnostic = status.Diagnostics().front();
     std::cerr << "gorgon-ritcher: " << diagnostic.code << ": " << diagnostic.message << '\n';
     return 1;
   }
 
   std::cout << "gorgon-ritcher: foundation ready" << (headless ? " (headless)" : " (headless default)") << '\n';
 
-  lifecycle.shutdown();
+  lifecycle.Shutdown();
   return 0;
 }

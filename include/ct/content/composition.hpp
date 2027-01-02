@@ -10,7 +10,7 @@
 #include <vector>
 
 /// @brief Explicit typed composition operations for synthetic content.
-namespace ct::content
+namespace CT::Content
 {
 
 /// @brief Full replacement payload for a synthetic trait definition.
@@ -67,9 +67,9 @@ struct SyntheticOptionOverlay final
   /// When present, replaces the value.
   std::optional<std::int64_t> value{};
   /// When present, replaces the trait reference.
-  std::optional<ContentReference> set_trait{};
-  /// When true, clears the trait reference; cannot be combined with `set_trait`.
-  bool clear_trait{false};
+  std::optional<ContentReference> setTrait{};
+  /// When true, clears the trait reference; cannot be combined with `setTrait`.
+  bool clearTrait{false};
 
   friend bool operator==(const SyntheticOptionOverlay&, const SyntheticOptionOverlay&) = default;
 };
@@ -82,9 +82,9 @@ struct CampaignDefinitionReplacement final
   /// Replacement description.
   std::string description{};
   /// Replacement profile name.
-  std::string profile_name{};
+  std::string profileName{};
   /// Replacement root package identities.
-  std::vector<PackageId> root_packages{};
+  std::vector<PackageID> rootPackages{};
   /// Replacement bootstrap reference.
   ContentReference bootstrap{};
 
@@ -97,15 +97,15 @@ struct CampaignBootstrapReplacement final
   /// Replacement label.
   std::string label{};
   /// Replacement initial stage reference.
-  ContentReference initial_stage{};
+  ContentReference initialStage{};
   /// Replacement optional field-world reference.
-  std::optional<ContentReference> field_world{};
+  std::optional<ContentReference> fieldWorld{};
   /// Replacement optional presentation show reference.
   std::optional<ContentReference> presentation{};
   /// Replacement initial counter entries.
-  std::vector<CampaignCounterInitial> initial_counters{};
+  std::vector<CampaignCounterInitial> initialCounters{};
   /// Replacement initial flag entries.
-  std::vector<CampaignFlagInitial> initial_flags{};
+  std::vector<CampaignFlagInitial> initialFlags{};
 
   friend bool operator==(const CampaignBootstrapReplacement&, const CampaignBootstrapReplacement&) = default;
 };
@@ -120,7 +120,7 @@ struct CampaignCounterReplacement final
   /// Replacement inclusive maximum.
   std::int64_t maximum{0};
   /// Replacement default initial value.
-  std::int64_t initial_value{0};
+  std::int64_t initialValue{0};
 
   friend bool operator==(const CampaignCounterReplacement&, const CampaignCounterReplacement&) = default;
 };
@@ -203,9 +203,9 @@ struct ScriptDefinitionReplacement final
   /// Replacement entry function path.
   std::string entry{};
   /// Replacement required host API version.
-  std::uint32_t host_api_version{kScriptHostApiVersion};
+  std::uint32_t hostAPIVersion{ScriptHostAPIVersion};
   /// Replacement requested capability tokens.
-  std::vector<std::string> requested_capabilities{};
+  std::vector<std::string> requestedCapabilities{};
 
   friend bool operator==(const ScriptDefinitionReplacement&, const ScriptDefinitionReplacement&) = default;
 };
@@ -220,7 +220,7 @@ struct EventDefinitionReplacement final
   /// Replacement trigger token.
   std::string trigger{};
   /// Replacement execution subject scope.
-  EventContextKind context{EventContextKind::campaign};
+  EventContextKind context{EventContextKind::Campaign};
   /// Replacement typed script reference.
   ContentReference script{};
 
@@ -282,12 +282,12 @@ struct PresentationTextReplacement final
 };
 
 /// @brief Explicit full replacement for a presentation UI definition payload.
-struct PresentationUiReplacement final
+struct PresentationUIReplacement final
 {
   /// Replacement UI payload.
-  PresentationUiDefinition ui{};
+  PresentationUIDefinition ui{};
 
-  friend bool operator==(const PresentationUiReplacement&, const PresentationUiReplacement&) = default;
+  friend bool operator==(const PresentationUIReplacement&, const PresentationUIReplacement&) = default;
 };
 
 /// @brief Explicit full replacement for a presentation audio definition payload.
@@ -349,19 +349,19 @@ struct RemoveOperation final
 enum class CompositionOperationKind : std::uint8_t
 {
   /// Explicit full replacement.
-  replace,
+  Replace,
   /// Explicit typed partial overlay.
-  overlay,
+  Overlay,
   /// Explicit disable.
-  disable,
+  Disable,
   /// Explicit remove.
-  remove,
+  Remove,
 };
 
 /// @brief Returns the canonical lowercase operation name.
 /// @param kind Operation kind.
 /// @return Static string such as `"replace"`.
-[[nodiscard]] const char* to_string(CompositionOperationKind kind) noexcept;
+[[nodiscard]] const char* ToString(CompositionOperationKind kind) noexcept;
 
 /// @brief Typed composition action variant.
 using CompositionAction =
@@ -371,7 +371,7 @@ using CompositionAction =
                ScriptDefinitionReplacement, EventDefinitionReplacement, FieldWorldReplacement, CampaignStageOverlay,
                CampaignOutcomeOverlay, PresentationVisualReplacement, PresentationAnimationReplacement,
                PresentationSceneReplacement, PresentationFontReplacement, PresentationTextReplacement,
-               PresentationUiReplacement, PresentationAudioReplacement, PresentationCueReplacement,
+               PresentationUIReplacement, PresentationAudioReplacement, PresentationCueReplacement,
                PresentationShowReplacement, BattleProfileReplacement, DisableOperation, RemoveOperation>;
 
 /// @brief One explicit composition operation from a package against a visible target.
@@ -384,7 +384,7 @@ using CompositionAction =
 struct ContentOperation final
 {
   /// Visible base definition targeted by this operation.
-  ContentId target{};
+  ContentID target{};
   /// Typed payload or availability action.
   CompositionAction action{};
 
@@ -392,16 +392,15 @@ struct ContentOperation final
 };
 
 /// @brief Returns the operation kind represented by a composition action.
-[[nodiscard]] CompositionOperationKind operation_kind(const CompositionAction& action) noexcept;
+[[nodiscard]] CompositionOperationKind OperationKind(const CompositionAction& action) noexcept;
 
 /// @brief Validates the structural shape of a composition operation.
 /// @param operation Operation to validate.
 /// @param limits Structural and reference limits.
-/// @return Status::ok(); validation/`content.invalid_operation` for malformed payloads
+/// @return Status::Ok(); validation/`content.invalid_operation` for malformed payloads
 /// (empty overlay, combined set/clear trait, invalid label), validation/
 /// `content.invalid_reference` for a structurally invalid reference, or
 /// validation/`content.invalid_identity` for an invalid target identity.
-[[nodiscard]] core::Status validate_operation_shape(const ContentOperation& operation,
-                                                    const ContentLimits& limits = {});
+[[nodiscard]] Core::Status ValidateOperationShape(const ContentOperation& operation, const ContentLimits& limits = {});
 
-} // namespace ct::content
+} // namespace CT::Content

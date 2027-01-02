@@ -8,173 +8,173 @@
 #include <type_traits>
 #include <variant>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
 {
 
-core::Status validate_reference_shape(const ContentReference& reference, const ContentLimits& limits)
+Core::Status ValidateReferenceShape(const ContentReference& reference, const ContentLimits& limits)
 {
-  if (!detail::reference_family_shape_valid(reference, limits))
+  if (!Detail::ReferenceFamilyShapeValid(reference, limits))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Content reference has an invalid expected family");
   }
-  if (!detail::reference_target_shape_valid(reference, limits))
+  if (!Detail::ReferenceTargetShapeValid(reference, limits))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Content reference has an invalid target identity");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
 } // namespace
 
-const ContentId& definition_id(const SyntheticDefinition& definition) noexcept
+const ContentID& DefinitionID(const SyntheticDefinition& definition) noexcept
 {
-  return std::visit([](const auto& value) -> const ContentId& { return value.id; }, definition);
+  return std::visit([](const auto& value) -> const ContentID& { return value.id; }, definition);
 }
 
-const ContentId& definition_id(const ContentDefinition& definition) noexcept
+const ContentID& DefinitionID(const ContentDefinition& definition) noexcept
 {
-  return std::visit([](const auto& value) -> const ContentId& { return value.id; }, definition);
+  return std::visit([](const auto& value) -> const ContentID& { return value.id; }, definition);
 }
 
-std::string_view synthetic_family_name(const SyntheticDefinition& definition) noexcept
+std::string_view SyntheticFamilyName(const SyntheticDefinition& definition) noexcept
 {
   if (std::holds_alternative<SyntheticTraitDefinition>(definition))
-    return kSyntheticTraitFamily;
-  return kSyntheticOptionFamily;
+    return SyntheticTraitFamily;
+  return SyntheticOptionFamily;
 }
 
-std::string_view definition_family_name(const ContentDefinition& definition) noexcept
+std::string_view DefinitionFamilyName(const ContentDefinition& definition) noexcept
 {
   return std::visit(
     [](const auto& value) -> std::string_view
     {
       using Type = std::remove_cvref_t<decltype(value)>;
       if constexpr (std::is_same_v<Type, SyntheticTraitDefinition>)
-        return kSyntheticTraitFamily;
+        return SyntheticTraitFamily;
       else if constexpr (std::is_same_v<Type, SyntheticOptionDefinition>)
-        return kSyntheticOptionFamily;
+        return SyntheticOptionFamily;
       else if constexpr (std::is_same_v<Type, CampaignDefinition>)
-        return kCampaignDefinitionFamily;
+        return CampaignDefinitionFamily;
       else if constexpr (std::is_same_v<Type, CampaignBootstrapDefinition>)
-        return kCampaignBootstrapFamily;
+        return CampaignBootstrapFamily;
       else if constexpr (std::is_same_v<Type, CampaignCounterDefinition>)
-        return kCampaignCounterFamily;
+        return CampaignCounterFamily;
       else if constexpr (std::is_same_v<Type, CampaignFlagDefinition>)
-        return kCampaignFlagFamily;
+        return CampaignFlagFamily;
       else if constexpr (std::is_same_v<Type, CampaignStageDefinition>)
-        return kCampaignStageFamily;
+        return CampaignStageFamily;
       else if constexpr (std::is_same_v<Type, CampaignOutcomeDefinition>)
-        return kCampaignOutcomeFamily;
+        return CampaignOutcomeFamily;
       else if constexpr (std::is_same_v<Type, ScriptDefinition>)
-        return kScriptDefinitionFamily;
+        return ScriptDefinitionFamily;
       else if constexpr (std::is_same_v<Type, EventDefinition>)
-        return kEventDefinitionFamily;
+        return EventDefinitionFamily;
       else if constexpr (std::is_same_v<Type, FieldWorldDefinition>)
-        return kFieldWorldFamily;
+        return FieldWorldFamily;
       else if constexpr (std::is_same_v<Type, PresentationVisualDefinition>)
-        return kPresentationVisualFamily;
+        return PresentationVisualFamily;
       else if constexpr (std::is_same_v<Type, PresentationAnimationDefinition>)
-        return kPresentationAnimationFamily;
+        return PresentationAnimationFamily;
       else if constexpr (std::is_same_v<Type, PresentationSceneDefinition>)
-        return kPresentationSceneFamily;
+        return PresentationSceneFamily;
       else if constexpr (std::is_same_v<Type, PresentationFontDefinition>)
-        return kPresentationFontFamily;
+        return PresentationFontFamily;
       else if constexpr (std::is_same_v<Type, PresentationTextDefinition>)
-        return kPresentationTextFamily;
-      else if constexpr (std::is_same_v<Type, PresentationUiDefinition>)
-        return kPresentationUiFamily;
+        return PresentationTextFamily;
+      else if constexpr (std::is_same_v<Type, PresentationUIDefinition>)
+        return PresentationUIFamily;
       else if constexpr (std::is_same_v<Type, PresentationAudioDefinition>)
-        return kPresentationAudioFamily;
+        return PresentationAudioFamily;
       else if constexpr (std::is_same_v<Type, PresentationCueDefinition>)
-        return kPresentationCueFamily;
+        return PresentationCueFamily;
       else if constexpr (std::is_same_v<Type, PresentationShowDefinition>)
-        return kPresentationShowFamily;
+        return PresentationShowFamily;
       else
       {
         static_assert(std::is_same_v<Type, BattleProfileDefinition>);
-        return kBattleProfileFamily;
+        return BattleProfileFamily;
       }
     },
     definition);
 }
 
-core::Status validate_content_label(std::string_view label, const ContentLimits& limits)
+Core::Status ValidateContentLabel(std::string_view label, const ContentLimits& limits)
 {
-  if (label.empty() || label.size() > limits.max_label_length || detail::has_ascii_control(label))
+  if (label.empty() || label.size() > limits.maxLabelLength || Detail::HasAsciiControl(label))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_label",
-                               "Invalid content label '" + detail::diagnostic_excerpt(label) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_label",
+                               "Invalid content label '" + Detail::DiagnosticExcerpt(label) +
                                  "': expected non-empty text without ASCII control bytes, within " +
-                                 std::to_string(limits.max_label_length) + " bytes");
+                                 std::to_string(limits.maxLabelLength) + " bytes");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_new_definition(const SyntheticDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewDefinition(const SyntheticDefinition& definition, const ContentLimits& limits)
 {
-  const ContentId& id = definition_id(definition);
-  if (!id.valid())
+  const ContentID& id = DefinitionID(definition);
+  if (!id.Valid())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
                                "Content definition has an invalid identity");
   }
-  if (id.family().value() != synthetic_family_name(definition))
+  if (id.Family().Value() != SyntheticFamilyName(definition))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' declares family '" + id.family().value() +
-                                 "' but its typed payload family is '" +
-                                 std::string(synthetic_family_name(definition)) + "'");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.definition_family_mismatch",
+                               "Definition '" + id.Canonical() + "' declares family '" + id.Family().Value() +
+                                 "' but its typed payload family is '" + std::string(SyntheticFamilyName(definition)) +
+                                 "'");
   }
   if (std::holds_alternative<SyntheticTraitDefinition>(definition))
   {
     const auto& trait = std::get<SyntheticTraitDefinition>(definition);
-    return validate_content_label(trait.label, limits);
+    return ValidateContentLabel(trait.label, limits);
   }
   const auto& option = std::get<SyntheticOptionDefinition>(definition);
-  const core::Status label_status = validate_content_label(option.label, limits);
-  if (!label_status)
-    return label_status;
+  const Core::Status labelStatus = ValidateContentLabel(option.label, limits);
+  if (!labelStatus)
+    return labelStatus;
   if (option.trait.has_value())
   {
-    const core::Status reference_status = validate_reference_shape(*option.trait, limits);
-    if (!reference_status)
-      return reference_status;
+    const Core::Status referenceStatus = ValidateReferenceShape(*option.trait, limits);
+    if (!referenceStatus)
+      return referenceStatus;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_new_definition(const ContentDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewDefinition(const ContentDefinition& definition, const ContentLimits& limits)
 {
   return std::visit(
-    [&](const auto& value) -> core::Status
+    [&](const auto& value) -> Core::Status
     {
       using Type = std::remove_cvref_t<decltype(value)>;
       if constexpr (std::is_same_v<Type, SyntheticTraitDefinition> || std::is_same_v<Type, SyntheticOptionDefinition>)
-        return validate_new_definition(SyntheticDefinition{value}, limits);
+        return ValidateNewDefinition(SyntheticDefinition{value}, limits);
       else if constexpr (std::is_same_v<Type, CampaignDefinition> ||
                          std::is_same_v<Type, CampaignBootstrapDefinition> ||
                          std::is_same_v<Type, CampaignCounterDefinition> ||
                          std::is_same_v<Type, CampaignFlagDefinition> ||
                          std::is_same_v<Type, CampaignStageDefinition> ||
                          std::is_same_v<Type, CampaignOutcomeDefinition>)
-        return validate_new_campaign_definition(value, limits);
+        return ValidateNewCampaignDefinition(value, limits);
       else if constexpr (std::is_same_v<Type, ScriptDefinition>)
-        return validate_new_script_definition(value, limits);
+        return ValidateNewScriptDefinition(value, limits);
       else if constexpr (std::is_same_v<Type, EventDefinition>)
-        return validate_new_event_definition(value, limits);
+        return ValidateNewEventDefinition(value, limits);
       else if constexpr (std::is_same_v<Type, FieldWorldDefinition>)
-        return validate_new_field_world_definition(value, limits);
+        return ValidateNewFieldWorldDefinition(value, limits);
       else if constexpr (std::is_same_v<Type, BattleProfileDefinition>)
-        return validate_battle_profile(value, limits);
+        return ValidateBattleProfile(value, limits);
       else
-        return validate_new_presentation_definition(value, limits);
+        return ValidateNewPresentationDefinition(value, limits);
     },
     definition);
 }
 
-} // namespace ct::content
+} // namespace CT::Content

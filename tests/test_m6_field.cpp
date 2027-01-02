@@ -19,37 +19,37 @@
 #include <utility>
 #include <vector>
 
-using test_support::copy_tree;
-using test_support::read_text;
-using test_support::replace_once;
-using test_support::TemporaryDirectory;
-using test_support::write_text;
+using TestSupport::CopyTree;
+using TestSupport::ReadText;
+using TestSupport::ReplaceOnce;
+using TestSupport::TemporaryDirectory;
+using TestSupport::WriteText;
 
 namespace
 {
 
-using ct::campaign::CampaignOptions;
-using ct::campaign::CampaignSession;
-using ct::campaign::CampaignSessionSnapshot;
-using ct::content::ContentId;
-using ct::content::FieldDirection;
-using ct::content::ResolvedContent;
-using ct::core::ErrorCategory;
-using ct::core::Status;
-using ct::field::FieldActorId;
-using ct::field::FieldObjectId;
-using ct::field::FieldPlaceId;
-using ct::field::FieldRuntime;
-using ct::field::FieldSnapshot;
-using ct::scripting::CapabilityGrant;
-using ct::scripting::ContextId;
-using ct::scripting::ContextState;
-using ct::scripting::EventContextInfo;
+using CT::Campaign::CampaignOptions;
+using CT::Campaign::CampaignSession;
+using CT::Campaign::CampaignSessionSnapshot;
+using CT::Content::ContentID;
+using CT::Content::FieldDirection;
+using CT::Content::ResolvedContent;
+using CT::Core::ErrorCategory;
+using CT::Core::Status;
+using CT::Field::FieldActorID;
+using CT::Field::FieldObjectID;
+using CT::Field::FieldPlaceID;
+using CT::Field::FieldRuntime;
+using CT::Field::FieldSnapshot;
+using CT::Scripting::CapabilityGrant;
+using CT::Scripting::ContextID;
+using CT::Scripting::ContextState;
+using CT::Scripting::EventContextInfo;
 
-constexpr std::string_view kSliceCampaignId = "field.slice:campaign.definition/expedition";
-constexpr std::string_view kFixtureCampaignId = "test.field:campaign.definition/fixture";
+constexpr std::string_view SliceCampaignID = "field.slice:campaign.definition/expedition";
+constexpr std::string_view FixtureCampaignID = "test.field:campaign.definition/fixture";
 
-constexpr std::string_view kFixturePackage = R"PKG(# Non-scripted field fixture.
+constexpr std::string_view FixturePackage = R"PKG(# Non-scripted field fixture.
 format ct-authored-content-v1
 package field_fixture
 version 1.0.0
@@ -143,95 +143,95 @@ definition test.field:field.world/two_room
 end
 )PKG";
 
-std::filesystem::path slice_root()
+std::filesystem::path SliceRoot()
 {
   return std::filesystem::path(CT_M6_CAMPAIGN_ROOT);
 }
 
-CapabilityGrant make_grant(std::string_view script_id, std::vector<std::string> capabilities)
+CapabilityGrant MakeGrant(std::string_view scriptID, std::vector<std::string> capabilities)
 {
   CapabilityGrant grant;
-  (void)ContentId::parse(script_id, grant.script);
+  (void)ContentID::Parse(scriptID, grant.script);
   grant.capabilities = std::move(capabilities);
   return grant;
 }
 
-std::vector<CapabilityGrant> slice_grants()
+std::vector<CapabilityGrant> SliceGrants()
 {
   return {
-    make_grant("field.slice:script.definition/guide_talk",
-               {"field.read", "state.read", "state.write", "actor.inspect", "time.read", "wait.request"}),
-    make_grant("field.slice:script.definition/barrier_toggle",
-               {"field.read", "field.write", "state.write", "actor.inspect"}),
-    make_grant("field.slice:script.definition/crate_toggle", {"field.read", "field.write"}),
-    make_grant("field.slice:script.definition/keeper_talk", {"field.read", "state.write", "time.read", "wait.request"}),
-    make_grant("field.slice:script.definition/bell_ring", {"field.read", "state.write", "time.read", "wait.request"}),
+    MakeGrant("field.slice:script.definition/guide_talk",
+              {"field.read", "state.read", "state.write", "actor.inspect", "time.read", "wait.request"}),
+    MakeGrant("field.slice:script.definition/barrier_toggle",
+              {"field.read", "field.write", "state.write", "actor.inspect"}),
+    MakeGrant("field.slice:script.definition/crate_toggle", {"field.read", "field.write"}),
+    MakeGrant("field.slice:script.definition/keeper_talk", {"field.read", "state.write", "time.read", "wait.request"}),
+    MakeGrant("field.slice:script.definition/bell_ring", {"field.read", "state.write", "time.read", "wait.request"}),
   };
 }
 
-Status create_session(const std::filesystem::path& root, std::string_view campaign_text, std::uint64_t seed, bool trace,
-                      std::vector<CapabilityGrant> grants, std::unique_ptr<CampaignSession>& out,
-                      std::shared_ptr<const ResolvedContent>* content_out = nullptr)
+Status CreateSession(const std::filesystem::path& root, std::string_view campaignText, std::uint64_t seed, bool trace,
+                     std::vector<CapabilityGrant> grants, std::unique_ptr<CampaignSession>& out,
+                     std::shared_ptr<const ResolvedContent>* contentOut = nullptr)
 {
-  ct::content_io::AuthoredContentSet set;
-  if (Status status = ct::content_io::ingest_authored_content_directory(root, set); !status)
+  CT::ContentIO::AuthoredContentSet set;
+  if (Status status = CT::ContentIO::IngestAuthoredContentDirectory(root, set); !status)
     return status;
-  ContentId campaign_id;
-  if (Status status = ContentId::parse(campaign_text, campaign_id); !status)
+  ContentID campaignID;
+  if (Status status = ContentID::Parse(campaignText, campaignID); !status)
     return status;
   std::shared_ptr<const ResolvedContent> content;
-  if (Status status = ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content); !status)
+  if (Status status = CT::ContentIO::ResolveAuthoredCampaign(set.catalog, campaignID, content); !status)
     return status;
-  if (content_out != nullptr)
-    *content_out = content;
+  if (contentOut != nullptr)
+    *contentOut = content;
   CampaignOptions options;
-  options.enable_trace = trace;
-  options.script_sources = std::move(set.script_sources);
-  options.script_grants = std::move(grants);
-  return CampaignSession::create(content, campaign_id, seed, out, options);
+  options.enableTrace = trace;
+  options.scriptSources = std::move(set.scriptSources);
+  options.scriptGrants = std::move(grants);
+  return CampaignSession::Create(content, campaignID, seed, out, options);
 }
 
-Status resolve_package_text(const std::filesystem::path& root, std::string_view text,
-                            std::shared_ptr<const ResolvedContent>& content)
+Status ResolvePackageText(const std::filesystem::path& root, std::string_view text,
+                          std::shared_ptr<const ResolvedContent>& content)
 {
-  write_text(root / "fixture.ctpkg", text);
-  ct::content_io::AuthoredContentSet set;
-  if (Status status = ct::content_io::ingest_authored_content_directory(root, set); !status)
+  WriteText(root / "fixture.ctpkg", text);
+  CT::ContentIO::AuthoredContentSet set;
+  if (Status status = CT::ContentIO::IngestAuthoredContentDirectory(root, set); !status)
     return status;
-  ContentId id;
-  if (Status status = ContentId::parse(kFixtureCampaignId, id); !status)
+  ContentID id;
+  if (Status status = ContentID::Parse(FixtureCampaignID, id); !status)
     return status;
-  return ct::content_io::resolve_authored_campaign(set.catalog, id, content);
+  return CT::ContentIO::ResolveAuthoredCampaign(set.catalog, id, content);
 }
 
-Status ingest_package_text(const std::filesystem::path& root, std::string_view text,
-                           ct::content_io::AuthoredContentSet& set)
+Status IngestPackageText(const std::filesystem::path& root, std::string_view text,
+                         CT::ContentIO::AuthoredContentSet& set)
 {
-  write_text(root / "fixture.ctpkg", text);
-  return ct::content_io::ingest_authored_content_directory(root, set);
+  WriteText(root / "fixture.ctpkg", text);
+  return CT::ContentIO::IngestAuthoredContentDirectory(root, set);
 }
 
-bool move_and_check(CampaignSession& session, FieldDirection direction, std::string_view reason, std::string_view place,
-                    std::int32_t x, std::int32_t y)
+bool MoveAndCheck(CampaignSession& session, FieldDirection direction, std::string_view reason, std::string_view place,
+                  std::int32_t x, std::int32_t y)
 {
-  TEST_OK(session.prepare_field_move(direction));
-  TEST_OK(session.advance());
-  const ct::field::FieldMoveOutcome& outcome = session.field_runtime()->last_move_outcome();
+  TEST_OK(session.PrepareFieldMove(direction));
+  TEST_OK(session.Advance());
+  const CT::Field::FieldMoveOutcome& outcome = session.FieldRuntime()->LastMoveOutcome();
   TEST_CHECK(outcome.reason == reason);
-  TEST_CHECK(outcome.place.value() == place);
+  TEST_CHECK(outcome.place.Value() == place);
   TEST_CHECK(outcome.x == x);
   TEST_CHECK(outcome.y == y);
   return true;
 }
 
-bool handover_and_check(CampaignSession& session, std::string_view place_text, std::int32_t x, std::int32_t y,
-                        bool transitioned, std::string_view reason)
+bool HandoverAndCheck(CampaignSession& session, std::string_view placeText, std::int32_t x, std::int32_t y,
+                      bool transitioned, std::string_view reason)
 {
-  FieldPlaceId place;
-  TEST_OK(FieldPlaceId::parse(place_text, place));
-  TEST_OK(session.prepare_field_handover(place, x, y));
-  TEST_OK(session.advance());
-  const ct::field::FieldHandoverOutcome& outcome = session.field_runtime()->last_handover_outcome();
+  FieldPlaceID place;
+  TEST_OK(FieldPlaceID::Parse(placeText, place));
+  TEST_OK(session.PrepareFieldHandover(place, x, y));
+  TEST_OK(session.Advance());
+  const CT::Field::FieldHandoverOutcome& outcome = session.FieldRuntime()->LastHandoverOutcome();
   TEST_CHECK(outcome.transitioned == transitioned);
   TEST_CHECK(outcome.reason == reason);
   TEST_CHECK(outcome.x == x);
@@ -239,674 +239,673 @@ bool handover_and_check(CampaignSession& session, std::string_view place_text, s
   return true;
 }
 
-bool interact_object(CampaignSession& session, std::string_view name, ContextId& context)
+bool InteractObject(CampaignSession& session, std::string_view name, ContextID& context)
 {
-  FieldObjectId object;
-  TEST_OK(FieldObjectId::parse(name, object));
-  TEST_OK(session.field_interact_object(object));
-  context = session.last_field_interaction_outcome().context;
+  FieldObjectID object;
+  TEST_OK(FieldObjectID::Parse(name, object));
+  TEST_OK(session.FieldInteractObject(object));
+  context = session.LastFieldInteractionOutcome().context;
   TEST_CHECK(context != 0u);
   return true;
 }
 
-bool interact_actor(CampaignSession& session, std::string_view name, ContextId& context)
+bool InteractActor(CampaignSession& session, std::string_view name, ContextID& context)
 {
-  FieldActorId actor;
-  TEST_OK(FieldActorId::parse(name, actor));
-  TEST_OK(session.field_interact_actor(actor));
-  context = session.last_field_interaction_outcome().context;
+  FieldActorID actor;
+  TEST_OK(FieldActorID::Parse(name, actor));
+  TEST_OK(session.FieldInteractActor(actor));
+  context = session.LastFieldInteractionOutcome().context;
   TEST_CHECK(context != 0u);
   return true;
 }
 
-bool read_flag(CampaignSession& session, std::string_view text, bool& out)
+bool ReadFlag(CampaignSession& session, std::string_view text, bool& out)
 {
-  ContentId id;
-  TEST_OK(ContentId::parse(text, id));
-  TEST_OK(session.flag(id, out));
+  ContentID id;
+  TEST_OK(ContentID::Parse(text, id));
+  TEST_OK(session.Flag(id, out));
   return true;
 }
 
-bool read_counter(CampaignSession& session, std::string_view text, std::int64_t& out)
+bool ReadCounter(CampaignSession& session, std::string_view text, std::int64_t& out)
 {
-  ContentId id;
-  TEST_OK(ContentId::parse(text, id));
-  TEST_OK(session.counter(id, out));
+  ContentID id;
+  TEST_OK(ContentID::Parse(text, id));
+  TEST_OK(session.Counter(id, out));
   return true;
 }
 
-bool test_authored_traversal_and_interactions()
+bool TestAuthoredTraversalAndInteractions()
 {
   std::unique_ptr<CampaignSession> session;
-  TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), session));
-  TEST_CHECK(session->field_runtime() != nullptr);
-  TEST_CHECK(session->field_runtime()->initialized());
-  TEST_CHECK(session->field_runtime()->active_place_name() == "camp");
-  TEST_CHECK(session->entities().alive_count() == 4u);
-  std::int32_t leader_x = 0;
-  std::int32_t leader_y = 0;
-  FieldDirection facing = FieldDirection::south;
+  TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, SliceGrants(), session));
+  TEST_CHECK(session->FieldRuntime() != nullptr);
+  TEST_CHECK(session->FieldRuntime()->Initialized());
+  TEST_CHECK(session->FieldRuntime()->ActivePlaceName() == "camp");
+  TEST_CHECK(session->Entities().AliveCount() == 4u);
+  std::int32_t leaderX = 0;
+  std::int32_t leaderY = 0;
+  FieldDirection facing = FieldDirection::South;
   std::uint64_t steps = 0;
-  TEST_OK(session->field_runtime()->leader_info(leader_x, leader_y, facing, steps));
-  TEST_CHECK(leader_x == 1 && leader_y == 1 && facing == FieldDirection::east && steps == 0u);
-  TEST_CHECK(!session->field_runtime()->command_pending());
+  TEST_OK(session->FieldRuntime()->LeaderInfo(leaderX, leaderY, facing, steps));
+  TEST_CHECK(leaderX == 1 && leaderY == 1 && facing == FieldDirection::East && steps == 0u);
+  TEST_CHECK(!session->FieldRuntime()->CommandPending());
 
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "camp", 1, 1));
-  TEST_CHECK(move_and_check(*session, FieldDirection::north, "blocked_tile", "camp", 1, 1));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "camp", 1, 1));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::North, "blocked_tile", "camp", 1, 1));
 
-  ContextId context = 0;
-  TEST_CHECK(interact_object(*session, "crate", context));
-  const auto crate_context = session->event_context(context);
-  TEST_CHECK(crate_context.has_value());
-  TEST_CHECK(crate_context->state == ContextState::completed);
+  ContextID context = 0;
+  TEST_CHECK(InteractObject(*session, "crate", context));
+  const auto crateContext = session->EventContext(context);
+  TEST_CHECK(crateContext.has_value());
+  TEST_CHECK(crateContext->state == ContextState::Completed);
   bool solid = true;
-  TEST_OK(session->field_runtime()->object_solid("crate", solid));
+  TEST_OK(session->FieldRuntime()->ObjectSolid("crate", solid));
   TEST_CHECK(!solid);
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 2, 1));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_actor", "camp", 2, 1));
-  TEST_CHECK(move_and_check(*session, FieldDirection::north, "blocked_tile", "camp", 2, 1));
-  TEST_CHECK(move_and_check(*session, FieldDirection::west, "moved", "camp", 1, 1));
-  TEST_CHECK(move_and_check(*session, FieldDirection::south, "moved", "camp", 1, 2));
-  TEST_CHECK(move_and_check(*session, FieldDirection::south, "moved", "camp", 1, 3));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 2, 3));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "camp", 2, 3));
-  TEST_CHECK(interact_object(*session, "barrier", context));
-  TEST_CHECK(session->event_context(context)->state == ContextState::completed);
-  bool bridge_open = false;
-  TEST_CHECK(read_flag(*session, "field.slice:campaign.flag/bridge_open", bridge_open));
-  TEST_CHECK(bridge_open);
-  TEST_OK(session->field_runtime()->object_solid("barrier", solid));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 2, 1));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_actor", "camp", 2, 1));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::North, "blocked_tile", "camp", 2, 1));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::West, "moved", "camp", 1, 1));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::South, "moved", "camp", 1, 2));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::South, "moved", "camp", 1, 3));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 2, 3));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "camp", 2, 3));
+  TEST_CHECK(InteractObject(*session, "barrier", context));
+  TEST_CHECK(session->EventContext(context)->state == ContextState::Completed);
+  bool bridgeOpen = false;
+  TEST_CHECK(ReadFlag(*session, "field.slice:campaign.flag/bridge_open", bridgeOpen));
+  TEST_CHECK(bridgeOpen);
+  TEST_OK(session->FieldRuntime()->ObjectSolid("barrier", solid));
   TEST_CHECK(!solid);
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 3, 3));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 4, 3));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 5, 3));
-  TEST_CHECK(move_and_check(*session, FieldDirection::north, "moved", "camp", 5, 2));
-  TEST_CHECK(move_and_check(*session, FieldDirection::north, "transitioned", "shrine", 1, 1));
-  const auto transition_outcome = session->field_runtime()->last_move_outcome();
-  TEST_CHECK(transition_outcome.transitioned);
-  TEST_CHECK(transition_outcome.facing == FieldDirection::north);
-  TEST_CHECK(transition_outcome.steps == 10u);
-  TEST_CHECK(session->field_runtime()->active_place_name() == "shrine");
-  TEST_CHECK(session->entities().alive_count() == 3u);
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 3, 3));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 4, 3));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 5, 3));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::North, "moved", "camp", 5, 2));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::North, "transitioned", "shrine", 1, 1));
+  const auto transitionOutcome = session->FieldRuntime()->LastMoveOutcome();
+  TEST_CHECK(transitionOutcome.transitioned);
+  TEST_CHECK(transitionOutcome.facing == FieldDirection::North);
+  TEST_CHECK(transitionOutcome.steps == 10u);
+  TEST_CHECK(session->FieldRuntime()->ActivePlaceName() == "shrine");
+  TEST_CHECK(session->Entities().AliveCount() == 3u);
   bool present = true;
-  TEST_OK(session->field_runtime()->actor_present("guide", present));
+  TEST_OK(session->FieldRuntime()->ActorPresent("guide", present));
   TEST_CHECK(!present);
-  TEST_OK(session->field_runtime()->actor_present("keeper", present));
+  TEST_OK(session->FieldRuntime()->ActorPresent("keeper", present));
   TEST_CHECK(present);
-  TEST_OK(session->field_runtime()->object_present("barrier", present));
+  TEST_OK(session->FieldRuntime()->ObjectPresent("barrier", present));
   TEST_CHECK(!present);
-  TEST_OK(session->field_runtime()->object_present("bell", present));
+  TEST_OK(session->FieldRuntime()->ObjectPresent("bell", present));
   TEST_CHECK(present);
 
-  FieldActorId guide_id;
-  TEST_OK(FieldActorId::parse("guide", guide_id));
-  TEST_ERROR(session->field_interact_actor(guide_id), ErrorCategory::validation, "field.actor_not_present");
+  FieldActorID guideID;
+  TEST_OK(FieldActorID::Parse("guide", guideID));
+  TEST_ERROR(session->FieldInteractActor(guideID), ErrorCategory::Validation, "field.actor_not_present");
 
-  FieldSnapshot shrine_snapshot;
-  TEST_OK(session->field_runtime()->capture_snapshot(shrine_snapshot));
-  TEST_CHECK(shrine_snapshot.place.value() == "shrine");
-  TEST_CHECK(shrine_snapshot.leader.x == 1 && shrine_snapshot.leader.y == 1);
-  TEST_CHECK(shrine_snapshot.leader.facing == FieldDirection::north);
-  TEST_CHECK(shrine_snapshot.leader.steps == 10u);
-  TEST_CHECK(shrine_snapshot.actors.size() == 1u);
-  TEST_CHECK(shrine_snapshot.actors[0].id.value() == "keeper");
-  TEST_CHECK(shrine_snapshot.objects.size() == 1u);
-  TEST_CHECK(shrine_snapshot.objects[0].id.value() == "bell");
-  TEST_CHECK(shrine_snapshot.persistent_actors.size() == 2u);
-  TEST_CHECK(shrine_snapshot.persistent_objects.size() == 2u);
-  bool barrier_retained = true;
-  bool bell_retained = false;
-  bool crate_retained = false;
-  for (const auto& record : shrine_snapshot.persistent_objects)
+  FieldSnapshot shrineSnapshot;
+  TEST_OK(session->FieldRuntime()->CaptureSnapshot(shrineSnapshot));
+  TEST_CHECK(shrineSnapshot.place.Value() == "shrine");
+  TEST_CHECK(shrineSnapshot.leader.x == 1 && shrineSnapshot.leader.y == 1);
+  TEST_CHECK(shrineSnapshot.leader.facing == FieldDirection::North);
+  TEST_CHECK(shrineSnapshot.leader.steps == 10u);
+  TEST_CHECK(shrineSnapshot.actors.size() == 1u);
+  TEST_CHECK(shrineSnapshot.actors[0].id.Value() == "keeper");
+  TEST_CHECK(shrineSnapshot.objects.size() == 1u);
+  TEST_CHECK(shrineSnapshot.objects[0].id.Value() == "bell");
+  TEST_CHECK(shrineSnapshot.persistentActors.size() == 2u);
+  TEST_CHECK(shrineSnapshot.persistentObjects.size() == 2u);
+  bool barrierRetained = true;
+  bool bellRetained = false;
+  bool crateRetained = false;
+  for (const auto& record : shrineSnapshot.persistentObjects)
   {
-    if (record.id.value() == "barrier")
-      barrier_retained = record.solid;
-    if (record.id.value() == "bell")
-      bell_retained = record.solid;
-    if (record.id.value() == "crate")
-      crate_retained = true;
+    if (record.id.Value() == "barrier")
+      barrierRetained = record.solid;
+    if (record.id.Value() == "bell")
+      bellRetained = record.solid;
+    if (record.id.Value() == "crate")
+      crateRetained = true;
   }
-  TEST_CHECK(!barrier_retained);
-  TEST_CHECK(!bell_retained);
-  TEST_CHECK(!crate_retained);
-  TEST_OK(session->field_runtime()->validate_snapshot(shrine_snapshot));
+  TEST_CHECK(!barrierRetained);
+  TEST_CHECK(!bellRetained);
+  TEST_CHECK(!crateRetained);
+  TEST_OK(session->FieldRuntime()->ValidateSnapshot(shrineSnapshot));
 
-  TEST_CHECK(handover_and_check(*session, "camp", 1, 1, true, "handover"));
-  TEST_CHECK(session->field_runtime()->active_place_name() == "camp");
-  TEST_CHECK(session->entities().alive_count() == 4u);
-  TEST_OK(session->field_runtime()->object_solid("crate", solid));
+  TEST_CHECK(HandoverAndCheck(*session, "camp", 1, 1, true, "handover"));
+  TEST_CHECK(session->FieldRuntime()->ActivePlaceName() == "camp");
+  TEST_CHECK(session->Entities().AliveCount() == 4u);
+  TEST_OK(session->FieldRuntime()->ObjectSolid("crate", solid));
   TEST_CHECK(solid);
-  TEST_OK(session->field_runtime()->object_solid("barrier", solid));
+  TEST_OK(session->FieldRuntime()->ObjectSolid("barrier", solid));
   TEST_CHECK(!solid);
-  TEST_OK(session->field_runtime()->actor_present("guide", present));
+  TEST_OK(session->FieldRuntime()->ActorPresent("guide", present));
   TEST_CHECK(present);
 
-  TEST_CHECK(handover_and_check(*session, "shrine", 3, 1, false, "blocked_actor"));
-  TEST_CHECK(session->field_runtime()->active_place_name() == "camp");
-  FieldPlaceId same;
-  TEST_OK(FieldPlaceId::parse("camp", same));
-  TEST_ERROR(session->prepare_field_handover(same, 1, 1), ErrorCategory::refused, "field.handover_same_place");
-  FieldPlaceId unknown;
-  TEST_OK(FieldPlaceId::parse("gamma", unknown));
-  TEST_ERROR(session->prepare_field_handover(unknown, 1, 1), ErrorCategory::validation, "field.unknown_place");
-  TEST_ERROR(session->prepare_field_handover(FieldPlaceId{}, 1, 1), ErrorCategory::validation, "field.unknown_place");
-  TEST_CHECK(!session->field_runtime()->command_pending());
+  TEST_CHECK(HandoverAndCheck(*session, "shrine", 3, 1, false, "blocked_actor"));
+  TEST_CHECK(session->FieldRuntime()->ActivePlaceName() == "camp");
+  FieldPlaceID same;
+  TEST_OK(FieldPlaceID::Parse("camp", same));
+  TEST_ERROR(session->PrepareFieldHandover(same, 1, 1), ErrorCategory::Refused, "field.handover_same_place");
+  FieldPlaceID unknown;
+  TEST_OK(FieldPlaceID::Parse("gamma", unknown));
+  TEST_ERROR(session->PrepareFieldHandover(unknown, 1, 1), ErrorCategory::Validation, "field.unknown_place");
+  TEST_ERROR(session->PrepareFieldHandover(FieldPlaceID{}, 1, 1), ErrorCategory::Validation, "field.unknown_place");
+  TEST_CHECK(!session->FieldRuntime()->CommandPending());
   return true;
 }
 
-bool test_field_waits_pending_and_capabilities()
+bool TestFieldWaitsPendingAndCapabilities()
 {
   {
     std::unique_ptr<CampaignSession> session;
-    TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), session));
-    TEST_OK(session->prepare_field_move(FieldDirection::east));
-    TEST_CHECK(session->field_runtime()->command_pending());
-    TEST_ERROR(session->prepare_field_move(FieldDirection::north), ErrorCategory::refused, "field.command_pending");
-    FieldPlaceId shrine;
-    TEST_OK(FieldPlaceId::parse("shrine", shrine));
-    TEST_ERROR(session->prepare_field_handover(shrine, 1, 1), ErrorCategory::refused, "field.command_pending");
-    TEST_OK(session->advance());
-    TEST_CHECK(!session->field_runtime()->command_pending());
-    TEST_CHECK(session->field_runtime()->last_move_outcome().reason == "blocked_object");
+    TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, SliceGrants(), session));
+    TEST_OK(session->PrepareFieldMove(FieldDirection::East));
+    TEST_CHECK(session->FieldRuntime()->CommandPending());
+    TEST_ERROR(session->PrepareFieldMove(FieldDirection::North), ErrorCategory::Refused, "field.command_pending");
+    FieldPlaceID shrine;
+    TEST_OK(FieldPlaceID::Parse("shrine", shrine));
+    TEST_ERROR(session->PrepareFieldHandover(shrine, 1, 1), ErrorCategory::Refused, "field.command_pending");
+    TEST_OK(session->Advance());
+    TEST_CHECK(!session->FieldRuntime()->CommandPending());
+    TEST_CHECK(session->FieldRuntime()->LastMoveOutcome().reason == "blocked_object");
 
-    ContextId crate_context = 0;
-    TEST_CHECK(interact_object(*session, "crate", crate_context));
-    TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 2, 1));
-    TEST_CHECK(move_and_check(*session, FieldDirection::west, "moved", "camp", 1, 1));
-    TEST_CHECK(move_and_check(*session, FieldDirection::south, "moved", "camp", 1, 2));
-    TEST_CHECK(move_and_check(*session, FieldDirection::south, "moved", "camp", 1, 3));
-    TEST_CHECK(move_and_check(*session, FieldDirection::east, "moved", "camp", 2, 3));
-    TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "camp", 2, 3));
-    ContextId barrier_context = 0;
-    TEST_CHECK(interact_object(*session, "barrier", barrier_context));
-    TEST_CHECK(barrier_context > crate_context);
-    ContextId guide_context = 0;
-    TEST_CHECK(interact_actor(*session, "guide", guide_context));
-    const auto waiting = session->event_context(guide_context);
+    ContextID crateContext = 0;
+    TEST_CHECK(InteractObject(*session, "crate", crateContext));
+    TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 2, 1));
+    TEST_CHECK(MoveAndCheck(*session, FieldDirection::West, "moved", "camp", 1, 1));
+    TEST_CHECK(MoveAndCheck(*session, FieldDirection::South, "moved", "camp", 1, 2));
+    TEST_CHECK(MoveAndCheck(*session, FieldDirection::South, "moved", "camp", 1, 3));
+    TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "moved", "camp", 2, 3));
+    TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "camp", 2, 3));
+    ContextID barrierContext = 0;
+    TEST_CHECK(InteractObject(*session, "barrier", barrierContext));
+    TEST_CHECK(barrierContext > crateContext);
+    ContextID guideContext = 0;
+    TEST_CHECK(InteractActor(*session, "guide", guideContext));
+    const auto waiting = session->EventContext(guideContext);
     TEST_CHECK(waiting.has_value());
-    TEST_CHECK(waiting->state == ContextState::waiting);
-    TEST_CHECK(waiting->wait_deadline > session->simulation().current_tick());
-    TEST_OK(session->advance());
-    TEST_CHECK(session->event_context(guide_context)->state == ContextState::waiting);
-    TEST_OK(session->advance());
-    const auto completed = session->event_context(guide_context);
+    TEST_CHECK(waiting->state == ContextState::Waiting);
+    TEST_CHECK(waiting->waitDeadline > session->Simulation().CurrentTick());
+    TEST_OK(session->Advance());
+    TEST_CHECK(session->EventContext(guideContext)->state == ContextState::Waiting);
+    TEST_OK(session->Advance());
+    const auto completed = session->EventContext(guideContext);
     TEST_CHECK(completed.has_value());
-    TEST_CHECK(completed->state == ContextState::completed);
+    TEST_CHECK(completed->state == ContextState::Completed);
     TEST_CHECK(completed->resumes == 2u);
-    bool guide_spoke = false;
-    TEST_CHECK(read_flag(*session, "field.slice:campaign.flag/guide_spoke", guide_spoke));
-    TEST_CHECK(guide_spoke);
+    bool guideSpoke = false;
+    TEST_CHECK(ReadFlag(*session, "field.slice:campaign.flag/guide_spoke", guideSpoke));
+    TEST_CHECK(guideSpoke);
     std::int64_t keys = 0;
-    TEST_CHECK(read_counter(*session, "field.slice:campaign.counter/keys", keys));
+    TEST_CHECK(ReadCounter(*session, "field.slice:campaign.counter/keys", keys));
     TEST_CHECK(keys == 1);
 
-    TEST_OK(session->pause());
-    TEST_ERROR(session->prepare_field_move(FieldDirection::east), ErrorCategory::refused, "campaign.paused");
-    TEST_OK(session->resume());
-    TEST_OK(session->terminate());
-    TEST_ERROR(session->prepare_field_move(FieldDirection::east), ErrorCategory::refused, "campaign.terminated");
-    FieldObjectId crate_id;
-    TEST_OK(FieldObjectId::parse("crate", crate_id));
-    TEST_ERROR(session->field_interact_object(crate_id), ErrorCategory::refused, "campaign.terminated");
+    TEST_OK(session->Pause());
+    TEST_ERROR(session->PrepareFieldMove(FieldDirection::East), ErrorCategory::Refused, "campaign.paused");
+    TEST_OK(session->Resume());
+    TEST_OK(session->Terminate());
+    TEST_ERROR(session->PrepareFieldMove(FieldDirection::East), ErrorCategory::Refused, "campaign.terminated");
+    FieldObjectID crateID;
+    TEST_OK(FieldObjectID::Parse("crate", crateID));
+    TEST_ERROR(session->FieldInteractObject(crateID), ErrorCategory::Refused, "campaign.terminated");
   }
 
   {
-    std::vector<CapabilityGrant> grants = slice_grants();
+    std::vector<CapabilityGrant> grants = SliceGrants();
     for (CapabilityGrant& grant : grants)
-      if (grant.script.canonical() == "field.slice:script.definition/barrier_toggle")
+      if (grant.script.Canonical() == "field.slice:script.definition/barrier_toggle")
         grant.capabilities = {"field.read", "state.write", "actor.inspect"};
     std::unique_ptr<CampaignSession> session;
-    TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, grants, session));
-    ContextId context = 0;
-    TEST_CHECK(interact_object(*session, "barrier", context));
-    const auto info = session->event_context(context);
+    TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, grants, session));
+    ContextID context = 0;
+    TEST_CHECK(InteractObject(*session, "barrier", context));
+    const auto info = session->EventContext(context);
     TEST_CHECK(info.has_value());
-    TEST_CHECK(info->state == ContextState::failed);
-    TEST_CHECK(info->diagnostic_code == "capability.denied");
+    TEST_CHECK(info->state == ContextState::Failed);
+    TEST_CHECK(info->diagnosticCode == "capability.denied");
     bool solid = false;
-    TEST_OK(session->field_runtime()->object_solid("barrier", solid));
+    TEST_OK(session->FieldRuntime()->ObjectSolid("barrier", solid));
     TEST_CHECK(solid);
-    bool bridge_open = true;
-    TEST_CHECK(read_flag(*session, "field.slice:campaign.flag/bridge_open", bridge_open));
-    TEST_CHECK(!bridge_open);
+    bool bridgeOpen = true;
+    TEST_CHECK(ReadFlag(*session, "field.slice:campaign.flag/bridge_open", bridgeOpen));
+    TEST_CHECK(!bridgeOpen);
   }
   return true;
 }
 
-bool test_leave_play_and_invalidation()
+bool TestLeavePlayAndInvalidation()
 {
   {
     std::unique_ptr<CampaignSession> session;
-    TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, true, slice_grants(), session));
-    ContextId context = 0;
-    TEST_CHECK(interact_actor(*session, "guide", context));
-    TEST_CHECK(session->event_context(context)->state == ContextState::waiting);
-    FieldActorId guide_id;
-    TEST_OK(FieldActorId::parse("guide", guide_id));
-    ct::sim::EntityId guide_entity;
-    TEST_OK(session->field_runtime()->actor_entity(guide_id, guide_entity));
-    TEST_CHECK(session->entities().is_alive(guide_entity));
-    TEST_OK(session->prepare_field_leave_actor(guide_id));
-    TEST_OK(session->advance());
-    TEST_CHECK(!session->entities().is_alive(guide_entity));
-    const auto invalidated = session->event_context(context);
+    TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, true, SliceGrants(), session));
+    ContextID context = 0;
+    TEST_CHECK(InteractActor(*session, "guide", context));
+    TEST_CHECK(session->EventContext(context)->state == ContextState::Waiting);
+    FieldActorID guideID;
+    TEST_OK(FieldActorID::Parse("guide", guideID));
+    CT::Sim::EntityID guideEntity;
+    TEST_OK(session->FieldRuntime()->ActorEntity(guideID, guideEntity));
+    TEST_CHECK(session->Entities().IsAlive(guideEntity));
+    TEST_OK(session->PrepareFieldLeaveActor(guideID));
+    TEST_OK(session->Advance());
+    TEST_CHECK(!session->Entities().IsAlive(guideEntity));
+    const auto invalidated = session->EventContext(context);
     TEST_CHECK(invalidated.has_value());
-    TEST_CHECK(invalidated->state == ContextState::invalidated);
-    TEST_CHECK(invalidated->diagnostic_code == "actor.invalidated");
-    TEST_CHECK(session->field_runtime()->last_removal_outcome().removed);
-    TEST_CHECK(session->field_runtime()->last_removal_outcome().reason == "removed");
-    TEST_OK(session->advance());
-    TEST_CHECK(session->event_context(context)->state == ContextState::invalidated);
-    TEST_ERROR(session->prepare_field_leave_actor(guide_id), ErrorCategory::validation, "field.actor_not_present");
-    FieldActorId hero_id;
-    TEST_OK(FieldActorId::parse("hero", hero_id));
-    TEST_ERROR(session->prepare_field_leave_actor(hero_id), ErrorCategory::refused, "field.leader_cannot_leave");
-    FieldActorId missing_id;
-    TEST_OK(FieldActorId::parse("missing", missing_id));
-    TEST_ERROR(session->prepare_field_leave_actor(missing_id), ErrorCategory::validation, "field.unknown_actor");
+    TEST_CHECK(invalidated->state == ContextState::Invalidated);
+    TEST_CHECK(invalidated->diagnosticCode == "actor.invalidated");
+    TEST_CHECK(session->FieldRuntime()->LastRemovalOutcome().removed);
+    TEST_CHECK(session->FieldRuntime()->LastRemovalOutcome().reason == "removed");
+    TEST_OK(session->Advance());
+    TEST_CHECK(session->EventContext(context)->state == ContextState::Invalidated);
+    TEST_ERROR(session->PrepareFieldLeaveActor(guideID), ErrorCategory::Validation, "field.actor_not_present");
+    FieldActorID heroID;
+    TEST_OK(FieldActorID::Parse("hero", heroID));
+    TEST_ERROR(session->PrepareFieldLeaveActor(heroID), ErrorCategory::Refused, "field.leader_cannot_leave");
+    FieldActorID missingID;
+    TEST_OK(FieldActorID::Parse("missing", missingID));
+    TEST_ERROR(session->PrepareFieldLeaveActor(missingID), ErrorCategory::Validation, "field.unknown_actor");
 
     FieldSnapshot snapshot;
-    TEST_OK(session->field_runtime()->capture_snapshot(snapshot));
-    for (const auto& record : snapshot.persistent_actors)
-      if (record.id.value() == "guide")
-        TEST_CHECK(record.left_play);
-    TEST_CHECK(handover_and_check(*session, "shrine", 1, 1, true, "handover"));
-    TEST_CHECK(handover_and_check(*session, "camp", 1, 1, true, "handover"));
+    TEST_OK(session->FieldRuntime()->CaptureSnapshot(snapshot));
+    for (const auto& record : snapshot.persistentActors)
+      if (record.id.Value() == "guide")
+        TEST_CHECK(record.leftPlay);
+    TEST_CHECK(HandoverAndCheck(*session, "shrine", 1, 1, true, "handover"));
+    TEST_CHECK(HandoverAndCheck(*session, "camp", 1, 1, true, "handover"));
     bool present = true;
-    TEST_OK(session->field_runtime()->actor_present("guide", present));
+    TEST_OK(session->FieldRuntime()->ActorPresent("guide", present));
     TEST_CHECK(!present);
-    TEST_CHECK(session->entities().alive_count() == 3u);
+    TEST_CHECK(session->Entities().AliveCount() == 3u);
   }
 
   {
     std::unique_ptr<CampaignSession> session;
-    TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), session));
-    TEST_CHECK(handover_and_check(*session, "shrine", 1, 1, true, "handover"));
-    ContextId context = 0;
-    TEST_CHECK(interact_object(*session, "bell", context));
-    TEST_CHECK(session->event_context(context)->state == ContextState::waiting);
-    FieldObjectId bell_id;
-    TEST_OK(FieldObjectId::parse("bell", bell_id));
-    ct::sim::EntityId bell_entity;
-    TEST_OK(session->field_runtime()->object_entity(bell_id, bell_entity));
-    TEST_OK(session->prepare_field_leave_object(bell_id));
-    TEST_OK(session->advance());
-    TEST_CHECK(!session->entities().is_alive(bell_entity));
-    TEST_CHECK(session->event_context(context)->state == ContextState::invalidated);
-    TEST_OK(session->advance());
-    TEST_CHECK(session->event_context(context)->state == ContextState::invalidated);
-    TEST_ERROR(session->prepare_field_leave_object(bell_id), ErrorCategory::validation, "field.object_not_present");
-    TEST_CHECK(handover_and_check(*session, "camp", 1, 1, true, "handover"));
-    TEST_CHECK(handover_and_check(*session, "shrine", 1, 1, true, "handover"));
+    TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, SliceGrants(), session));
+    TEST_CHECK(HandoverAndCheck(*session, "shrine", 1, 1, true, "handover"));
+    ContextID context = 0;
+    TEST_CHECK(InteractObject(*session, "bell", context));
+    TEST_CHECK(session->EventContext(context)->state == ContextState::Waiting);
+    FieldObjectID bellID;
+    TEST_OK(FieldObjectID::Parse("bell", bellID));
+    CT::Sim::EntityID bellEntity;
+    TEST_OK(session->FieldRuntime()->ObjectEntity(bellID, bellEntity));
+    TEST_OK(session->PrepareFieldLeaveObject(bellID));
+    TEST_OK(session->Advance());
+    TEST_CHECK(!session->Entities().IsAlive(bellEntity));
+    TEST_CHECK(session->EventContext(context)->state == ContextState::Invalidated);
+    TEST_OK(session->Advance());
+    TEST_CHECK(session->EventContext(context)->state == ContextState::Invalidated);
+    TEST_ERROR(session->PrepareFieldLeaveObject(bellID), ErrorCategory::Validation, "field.object_not_present");
+    TEST_CHECK(HandoverAndCheck(*session, "camp", 1, 1, true, "handover"));
+    TEST_CHECK(HandoverAndCheck(*session, "shrine", 1, 1, true, "handover"));
     bool present = true;
-    TEST_OK(session->field_runtime()->object_present("bell", present));
+    TEST_OK(session->FieldRuntime()->ObjectPresent("bell", present));
     TEST_CHECK(!present);
     FieldSnapshot snapshot;
-    TEST_OK(session->field_runtime()->capture_snapshot(snapshot));
+    TEST_OK(session->FieldRuntime()->CaptureSnapshot(snapshot));
     bool found = false;
-    for (const auto& record : snapshot.persistent_objects)
-      if (record.id.value() == "bell")
+    for (const auto& record : snapshot.persistentObjects)
+      if (record.id.Value() == "bell")
       {
         found = true;
-        TEST_CHECK(record.left_play);
+        TEST_CHECK(record.leftPlay);
       }
     TEST_CHECK(found);
   }
 
   {
     std::unique_ptr<CampaignSession> session;
-    TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), session));
-    ContextId context = 0;
-    TEST_CHECK(interact_object(*session, "crate", context));
-    FieldObjectId crate_id;
-    TEST_OK(FieldObjectId::parse("crate", crate_id));
-    TEST_OK(session->prepare_field_leave_object(crate_id));
-    TEST_OK(session->advance());
+    TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, SliceGrants(), session));
+    ContextID context = 0;
+    TEST_CHECK(InteractObject(*session, "crate", context));
+    FieldObjectID crateID;
+    TEST_OK(FieldObjectID::Parse("crate", crateID));
+    TEST_OK(session->PrepareFieldLeaveObject(crateID));
+    TEST_OK(session->Advance());
     bool present = true;
-    TEST_OK(session->field_runtime()->object_present("crate", present));
+    TEST_OK(session->FieldRuntime()->ObjectPresent("crate", present));
     TEST_CHECK(!present);
-    TEST_CHECK(handover_and_check(*session, "shrine", 1, 1, true, "handover"));
-    TEST_CHECK(handover_and_check(*session, "camp", 1, 1, true, "handover"));
-    TEST_OK(session->field_runtime()->object_present("crate", present));
+    TEST_CHECK(HandoverAndCheck(*session, "shrine", 1, 1, true, "handover"));
+    TEST_CHECK(HandoverAndCheck(*session, "camp", 1, 1, true, "handover"));
+    TEST_OK(session->FieldRuntime()->ObjectPresent("crate", present));
     TEST_CHECK(present);
     bool solid = false;
-    TEST_OK(session->field_runtime()->object_solid("crate", solid));
+    TEST_OK(session->FieldRuntime()->ObjectSolid("crate", solid));
     TEST_CHECK(solid);
   }
   return true;
 }
 
-bool test_snapshot_restore_and_trace_equivalence()
+bool TestSnapshotRestoreAndTraceEquivalence()
 {
   TemporaryDirectory dir("ct_m6_field", "fixture");
   std::shared_ptr<const ResolvedContent> content;
-  TEST_OK(resolve_package_text(dir.path, kFixturePackage, content));
-  ContentId campaign_id;
-  TEST_OK(ContentId::parse(kFixtureCampaignId, campaign_id));
+  TEST_OK(ResolvePackageText(dir.path, FixturePackage, content));
+  ContentID campaignID;
+  TEST_OK(ContentID::Parse(FixtureCampaignID, campaignID));
   std::unique_ptr<CampaignSession> session;
-  TEST_OK(CampaignSession::create(content, campaign_id, 42, session));
-  TEST_CHECK(session->field_runtime() != nullptr);
-  TEST_CHECK(session->event_runtime() == nullptr);
+  TEST_OK(CampaignSession::Create(content, campaignID, 42, session));
+  TEST_CHECK(session->FieldRuntime() != nullptr);
+  TEST_CHECK(session->EventRuntime() == nullptr);
 
-  const std::uint64_t initial_fingerprint = session->semantic_fingerprint();
+  const std::uint64_t initialFingerprint = session->SemanticFingerprint();
   CampaignSessionSnapshot initial;
-  TEST_OK(session->snapshot(initial));
+  TEST_OK(session->Snapshot(initial));
   TEST_CHECK(initial.field.has_value());
-  TEST_CHECK(initial.field->place.value() == "alpha");
+  TEST_CHECK(initial.field->place.Value() == "alpha");
   TEST_CHECK(initial.field->actors.size() == 1u);
   TEST_CHECK(initial.field->objects.size() == 2u);
-  TEST_CHECK(initial.field->persistent_actors.size() == 1u);
-  TEST_CHECK(initial.field->persistent_objects.size() == 1u);
-  TEST_OK(session->field_runtime()->validate_snapshot(*initial.field));
+  TEST_CHECK(initial.field->persistentActors.size() == 1u);
+  TEST_CHECK(initial.field->persistentObjects.size() == 1u);
+  TEST_OK(session->FieldRuntime()->ValidateSnapshot(*initial.field));
 
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "alpha", 1, 1));
-  TEST_CHECK(handover_and_check(*session, "beta", 1, 1, true, "handover"));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "alpha", 1, 1));
+  TEST_CHECK(HandoverAndCheck(*session, "beta", 1, 1, true, "handover"));
   CampaignSessionSnapshot beta;
-  TEST_OK(session->snapshot(beta));
+  TEST_OK(session->Snapshot(beta));
   TEST_CHECK(beta.field.has_value());
-  TEST_CHECK(beta.field->place.value() == "beta");
+  TEST_CHECK(beta.field->place.Value() == "beta");
   TEST_CHECK(beta.field->actors.empty());
   TEST_CHECK(beta.field->objects.empty());
-  const std::uint64_t beta_fingerprint = session->semantic_fingerprint();
-  TEST_CHECK(handover_and_check(*session, "alpha", 1, 1, true, "handover"));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "alpha", 1, 1));
-  const std::vector<ct::sim::EntityId> old_handles(session->entities().alive_entities().begin(),
-                                                   session->entities().alive_entities().end());
+  const std::uint64_t betaFingerprint = session->SemanticFingerprint();
+  TEST_CHECK(HandoverAndCheck(*session, "alpha", 1, 1, true, "handover"));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "alpha", 1, 1));
+  const std::vector<CT::Sim::EntityID> oldHandles(session->Entities().AliveEntities().begin(),
+                                                  session->Entities().AliveEntities().end());
 
-  TEST_OK(session->restore(initial));
-  TEST_CHECK(session->semantic_fingerprint() == initial_fingerprint);
-  CampaignSessionSnapshot restored_initial;
-  TEST_OK(session->snapshot(restored_initial));
-  TEST_CHECK(restored_initial.field == initial.field);
-  TEST_CHECK(session->entities().alive_count() == 4u);
-  for (const ct::sim::EntityId old : old_handles)
-    TEST_CHECK(!session->entities().is_alive(old));
-  FieldSnapshot restored_field;
-  TEST_OK(session->field_runtime()->capture_snapshot(restored_field));
-  TEST_CHECK(restored_field == *initial.field);
-  std::int32_t leader_x = 0;
-  std::int32_t leader_y = 0;
-  FieldDirection facing = FieldDirection::south;
+  TEST_OK(session->Restore(initial));
+  TEST_CHECK(session->SemanticFingerprint() == initialFingerprint);
+  CampaignSessionSnapshot restoredInitial;
+  TEST_OK(session->Snapshot(restoredInitial));
+  TEST_CHECK(restoredInitial.field == initial.field);
+  TEST_CHECK(session->Entities().AliveCount() == 4u);
+  for (const CT::Sim::EntityID old : oldHandles)
+    TEST_CHECK(!session->Entities().IsAlive(old));
+  FieldSnapshot restoredField;
+  TEST_OK(session->FieldRuntime()->CaptureSnapshot(restoredField));
+  TEST_CHECK(restoredField == *initial.field);
+  std::int32_t leaderX = 0;
+  std::int32_t leaderY = 0;
+  FieldDirection facing = FieldDirection::South;
   std::uint64_t steps = 0;
-  TEST_OK(session->field_runtime()->leader_info(leader_x, leader_y, facing, steps));
-  TEST_CHECK(leader_x == 1 && leader_y == 1 && facing == FieldDirection::east && steps == 0u);
+  TEST_OK(session->FieldRuntime()->LeaderInfo(leaderX, leaderY, facing, steps));
+  TEST_CHECK(leaderX == 1 && leaderY == 1 && facing == FieldDirection::East && steps == 0u);
 
-  TEST_OK(session->restore(beta));
-  TEST_CHECK(session->field_runtime()->active_place_name() == "beta");
-  TEST_CHECK(session->semantic_fingerprint() == beta_fingerprint);
+  TEST_OK(session->Restore(beta));
+  TEST_CHECK(session->FieldRuntime()->ActivePlaceName() == "beta");
+  TEST_CHECK(session->SemanticFingerprint() == betaFingerprint);
 
-  const std::uint64_t beta_before_failures = session->semantic_fingerprint();
-  CampaignSessionSnapshot missing_field = beta;
-  missing_field.field.reset();
-  TEST_ERROR(session->restore(missing_field), ErrorCategory::validation, "campaign.invalid_snapshot");
-  TEST_CHECK(session->semantic_fingerprint() == beta_before_failures);
-  CampaignSessionSnapshot unknown_place = initial;
-  TEST_OK(FieldPlaceId::parse("gamma", unknown_place.field->place));
-  TEST_ERROR(session->restore(unknown_place), ErrorCategory::validation, "field.invalid_snapshot");
-  TEST_CHECK(session->semantic_fingerprint() == beta_before_failures);
-  CampaignSessionSnapshot missing_actor = initial;
-  missing_actor.field->persistent_actors[0].left_play = true;
-  TEST_ERROR(session->restore(missing_actor), ErrorCategory::validation, "field.invalid_snapshot");
-  TEST_CHECK(session->semantic_fingerprint() == beta_before_failures);
-  CampaignSessionSnapshot wall_placement = initial;
-  wall_placement.field->leader.y = 2;
-  TEST_ERROR(session->restore(wall_placement), ErrorCategory::validation, "field.invalid_snapshot");
-  CampaignSessionSnapshot missing_store = initial;
-  TEST_CHECK(!missing_store.simulation.entities.records.empty());
-  missing_store.simulation.entities.records.pop_back();
-  TEST_ERROR(session->restore(missing_store), ErrorCategory::validation, "field.invalid_snapshot");
-  TEST_CHECK(session->semantic_fingerprint() == beta_before_failures);
-  TEST_CHECK(session->entities().alive_count() == 1u);
+  const std::uint64_t betaBeforeFailures = session->SemanticFingerprint();
+  CampaignSessionSnapshot missingField = beta;
+  missingField.field.reset();
+  TEST_ERROR(session->Restore(missingField), ErrorCategory::Validation, "campaign.invalid_snapshot");
+  TEST_CHECK(session->SemanticFingerprint() == betaBeforeFailures);
+  CampaignSessionSnapshot unknownPlace = initial;
+  TEST_OK(FieldPlaceID::Parse("gamma", unknownPlace.field->place));
+  TEST_ERROR(session->Restore(unknownPlace), ErrorCategory::Validation, "field.invalid_snapshot");
+  TEST_CHECK(session->SemanticFingerprint() == betaBeforeFailures);
+  CampaignSessionSnapshot missingActor = initial;
+  missingActor.field->persistentActors[0].leftPlay = true;
+  TEST_ERROR(session->Restore(missingActor), ErrorCategory::Validation, "field.invalid_snapshot");
+  TEST_CHECK(session->SemanticFingerprint() == betaBeforeFailures);
+  CampaignSessionSnapshot wallPlacement = initial;
+  wallPlacement.field->leader.y = 2;
+  TEST_ERROR(session->Restore(wallPlacement), ErrorCategory::Validation, "field.invalid_snapshot");
+  CampaignSessionSnapshot missingStore = initial;
+  TEST_CHECK(!missingStore.simulation.entities.records.empty());
+  missingStore.simulation.entities.records.pop_back();
+  TEST_ERROR(session->Restore(missingStore), ErrorCategory::Validation, "field.invalid_snapshot");
+  TEST_CHECK(session->SemanticFingerprint() == betaBeforeFailures);
+  TEST_CHECK(session->Entities().AliveCount() == 1u);
 
   std::unique_ptr<CampaignSession> traced;
-  TEST_OK(CampaignSession::create(content, campaign_id, 42, traced, CampaignOptions{true, 1024, {}, {}, {}}));
-  TEST_CHECK(session->semantic_fingerprint() == beta_before_failures);
-  TEST_OK(traced->restore(initial));
-  TEST_CHECK(move_and_check(*traced, FieldDirection::east, "blocked_object", "alpha", 1, 1));
-  TEST_CHECK(handover_and_check(*traced, "beta", 1, 1, true, "handover"));
-  TEST_CHECK(handover_and_check(*traced, "alpha", 1, 1, true, "handover"));
-  TEST_CHECK(move_and_check(*traced, FieldDirection::east, "blocked_object", "alpha", 1, 1));
-  TEST_CHECK(session->restore(initial));
-  TEST_OK(session->restore(initial));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "alpha", 1, 1));
-  TEST_CHECK(handover_and_check(*session, "beta", 1, 1, true, "handover"));
-  TEST_CHECK(handover_and_check(*session, "alpha", 1, 1, true, "handover"));
-  TEST_CHECK(move_and_check(*session, FieldDirection::east, "blocked_object", "alpha", 1, 1));
-  TEST_CHECK(session->semantic_fingerprint() == traced->semantic_fingerprint());
-  TEST_CHECK(session->simulation().state_fingerprint() == traced->simulation().state_fingerprint());
-  CampaignSessionSnapshot plain_snapshot;
-  CampaignSessionSnapshot traced_snapshot;
-  TEST_OK(session->snapshot(plain_snapshot));
-  TEST_OK(traced->snapshot(traced_snapshot));
-  TEST_CHECK(plain_snapshot.field == traced_snapshot.field);
-  TEST_CHECK(session->trace().empty());
-  TEST_CHECK(!traced->trace().empty());
-  const std::string traced_text = traced->trace_text();
-  TEST_CHECK(traced_text.find("field_handover:alpha->beta") != std::string::npos);
-  TEST_CHECK(traced_text.find("field_move_result:east:blocked_object:2,1") != std::string::npos);
-  TEST_CHECK(traced_text.find("field_passability:blocked_object") != std::string::npos);
+  TEST_OK(CampaignSession::Create(content, campaignID, 42, traced, CampaignOptions{true, 1024, {}, {}, {}}));
+  TEST_CHECK(session->SemanticFingerprint() == betaBeforeFailures);
+  TEST_OK(traced->Restore(initial));
+  TEST_CHECK(MoveAndCheck(*traced, FieldDirection::East, "blocked_object", "alpha", 1, 1));
+  TEST_CHECK(HandoverAndCheck(*traced, "beta", 1, 1, true, "handover"));
+  TEST_CHECK(HandoverAndCheck(*traced, "alpha", 1, 1, true, "handover"));
+  TEST_CHECK(MoveAndCheck(*traced, FieldDirection::East, "blocked_object", "alpha", 1, 1));
+  TEST_CHECK(session->Restore(initial));
+  TEST_OK(session->Restore(initial));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "alpha", 1, 1));
+  TEST_CHECK(HandoverAndCheck(*session, "beta", 1, 1, true, "handover"));
+  TEST_CHECK(HandoverAndCheck(*session, "alpha", 1, 1, true, "handover"));
+  TEST_CHECK(MoveAndCheck(*session, FieldDirection::East, "blocked_object", "alpha", 1, 1));
+  TEST_CHECK(session->SemanticFingerprint() == traced->SemanticFingerprint());
+  TEST_CHECK(session->Simulation().StateFingerprint() == traced->Simulation().StateFingerprint());
+  CampaignSessionSnapshot plainSnapshot;
+  CampaignSessionSnapshot tracedSnapshot;
+  TEST_OK(session->Snapshot(plainSnapshot));
+  TEST_OK(traced->Snapshot(tracedSnapshot));
+  TEST_CHECK(plainSnapshot.field == tracedSnapshot.field);
+  TEST_CHECK(session->Trace().empty());
+  TEST_CHECK(!traced->Trace().empty());
+  const std::string tracedText = traced->TraceText();
+  TEST_CHECK(tracedText.find("field_handover:alpha->beta") != std::string::npos);
+  TEST_CHECK(tracedText.find("field_move_result:east:blocked_object:2,1") != std::string::npos);
+  TEST_CHECK(tracedText.find("field_passability:blocked_object") != std::string::npos);
   return true;
 }
 
-bool run_scripted_sequence(CampaignSession& session)
+bool RunScriptedSequence(CampaignSession& session)
 {
-  ContextId context = 0;
-  TEST_CHECK(interact_object(session, "crate", context));
-  TEST_CHECK(move_and_check(session, FieldDirection::east, "moved", "camp", 2, 1));
-  TEST_CHECK(move_and_check(session, FieldDirection::west, "moved", "camp", 1, 1));
-  TEST_CHECK(move_and_check(session, FieldDirection::south, "moved", "camp", 1, 2));
-  TEST_CHECK(move_and_check(session, FieldDirection::south, "moved", "camp", 1, 3));
-  TEST_CHECK(move_and_check(session, FieldDirection::east, "moved", "camp", 2, 3));
-  TEST_CHECK(move_and_check(session, FieldDirection::east, "blocked_object", "camp", 2, 3));
-  TEST_CHECK(interact_object(session, "barrier", context));
-  TEST_CHECK(interact_actor(session, "guide", context));
-  TEST_OK(session.advance());
-  TEST_OK(session.advance());
-  TEST_CHECK(handover_and_check(session, "shrine", 1, 1, true, "handover"));
-  TEST_CHECK(interact_actor(session, "keeper", context));
-  TEST_OK(session.advance());
+  ContextID context = 0;
+  TEST_CHECK(InteractObject(session, "crate", context));
+  TEST_CHECK(MoveAndCheck(session, FieldDirection::East, "moved", "camp", 2, 1));
+  TEST_CHECK(MoveAndCheck(session, FieldDirection::West, "moved", "camp", 1, 1));
+  TEST_CHECK(MoveAndCheck(session, FieldDirection::South, "moved", "camp", 1, 2));
+  TEST_CHECK(MoveAndCheck(session, FieldDirection::South, "moved", "camp", 1, 3));
+  TEST_CHECK(MoveAndCheck(session, FieldDirection::East, "moved", "camp", 2, 3));
+  TEST_CHECK(MoveAndCheck(session, FieldDirection::East, "blocked_object", "camp", 2, 3));
+  TEST_CHECK(InteractObject(session, "barrier", context));
+  TEST_CHECK(InteractActor(session, "guide", context));
+  TEST_OK(session.Advance());
+  TEST_OK(session.Advance());
+  TEST_CHECK(HandoverAndCheck(session, "shrine", 1, 1, true, "handover"));
+  TEST_CHECK(InteractActor(session, "keeper", context));
+  TEST_OK(session.Advance());
   return true;
 }
 
-bool test_deterministic_execution_isolation_and_trace_order()
+bool TestDeterministicExecutionIsolationAndTraceOrder()
 {
   std::unique_ptr<CampaignSession> first;
   std::unique_ptr<CampaignSession> second;
-  TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, true, slice_grants(), first));
-  TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, true, slice_grants(), second));
-  TEST_CHECK(run_scripted_sequence(*first));
-  TEST_CHECK(run_scripted_sequence(*second));
-  TEST_CHECK(first->semantic_fingerprint() == second->semantic_fingerprint());
-  TEST_CHECK(first->trace_text() == second->trace_text());
-  TEST_CHECK(first->event_contexts().size() == second->event_contexts().size());
-  for (std::size_t index = 0; index < first->event_contexts().size(); ++index)
+  TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, true, SliceGrants(), first));
+  TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, true, SliceGrants(), second));
+  TEST_CHECK(RunScriptedSequence(*first));
+  TEST_CHECK(RunScriptedSequence(*second));
+  TEST_CHECK(first->SemanticFingerprint() == second->SemanticFingerprint());
+  TEST_CHECK(first->TraceText() == second->TraceText());
+  TEST_CHECK(first->EventContexts().size() == second->EventContexts().size());
+  for (std::size_t index = 0; index < first->EventContexts().size(); ++index)
   {
-    const std::vector<EventContextInfo> first_contexts = first->event_contexts();
-    const std::vector<EventContextInfo> second_contexts = second->event_contexts();
-    const EventContextInfo& left = first_contexts[index];
-    const EventContextInfo& right = second_contexts[index];
+    const std::vector<EventContextInfo> firstContexts = first->EventContexts();
+    const std::vector<EventContextInfo> secondContexts = second->EventContexts();
+    const EventContextInfo& left = firstContexts[index];
+    const EventContextInfo& right = secondContexts[index];
     TEST_CHECK(left.id == right.id);
     TEST_CHECK(left.state == right.state);
     TEST_CHECK(left.capabilities == right.capabilities);
     TEST_CHECK(left.resumes == right.resumes);
-    TEST_CHECK(left.diagnostic_code == right.diagnostic_code);
+    TEST_CHECK(left.diagnosticCode == right.diagnosticCode);
   }
-  FieldSnapshot left_snapshot;
-  FieldSnapshot right_snapshot;
-  TEST_OK(first->field_runtime()->capture_snapshot(left_snapshot));
-  TEST_OK(second->field_runtime()->capture_snapshot(right_snapshot));
-  TEST_CHECK(left_snapshot == right_snapshot);
+  FieldSnapshot leftSnapshot;
+  FieldSnapshot rightSnapshot;
+  TEST_OK(first->FieldRuntime()->CaptureSnapshot(leftSnapshot));
+  TEST_OK(second->FieldRuntime()->CaptureSnapshot(rightSnapshot));
+  TEST_CHECK(leftSnapshot == rightSnapshot);
 
-  const std::string trace_text = first->trace_text();
-  const std::size_t progression = trace_text.find("label=campaign-progression");
-  const std::size_t field_system = trace_text.find("label=field-runtime");
-  const std::size_t event_system = trace_text.find("label=campaign-event-execution");
+  const std::string traceText = first->TraceText();
+  const std::size_t progression = traceText.find("label=campaign-progression");
+  const std::size_t fieldSystem = traceText.find("label=field-runtime");
+  const std::size_t eventSystem = traceText.find("label=campaign-event-execution");
   TEST_CHECK(progression != std::string::npos);
-  TEST_CHECK(field_system != std::string::npos);
-  TEST_CHECK(event_system != std::string::npos);
-  TEST_CHECK(progression < field_system && field_system < event_system);
-  TEST_CHECK(trace_text.find("field_interaction:actor:guide") != std::string::npos);
-  TEST_CHECK(trace_text.find("field_interaction:object:barrier") != std::string::npos);
-  TEST_CHECK(trace_text.find("field_handover:camp->shrine") != std::string::npos);
-  TEST_CHECK(trace_text.find("wait:2") != std::string::npos);
+  TEST_CHECK(fieldSystem != std::string::npos);
+  TEST_CHECK(eventSystem != std::string::npos);
+  TEST_CHECK(progression < fieldSystem && fieldSystem < eventSystem);
+  TEST_CHECK(traceText.find("field_interaction:actor:guide") != std::string::npos);
+  TEST_CHECK(traceText.find("field_interaction:object:barrier") != std::string::npos);
+  TEST_CHECK(traceText.find("field_handover:camp->shrine") != std::string::npos);
+  TEST_CHECK(traceText.find("wait:2") != std::string::npos);
 
   std::unique_ptr<CampaignSession> untraced;
-  TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), untraced));
-  TEST_CHECK(run_scripted_sequence(*untraced));
-  TEST_CHECK(untraced->semantic_fingerprint() == first->semantic_fingerprint());
-  TEST_CHECK(untraced->simulation().state_fingerprint() == first->simulation().state_fingerprint());
-  TEST_CHECK(untraced->trace().empty());
-  FieldSnapshot untraced_snapshot;
-  TEST_OK(untraced->field_runtime()->capture_snapshot(untraced_snapshot));
-  TEST_CHECK(untraced_snapshot == left_snapshot);
-  TEST_CHECK(untraced->event_contexts().size() == first->event_contexts().size());
-  for (std::size_t index = 0; index < untraced->event_contexts().size(); ++index)
+  TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, SliceGrants(), untraced));
+  TEST_CHECK(RunScriptedSequence(*untraced));
+  TEST_CHECK(untraced->SemanticFingerprint() == first->SemanticFingerprint());
+  TEST_CHECK(untraced->Simulation().StateFingerprint() == first->Simulation().StateFingerprint());
+  TEST_CHECK(untraced->Trace().empty());
+  FieldSnapshot untracedSnapshot;
+  TEST_OK(untraced->FieldRuntime()->CaptureSnapshot(untracedSnapshot));
+  TEST_CHECK(untracedSnapshot == leftSnapshot);
+  TEST_CHECK(untraced->EventContexts().size() == first->EventContexts().size());
+  for (std::size_t index = 0; index < untraced->EventContexts().size(); ++index)
   {
-    TEST_CHECK(untraced->event_contexts()[index].state == first->event_contexts()[index].state);
-    TEST_CHECK(untraced->event_contexts()[index].resumes == first->event_contexts()[index].resumes);
-    TEST_CHECK(untraced->event_contexts()[index].capabilities == first->event_contexts()[index].capabilities);
+    TEST_CHECK(untraced->EventContexts()[index].state == first->EventContexts()[index].state);
+    TEST_CHECK(untraced->EventContexts()[index].resumes == first->EventContexts()[index].resumes);
+    TEST_CHECK(untraced->EventContexts()[index].capabilities == first->EventContexts()[index].capabilities);
   }
 
   std::unique_ptr<CampaignSession> isolated;
-  TEST_OK(create_session(slice_root(), kSliceCampaignId, 99, false, slice_grants(), isolated));
-  const std::uint64_t isolated_before = isolated->semantic_fingerprint();
-  const ct::sim::EntityId foreign_handle = first->entities().alive_entities().front();
-  TEST_CHECK(!isolated->entities().is_alive(foreign_handle));
-  TEST_CHECK(first->semantic_fingerprint() != isolated_before);
-  TEST_CHECK(isolated->field_runtime()->active_place_name() == "camp");
-  TEST_CHECK(isolated->entities().alive_count() == 4u);
-  bool bridge_open = true;
-  TEST_CHECK(read_flag(*isolated, "field.slice:campaign.flag/bridge_open", bridge_open));
-  TEST_CHECK(!bridge_open);
+  TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 99, false, SliceGrants(), isolated));
+  const std::uint64_t isolatedBefore = isolated->SemanticFingerprint();
+  const CT::Sim::EntityID foreignHandle = first->Entities().AliveEntities().front();
+  TEST_CHECK(!isolated->Entities().IsAlive(foreignHandle));
+  TEST_CHECK(first->SemanticFingerprint() != isolatedBefore);
+  TEST_CHECK(isolated->FieldRuntime()->ActivePlaceName() == "camp");
+  TEST_CHECK(isolated->Entities().AliveCount() == 4u);
+  bool bridgeOpen = true;
+  TEST_CHECK(ReadFlag(*isolated, "field.slice:campaign.flag/bridge_open", bridgeOpen));
+  TEST_CHECK(!bridgeOpen);
   std::int32_t x = 0;
   std::int32_t y = 0;
-  FieldDirection facing = FieldDirection::south;
+  FieldDirection facing = FieldDirection::South;
   std::uint64_t steps = 0;
-  TEST_OK(isolated->field_runtime()->leader_info(x, y, facing, steps));
-  TEST_CHECK(x == 1 && y == 1 && facing == FieldDirection::east && steps == 0u);
-  TEST_CHECK(isolated->semantic_fingerprint() == isolated_before);
+  TEST_OK(isolated->FieldRuntime()->LeaderInfo(x, y, facing, steps));
+  TEST_CHECK(x == 1 && y == 1 && facing == FieldDirection::East && steps == 0u);
+  TEST_CHECK(isolated->SemanticFingerprint() == isolatedBefore);
   return true;
 }
 
-bool expect_invalid_package(std::string_view name, std::string_view text)
+bool ExpectInvalidPackage(std::string_view name, std::string_view text)
 {
   TemporaryDirectory dir("ct_m6_field", name);
-  ct::content_io::AuthoredContentSet set;
-  const Status status = ingest_package_text(dir.path, text, set);
-  TEST_CHECK(!status.is_ok());
-  TEST_CHECK(!status.diagnostics().empty());
-  TEST_CHECK(status.diagnostics().front().category == ErrorCategory::validation);
+  CT::ContentIO::AuthoredContentSet set;
+  const Status status = IngestPackageText(dir.path, text, set);
+  TEST_CHECK(!status.IsOk());
+  TEST_CHECK(!status.Diagnostics().empty());
+  TEST_CHECK(status.Diagnostics().front().category == ErrorCategory::Validation);
   return true;
 }
 
-bool test_invalid_content_references_and_host_api()
+bool TestInvalidContentReferencesAndHostAPI()
 {
-  const std::string base(kFixturePackage);
-  TEST_CHECK(expect_invalid_package("row_width", replace_once(base, R"(row "#.....#")", R"(row "#....#")")));
-  TEST_CHECK(expect_invalid_package("tile", replace_once(base, R"(row "#.....#")", R"(row "#..x..#")")));
-  TEST_CHECK(expect_invalid_package("wall_actor", replace_once(base, "position 3 1", "position 3 2")));
-  TEST_CHECK(expect_invalid_package("overlap", replace_once(base, "position 2 1", "position 1 1")));
-  TEST_CHECK(expect_invalid_package("unknown_connection", replace_once(base, "to beta at 1 1", "to gamma at 1 1")));
-  TEST_CHECK(expect_invalid_package("unknown_start", replace_once(base, "start alpha 1 1", "start gamma 1 1")));
-  TEST_CHECK(expect_invalid_package("missing_leader", replace_once(base, "leader hero", "leader nobody")));
+  const std::string base(FixturePackage);
+  TEST_CHECK(ExpectInvalidPackage("row_width", ReplaceOnce(base, R"(row "#.....#")", R"(row "#....#")")));
+  TEST_CHECK(ExpectInvalidPackage("tile", ReplaceOnce(base, R"(row "#.....#")", R"(row "#..x..#")")));
+  TEST_CHECK(ExpectInvalidPackage("wall_actor", ReplaceOnce(base, "position 3 1", "position 3 2")));
+  TEST_CHECK(ExpectInvalidPackage("overlap", ReplaceOnce(base, "position 2 1", "position 1 1")));
+  TEST_CHECK(ExpectInvalidPackage("unknown_connection", ReplaceOnce(base, "to beta at 1 1", "to gamma at 1 1")));
+  TEST_CHECK(ExpectInvalidPackage("unknown_start", ReplaceOnce(base, "start alpha 1 1", "start gamma 1 1")));
+  TEST_CHECK(ExpectInvalidPackage("missing_leader", ReplaceOnce(base, "leader hero", "leader nobody")));
 
   {
     TemporaryDirectory dir("ct_m6_field", "bad_bootstrap");
     std::shared_ptr<const ResolvedContent> content;
     const std::string text =
-      replace_once(base, "field test.field:field.world/two_room", "field test.field:field.world/missing");
-    TEST_ERROR(resolve_package_text(dir.path, text, content), ErrorCategory::validation,
-               "content.reference_unresolved");
+      ReplaceOnce(base, "field test.field:field.world/two_room", "field test.field:field.world/missing");
+    TEST_ERROR(ResolvePackageText(dir.path, text, content), ErrorCategory::Validation, "content.reference_unresolved");
   }
   {
     TemporaryDirectory dir("ct_m6_field", "bad_interaction_ref");
-    const std::string original = read_text(slice_root() / "field_slice.ctpkg");
-    const std::string text = replace_once(original, "interact field.slice:event.definition/barrier_toggle",
-                                          "interact field.slice:event.definition/missing");
-    copy_tree(slice_root(), dir.path);
-    write_text(dir.path / "field_slice.ctpkg", text);
-    ct::content_io::AuthoredContentSet set;
-    const Status ingest = ct::content_io::ingest_authored_content_directory(dir.path, set);
-    if (ingest.is_ok())
+    const std::string original = ReadText(SliceRoot() / "field_slice.ctpkg");
+    const std::string text = ReplaceOnce(original, "interact field.slice:event.definition/barrier_toggle",
+                                         "interact field.slice:event.definition/missing");
+    CopyTree(SliceRoot(), dir.path);
+    WriteText(dir.path / "field_slice.ctpkg", text);
+    CT::ContentIO::AuthoredContentSet set;
+    const Status ingest = CT::ContentIO::IngestAuthoredContentDirectory(dir.path, set);
+    if (ingest.IsOk())
     {
-      ContentId campaign_id;
-      TEST_OK(ContentId::parse(kSliceCampaignId, campaign_id));
+      ContentID campaignID;
+      TEST_OK(ContentID::Parse(SliceCampaignID, campaignID));
       std::shared_ptr<const ResolvedContent> content;
-      TEST_ERROR(ct::content_io::resolve_authored_campaign(set.catalog, campaign_id, content),
-                 ErrorCategory::validation, "content.reference_unresolved");
+      TEST_ERROR(CT::ContentIO::ResolveAuthoredCampaign(set.catalog, campaignID, content), ErrorCategory::Validation,
+                 "content.reference_unresolved");
     }
     else
     {
-      TEST_CHECK(ingest.diagnostics().front().category == ErrorCategory::validation);
+      TEST_CHECK(ingest.Diagnostics().front().category == ErrorCategory::Validation);
     }
   }
   {
     TemporaryDirectory dir("ct_m6_field", "campaign_scoped_interaction");
-    const std::string original = read_text(slice_root() / "field_slice.ctpkg");
-    const std::string text = replace_once(original, "trigger field_barrier_toggle\n  context actor",
-                                          "trigger field_barrier_toggle\n  context campaign");
-    copy_tree(slice_root(), dir.path);
-    write_text(dir.path / "field_slice.ctpkg", text);
+    const std::string original = ReadText(SliceRoot() / "field_slice.ctpkg");
+    const std::string text = ReplaceOnce(original, "trigger field_barrier_toggle\n  context actor",
+                                         "trigger field_barrier_toggle\n  context campaign");
+    CopyTree(SliceRoot(), dir.path);
+    WriteText(dir.path / "field_slice.ctpkg", text);
     std::unique_ptr<CampaignSession> session;
-    TEST_ERROR(create_session(dir.path, kSliceCampaignId, 42, false, slice_grants(), session),
-               ErrorCategory::validation, "field.invalid_interaction");
+    TEST_ERROR(CreateSession(dir.path, SliceCampaignID, 42, false, SliceGrants(), session), ErrorCategory::Validation,
+               "field.invalid_interaction");
   }
   {
     TemporaryDirectory dir("ct_m6_field", "host_api_one_field");
-    const std::string original = read_text(slice_root() / "field_slice.ctpkg");
-    const std::string text = replace_once(original, "host_api 2", "host_api 1");
-    copy_tree(slice_root(), dir.path);
-    write_text(dir.path / "field_slice.ctpkg", text);
+    const std::string original = ReadText(SliceRoot() / "field_slice.ctpkg");
+    const std::string text = ReplaceOnce(original, "host_api 2", "host_api 1");
+    CopyTree(SliceRoot(), dir.path);
+    WriteText(dir.path / "field_slice.ctpkg", text);
     std::unique_ptr<CampaignSession> session;
-    const Status status = create_session(dir.path, kSliceCampaignId, 42, false, slice_grants(), session);
-    TEST_CHECK(!status.is_ok());
-    TEST_CHECK(status.diagnostics().front().category == ErrorCategory::validation);
-    TEST_CHECK(status.diagnostics().front().code == "script.invalid_content");
+    const Status status = CreateSession(dir.path, SliceCampaignID, 42, false, SliceGrants(), session);
+    TEST_CHECK(!status.IsOk());
+    TEST_CHECK(status.Diagnostics().front().category == ErrorCategory::Validation);
+    TEST_CHECK(status.Diagnostics().front().code == "script.invalid_content");
   }
   {
-    TEST_CHECK(ct::scripting::capability_from_token("field.read") == ct::scripting::Capability::field_read);
-    TEST_CHECK(ct::scripting::capability_from_token("field.write") == ct::scripting::Capability::field_write);
-    TEST_CHECK(std::string_view(ct::scripting::to_string(ct::scripting::Capability::field_read)) == "field.read");
-    TEST_CHECK(std::string_view(ct::scripting::to_string(ct::scripting::Capability::field_write)) == "field.write");
-    TEST_CHECK(ct::scripting::all_capability_bits() == 2047u);
-    TEST_CHECK(ct::content::kMinScriptHostApiVersion == 1u);
-    TEST_CHECK(ct::content::kScriptHostApiVersion == 4u);
+    TEST_CHECK(CT::Scripting::CapabilityFromToken("field.read") == CT::Scripting::Capability::FieldRead);
+    TEST_CHECK(CT::Scripting::CapabilityFromToken("field.write") == CT::Scripting::Capability::FieldWrite);
+    TEST_CHECK(std::string_view(CT::Scripting::ToString(CT::Scripting::Capability::FieldRead)) == "field.read");
+    TEST_CHECK(std::string_view(CT::Scripting::ToString(CT::Scripting::Capability::FieldWrite)) == "field.write");
+    TEST_CHECK(CT::Scripting::AllCapabilityBits() == 2047u);
+    TEST_CHECK(CT::Content::MinScriptHostAPIVersion == 1u);
+    TEST_CHECK(CT::Content::ScriptHostAPIVersion == 4u);
   }
   return true;
 }
 
-bool test_authored_edits_without_recompilation()
+bool TestAuthoredEditsWithoutRecompilation()
 {
   std::unique_ptr<CampaignSession> original;
-  TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), original));
+  TEST_OK(CreateSession(SliceRoot(), SliceCampaignID, 42, false, SliceGrants(), original));
   TemporaryDirectory dir("ct_m6_field", "edited_slice");
-  copy_tree(slice_root(), dir.path);
-  const std::filesystem::path package_path = dir.path / "field_slice.ctpkg";
-  std::string package_text = read_text(package_path);
-  package_text = replace_once(package_text, "position 2 1", "position 4 1");
-  TEST_CHECK(!package_text.empty());
-  write_text(package_path, package_text);
-  const std::filesystem::path script_path = dir.path / "scripts" / "guide_talk.luau";
-  std::string script_text = read_text(script_path);
-  script_text = replace_once(script_text, "host.wait(2)", "host.wait(1)");
-  TEST_CHECK(!script_text.empty());
-  write_text(script_path, script_text);
+  CopyTree(SliceRoot(), dir.path);
+  const std::filesystem::path packagePath = dir.path / "field_slice.ctpkg";
+  std::string packageText = ReadText(packagePath);
+  packageText = ReplaceOnce(packageText, "position 2 1", "position 4 1");
+  TEST_CHECK(!packageText.empty());
+  WriteText(packagePath, packageText);
+  const std::filesystem::path scriptPath = dir.path / "scripts" / "guide_talk.luau";
+  std::string scriptText = ReadText(scriptPath);
+  scriptText = ReplaceOnce(scriptText, "host.wait(2)", "host.wait(1)");
+  TEST_CHECK(!scriptText.empty());
+  WriteText(scriptPath, scriptText);
 
   std::unique_ptr<CampaignSession> edited;
-  TEST_OK(create_session(dir.path, kSliceCampaignId, 42, false, slice_grants(), edited));
-  TEST_CHECK(move_and_check(*edited, FieldDirection::east, "moved", "camp", 2, 1));
-  TEST_CHECK(move_and_check(*original, FieldDirection::east, "blocked_object", "camp", 1, 1));
+  TEST_OK(CreateSession(dir.path, SliceCampaignID, 42, false, SliceGrants(), edited));
+  TEST_CHECK(MoveAndCheck(*edited, FieldDirection::East, "moved", "camp", 2, 1));
+  TEST_CHECK(MoveAndCheck(*original, FieldDirection::East, "blocked_object", "camp", 1, 1));
 
-  ContextId edited_context = 0;
-  ContextId original_context = 0;
-  TEST_CHECK(interact_actor(*edited, "guide", edited_context));
-  TEST_CHECK(interact_actor(*original, "guide", original_context));
-  TEST_OK(edited->advance());
-  TEST_OK(original->advance());
-  TEST_CHECK(edited->event_context(edited_context)->state == ContextState::completed);
-  TEST_CHECK(original->event_context(original_context)->state == ContextState::waiting);
-  TEST_OK(original->advance());
-  TEST_CHECK(original->event_context(original_context)->state == ContextState::completed);
+  ContextID editedContext = 0;
+  ContextID originalContext = 0;
+  TEST_CHECK(InteractActor(*edited, "guide", editedContext));
+  TEST_CHECK(InteractActor(*original, "guide", originalContext));
+  TEST_OK(edited->Advance());
+  TEST_OK(original->Advance());
+  TEST_CHECK(edited->EventContext(editedContext)->state == ContextState::Completed);
+  TEST_CHECK(original->EventContext(originalContext)->state == ContextState::Waiting);
+  TEST_OK(original->Advance());
+  TEST_CHECK(original->EventContext(originalContext)->state == ContextState::Completed);
   return true;
 }
 
@@ -914,19 +913,19 @@ bool test_authored_edits_without_recompilation()
 
 int main()
 {
-  if (!test_authored_traversal_and_interactions())
+  if (!TestAuthoredTraversalAndInteractions())
     return 1;
-  if (!test_field_waits_pending_and_capabilities())
+  if (!TestFieldWaitsPendingAndCapabilities())
     return 1;
-  if (!test_leave_play_and_invalidation())
+  if (!TestLeavePlayAndInvalidation())
     return 1;
-  if (!test_snapshot_restore_and_trace_equivalence())
+  if (!TestSnapshotRestoreAndTraceEquivalence())
     return 1;
-  if (!test_deterministic_execution_isolation_and_trace_order())
+  if (!TestDeterministicExecutionIsolationAndTraceOrder())
     return 1;
-  if (!test_invalid_content_references_and_host_api())
+  if (!TestInvalidContentReferencesAndHostAPI())
     return 1;
-  if (!test_authored_edits_without_recompilation())
+  if (!TestAuthoredEditsWithoutRecompilation())
     return 1;
   std::cout << "m6-field: all checks passed\n";
   return 0;

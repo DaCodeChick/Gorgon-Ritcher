@@ -16,86 +16,86 @@
 
 /// @brief Native field/world traversal, actor and object lifecycle and deterministic scene
 /// handover services.
-namespace ct::field
+namespace CT::Field
 {
 
 /// @brief Validated local place identity within an authored field world.
-class FieldPlaceId final
+class FieldPlaceID final
 {
 public:
   /// @brief Constructs an invalid empty place identity.
-  FieldPlaceId() = default;
+  FieldPlaceID() = default;
   /// @brief Parses one lowercase local place token.
-  [[nodiscard]] static core::Status parse(std::string_view text, FieldPlaceId& out,
-                                          const content::ContentLimits& limits = {});
+  [[nodiscard]] static Core::Status Parse(std::string_view text, FieldPlaceID& out,
+                                          const Content::ContentLimits& limits = {});
   /// @brief Reports whether this identity is valid.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the local token text.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
-  friend auto operator<=>(const FieldPlaceId&, const FieldPlaceId&) = default;
+  [[nodiscard]] const std::string& Value() const noexcept { return value_; }
+  friend auto operator<=>(const FieldPlaceID&, const FieldPlaceID&) = default;
 
 private:
-  explicit FieldPlaceId(std::string value) : value_(std::move(value)) {}
+  explicit FieldPlaceID(std::string value) : value_(std::move(value)) {}
   std::string value_{};
 };
 
 /// @brief Validated local map identity within an authored field world.
-class FieldMapId final
+class FieldMapID final
 {
 public:
   /// @brief Constructs an invalid empty map identity.
-  FieldMapId() = default;
+  FieldMapID() = default;
   /// @brief Parses one lowercase local map token.
-  [[nodiscard]] static core::Status parse(std::string_view text, FieldMapId& out,
-                                          const content::ContentLimits& limits = {});
+  [[nodiscard]] static Core::Status Parse(std::string_view text, FieldMapID& out,
+                                          const Content::ContentLimits& limits = {});
   /// @brief Reports whether this identity is valid.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the local token text.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
-  friend auto operator<=>(const FieldMapId&, const FieldMapId&) = default;
+  [[nodiscard]] const std::string& Value() const noexcept { return value_; }
+  friend auto operator<=>(const FieldMapID&, const FieldMapID&) = default;
 
 private:
-  explicit FieldMapId(std::string value) : value_(std::move(value)) {}
+  explicit FieldMapID(std::string value) : value_(std::move(value)) {}
   std::string value_{};
 };
 
 /// @brief Validated local actor identity within an authored field world.
-class FieldActorId final
+class FieldActorID final
 {
 public:
   /// @brief Constructs an invalid empty actor identity.
-  FieldActorId() = default;
+  FieldActorID() = default;
   /// @brief Parses one lowercase local actor token.
-  [[nodiscard]] static core::Status parse(std::string_view text, FieldActorId& out,
-                                          const content::ContentLimits& limits = {});
+  [[nodiscard]] static Core::Status Parse(std::string_view text, FieldActorID& out,
+                                          const Content::ContentLimits& limits = {});
   /// @brief Reports whether this identity is valid.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the local token text.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
-  friend auto operator<=>(const FieldActorId&, const FieldActorId&) = default;
+  [[nodiscard]] const std::string& Value() const noexcept { return value_; }
+  friend auto operator<=>(const FieldActorID&, const FieldActorID&) = default;
 
 private:
-  explicit FieldActorId(std::string value) : value_(std::move(value)) {}
+  explicit FieldActorID(std::string value) : value_(std::move(value)) {}
   std::string value_{};
 };
 
 /// @brief Validated local object identity within an authored field world.
-class FieldObjectId final
+class FieldObjectID final
 {
 public:
   /// @brief Constructs an invalid empty object identity.
-  FieldObjectId() = default;
+  FieldObjectID() = default;
   /// @brief Parses one lowercase local object token.
-  [[nodiscard]] static core::Status parse(std::string_view text, FieldObjectId& out,
-                                          const content::ContentLimits& limits = {});
+  [[nodiscard]] static Core::Status Parse(std::string_view text, FieldObjectID& out,
+                                          const Content::ContentLimits& limits = {});
   /// @brief Reports whether this identity is valid.
-  [[nodiscard]] bool valid() const noexcept { return !value_.empty(); }
+  [[nodiscard]] bool Valid() const noexcept { return !value_.empty(); }
   /// @brief Returns the local token text.
-  [[nodiscard]] const std::string& value() const noexcept { return value_; }
-  friend auto operator<=>(const FieldObjectId&, const FieldObjectId&) = default;
+  [[nodiscard]] const std::string& Value() const noexcept { return value_; }
+  friend auto operator<=>(const FieldObjectID&, const FieldObjectID&) = default;
 
 private:
-  explicit FieldObjectId(std::string value) : value_(std::move(value)) {}
+  explicit FieldObjectID(std::string value) : value_(std::move(value)) {}
   std::string value_{};
 };
 
@@ -110,13 +110,13 @@ struct FieldMoveOutcome final
   /// `"blocked_actor"`, `"blocked_object"` or `"blocked_boundary"`.
   std::string reason{};
   /// Active place after the request.
-  FieldPlaceId place{};
+  FieldPlaceID place{};
   /// Leader x coordinate after the request.
   std::int32_t x{0};
   /// Leader y coordinate after the request.
   std::int32_t y{0};
   /// Leader facing after the request.
-  content::FieldDirection facing{content::FieldDirection::south};
+  Content::FieldDirection facing{Content::FieldDirection::South};
   /// Leader successful movement count after the request.
   std::uint64_t steps{0};
 
@@ -131,9 +131,9 @@ struct FieldHandoverOutcome final
   /// Stable outcome token `"handover"` on success or a blocked reason token on refusal.
   std::string reason{};
   /// Source place at request time.
-  FieldPlaceId source{};
+  FieldPlaceID source{};
   /// Requested or resulting destination place.
-  FieldPlaceId destination{};
+  FieldPlaceID destination{};
   /// Leader x coordinate after the request.
   std::int32_t x{0};
   /// Leader y coordinate after the request.
@@ -174,7 +174,7 @@ struct FieldLeaderSnapshot final
   /// Leader y coordinate.
   std::int32_t y{0};
   /// Leader facing direction.
-  content::FieldDirection facing{content::FieldDirection::south};
+  Content::FieldDirection facing{Content::FieldDirection::South};
   /// Leader successful movement count.
   std::uint64_t steps{0};
 
@@ -185,13 +185,13 @@ struct FieldLeaderSnapshot final
 struct FieldActorSnapshot final
 {
   /// Actor local identity.
-  FieldActorId id{};
+  FieldActorID id{};
   /// Actor x coordinate.
   std::int32_t x{0};
   /// Actor y coordinate.
   std::int32_t y{0};
   /// Actor facing direction.
-  content::FieldDirection facing{content::FieldDirection::south};
+  Content::FieldDirection facing{Content::FieldDirection::South};
   /// Actor successful movement count.
   std::uint64_t steps{0};
 
@@ -202,7 +202,7 @@ struct FieldActorSnapshot final
 struct FieldObjectSnapshot final
 {
   /// Object local identity.
-  FieldObjectId id{};
+  FieldObjectID id{};
   /// Object x coordinate.
   std::int32_t x{0};
   /// Object y coordinate.
@@ -217,9 +217,9 @@ struct FieldObjectSnapshot final
 struct FieldPersistentActorSnapshot final
 {
   /// Actor local identity.
-  FieldActorId id{};
+  FieldActorID id{};
   /// Whether the actor left play and must not respawn in later scenes.
-  bool left_play{false};
+  bool leftPlay{false};
 
   friend bool operator==(const FieldPersistentActorSnapshot&, const FieldPersistentActorSnapshot&) = default;
 };
@@ -228,17 +228,17 @@ struct FieldPersistentActorSnapshot final
 struct FieldPersistentObjectSnapshot final
 {
   /// Object local identity.
-  FieldObjectId id{};
+  FieldObjectID id{};
   /// Retained solid state used when the object is instantiated.
   bool solid{true};
   /// Whether the object left play and must not respawn in later scenes.
-  bool left_play{false};
+  bool leftPlay{false};
 
   friend bool operator==(const FieldPersistentObjectSnapshot&, const FieldPersistentObjectSnapshot&) = default;
 };
 
 /// @brief Current canonical field snapshot format version.
-inline constexpr std::uint32_t kFieldSnapshotVersion = 1u;
+inline constexpr std::uint32_t FieldSnapshotVersion = 1u;
 
 /// @brief Semantic field state suitable for in-memory session snapshot verification.
 ///
@@ -247,10 +247,10 @@ inline constexpr std::uint32_t kFieldSnapshotVersion = 1u;
 /// owner tokens, EnTT storage, raw component data and script continuations are excluded.
 struct FieldSnapshot final
 {
-  /// Snapshot format version; must equal `kFieldSnapshotVersion` for restore.
-  std::uint32_t version{kFieldSnapshotVersion};
+  /// Snapshot format version; must equal `FieldSnapshotVersion` for restore.
+  std::uint32_t version{FieldSnapshotVersion};
   /// Active place local identity.
-  FieldPlaceId place{};
+  FieldPlaceID place{};
   /// Leader state.
   FieldLeaderSnapshot leader{};
   /// Active non-leader actors in deterministic identity order.
@@ -258,9 +258,9 @@ struct FieldSnapshot final
   /// Active objects in deterministic identity order.
   std::vector<FieldObjectSnapshot> objects{};
   /// Retained persistent non-leader actor records in deterministic identity order.
-  std::vector<FieldPersistentActorSnapshot> persistent_actors{};
+  std::vector<FieldPersistentActorSnapshot> persistentActors{};
   /// Retained persistent object records in deterministic identity order.
-  std::vector<FieldPersistentObjectSnapshot> persistent_objects{};
+  std::vector<FieldPersistentObjectSnapshot> persistentObjects{};
 
   friend bool operator==(const FieldSnapshot&, const FieldSnapshot&) = default;
 };
@@ -287,92 +287,92 @@ public:
   /// registers the native field system on the owning simulation.
   ///
   /// Registration must occur before simulation initialization. The scene is not
-  /// populated until `populate_initial_scene()` is called after simulation initialization.
-  [[nodiscard]] static core::Status create(const content::ResolvedContent& resolved, const content::ContentId& world_id,
-                                           sim::Simulation& simulation, std::unique_ptr<FieldRuntime>& out);
+  /// populated until `PopulateInitialScene()` is called after simulation initialization.
+  [[nodiscard]] static Core::Status Create(const Content::ResolvedContent& resolved, const Content::ContentID& worldID,
+                                           Sim::Simulation& simulation, std::unique_ptr<FieldRuntime>& out);
 
   /// @brief Populates the authored initial place and leader after simulation initialization.
-  [[nodiscard]] core::Status populate_initial_scene();
+  [[nodiscard]] Core::Status PopulateInitialScene();
   /// @brief Reports whether the initial scene has been populated.
-  [[nodiscard]] bool initialized() const noexcept;
+  [[nodiscard]] bool Initialized() const noexcept;
   /// @brief Returns the field-world content identity.
-  [[nodiscard]] const content::ContentId& world_id() const noexcept;
+  [[nodiscard]] const Content::ContentID& WorldID() const noexcept;
 
   /// @brief Queues one deterministic movement command for the next simulation tick.
-  [[nodiscard]] core::Status prepare_move(content::FieldDirection direction);
+  [[nodiscard]] Core::Status PrepareMove(Content::FieldDirection direction);
   /// @brief Validates and queues one explicit handover command for the next tick.
-  [[nodiscard]] core::Status prepare_handover(const FieldPlaceId& destination, std::int32_t x, std::int32_t y);
+  [[nodiscard]] Core::Status PrepareHandover(const FieldPlaceID& destination, std::int32_t x, std::int32_t y);
   /// @brief Validates and queues one actor leave-play command for the next tick.
-  [[nodiscard]] core::Status prepare_leave_actor(const FieldActorId& actor);
+  [[nodiscard]] Core::Status PrepareLeaveActor(const FieldActorID& actor);
   /// @brief Validates and queues one object leave-play command for the next tick.
-  [[nodiscard]] core::Status prepare_leave_object(const FieldObjectId& object);
+  [[nodiscard]] Core::Status PrepareLeaveObject(const FieldObjectID& object);
   /// @brief Reports whether a field command is pending execution.
-  [[nodiscard]] bool command_pending() const noexcept;
+  [[nodiscard]] bool CommandPending() const noexcept;
 
   /// @brief Associates a bounded diagnostic interaction observation with the next tick.
   ///
   /// The observation is emitted by the field system before event execution and cleared
   /// after the tick. It has no semantic effect.
-  void set_pending_interaction_observation(std::string_view kind, std::string_view target, std::uint64_t context);
+  void SetPendingInteractionObservation(std::string_view kind, std::string_view target, std::uint64_t context);
   /// @brief Reports whether an interaction observation is pending.
-  [[nodiscard]] bool has_pending_interaction_observation() const noexcept;
+  [[nodiscard]] bool HasPendingInteractionObservation() const noexcept;
   /// @brief Clears an unrecorded interaction observation.
-  void clear_pending_interaction_observation() noexcept;
+  void ClearPendingInteractionObservation() noexcept;
 
   /// @brief Returns the last movement outcome; updated when a movement command executes.
-  [[nodiscard]] const FieldMoveOutcome& last_move_outcome() const noexcept;
+  [[nodiscard]] const FieldMoveOutcome& LastMoveOutcome() const noexcept;
   /// @brief Returns the last handover outcome; updated when a handover executes.
-  [[nodiscard]] const FieldHandoverOutcome& last_handover_outcome() const noexcept;
+  [[nodiscard]] const FieldHandoverOutcome& LastHandoverOutcome() const noexcept;
   /// @brief Returns the last leave-play outcome; updated when a leave command executes.
-  [[nodiscard]] const FieldRemovalOutcome& last_removal_outcome() const noexcept;
+  [[nodiscard]] const FieldRemovalOutcome& LastRemovalOutcome() const noexcept;
 
   /// @brief Resolves a live non-leader actor identity to its runtime handle.
-  [[nodiscard]] core::Status actor_entity(const FieldActorId& actor, sim::EntityId& out) const;
+  [[nodiscard]] Core::Status ActorEntity(const FieldActorID& actor, Sim::EntityID& out) const;
   /// @brief Resolves a live active object identity to its runtime handle.
-  [[nodiscard]] core::Status object_entity(const FieldObjectId& object, sim::EntityId& out) const;
+  [[nodiscard]] Core::Status ObjectEntity(const FieldObjectID& object, Sim::EntityID& out) const;
   /// @brief Resolves an active actor and its authored interaction event definition.
   ///
   /// Returns validation/`field.unknown_actor`, `field.actor_not_present` or
   /// refused/`field.no_interaction` without mutation.
-  [[nodiscard]] core::Status actor_interaction(const FieldActorId& actor, content::ContentId& event_id,
-                                               sim::EntityId& out) const;
+  [[nodiscard]] Core::Status ActorInteraction(const FieldActorID& actor, Content::ContentID& eventID,
+                                              Sim::EntityID& out) const;
   /// @brief Resolves an active object and its authored interaction event definition.
   ///
   /// Returns validation/`field.unknown_object`, `field.object_not_present` or
   /// refused/`field.no_interaction` without mutation.
-  [[nodiscard]] core::Status object_interaction(const FieldObjectId& object, content::ContentId& event_id,
-                                                sim::EntityId& out) const;
+  [[nodiscard]] Core::Status ObjectInteraction(const FieldObjectID& object, Content::ContentID& eventID,
+                                               Sim::EntityID& out) const;
   /// @brief Reads leader position, facing and movement count.
-  [[nodiscard]] core::Status leader_info(std::int32_t& x, std::int32_t& y, content::FieldDirection& facing,
-                                         std::uint64_t& steps) const;
+  [[nodiscard]] Core::Status LeaderInfo(std::int32_t& x, std::int32_t& y, Content::FieldDirection& facing,
+                                        std::uint64_t& steps) const;
   /// @brief Returns the active place token, or empty when uninitialized.
-  [[nodiscard]] const std::string& active_place_name() const noexcept;
+  [[nodiscard]] const std::string& ActivePlaceName() const noexcept;
   /// @brief Reads an active object's solid state by local name.
-  [[nodiscard]] core::Status object_solid(std::string_view object, bool& out) const;
+  [[nodiscard]] Core::Status ObjectSolid(std::string_view object, bool& out) const;
   /// @brief Reports whether an object definition is active in the current scene.
-  [[nodiscard]] core::Status object_present(std::string_view object, bool& out) const;
+  [[nodiscard]] Core::Status ObjectPresent(std::string_view object, bool& out) const;
   /// @brief Reports whether an actor is active in the current scene.
-  [[nodiscard]] core::Status actor_present(std::string_view actor, bool& out) const;
+  [[nodiscard]] Core::Status ActorPresent(std::string_view actor, bool& out) const;
   /// @brief Mutates an active object's solid state, rejecting occupation by any actor.
-  [[nodiscard]] core::Status set_object_solid(std::string_view object, bool solid);
+  [[nodiscard]] Core::Status SetObjectSolid(std::string_view object, bool solid);
 
   /// @brief Captures canonical semantic field state.
-  [[nodiscard]] core::Status capture_snapshot(FieldSnapshot& out) const;
+  [[nodiscard]] Core::Status CaptureSnapshot(FieldSnapshot& out) const;
   /// @brief Validates a field snapshot against immutable world definitions.
-  [[nodiscard]] core::Status validate_snapshot(const FieldSnapshot& snapshot) const;
+  [[nodiscard]] Core::Status ValidateSnapshot(const FieldSnapshot& snapshot) const;
   /// @brief Validates that an entity-store snapshot contains exactly the field entities
   /// implied by a field snapshot.
-  [[nodiscard]] core::Status validate_store_snapshot(const FieldSnapshot& snapshot,
-                                                     const sim::EntityStoreSnapshot& store) const;
+  [[nodiscard]] Core::Status ValidateStoreSnapshot(const FieldSnapshot& snapshot,
+                                                   const Sim::EntityStoreSnapshot& store) const;
   /// @brief Reattaches typed components to restored entities after simulation restore.
   ///
   /// Call only after the owning simulation has restored the matching entity-store snapshot
-  /// and after `validate_snapshot()` and `validate_store_snapshot()` succeeded.
-  [[nodiscard]] core::Status restore_snapshot(const FieldSnapshot& snapshot);
+  /// and after `ValidateSnapshot()` and `ValidateStoreSnapshot()` succeeded.
+  [[nodiscard]] Core::Status RestoreSnapshot(const FieldSnapshot& snapshot);
   /// @brief Appends canonical semantic state text for session fingerprints.
-  void append_semantic_text(std::string& out) const;
+  void AppendSemanticText(std::string& out) const;
   /// @brief Returns the FNV-1a 64-bit fingerprint of canonical semantic field state.
-  [[nodiscard]] std::uint64_t semantic_fingerprint() const;
+  [[nodiscard]] std::uint64_t SemanticFingerprint() const;
 
 private:
   struct Impl;
@@ -380,4 +380,4 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
-} // namespace ct::field
+} // namespace CT::Field

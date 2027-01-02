@@ -1,29 +1,29 @@
 #include <ct/sim/logical_time.hpp>
 
-namespace ct::sim
+namespace CT::Sim
 {
 
-const char* to_string(SimulationPhase phase) noexcept
+const char* ToString(SimulationPhase phase) noexcept
 {
   switch (phase)
   {
-    case SimulationPhase::prepare:
+    case SimulationPhase::Prepare:
       return "prepare";
-    case SimulationPhase::simulate:
+    case SimulationPhase::Simulate:
       return "simulate";
-    case SimulationPhase::finalize:
+    case SimulationPhase::Finalize:
       return "finalize";
   }
   return "unknown";
 }
 
-core::Status LogicalClock::advance()
+Core::Status LogicalClock::Advance()
 {
-  if (tick_ == kMaxTick)
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "time.tick_overflow",
+  if (tick_ == MaxTick)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "time.tick_overflow",
                                "logical tick counter is exhausted");
   ++tick_;
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-} // namespace ct::sim
+} // namespace CT::Sim

@@ -23,100 +23,100 @@
 #include <utility>
 #include <vector>
 
-using test_support::copy_tree;
-using test_support::read_text;
-using test_support::replace_once;
-using test_support::TemporaryDirectory;
-using test_support::write_text;
+using TestSupport::CopyTree;
+using TestSupport::ReadText;
+using TestSupport::ReplaceOnce;
+using TestSupport::TemporaryDirectory;
+using TestSupport::WriteText;
 
 namespace
 {
 
-using ct::battle::BattleCampaignState;
-using ct::battle::BattleLifecycle;
-using ct::battle::BattleLimits;
-using ct::battle::BattleObservation;
-using ct::battle::BattleOptions;
-using ct::battle::BattleOutcome;
-using ct::battle::BattleParticipantInfo;
-using ct::battle::BattleSession;
-using ct::battle::FieldBattleHandover;
-using ct::campaign::CampaignLifecycle;
-using ct::campaign::CampaignOptions;
-using ct::campaign::CampaignSession;
-using ct::content::ContentId;
-using ct::content::ContentOperation;
-using ct::content::ContentPackage;
-using ct::content::ContentProfile;
-using ct::content::PackageCatalog;
-using ct::content::PackageDependency;
-using ct::content::ResolvedContent;
-using ct::core::ErrorCategory;
-using ct::core::Status;
-using ct::scripting::CapabilityGrant;
-using ct::scripting::RuleHookLimits;
+using CT::Battle::BattleCampaignState;
+using CT::Battle::BattleLifecycle;
+using CT::Battle::BattleLimits;
+using CT::Battle::BattleObservation;
+using CT::Battle::BattleOptions;
+using CT::Battle::BattleOutcome;
+using CT::Battle::BattleParticipantInfo;
+using CT::Battle::BattleSession;
+using CT::Battle::FieldBattleHandover;
+using CT::Campaign::CampaignLifecycle;
+using CT::Campaign::CampaignOptions;
+using CT::Campaign::CampaignSession;
+using CT::Content::ContentID;
+using CT::Content::ContentOperation;
+using CT::Content::ContentPackage;
+using CT::Content::ContentProfile;
+using CT::Content::PackageCatalog;
+using CT::Content::PackageDependency;
+using CT::Content::ResolvedContent;
+using CT::Core::ErrorCategory;
+using CT::Core::Status;
+using CT::Scripting::CapabilityGrant;
+using CT::Scripting::RuleHookLimits;
 
-constexpr std::string_view kCtRoot = CT_M8_CT_ROOT;
-constexpr std::string_view kCivicRoot = CT_M8_CIVIC_ROOT;
-constexpr std::string_view kPresentationRoot = CT_M7_CAMPAIGN_ROOT;
-constexpr std::string_view kCtCampaign = "battle.ct:campaign.definition/skirmish";
-constexpr std::string_view kCtProvider = "battle.ct:battle.profile/ct_compat";
-constexpr std::string_view kCtEncounter = "battle.ct:battle.encounter/skirmish";
-constexpr std::string_view kCtScript = "battle.ct:script.definition/rules";
-constexpr std::string_view kCivicCampaign = "battle.civic:campaign.definition/council";
-constexpr std::string_view kCivicProvider = "battle.civic:battle.profile/civic_round";
-constexpr std::string_view kCivicEncounter = "battle.civic:battle.encounter/council";
-constexpr std::string_view kCivicScript = "battle.civic:script.definition/rules";
+constexpr std::string_view CTRoot = CT_M8_CT_ROOT;
+constexpr std::string_view CivicRoot = CT_M8_CIVIC_ROOT;
+constexpr std::string_view PresentationRoot = CT_M7_CAMPAIGN_ROOT;
+constexpr std::string_view CTCampaign = "battle.ct:campaign.definition/skirmish";
+constexpr std::string_view CTProvider = "battle.ct:battle.profile/ct_compat";
+constexpr std::string_view CTEncounter = "battle.ct:battle.encounter/skirmish";
+constexpr std::string_view CTScript = "battle.ct:script.definition/rules";
+constexpr std::string_view CivicCampaign = "battle.civic:campaign.definition/council";
+constexpr std::string_view CivicProvider = "battle.civic:battle.profile/civic_round";
+constexpr std::string_view CivicEncounter = "battle.civic:battle.encounter/council";
+constexpr std::string_view CivicScript = "battle.civic:script.definition/rules";
 
-Status parse_id(std::string_view text, ContentId& out)
+Status ParseID(std::string_view text, ContentID& out)
 {
-  return ContentId::parse(text, out);
+  return ContentID::Parse(text, out);
 }
 
-Status load_content(const std::filesystem::path& root, std::string_view campaign_text,
-                    std::shared_ptr<const ResolvedContent>& resolved, ct::content_io::AuthoredContentSet& set)
+Status LoadContent(const std::filesystem::path& root, std::string_view campaignText,
+                   std::shared_ptr<const ResolvedContent>& resolved, CT::ContentIO::AuthoredContentSet& set)
 {
-  Status status = ct::content_io::ingest_authored_content_directory(root, set);
+  Status status = CT::ContentIO::IngestAuthoredContentDirectory(root, set);
   if (!status)
     return status;
-  ContentId campaign;
-  status = parse_id(campaign_text, campaign);
+  ContentID campaign;
+  status = ParseID(campaignText, campaign);
   if (!status)
     return status;
-  return ct::content_io::resolve_authored_campaign(set.catalog, campaign, resolved);
+  return CT::ContentIO::ResolveAuthoredCampaign(set.catalog, campaign, resolved);
 }
 
-BattleOptions battle_options(const ct::content_io::AuthoredContentSet& set, std::string_view script_text,
-                             bool trace = false)
+BattleOptions MakeBattleOptions(const CT::ContentIO::AuthoredContentSet& set, std::string_view scriptText,
+                                bool trace = false)
 {
   BattleOptions options;
   options.seed = 7;
-  options.enable_trace = trace;
-  options.script_sources = set.script_sources;
-  ContentId script;
-  (void)parse_id(script_text, script);
-  options.script_grants.push_back(CapabilityGrant{script, {"rules.hook"}});
+  options.enableTrace = trace;
+  options.scriptSources = set.scriptSources;
+  ContentID script;
+  (void)ParseID(scriptText, script);
+  options.scriptGrants.push_back(CapabilityGrant{script, {"rules.hook"}});
   return options;
 }
 
-Status create_battle(const std::shared_ptr<const ResolvedContent>& resolved,
-                     const ct::content_io::AuthoredContentSet& set, std::string_view provider_text,
-                     std::string_view encounter_text, std::string_view script_text, std::unique_ptr<BattleSession>& out,
-                     BattleOptions* options_override = nullptr)
+Status CreateBattle(const std::shared_ptr<const ResolvedContent>& resolved,
+                    const CT::ContentIO::AuthoredContentSet& set, std::string_view providerText,
+                    std::string_view encounterText, std::string_view scriptText, std::unique_ptr<BattleSession>& out,
+                    BattleOptions* optionsOverride = nullptr)
 {
-  ContentId provider;
-  ContentId encounter;
-  Status status = parse_id(provider_text, provider);
+  ContentID provider;
+  ContentID encounter;
+  Status status = ParseID(providerText, provider);
   if (!status)
     return status;
-  status = parse_id(encounter_text, encounter);
+  status = ParseID(encounterText, encounter);
   if (!status)
     return status;
-  BattleOptions options = options_override != nullptr ? *options_override : battle_options(set, script_text);
-  return BattleSession::create(resolved, provider, encounter, std::move(options), out);
+  BattleOptions options = optionsOverride != nullptr ? *optionsOverride : MakeBattleOptions(set, scriptText);
+  return BattleSession::Create(resolved, provider, encounter, std::move(options), out);
 }
 
-const BattleParticipantInfo* find_slot(const std::vector<BattleParticipantInfo>& participants, std::string_view slot)
+const BattleParticipantInfo* FindSlot(const std::vector<BattleParticipantInfo>& participants, std::string_view slot)
 {
   for (const auto& participant : participants)
     if (participant.slot == slot)
@@ -124,345 +124,344 @@ const BattleParticipantInfo* find_slot(const std::vector<BattleParticipantInfo>&
   return nullptr;
 }
 
-std::optional<std::int64_t> attribute_value(const BattleParticipantInfo& participant, std::string_view local_name)
+std::optional<std::int64_t> AttributeValue(const BattleParticipantInfo& participant, std::string_view localName)
 {
   for (const auto& attribute : participant.attributes)
-    if (attribute.id.local_name().value() == local_name)
+    if (attribute.id.LocalName().Value() == localName)
       return attribute.value;
   return std::nullopt;
 }
 
-bool drive_manual(BattleSession& session, std::size_t max_ticks)
+bool DriveManual(BattleSession& session, std::size_t maxTicks)
 {
-  for (std::size_t step = 0; step < max_ticks && session.lifecycle() == BattleLifecycle::active; ++step)
+  for (std::size_t step = 0; step < maxTicks && session.Lifecycle() == BattleLifecycle::Active; ++step)
   {
-    const auto participants = session.participants();
+    const auto participants = session.Participants();
     for (const auto& participant : participants)
     {
-      if (!participant.alive || participant.controller != ct::content::BattleController::manual ||
-          participant.action_pending)
+      if (!participant.alive || participant.controller != CT::Content::BattleController::Manual ||
+          participant.actionPending)
         continue;
       for (const auto& action : participant.actions)
-        if (session.submit_action(participant.handle, action))
+        if (session.SubmitAction(participant.handle, action))
           break;
     }
-    if (auto status = session.advance_tick(); !status.is_ok())
+    if (auto status = session.AdvanceTick(); !status.IsOk())
       return false;
   }
-  return session.lifecycle() == BattleLifecycle::completed;
+  return session.Lifecycle() == BattleLifecycle::Completed;
 }
 
-bool has_observation(const BattleSession& session, std::string_view kind, std::string_view subject = {})
+bool HasObservation(const BattleSession& session, std::string_view kind, std::string_view subject = {})
 {
-  for (const auto& observation : session.observations())
+  for (const auto& observation : session.Observations())
     if (observation.kind == kind && (subject.empty() || observation.subject == subject))
       return true;
   return false;
 }
 
-std::filesystem::path copy_ct_root(const TemporaryDirectory& temp)
+std::filesystem::path CopyCTRoot(const TemporaryDirectory& temp)
 {
-  copy_tree(std::filesystem::path(kCtRoot), temp.path);
+  CopyTree(std::filesystem::path(CTRoot), temp.path);
   return temp.path;
 }
 
-bool test_ct_profile_lifecycle_ownership_and_actions()
+bool TestCTProfileLifecycleOwnershipAndActions()
 {
-  ct::content_io::AuthoredContentSet set;
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(std::filesystem::path(kCtRoot), kCtCampaign, resolved, set));
+  TEST_OK(LoadContent(std::filesystem::path(CTRoot), CTCampaign, resolved, set));
   std::unique_ptr<BattleSession> session;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, session));
-  TEST_CHECK(session->lifecycle() == BattleLifecycle::active);
-  TEST_CHECK(session->provider_id().canonical() == kCtProvider);
-  TEST_CHECK(session->provider_version() == 1u);
-  TEST_CHECK(session->provider_tag() == "ct_like");
-  TEST_CHECK(session->participant_count() == 4u);
-  TEST_CHECK(session->profile().player_team == "party");
-  const auto initial = session->participants();
-  const BattleParticipantInfo* hero = find_slot(initial, "hero");
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, session));
+  TEST_CHECK(session->Lifecycle() == BattleLifecycle::Active);
+  TEST_CHECK(session->ProviderID().Canonical() == CTProvider);
+  TEST_CHECK(session->ProviderVersion() == 1u);
+  TEST_CHECK(session->ProviderTag() == "ct_like");
+  TEST_CHECK(session->ParticipantCount() == 4u);
+  TEST_CHECK(session->Profile().playerTeam == "party");
+  const auto initial = session->Participants();
+  const BattleParticipantInfo* hero = FindSlot(initial, "hero");
   TEST_CHECK(hero != nullptr);
-  TEST_CHECK(hero->handle.valid());
+  TEST_CHECK(hero->handle.Valid());
   TEST_CHECK(hero->attributes.size() == 6u);
-  TEST_CHECK(attribute_value(*hero, "hp") == std::optional<std::int64_t>(40));
-  TEST_CHECK(attribute_value(*hero, "mp") == std::optional<std::int64_t>(36));
+  TEST_CHECK(AttributeValue(*hero, "hp") == std::optional<std::int64_t>(40));
+  TEST_CHECK(AttributeValue(*hero, "mp") == std::optional<std::int64_t>(36));
   TEST_CHECK(hero->equipment.size() == 1u);
   TEST_CHECK(hero->actions.size() == 3u);
-  const BattleParticipantInfo* healer = find_slot(initial, "healer");
+  const BattleParticipantInfo* healer = FindSlot(initial, "healer");
   TEST_CHECK(healer != nullptr);
-  const BattleParticipantInfo* imp = find_slot(initial, "imp1");
+  const BattleParticipantInfo* imp = FindSlot(initial, "imp1");
   TEST_CHECK(imp != nullptr);
-  const BattleParticipantInfo* imp2 = find_slot(initial, "imp2");
+  const BattleParticipantInfo* imp2 = FindSlot(initial, "imp2");
   TEST_CHECK(imp2 != nullptr);
   for (const auto& attribute : hero->attributes)
     TEST_CHECK(attribute.value >= 0);
-  TEST_CHECK(imp->controller == ct::content::BattleController::enemy);
+  TEST_CHECK(imp->controller == CT::Content::BattleController::Enemy);
 
   // Foreign and invalid handles are rejected by the session's entity ownership check.
   std::unique_ptr<BattleSession> other;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, other));
-  const auto other_participants = other->participants();
-  ContentId strike;
-  TEST_OK(parse_id("battle.ct:battle.action/strike", strike));
-  TEST_ERROR(session->submit_action(other_participants.front().handle, strike), ErrorCategory::validation,
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, other));
+  const auto otherParticipants = other->Participants();
+  ContentID strike;
+  TEST_OK(ParseID("battle.ct:battle.action/strike", strike));
+  TEST_ERROR(session->SubmitAction(otherParticipants.front().handle, strike), ErrorCategory::Validation,
              "battle.invalid_participant");
-  TEST_ERROR(session->submit_action(ct::sim::EntityId{}, strike), ErrorCategory::validation,
+  TEST_ERROR(session->SubmitAction(CT::Sim::EntityID{}, strike), ErrorCategory::Validation,
              "battle.invalid_participant");
-  TEST_ERROR(session->submit_action(imp->handle, strike), ErrorCategory::refused, "battle.invalid_decision");
-  TEST_ERROR(session->cancel_action(hero->handle), ErrorCategory::validation, "battle.no_pending_action");
+  TEST_ERROR(session->SubmitAction(imp->handle, strike), ErrorCategory::Refused, "battle.invalid_decision");
+  TEST_ERROR(session->CancelAction(hero->handle), ErrorCategory::Validation, "battle.no_pending_action");
 
   // Pending ownership and cancellation.
-  TEST_OK(session->submit_action(hero->handle, strike));
-  auto pending_view = session->participant(hero->handle);
-  TEST_CHECK(pending_view.has_value() && pending_view->action_pending);
-  TEST_CHECK(pending_view->pending_action == std::optional<ContentId>(strike));
-  TEST_ERROR(session->submit_action(hero->handle, strike), ErrorCategory::validation, "battle.action_already_pending");
-  TEST_OK(session->cancel_action(hero->handle));
-  TEST_CHECK(!session->participant(hero->handle)->action_pending);
-  TEST_CHECK(session->tick() == 0u);
+  TEST_OK(session->SubmitAction(hero->handle, strike));
+  auto pendingView = session->Participant(hero->handle);
+  TEST_CHECK(pendingView.has_value() && pendingView->actionPending);
+  TEST_CHECK(pendingView->pendingAction == std::optional<ContentID>(strike));
+  TEST_ERROR(session->SubmitAction(hero->handle, strike), ErrorCategory::Validation, "battle.action_already_pending");
+  TEST_OK(session->CancelAction(hero->handle));
+  TEST_CHECK(!session->Participant(hero->handle)->actionPending);
+  TEST_CHECK(session->Tick() == 0u);
 
   // Equipment eligibility and derived effects are native validated mutations.
-  ContentId vest;
-  TEST_OK(parse_id("battle.ct:battle.equipment/vest", vest));
-  TEST_ERROR(session->equip(imp->handle, vest), ErrorCategory::validation, "battle.ineligible_equipment");
-  TEST_OK(session->equip(hero->handle, vest));
-  auto equipped = session->participant(hero->handle);
+  ContentID vest;
+  TEST_OK(ParseID("battle.ct:battle.equipment/vest", vest));
+  TEST_ERROR(session->Equip(imp->handle, vest), ErrorCategory::Validation, "battle.ineligible_equipment");
+  TEST_OK(session->Equip(hero->handle, vest));
+  auto equipped = session->Participant(hero->handle);
   TEST_CHECK(equipped->equipment.size() == 2u);
 
   // Movement policy acceptance, refusal and bounded plane overflow.
-  TEST_OK(session->request_move(hero->handle, 1, 1));
-  TEST_ERROR(session->request_move(hero->handle, 3, 0), ErrorCategory::refused, "battle.movement_refused");
-  TEST_ERROR(session->request_move(hero->handle, 1000000, 0), ErrorCategory::validation, "battle.invalid_movement");
-  const auto moved = session->participant(hero->handle);
+  TEST_OK(session->RequestMove(hero->handle, 1, 1));
+  TEST_ERROR(session->RequestMove(hero->handle, 3, 0), ErrorCategory::Refused, "battle.movement_refused");
+  TEST_ERROR(session->RequestMove(hero->handle, 1000000, 0), ErrorCategory::Validation, "battle.invalid_movement");
+  const auto moved = session->Participant(hero->handle);
   TEST_CHECK(moved->x == 1 && moved->y == 1);
 
   // Venom applies a periodic status with deterministic expiry and damage.
-  ContentId venom;
-  ContentId mend;
-  TEST_OK(parse_id("battle.ct:battle.action/venom", venom));
-  TEST_OK(parse_id("battle.ct:battle.action/mend", mend));
-  TEST_OK(session->submit_action(healer->handle, venom, imp2->handle));
+  ContentID venom;
+  ContentID mend;
+  TEST_OK(ParseID("battle.ct:battle.action/venom", venom));
+  TEST_OK(ParseID("battle.ct:battle.action/mend", mend));
+  TEST_OK(session->SubmitAction(healer->handle, venom, imp2->handle));
   bool applied = false;
   bool expired = false;
-  for (std::size_t step = 0; step < 60 && session->lifecycle() == BattleLifecycle::active; ++step)
+  for (std::size_t step = 0; step < 60 && session->Lifecycle() == BattleLifecycle::Active; ++step)
   {
-    for (const auto& participant : session->participants())
-      if (participant.alive && participant.controller == ct::content::BattleController::manual &&
-          !participant.action_pending && participant.slot != "healer")
-        (void)session->submit_action(participant.handle, mend, participant.handle);
-    if (auto status = session->advance_tick(); !status.is_ok())
+    for (const auto& participant : session->Participants())
+      if (participant.alive && participant.controller == CT::Content::BattleController::Manual &&
+          !participant.actionPending && participant.slot != "healer")
+        (void)session->SubmitAction(participant.handle, mend, participant.handle);
+    if (auto status = session->AdvanceTick(); !status.IsOk())
     {
-      TEST_CHECK(status.is_ok());
+      TEST_CHECK(status.IsOk());
       break;
     }
-    const auto view = session->participant(imp2->handle);
+    const auto view = session->Participant(imp2->handle);
     if (view.has_value() && !view->statuses.empty())
       applied = true;
-    if (has_observation(*session, "battle.status_expired", "imp2"))
+    if (HasObservation(*session, "battle.status_expired", "imp2"))
       expired = true;
     if (applied && expired)
       break;
   }
   TEST_CHECK(applied);
   TEST_CHECK(expired);
-  TEST_CHECK(has_observation(*session, "battle.resource_changed", "imp2"));
-  TEST_CHECK(has_observation(*session, "battle.target_selected", "healer"));
-  TEST_CHECK(session->hook_stats().capabilities ==
-             ct::scripting::capability_bit(ct::scripting::Capability::rules_hook));
-  TEST_CHECK(session->hook_stats().invocations > 0u);
-  TEST_CHECK(session->hook_stats().vm_memory_bytes > 0u);
+  TEST_CHECK(HasObservation(*session, "battle.resource_changed", "imp2"));
+  TEST_CHECK(HasObservation(*session, "battle.target_selected", "healer"));
+  TEST_CHECK(session->HookStats().capabilities == CT::Scripting::CapabilityBit(CT::Scripting::Capability::RulesHook));
+  TEST_CHECK(session->HookStats().invocations > 0u);
+  TEST_CHECK(session->HookStats().vmMemoryBytes > 0u);
 
   // Complete battle deterministically and verify terminal action refusal.
-  TEST_CHECK(drive_manual(*session, 100));
-  TEST_CHECK(session->lifecycle() == BattleLifecycle::completed);
-  TEST_CHECK(session->outcome().has_value());
-  TEST_CHECK(session->outcome()->outcome == "victory");
-  TEST_CHECK(session->outcome()->success);
-  TEST_CHECK(session->outcome()->battle_token.rfind("bt-7-", 0) == 0u);
-  TEST_CHECK(session->outcome()->rewards.size() == 2u);
-  TEST_CHECK(session->outcome()->rewards[0].token == "xp");
-  TEST_CHECK(session->outcome()->rewards[0].amount == 10);
-  TEST_CHECK(session->outcome()->rewards[1].token == "gold");
-  TEST_CHECK(session->outcome()->rewards[1].amount == 5);
-  TEST_CHECK(session->outcome()->consequences.size() == 1u);
-  TEST_CHECK(session->outcome()->consequences[0].token == "cleared");
-  TEST_CHECK(session->outcome()->consequences[0].value);
-  TEST_CHECK(session->outcome()->progression.size() == 2u);
-  TEST_ERROR(session->advance_tick(), ErrorCategory::refused, "battle.not_active");
-  TEST_ERROR(session->submit_action(hero->handle, strike), ErrorCategory::refused, "battle.not_active");
-  TEST_CHECK(has_observation(*session, "battle.completed", "victory"));
-  TEST_CHECK(has_observation(*session, "battle.rng_draw"));
-  TEST_CHECK(has_observation(*session, "battle.reward", "xp"));
-  TEST_CHECK(has_observation(*session, "battle.consequence", "cleared"));
+  TEST_CHECK(DriveManual(*session, 100));
+  TEST_CHECK(session->Lifecycle() == BattleLifecycle::Completed);
+  TEST_CHECK(session->Outcome().has_value());
+  TEST_CHECK(session->Outcome()->outcome == "victory");
+  TEST_CHECK(session->Outcome()->success);
+  TEST_CHECK(session->Outcome()->battleToken.rfind("bt-7-", 0) == 0u);
+  TEST_CHECK(session->Outcome()->rewards.size() == 2u);
+  TEST_CHECK(session->Outcome()->rewards[0].token == "xp");
+  TEST_CHECK(session->Outcome()->rewards[0].amount == 10);
+  TEST_CHECK(session->Outcome()->rewards[1].token == "gold");
+  TEST_CHECK(session->Outcome()->rewards[1].amount == 5);
+  TEST_CHECK(session->Outcome()->consequences.size() == 1u);
+  TEST_CHECK(session->Outcome()->consequences[0].token == "cleared");
+  TEST_CHECK(session->Outcome()->consequences[0].value);
+  TEST_CHECK(session->Outcome()->progression.size() == 2u);
+  TEST_ERROR(session->AdvanceTick(), ErrorCategory::Refused, "battle.not_active");
+  TEST_ERROR(session->SubmitAction(hero->handle, strike), ErrorCategory::Refused, "battle.not_active");
+  TEST_CHECK(HasObservation(*session, "battle.completed", "victory"));
+  TEST_CHECK(HasObservation(*session, "battle.rng_draw"));
+  TEST_CHECK(HasObservation(*session, "battle.reward", "xp"));
+  TEST_CHECK(HasObservation(*session, "battle.consequence", "cleared"));
 
   // Independent session with same seed is isolated and produces identical semantic output.
-  TEST_CHECK(drive_manual(*other, 100));
+  TEST_CHECK(DriveManual(*other, 100));
   std::unique_ptr<BattleSession> repeat;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, repeat));
-  TEST_CHECK(drive_manual(*repeat, 100));
-  TEST_CHECK(repeat->semantic_fingerprint() == other->semantic_fingerprint());
-  TEST_CHECK(repeat->semantic_text() == other->semantic_text());
-  TEST_CHECK(repeat->outcome() == other->outcome());
-  TEST_CHECK(other->semantic_text() != session->semantic_text());
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, repeat));
+  TEST_CHECK(DriveManual(*repeat, 100));
+  TEST_CHECK(repeat->SemanticFingerprint() == other->SemanticFingerprint());
+  TEST_CHECK(repeat->SemanticText() == other->SemanticText());
+  TEST_CHECK(repeat->Outcome() == other->Outcome());
+  TEST_CHECK(other->SemanticText() != session->SemanticText());
   return true;
 }
 
-bool test_trace_invariance_and_rng_isolation()
+bool TestTraceInvarianceAndRNGIsolation()
 {
-  ct::content_io::AuthoredContentSet set;
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(std::filesystem::path(kCtRoot), kCtCampaign, resolved, set));
+  TEST_OK(LoadContent(std::filesystem::path(CTRoot), CTCampaign, resolved, set));
   std::unique_ptr<BattleSession> plain;
   std::unique_ptr<BattleSession> traced;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, plain));
-  BattleOptions traced_options = battle_options(set, kCtScript, true);
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, traced, &traced_options));
-  std::unique_ptr<BattleSession> different_seed;
-  BattleOptions other_options = battle_options(set, kCtScript, false);
-  other_options.seed = 8;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, different_seed, &other_options));
-  TEST_CHECK(drive_manual(*plain, 100));
-  TEST_CHECK(drive_manual(*traced, 100));
-  TEST_CHECK(drive_manual(*different_seed, 100));
-  TEST_CHECK(plain->semantic_text() == traced->semantic_text());
-  TEST_CHECK(plain->semantic_fingerprint() == traced->semantic_fingerprint());
-  TEST_CHECK(plain->outcome() == traced->outcome());
-  TEST_CHECK(different_seed->outcome()->battle_token != plain->outcome()->battle_token);
-  TEST_CHECK(plain->simulation().current_tick() == traced->simulation().current_tick());
-  const auto trace_enabled = plain->configure_trace(true, 32);
-  TEST_OK(trace_enabled);
-  TEST_CHECK(drive_manual(*plain, 100));
-  TEST_CHECK(plain->semantic_fingerprint() == traced->semantic_fingerprint());
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, plain));
+  BattleOptions tracedOptions = MakeBattleOptions(set, CTScript, true);
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, traced, &tracedOptions));
+  std::unique_ptr<BattleSession> differentSeed;
+  BattleOptions otherOptions = MakeBattleOptions(set, CTScript, false);
+  otherOptions.seed = 8;
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, differentSeed, &otherOptions));
+  TEST_CHECK(DriveManual(*plain, 100));
+  TEST_CHECK(DriveManual(*traced, 100));
+  TEST_CHECK(DriveManual(*differentSeed, 100));
+  TEST_CHECK(plain->SemanticText() == traced->SemanticText());
+  TEST_CHECK(plain->SemanticFingerprint() == traced->SemanticFingerprint());
+  TEST_CHECK(plain->Outcome() == traced->Outcome());
+  TEST_CHECK(differentSeed->Outcome()->battleToken != plain->Outcome()->battleToken);
+  TEST_CHECK(plain->Simulation().CurrentTick() == traced->Simulation().CurrentTick());
+  const auto traceEnabled = plain->ConfigureTrace(true, 32);
+  TEST_OK(traceEnabled);
+  TEST_CHECK(DriveManual(*plain, 100));
+  TEST_CHECK(plain->SemanticFingerprint() == traced->SemanticFingerprint());
   // Battle RNG stream is named and isolated from campaign-level stream names.
-  bool has_battle_stream = false;
-  for (const auto& stream : plain->simulation().rng().capture())
+  bool hasBattleStream = false;
+  for (const auto& stream : plain->Simulation().RNG().Capture())
     if (stream.name == "battle")
-      has_battle_stream = true;
-  TEST_CHECK(has_battle_stream);
-  TEST_CHECK(plain->simulation().rng().stream_count() == 1u);
+      hasBattleStream = true;
+  TEST_CHECK(hasBattleStream);
+  TEST_CHECK(plain->Simulation().RNG().StreamCount() == 1u);
   return true;
 }
 
-bool test_civic_profile_materially_different()
+bool TestCivicProfileMateriallyDifferent()
 {
-  ct::content_io::AuthoredContentSet set;
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(std::filesystem::path(kCivicRoot), kCivicCampaign, resolved, set));
+  TEST_OK(LoadContent(std::filesystem::path(CivicRoot), CivicCampaign, resolved, set));
   std::unique_ptr<BattleSession> session;
-  TEST_OK(create_battle(resolved, set, kCivicProvider, kCivicEncounter, kCivicScript, session));
-  TEST_CHECK(session->provider_tag() == "civic_round");
-  TEST_CHECK(session->profile().scheduling == ct::content::BattleScheduling::round);
-  TEST_CHECK(session->participant_count() == 5u);
-  const auto participants = session->participants();
-  TEST_CHECK(attribute_value(participants.front(), "vitality").has_value());
+  TEST_OK(CreateBattle(resolved, set, CivicProvider, CivicEncounter, CivicScript, session));
+  TEST_CHECK(session->ProviderTag() == "civic_round");
+  TEST_CHECK(session->Profile().scheduling == CT::Content::BattleScheduling::Round);
+  TEST_CHECK(session->ParticipantCount() == 5u);
+  const auto participants = session->Participants();
+  TEST_CHECK(AttributeValue(participants.front(), "vitality").has_value());
   for (const auto& attribute : participants.front().attributes)
-    TEST_CHECK(attribute.id.local_name().value() != "hp");
-  TEST_CHECK(session->round() == 0u);
-  const BattleParticipantInfo* speaker = find_slot(participants, "speaker");
-  const BattleParticipantInfo* heckler2 = find_slot(participants, "heckler2");
+    TEST_CHECK(attribute.id.LocalName().Value() != "hp");
+  TEST_CHECK(session->Round() == 0u);
+  const BattleParticipantInfo* speaker = FindSlot(participants, "speaker");
+  const BattleParticipantInfo* heckler2 = FindSlot(participants, "heckler2");
   TEST_CHECK(speaker != nullptr && heckler2 != nullptr);
-  ContentId sabotage;
-  TEST_OK(parse_id("battle.civic:battle.action/sabotage", sabotage));
-  TEST_OK(session->submit_action(speaker->handle, sabotage, heckler2->handle));
-  TEST_CHECK(drive_manual(*session, 40));
-  TEST_CHECK(session->lifecycle() == BattleLifecycle::completed);
-  TEST_CHECK(session->outcome()->outcome == "passed");
-  TEST_CHECK(session->outcome()->success);
-  TEST_CHECK(session->round() >= 1u);
-  TEST_CHECK(session->outcome()->rewards.size() == 1u);
-  TEST_CHECK(session->outcome()->rewards[0].amount == 63);
-  TEST_CHECK(session->outcome()->consequences[0].token == "motion");
-  TEST_CHECK(session->outcome()->progression.size() == 3u);
-  TEST_CHECK(has_observation(*session, "battle.round"));
-  TEST_CHECK(has_observation(*session, "battle.status_changed"));
-  TEST_CHECK(has_observation(*session, "battle.status_expired"));
-  TEST_CHECK(has_observation(*session, "battle.rng_draw"));
-  TEST_CHECK(session->outcome()->battle_token.rfind("bt-7-", 0) == 0u);
-  TEST_CHECK(session->semantic_fingerprint() != 0u);
+  ContentID sabotage;
+  TEST_OK(ParseID("battle.civic:battle.action/sabotage", sabotage));
+  TEST_OK(session->SubmitAction(speaker->handle, sabotage, heckler2->handle));
+  TEST_CHECK(DriveManual(*session, 40));
+  TEST_CHECK(session->Lifecycle() == BattleLifecycle::Completed);
+  TEST_CHECK(session->Outcome()->outcome == "passed");
+  TEST_CHECK(session->Outcome()->success);
+  TEST_CHECK(session->Round() >= 1u);
+  TEST_CHECK(session->Outcome()->rewards.size() == 1u);
+  TEST_CHECK(session->Outcome()->rewards[0].amount == 63);
+  TEST_CHECK(session->Outcome()->consequences[0].token == "motion");
+  TEST_CHECK(session->Outcome()->progression.size() == 3u);
+  TEST_CHECK(HasObservation(*session, "battle.round"));
+  TEST_CHECK(HasObservation(*session, "battle.status_changed"));
+  TEST_CHECK(HasObservation(*session, "battle.status_expired"));
+  TEST_CHECK(HasObservation(*session, "battle.rng_draw"));
+  TEST_CHECK(session->Outcome()->battleToken.rfind("bt-7-", 0) == 0u);
+  TEST_CHECK(session->SemanticFingerprint() != 0u);
   return true;
 }
 
-bool test_failures_security_and_resource_budgets()
+bool TestFailuresSecurityAndResourceBudgets()
 {
-  ct::content_io::AuthoredContentSet set;
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(std::filesystem::path(kCtRoot), kCtCampaign, resolved, set));
-  ContentId provider;
-  ContentId encounter;
-  ContentId missing;
-  TEST_OK(parse_id(kCtProvider, provider));
-  TEST_OK(parse_id(kCtEncounter, encounter));
-  TEST_OK(parse_id("battle.ct:battle.profile/missing", missing));
+  TEST_OK(LoadContent(std::filesystem::path(CTRoot), CTCampaign, resolved, set));
+  ContentID provider;
+  ContentID encounter;
+  ContentID missing;
+  TEST_OK(ParseID(CTProvider, provider));
+  TEST_OK(ParseID(CTEncounter, encounter));
+  TEST_OK(ParseID("battle.ct:battle.profile/missing", missing));
   std::unique_ptr<BattleSession> session;
-  BattleOptions options = battle_options(set, kCtScript);
-  TEST_ERROR(BattleSession::create(resolved, missing, encounter, options, session), ErrorCategory::validation,
+  BattleOptions options = MakeBattleOptions(set, CTScript);
+  TEST_ERROR(BattleSession::Create(resolved, missing, encounter, options, session), ErrorCategory::Validation,
              "battle.provider_missing");
   TEST_CHECK(session == nullptr);
 
-  BattleOptions no_grant = battle_options(set, kCtScript);
-  no_grant.script_grants.clear();
-  TEST_ERROR(BattleSession::create(resolved, provider, encounter, no_grant, session), ErrorCategory::validation,
+  BattleOptions noGrant = MakeBattleOptions(set, CTScript);
+  noGrant.scriptGrants.clear();
+  TEST_ERROR(BattleSession::Create(resolved, provider, encounter, noGrant, session), ErrorCategory::Validation,
              "script.missing_capability");
 
-  BattleOptions low_participants = battle_options(set, kCtScript);
-  low_participants.limits.max_participants = 2;
-  TEST_ERROR(BattleSession::create(resolved, provider, encounter, low_participants, session),
-             ErrorCategory::resource_exhausted, "battle.limit_exceeded");
+  BattleOptions lowParticipants = MakeBattleOptions(set, CTScript);
+  lowParticipants.limits.maxParticipants = 2;
+  TEST_ERROR(BattleSession::Create(resolved, provider, encounter, lowParticipants, session),
+             ErrorCategory::ResourceExhausted, "battle.limit_exceeded");
 
-  BattleOptions low_hooks = battle_options(set, kCtScript);
-  low_hooks.hook_limits.max_hook_calls = 2;
-  Status hook_status = BattleSession::create(resolved, provider, encounter, low_hooks, session);
-  TEST_CHECK(!hook_status.is_ok());
-  TEST_CHECK(hook_status.diagnostics().front().code == "script.hook_call_budget_exhausted");
-  TEST_CHECK(hook_status.diagnostics().front().category == ErrorCategory::resource_exhausted);
-  BattleOptions low_tick_hooks = battle_options(set, kCtScript);
-  low_tick_hooks.limits.max_hook_calls_per_tick = 2;
-  TEST_ERROR(BattleSession::create(resolved, provider, encounter, low_tick_hooks, session),
-             ErrorCategory::resource_exhausted, "battle.hook_call_limit_exceeded");
+  BattleOptions lowHooks = MakeBattleOptions(set, CTScript);
+  lowHooks.hookLimits.maxHookCalls = 2;
+  Status hookStatus = BattleSession::Create(resolved, provider, encounter, lowHooks, session);
+  TEST_CHECK(!hookStatus.IsOk());
+  TEST_CHECK(hookStatus.Diagnostics().front().code == "script.hook_call_budget_exhausted");
+  TEST_CHECK(hookStatus.Diagnostics().front().category == ErrorCategory::ResourceExhausted);
+  BattleOptions lowTickHooks = MakeBattleOptions(set, CTScript);
+  lowTickHooks.limits.maxHookCallsPerTick = 2;
+  TEST_ERROR(BattleSession::Create(resolved, provider, encounter, lowTickHooks, session),
+             ErrorCategory::ResourceExhausted, "battle.hook_call_limit_exceeded");
 
-  TEST_OK(BattleSession::create(resolved, provider, encounter, options, session));
-  BattleOptions low_pending = battle_options(set, kCtScript);
-  low_pending.limits.max_pending_actions = 1;
-  std::unique_ptr<BattleSession> pending_session;
-  TEST_OK(BattleSession::create(resolved, provider, encounter, low_pending, pending_session));
-  const auto participants = pending_session->participants();
-  ContentId strike;
-  TEST_OK(parse_id("battle.ct:battle.action/strike", strike));
-  TEST_OK(pending_session->submit_action(participants[0].handle, strike));
-  TEST_ERROR(pending_session->submit_action(participants[1].handle, strike), ErrorCategory::resource_exhausted,
+  TEST_OK(BattleSession::Create(resolved, provider, encounter, options, session));
+  BattleOptions lowPending = MakeBattleOptions(set, CTScript);
+  lowPending.limits.maxPendingActions = 1;
+  std::unique_ptr<BattleSession> pendingSession;
+  TEST_OK(BattleSession::Create(resolved, provider, encounter, lowPending, pendingSession));
+  const auto participants = pendingSession->Participants();
+  ContentID strike;
+  TEST_OK(ParseID("battle.ct:battle.action/strike", strike));
+  TEST_OK(pendingSession->SubmitAction(participants[0].handle, strike));
+  TEST_ERROR(pendingSession->SubmitAction(participants[1].handle, strike), ErrorCategory::ResourceExhausted,
              "battle.limit_exceeded");
 
   // Invalid target preconditions leave state unchanged.
-  const auto session_participants = session->participants();
-  TEST_ERROR(session->submit_action(session_participants[0].handle, strike, session_participants[0].handle),
-             ErrorCategory::validation, "battle.invalid_target");
-  TEST_ERROR(session->submit_action(session_participants[0].handle, strike, ct::sim::EntityId{}),
-             ErrorCategory::validation, "battle.invalid_target");
+  const auto sessionParticipants = session->Participants();
+  TEST_ERROR(session->SubmitAction(sessionParticipants[0].handle, strike, sessionParticipants[0].handle),
+             ErrorCategory::Validation, "battle.invalid_target");
+  TEST_ERROR(session->SubmitAction(sessionParticipants[0].handle, strike, CT::Sim::EntityID{}),
+             ErrorCategory::Validation, "battle.invalid_target");
 
   // Script runtime failure and malformed authored hook binding are rejected explicitly.
-  auto broken_options = options;
-  for (auto& source : broken_options.script_sources)
+  auto brokenOptions = options;
+  for (auto& source : brokenOptions.scriptSources)
     if (source.path == "scripts/rules.luau")
       source.text =
-        replace_once(source.text, "function resolve_action(input)", "function resolve_action(input) error(\"boom\")");
-  std::unique_ptr<BattleSession> broken_session;
-  Status broken = BattleSession::create(resolved, provider, encounter, broken_options, broken_session);
-  if (!broken.is_ok())
+        ReplaceOnce(source.text, "function resolve_action(input)", "function resolve_action(input) error(\"boom\")");
+  std::unique_ptr<BattleSession> brokenSession;
+  Status broken = BattleSession::Create(resolved, provider, encounter, brokenOptions, brokenSession);
+  if (!broken.IsOk())
   {
-    TEST_CHECK(broken.diagnostics().front().code.rfind("script.", 0) == 0u);
+    TEST_CHECK(broken.Diagnostics().front().code.rfind("script.", 0) == 0u);
   }
   else
   {
-    auto broken_participants = broken_session->participants();
-    TEST_OK(broken_session->submit_action(broken_participants[0].handle, strike, broken_participants[2].handle));
+    auto brokenParticipants = brokenSession->Participants();
+    TEST_OK(brokenSession->SubmitAction(brokenParticipants[0].handle, strike, brokenParticipants[2].handle));
     bool failed = false;
     for (std::size_t step = 0; step < 30 && !failed; ++step)
     {
-      broken = broken_session->advance_tick();
-      if (!broken.is_ok())
+      broken = brokenSession->AdvanceTick();
+      if (!broken.IsOk())
       {
         failed = true;
-        TEST_CHECK(broken.diagnostics().front().code.rfind("script.", 0) == 0u);
+        TEST_CHECK(broken.Diagnostics().front().code.rfind("script.", 0) == 0u);
       }
     }
     TEST_CHECK(failed);
@@ -470,7 +469,7 @@ bool test_failures_security_and_resource_budgets()
 
   // Consolidated pure-rule sandbox keeps restricted globals and RNG unavailable.
   {
-    auto sandbox_options = options;
+    auto sandboxOptions = options;
     const std::string probe =
       "if os ~= nil or debug ~= nil or print ~= nil or load ~= nil or loadstring ~= nil or dofile ~= nil or "
       "loadfile ~= nil or require ~= nil or collectgarbage ~= nil or getfenv ~= nil or setfenv ~= nil or "
@@ -478,76 +477,76 @@ bool test_failures_security_and_resource_budgets()
       "if math.random ~= nil or math.randomseed ~= nil or math.noise ~= nil then error(\"rng leaked\") end\n"
       "if host ~= nil then error(\"host table leaked\") end\n";
     bool patched = false;
-    for (auto& source : sandbox_options.script_sources)
+    for (auto& source : sandboxOptions.scriptSources)
       if (source.path == "scripts/rules.luau")
       {
         source.text = probe + source.text;
         patched = true;
       }
     TEST_CHECK(patched);
-    std::unique_ptr<BattleSession> sandbox_session;
-    TEST_OK(BattleSession::create(resolved, provider, encounter, sandbox_options, sandbox_session));
-    TEST_CHECK(sandbox_session != nullptr);
+    std::unique_ptr<BattleSession> sandboxSession;
+    TEST_OK(BattleSession::Create(resolved, provider, encounter, sandboxOptions, sandboxSession));
+    TEST_CHECK(sandboxSession != nullptr);
   }
   {
-    BattleOptions low_memory = battle_options(set, kCtScript);
-    low_memory.hook_limits.execution.max_memory_bytes = 4096;
-    std::unique_ptr<BattleSession> memory_session;
-    TEST_ERROR(BattleSession::create(resolved, provider, encounter, low_memory, memory_session),
-               ErrorCategory::resource_exhausted, "script.memory_budget_exhausted");
+    BattleOptions lowMemory = MakeBattleOptions(set, CTScript);
+    lowMemory.hookLimits.execution.maxMemoryBytes = 4096;
+    std::unique_ptr<BattleSession> memorySession;
+    TEST_ERROR(BattleSession::Create(resolved, provider, encounter, lowMemory, memorySession),
+               ErrorCategory::ResourceExhausted, "script.memory_budget_exhausted");
   }
 
-  TemporaryDirectory bad_temp("ct_m8_battle", "bad_hook");
-  copy_tree(std::filesystem::path(kCtRoot), bad_temp.path);
-  std::filesystem::path pkg_path = bad_temp.path / "battle_ct_slice.ctpkg";
-  const std::string bad_pkg =
-    replace_once(read_text(pkg_path), "hook reward_calculate reward_calculate", "hook reward_calculate missing_fn");
-  TEST_CHECK(!bad_pkg.empty());
-  write_text(pkg_path, bad_pkg);
-  ct::content_io::AuthoredContentSet bad_set;
-  std::shared_ptr<const ResolvedContent> bad_resolved;
-  Status content_status = load_content(bad_temp.path, kCtCampaign, bad_resolved, bad_set);
-  TEST_OK(content_status);
-  std::unique_ptr<BattleSession> bad_session;
-  TEST_ERROR(create_battle(bad_resolved, bad_set, kCtProvider, kCtEncounter, kCtScript, bad_session),
-             ErrorCategory::validation, "battle.hook_function_missing");
+  TemporaryDirectory badTemp("ct_m8_battle", "bad_hook");
+  CopyTree(std::filesystem::path(CTRoot), badTemp.path);
+  std::filesystem::path pkgPath = badTemp.path / "battle_ct_slice.ctpkg";
+  const std::string badPkg =
+    ReplaceOnce(ReadText(pkgPath), "hook reward_calculate reward_calculate", "hook reward_calculate missing_fn");
+  TEST_CHECK(!badPkg.empty());
+  WriteText(pkgPath, badPkg);
+  CT::ContentIO::AuthoredContentSet badSet;
+  std::shared_ptr<const ResolvedContent> badResolved;
+  Status contentStatus = LoadContent(badTemp.path, CTCampaign, badResolved, badSet);
+  TEST_OK(contentStatus);
+  std::unique_ptr<BattleSession> badSession;
+  TEST_ERROR(CreateBattle(badResolved, badSet, CTProvider, CTEncounter, CTScript, badSession),
+             ErrorCategory::Validation, "battle.hook_function_missing");
 
   // Authored party active-member policy is enforced at battle activation.
-  TemporaryDirectory party_temp("ct_m8_battle", "party_limit");
-  copy_tree(std::filesystem::path(kCtRoot), party_temp.path);
-  std::filesystem::path party_pkg_path = party_temp.path / "battle_ct_slice.ctpkg";
-  const std::string party_pkg = replace_once(read_text(party_pkg_path), "party_max_active 3", "party_max_active 1");
-  TEST_CHECK(!party_pkg.empty());
-  write_text(party_pkg_path, party_pkg);
-  ct::content_io::AuthoredContentSet party_set;
-  std::shared_ptr<const ResolvedContent> party_resolved;
-  TEST_OK(load_content(party_temp.path, kCtCampaign, party_resolved, party_set));
-  std::unique_ptr<BattleSession> party_session;
-  TEST_ERROR(create_battle(party_resolved, party_set, kCtProvider, kCtEncounter, kCtScript, party_session),
-             ErrorCategory::validation, "battle.party_limit_exceeded");
+  TemporaryDirectory partyTemp("ct_m8_battle", "party_limit");
+  CopyTree(std::filesystem::path(CTRoot), partyTemp.path);
+  std::filesystem::path partyPkgPath = partyTemp.path / "battle_ct_slice.ctpkg";
+  const std::string partyPkg = ReplaceOnce(ReadText(partyPkgPath), "party_max_active 3", "party_max_active 1");
+  TEST_CHECK(!partyPkg.empty());
+  WriteText(partyPkgPath, partyPkg);
+  CT::ContentIO::AuthoredContentSet partySet;
+  std::shared_ptr<const ResolvedContent> partyResolved;
+  TEST_OK(LoadContent(partyTemp.path, CTCampaign, partyResolved, partySet));
+  std::unique_ptr<BattleSession> partySession;
+  TEST_ERROR(CreateBattle(partyResolved, partySet, CTProvider, CTEncounter, CTScript, partySession),
+             ErrorCategory::Validation, "battle.party_limit_exceeded");
 
   // Structurally malformed authored definition is rejected during content resolution.
   TemporaryDirectory malformed("ct_m8_battle", "malformed");
-  copy_tree(std::filesystem::path(kCtRoot), malformed.path);
-  std::filesystem::path malformed_path = malformed.path / "battle_ct_slice.ctpkg";
-  const std::string malformed_pkg =
-    replace_once(read_text(malformed_path), "range 0 9999\n    initial 40", "range 90 10\n    initial 40");
-  TEST_CHECK(!malformed_pkg.empty());
-  write_text(malformed_path, malformed_pkg);
-  ct::content_io::AuthoredContentSet malformed_set;
-  std::shared_ptr<const ResolvedContent> malformed_resolved;
-  TEST_CHECK(!load_content(malformed.path, kCtCampaign, malformed_resolved, malformed_set).is_ok());
+  CopyTree(std::filesystem::path(CTRoot), malformed.path);
+  std::filesystem::path malformedPath = malformed.path / "battle_ct_slice.ctpkg";
+  const std::string malformedPkg =
+    ReplaceOnce(ReadText(malformedPath), "range 0 9999\n    initial 40", "range 90 10\n    initial 40");
+  TEST_CHECK(!malformedPkg.empty());
+  WriteText(malformedPath, malformedPkg);
+  CT::ContentIO::AuthoredContentSet malformedSet;
+  std::shared_ptr<const ResolvedContent> malformedResolved;
+  TEST_CHECK(!LoadContent(malformed.path, CTCampaign, malformedResolved, malformedSet).IsOk());
   return true;
 }
 
-bool test_campaign_outcome_duplicate_and_handover()
+bool TestCampaignOutcomeDuplicateAndHandover()
 {
   TemporaryDirectory temp("ct_m8_battle", "handover");
-  copy_tree(std::filesystem::path(kCtRoot), temp.path);
-  std::filesystem::path pkg_path = temp.path / "battle_ct_slice.ctpkg";
-  std::string pkg = read_text(pkg_path);
-  pkg = replace_once(pkg, "  initial_flag battle.ct:campaign.flag/cleared false\nend",
-                     "  initial_flag battle.ct:campaign.flag/cleared false\n  field battle.ct:field.world/arena\nend");
+  CopyTree(std::filesystem::path(CTRoot), temp.path);
+  std::filesystem::path pkgPath = temp.path / "battle_ct_slice.ctpkg";
+  std::string pkg = ReadText(pkgPath);
+  pkg = ReplaceOnce(pkg, "  initial_flag battle.ct:campaign.flag/cleared false\nend",
+                    "  initial_flag battle.ct:campaign.flag/cleared false\n  field battle.ct:field.world/arena\nend");
   const std::string world = R"(definition battle.ct:field.world/arena
   label "Arena"
   description "Minimal handover field world."
@@ -577,222 +576,221 @@ bool test_campaign_outcome_duplicate_and_handover()
 end
 
 )";
-  pkg = replace_once(pkg, "definition battle.ct:script.definition/rules",
-                     world + "definition battle.ct:script.definition/rules");
-  pkg = replace_once(pkg, "progression_xp_per_level 100", "progression_xp_per_level 5");
+  pkg = ReplaceOnce(pkg, "definition battle.ct:script.definition/rules",
+                    world + "definition battle.ct:script.definition/rules");
+  pkg = ReplaceOnce(pkg, "progression_xp_per_level 100", "progression_xp_per_level 5");
   TEST_CHECK(!pkg.empty());
-  write_text(pkg_path, pkg);
+  WriteText(pkgPath, pkg);
 
-  ct::content_io::AuthoredContentSet set;
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(temp.path, kCtCampaign, resolved, set));
+  TEST_OK(LoadContent(temp.path, CTCampaign, resolved, set));
   CampaignOptions options;
-  options.script_sources = set.script_sources;
-  ContentId script;
-  TEST_OK(parse_id(kCtScript, script));
-  options.script_grants.push_back(CapabilityGrant{script, {"rules.hook"}});
-  ContentId campaign;
-  TEST_OK(parse_id(kCtCampaign, campaign));
-  ContentId provider;
-  ContentId encounter;
-  TEST_OK(parse_id(kCtProvider, provider));
-  TEST_OK(parse_id(kCtEncounter, encounter));
-  std::unique_ptr<CampaignSession> campaign_session;
-  TEST_OK(CampaignSession::create(resolved, campaign, 9, campaign_session, options));
-  TEST_CHECK(campaign_session->lifecycle() == CampaignLifecycle::active);
-  TEST_CHECK(campaign_session->field_runtime() != nullptr);
+  options.scriptSources = set.scriptSources;
+  ContentID script;
+  TEST_OK(ParseID(CTScript, script));
+  options.scriptGrants.push_back(CapabilityGrant{script, {"rules.hook"}});
+  ContentID campaign;
+  TEST_OK(ParseID(CTCampaign, campaign));
+  ContentID provider;
+  ContentID encounter;
+  TEST_OK(ParseID(CTProvider, provider));
+  TEST_OK(ParseID(CTEncounter, encounter));
+  std::unique_ptr<CampaignSession> campaignSession;
+  TEST_OK(CampaignSession::Create(resolved, campaign, 9, campaignSession, options));
+  TEST_CHECK(campaignSession->Lifecycle() == CampaignLifecycle::Active);
+  TEST_CHECK(campaignSession->FieldRuntime() != nullptr);
 
   FieldBattleHandover handover;
-  TEST_OK(campaign_session->begin_battle_handover(provider, encounter, 11, handover));
-  TEST_CHECK(campaign_session->battle_handover_active());
-  TEST_CHECK(handover.provider.canonical() == kCtProvider);
-  TEST_CHECK(handover.encounter.canonical() == kCtEncounter);
+  TEST_OK(campaignSession->BeginBattleHandover(provider, encounter, 11, handover));
+  TEST_CHECK(campaignSession->BattleHandoverActive());
+  TEST_CHECK(handover.provider.Canonical() == CTProvider);
+  TEST_CHECK(handover.encounter.Canonical() == CTEncounter);
   TEST_CHECK(handover.seed == 11u);
-  TEST_CHECK(handover.suspended_field_actors >= 1u);
-  TEST_ERROR(campaign_session->begin_battle_handover(provider, encounter, 11, handover), ErrorCategory::refused,
+  TEST_CHECK(handover.suspendedFieldActors >= 1u);
+  TEST_ERROR(campaignSession->BeginBattleHandover(provider, encounter, 11, handover), ErrorCategory::Refused,
              "campaign.battle_active");
-  TEST_ERROR(campaign_session->submit_input("anything"), ErrorCategory::refused, "campaign.battle_active");
-  TEST_ERROR(campaign_session->advance(), ErrorCategory::refused, "campaign.battle_active");
-  TEST_ERROR(campaign_session->prepare_field_move(ct::content::FieldDirection::east), ErrorCategory::refused,
+  TEST_ERROR(campaignSession->SubmitInput("anything"), ErrorCategory::Refused, "campaign.battle_active");
+  TEST_ERROR(campaignSession->Advance(), ErrorCategory::Refused, "campaign.battle_active");
+  TEST_ERROR(campaignSession->PrepareFieldMove(CT::Content::FieldDirection::East), ErrorCategory::Refused,
              "campaign.battle_active");
-  ct::campaign::CampaignSessionSnapshot snapshot;
-  TEST_ERROR(campaign_session->snapshot(snapshot), ErrorCategory::refused, "campaign.battle_active");
+  CT::Campaign::CampaignSessionSnapshot snapshot;
+  TEST_ERROR(campaignSession->Snapshot(snapshot), ErrorCategory::Refused, "campaign.battle_active");
 
   // Run the battle against the same resolved content while field stays suspended.
-  BattleOptions battle_opts = battle_options(set, kCtScript);
-  battle_opts.seed = 11;
+  BattleOptions battleOpts = MakeBattleOptions(set, CTScript);
+  battleOpts.seed = 11;
   std::unique_ptr<BattleSession> battle;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, battle, &battle_opts));
-  const auto before = campaign_session->field_runtime()->active_place_name();
-  TEST_CHECK(drive_manual(*battle, 100));
-  TEST_CHECK(battle->lifecycle() == BattleLifecycle::completed);
-  TEST_OK(campaign_session->finish_battle_handover(*battle->outcome()));
-  TEST_CHECK(!campaign_session->battle_handover_active());
-  TEST_CHECK(campaign_session->field_runtime()->active_place_name() == before);
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, battle, &battleOpts));
+  const auto before = campaignSession->FieldRuntime()->ActivePlaceName();
+  TEST_CHECK(DriveManual(*battle, 100));
+  TEST_CHECK(battle->Lifecycle() == BattleLifecycle::Completed);
+  TEST_OK(campaignSession->FinishBattleHandover(*battle->Outcome()));
+  TEST_CHECK(!campaignSession->BattleHandoverActive());
+  TEST_CHECK(campaignSession->FieldRuntime()->ActivePlaceName() == before);
   std::int64_t xp = 0;
   std::int64_t gold = 0;
-  ContentId xp_id;
-  ContentId gold_id;
-  TEST_OK(parse_id("battle.ct:campaign.counter/xp", xp_id));
-  TEST_OK(parse_id("battle.ct:campaign.counter/gold", gold_id));
-  TEST_OK(campaign_session->counter(xp_id, xp));
-  TEST_OK(campaign_session->counter(gold_id, gold));
+  ContentID xpID;
+  ContentID goldID;
+  TEST_OK(ParseID("battle.ct:campaign.counter/xp", xpID));
+  TEST_OK(ParseID("battle.ct:campaign.counter/gold", goldID));
+  TEST_OK(campaignSession->Counter(xpID, xp));
+  TEST_OK(campaignSession->Counter(goldID, gold));
   TEST_CHECK(xp == 10 && gold == 5);
-  TEST_CHECK(campaign_session->battle_campaign_state().applied_outcomes.size() == 1u);
-  TEST_CHECK(campaign_session->battle_campaign_state().roster.size() >= 2u);
+  TEST_CHECK(campaignSession->BattleCampaignState().appliedOutcomes.size() == 1u);
+  TEST_CHECK(campaignSession->BattleCampaignState().roster.size() >= 2u);
   bool levelled = false;
-  for (const auto& entry : campaign_session->battle_campaign_state().roster)
+  for (const auto& entry : campaignSession->BattleCampaignState().roster)
     if (entry.experience == 10 && entry.level == 3)
       levelled = true;
   TEST_CHECK(levelled);
-  TEST_ERROR(campaign_session->apply_battle_outcome(*battle->outcome()), ErrorCategory::refused,
+  TEST_ERROR(campaignSession->ApplyBattleOutcome(*battle->Outcome()), ErrorCategory::Refused,
              "campaign.battle_outcome_applied");
-  TEST_ERROR(campaign_session->finish_battle_handover(*battle->outcome()), ErrorCategory::refused,
+  TEST_ERROR(campaignSession->FinishBattleHandover(*battle->Outcome()), ErrorCategory::Refused,
              "campaign.no_battle_handover");
-  TEST_OK(campaign_session->advance());
+  TEST_OK(campaignSession->Advance());
   return true;
 }
 
-bool test_content_replacement_and_authored_changes_without_rebuild()
+bool TestContentReplacementAndAuthoredChangesWithoutRebuild()
 {
   // Explicit typed replacement of a battle profile through the content composition pipeline.
-  ct::content_io::AuthoredContentSet set;
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(std::filesystem::path(kCtRoot), kCtCampaign, resolved, set));
-  ContentId provider;
-  TEST_OK(parse_id(kCtProvider, provider));
-  const auto* base_profile = std::get_if<ct::content::BattleProfileDefinition>(resolved->find(provider));
-  TEST_CHECK(base_profile != nullptr);
-  ct::content::BattleProfileReplacement replacement;
-  replacement.profile = *base_profile;
+  TEST_OK(LoadContent(std::filesystem::path(CTRoot), CTCampaign, resolved, set));
+  ContentID provider;
+  TEST_OK(ParseID(CTProvider, provider));
+  const auto* baseProfile = std::get_if<CT::Content::BattleProfileDefinition>(resolved->Find(provider));
+  TEST_CHECK(baseProfile != nullptr);
+  CT::Content::BattleProfileReplacement replacement;
+  replacement.profile = *baseProfile;
   TEST_CHECK(!replacement.profile.encounters.empty());
   TEST_CHECK(!replacement.profile.encounters[0].rewards.empty());
   replacement.profile.encounters[0].rewards[0].base = 77;
   ContentPackage patch;
-  TEST_OK(ct::content::parse_package_id("battle_ct_override", patch.id));
-  TEST_OK(ct::content::PackageVersion::parse("1.0.0", patch.version));
-  TEST_OK(ct::content::parse_contributor_id("m8_tests", patch.contributor));
-  TEST_OK(ct::content::parse_content_namespace("battle.override", patch.owned_namespaces.emplace_back()));
-  ct::content::VersionConstraint constraint;
-  TEST_OK(ct::content::parse_version_constraint(">=1.0.0", constraint));
+  TEST_OK(CT::Content::ParsePackageID("battle_ct_override", patch.id));
+  TEST_OK(CT::Content::PackageVersion::Parse("1.0.0", patch.version));
+  TEST_OK(CT::Content::ParseContributorID("m8_tests", patch.contributor));
+  TEST_OK(CT::Content::ParseContentNamespace("battle.override", patch.ownedNamespaces.emplace_back()));
+  CT::Content::VersionConstraint constraint;
+  TEST_OK(CT::Content::ParseVersionConstraint(">=1.0.0", constraint));
   patch.dependencies.push_back(PackageDependency{set.files.front().package.id, constraint, false});
   patch.operations.push_back(ContentOperation{provider, replacement});
   PackageCatalog catalog = set.catalog;
-  TEST_OK(catalog.add(patch));
+  TEST_OK(catalog.Add(patch));
   ContentProfile profile;
   profile.name = "battle_override_profile";
   profile.packages.push_back(patch.id);
   std::shared_ptr<const ResolvedContent> replaced;
-  TEST_OK(ct::content::resolve_content(catalog, profile, replaced));
+  TEST_OK(CT::Content::ResolveContent(catalog, profile, replaced));
   TEST_CHECK(replaced != nullptr);
-  std::unique_ptr<BattleSession> replaced_session;
-  TEST_OK(create_battle(replaced, set, kCtProvider, kCtEncounter, kCtScript, replaced_session));
-  TEST_CHECK(drive_manual(*replaced_session, 100));
-  TEST_CHECK(replaced_session->outcome()->rewards[0].amount == 77);
-  const auto* changed = std::get_if<ct::content::BattleProfileDefinition>(replaced->find(provider));
+  std::unique_ptr<BattleSession> replacedSession;
+  TEST_OK(CreateBattle(replaced, set, CTProvider, CTEncounter, CTScript, replacedSession));
+  TEST_CHECK(DriveManual(*replacedSession, 100));
+  TEST_CHECK(replacedSession->Outcome()->rewards[0].amount == 77);
+  const auto* changed = std::get_if<CT::Content::BattleProfileDefinition>(replaced->Find(provider));
   TEST_CHECK(changed != nullptr && changed->encounters[0].rewards[0].base == 77);
-  const auto* provenance = replaced->provenance(provider);
+  const auto* provenance = replaced->Provenance(provider);
   TEST_CHECK(provenance != nullptr);
-  TEST_CHECK(provenance->history.back().operation == ct::content::CompositionHistoryOperation::replace);
+  TEST_CHECK(provenance->history.back().operation == CT::Content::CompositionHistoryOperation::Replace);
 
   // Five independent authored changes exercised with the unchanged executable.
   TemporaryDirectory temp("ct_m8_battle", "authored_changes");
-  std::filesystem::path root = copy_ct_root(temp);
-  std::filesystem::path pkg_path = root / "battle_ct_slice.ctpkg";
-  std::string pkg = read_text(pkg_path);
-  pkg = replace_once(pkg, "scheduling atb", "scheduling round");
-  pkg = replace_once(pkg, "    roll 4\n    move 0 0",
-                     "    roll 4\n    status battle.ct:battle.status/poison 5\n    move 0 0");
-  pkg = replace_once(pkg, "    attribute battle.ct:battle.attribute/hp 40",
-                     "    attribute battle.ct:battle.attribute/hp 41");
-  pkg = replace_once(
+  std::filesystem::path root = CopyCTRoot(temp);
+  std::filesystem::path pkgPath = root / "battle_ct_slice.ctpkg";
+  std::string pkg = ReadText(pkgPath);
+  pkg = ReplaceOnce(pkg, "scheduling atb", "scheduling round");
+  pkg = ReplaceOnce(pkg, "    roll 4\n    move 0 0",
+                    "    roll 4\n    status battle.ct:battle.status/poison 5\n    move 0 0");
+  pkg = ReplaceOnce(pkg, "    attribute battle.ct:battle.attribute/hp 40",
+                    "    attribute battle.ct:battle.attribute/hp 41");
+  pkg = ReplaceOnce(
     pkg, "    attribute battle.ct:battle.attribute/mp 36\n    attribute battle.ct:battle.attribute/attack 12",
     "    attribute battle.ct:battle.attribute/mp 99\n    attribute battle.ct:battle.attribute/attack 12");
-  pkg = replace_once(
+  pkg = ReplaceOnce(
     pkg, "  character battle.ct:battle.character/hero",
     "  action battle.ct:battle.action/volley\n    label \"Volley\"\n    target all_enemies\n    cost "
     "battle.ct:battle.attribute/mp 1\n    roll 0\n    move 0 0\n  end\n\n  character battle.ct:battle.character/hero");
-  pkg = replace_once(pkg, "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/lunge",
-                     "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/lunge\n    action "
-                     "battle.ct:battle.action/volley");
+  pkg = ReplaceOnce(pkg, "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/lunge",
+                    "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/lunge\n    action "
+                    "battle.ct:battle.action/volley");
   TEST_CHECK(!pkg.empty());
-  write_text(pkg_path, pkg);
-  std::filesystem::path script_path = root / "scripts" / "rules.luau";
-  std::string script = read_text(script_path);
-  script = replace_once(
-    script, "local amount = math.max(1, input.a_attack - math.floor(input.t_defense / 2) + input.roll - 2)",
-    "local amount = math.max(1, input.a_attack - math.floor(input.t_defense / 2) + input.roll + 20)");
-  script = replace_once(
+  WriteText(pkgPath, pkg);
+  std::filesystem::path scriptPath = root / "scripts" / "rules.luau";
+  std::string script = ReadText(scriptPath);
+  script =
+    ReplaceOnce(script, "local amount = math.max(1, input.a_attack - math.floor(input.t_defense / 2) + input.roll - 2)",
+                "local amount = math.max(1, input.a_attack - math.floor(input.t_defense / 2) + input.roll + 20)");
+  script = ReplaceOnce(
     script, "  elseif name == \"venom\" then",
     "  elseif name == \"volley\" then\n    delta(out, input, \"t_\", \"hp\", -3)\n  elseif name == \"venom\" then");
   TEST_CHECK(!script.empty());
-  write_text(script_path, script);
+  WriteText(scriptPath, script);
 
-  ct::content_io::AuthoredContentSet changed_set;
-  std::shared_ptr<const ResolvedContent> changed_resolved;
-  TEST_OK(load_content(root, kCtCampaign, changed_resolved, changed_set));
-  std::unique_ptr<BattleSession> changed_session;
-  TEST_OK(create_battle(changed_resolved, changed_set, kCtProvider, kCtEncounter, kCtScript, changed_session));
-  TEST_CHECK(changed_session->profile().scheduling == ct::content::BattleScheduling::round);
-  const auto initial = changed_session->participants();
-  const BattleParticipantInfo* hero = find_slot(initial, "hero");
+  CT::ContentIO::AuthoredContentSet changedSet;
+  std::shared_ptr<const ResolvedContent> changedResolved;
+  TEST_OK(LoadContent(root, CTCampaign, changedResolved, changedSet));
+  std::unique_ptr<BattleSession> changedSession;
+  TEST_OK(CreateBattle(changedResolved, changedSet, CTProvider, CTEncounter, CTScript, changedSession));
+  TEST_CHECK(changedSession->Profile().scheduling == CT::Content::BattleScheduling::Round);
+  const auto initial = changedSession->Participants();
+  const BattleParticipantInfo* hero = FindSlot(initial, "hero");
   TEST_CHECK(hero != nullptr);
-  TEST_CHECK(attribute_value(*hero, "hp") == std::optional<std::int64_t>(41));
-  TEST_CHECK(attribute_value(*hero, "mp") == std::optional<std::int64_t>(99));
+  TEST_CHECK(AttributeValue(*hero, "hp") == std::optional<std::int64_t>(41));
+  TEST_CHECK(AttributeValue(*hero, "mp") == std::optional<std::int64_t>(99));
   // Multi-target all_enemies action resolves against every living opponent.
-  ContentId volley;
-  TEST_OK(parse_id("battle.ct:battle.action/volley", volley));
-  TEST_OK(changed_session->submit_action(hero->handle, volley));
-  TEST_OK(changed_session->advance_tick());
-  const auto after_volley = changed_session->participants();
-  const BattleParticipantInfo* volley_imp1 = find_slot(after_volley, "imp1");
-  const BattleParticipantInfo* volley_imp2 = find_slot(after_volley, "imp2");
-  TEST_CHECK(volley_imp1 != nullptr && attribute_value(*volley_imp1, "hp") == std::optional<std::int64_t>(21));
-  TEST_CHECK(volley_imp2 != nullptr && attribute_value(*volley_imp2, "hp") == std::optional<std::int64_t>(21));
-  TEST_CHECK(drive_manual(*changed_session, 40));
-  TEST_CHECK(changed_session->lifecycle() == BattleLifecycle::completed);
-  TEST_CHECK(changed_session->round() >= 1u);
-  TEST_CHECK(has_observation(*changed_session, "battle.status_changed"));
-  TEST_CHECK(has_observation(*changed_session, "battle.round"));
-  bool saw_poison_five = false;
-  for (const auto& observation : changed_session->observations())
+  ContentID volley;
+  TEST_OK(ParseID("battle.ct:battle.action/volley", volley));
+  TEST_OK(changedSession->SubmitAction(hero->handle, volley));
+  TEST_OK(changedSession->AdvanceTick());
+  const auto afterVolley = changedSession->Participants();
+  const BattleParticipantInfo* volleyImp1 = FindSlot(afterVolley, "imp1");
+  const BattleParticipantInfo* volleyImp2 = FindSlot(afterVolley, "imp2");
+  TEST_CHECK(volleyImp1 != nullptr && AttributeValue(*volleyImp1, "hp") == std::optional<std::int64_t>(21));
+  TEST_CHECK(volleyImp2 != nullptr && AttributeValue(*volleyImp2, "hp") == std::optional<std::int64_t>(21));
+  TEST_CHECK(DriveManual(*changedSession, 40));
+  TEST_CHECK(changedSession->Lifecycle() == BattleLifecycle::Completed);
+  TEST_CHECK(changedSession->Round() >= 1u);
+  TEST_CHECK(HasObservation(*changedSession, "battle.status_changed"));
+  TEST_CHECK(HasObservation(*changedSession, "battle.round"));
+  bool sawPoisonFive = false;
+  for (const auto& observation : changedSession->Observations())
     if (observation.kind == "battle.status_changed" && observation.subject.find("imp") != std::string::npos &&
         observation.value == 5)
-      saw_poison_five = true;
-  TEST_CHECK(saw_poison_five);
+      sawPoisonFive = true;
+  TEST_CHECK(sawPoisonFive);
   // Higher damage changes both the action outcome and the recorded semantic fingerprint.
   std::unique_ptr<BattleSession> original;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, original));
-  TEST_CHECK(drive_manual(*original, 100));
-  TEST_CHECK(changed_session->semantic_fingerprint() != original->semantic_fingerprint());
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, original));
+  TEST_CHECK(DriveManual(*original, 100));
+  TEST_CHECK(changedSession->SemanticFingerprint() != original->SemanticFingerprint());
 
   // Unauthorized script operation (unmediated host RNG) is refused before activation.
   TemporaryDirectory denied("ct_m8_battle", "unauthorized");
-  std::filesystem::path denied_root = copy_ct_root(denied);
-  std::filesystem::path denied_script_path = denied_root / "scripts" / "rules.luau";
-  std::string denied_script = read_text(denied_script_path);
-  denied_script = replace_once(denied_script, "function initialize(input)\n  return math.floor(input.a_speed / 2)\nend",
-                               "function initialize(input)\n  return host.random(10)\nend");
-  TEST_CHECK(!denied_script.empty());
-  write_text(denied_script_path, denied_script);
-  ct::content_io::AuthoredContentSet denied_set;
-  std::shared_ptr<const ResolvedContent> denied_resolved;
-  TEST_OK(load_content(denied_root, kCtCampaign, denied_resolved, denied_set));
-  std::unique_ptr<BattleSession> denied_session;
-  Status denied_status =
-    create_battle(denied_resolved, denied_set, kCtProvider, kCtEncounter, kCtScript, denied_session);
-  TEST_CHECK(!denied_status.is_ok());
-  TEST_CHECK(denied_status.diagnostics().front().code.rfind("script.", 0) == 0u);
+  std::filesystem::path deniedRoot = CopyCTRoot(denied);
+  std::filesystem::path deniedScriptPath = deniedRoot / "scripts" / "rules.luau";
+  std::string deniedScript = ReadText(deniedScriptPath);
+  deniedScript = ReplaceOnce(deniedScript, "function initialize(input)\n  return math.floor(input.a_speed / 2)\nend",
+                             "function initialize(input)\n  return host.random(10)\nend");
+  TEST_CHECK(!deniedScript.empty());
+  WriteText(deniedScriptPath, deniedScript);
+  CT::ContentIO::AuthoredContentSet deniedSet;
+  std::shared_ptr<const ResolvedContent> deniedResolved;
+  TEST_OK(LoadContent(deniedRoot, CTCampaign, deniedResolved, deniedSet));
+  std::unique_ptr<BattleSession> deniedSession;
+  Status deniedStatus = CreateBattle(deniedResolved, deniedSet, CTProvider, CTEncounter, CTScript, deniedSession);
+  TEST_CHECK(!deniedStatus.IsOk());
+  TEST_CHECK(deniedStatus.Diagnostics().front().code.rfind("script.", 0) == 0u);
   return true;
 }
 
-bool test_dynamic_capacity_growth()
+bool TestDynamicCapacityGrowth()
 {
   TemporaryDirectory temp("ct_m8_battle", "capacity");
-  std::filesystem::path root = copy_ct_root(temp);
-  std::filesystem::path pkg_path = root / "battle_ct_slice.ctpkg";
-  std::string pkg = read_text(pkg_path);
-  const std::string original_encounter = R"(    participant hero battle.ct:battle.character/hero party manual 0 0
+  std::filesystem::path root = CopyCTRoot(temp);
+  std::filesystem::path pkgPath = root / "battle_ct_slice.ctpkg";
+  std::string pkg = ReadText(pkgPath);
+  const std::string originalEncounter = R"(    participant hero battle.ct:battle.character/hero party manual 0 0
     participant healer battle.ct:battle.character/healer party manual 1 0
     participant imp1 battle.ct:battle.character/imp hostiles enemy 3 0
     participant imp2 battle.ct:battle.character/imp hostiles enemy 4 1)";
@@ -810,110 +808,110 @@ bool test_dynamic_capacity_growth()
     generated += "\n";
   }
   generated.pop_back();
-  pkg = replace_once(pkg, original_encounter, generated);
-  pkg = replace_once(pkg, "party_max_active 3", "party_max_active 64");
-  pkg = replace_once(pkg, "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/lunge",
-                     "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/guard\n    action "
-                     "battle.ct:battle.action/lunge");
-  pkg = replace_once(pkg, "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/mend",
-                     "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/guard\n    action "
-                     "battle.ct:battle.action/mend");
-  pkg = replace_once(pkg, "    action battle.ct:battle.action/strike\n    slot weapon\n    tag hostile",
-                     "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/guard\n    slot "
-                     "weapon\n    tag hostile");
+  pkg = ReplaceOnce(pkg, originalEncounter, generated);
+  pkg = ReplaceOnce(pkg, "party_max_active 3", "party_max_active 64");
+  pkg = ReplaceOnce(pkg, "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/lunge",
+                    "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/guard\n    action "
+                    "battle.ct:battle.action/lunge");
+  pkg = ReplaceOnce(pkg, "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/mend",
+                    "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/guard\n    action "
+                    "battle.ct:battle.action/mend");
+  pkg = ReplaceOnce(pkg, "    action battle.ct:battle.action/strike\n    slot weapon\n    tag hostile",
+                    "    action battle.ct:battle.action/strike\n    action battle.ct:battle.action/guard\n    slot "
+                    "weapon\n    tag hostile");
   TEST_CHECK(!pkg.empty());
-  write_text(pkg_path, pkg);
-  ct::content_io::AuthoredContentSet set;
+  WriteText(pkgPath, pkg);
+  CT::ContentIO::AuthoredContentSet set;
   std::shared_ptr<const ResolvedContent> resolved;
-  TEST_OK(load_content(root, kCtCampaign, resolved, set));
+  TEST_OK(LoadContent(root, CTCampaign, resolved, set));
   std::unique_ptr<BattleSession> session;
-  TEST_OK(create_battle(resolved, set, kCtProvider, kCtEncounter, kCtScript, session));
-  TEST_CHECK(session->participant_count() == 64u);
-  const auto participants = session->participants();
-  ContentId guard;
-  TEST_OK(parse_id("battle.ct:battle.action/guard", guard));
+  TEST_OK(CreateBattle(resolved, set, CTProvider, CTEncounter, CTScript, session));
+  TEST_CHECK(session->ParticipantCount() == 64u);
+  const auto participants = session->Participants();
+  ContentID guard;
+  TEST_OK(ParseID("battle.ct:battle.action/guard", guard));
   for (const auto& participant : participants)
-    TEST_OK(session->submit_action(participant.handle, guard, participant.handle));
-  const auto after = session->participants();
+    TEST_OK(session->SubmitAction(participant.handle, guard, participant.handle));
+  const auto after = session->Participants();
   std::size_t pending = 0;
   for (const auto& participant : after)
-    if (participant.action_pending)
+    if (participant.actionPending)
       ++pending;
   TEST_CHECK(pending == 64u);
-  TEST_CHECK(session->participant_count() == 64u);
+  TEST_CHECK(session->ParticipantCount() == 64u);
   return true;
 }
 
-bool test_presentation_provider_invariance()
+bool TestPresentationProviderInvariance()
 {
-  ct::content_io::AuthoredContentSet battle_set;
-  std::shared_ptr<const ResolvedContent> battle_resolved;
-  TEST_OK(load_content(std::filesystem::path(kCtRoot), kCtCampaign, battle_resolved, battle_set));
+  CT::ContentIO::AuthoredContentSet battleSet;
+  std::shared_ptr<const ResolvedContent> battleResolved;
+  TEST_OK(LoadContent(std::filesystem::path(CTRoot), CTCampaign, battleResolved, battleSet));
 
   // Existing accepted presentation slice with a deterministic headless provider.
-  ct::content_io::AuthoredContentSet show_set;
-  std::shared_ptr<const ResolvedContent> show_resolved;
-  TEST_OK(load_content(std::filesystem::path(kPresentationRoot), "presentation.slice:campaign.definition/night_show",
-                       show_resolved, show_set));
-  ct::presentation::ProviderDeclaration declaration;
+  CT::ContentIO::AuthoredContentSet showSet;
+  std::shared_ptr<const ResolvedContent> showResolved;
+  TEST_OK(LoadContent(std::filesystem::path(PresentationRoot), "presentation.slice:campaign.definition/night_show",
+                      showResolved, showSet));
+  CT::Presentation::ProviderDeclaration declaration;
   declaration.name = "m8_headless";
-  for (const auto& descriptor : ct::presentation::builtin_capabilities())
+  for (const auto& descriptor : CT::Presentation::BuiltinCapabilities())
     declaration.capabilities.push_back(
-      ct::presentation::ProviderCapability{descriptor.token, descriptor.token == "modern.high_resolution" ? 2u : 1u});
-  declaration.capabilities.push_back(ct::presentation::ProviderCapability{"studio.parallax_boost", 1});
-  ct::presentation::HeadlessRecordingProvider provider(declaration, 1024);
-  CampaignOptions show_options;
-  show_options.script_sources = show_set.script_sources;
-  ContentId presenter;
-  TEST_OK(parse_id("presentation.slice:script.definition/presenter", presenter));
-  show_options.script_grants.push_back(CapabilityGrant{presenter, {"presentation.emit", "time.read"}});
-  show_options.presentation_provider = &provider;
-  show_options.presentation_locale = "en";
-  ContentId show_campaign;
-  TEST_OK(parse_id("presentation.slice:campaign.definition/night_show", show_campaign));
+      CT::Presentation::ProviderCapability{descriptor.token, descriptor.token == "modern.high_resolution" ? 2u : 1u});
+  declaration.capabilities.push_back(CT::Presentation::ProviderCapability{"studio.parallax_boost", 1});
+  CT::Presentation::HeadlessRecordingProvider provider(declaration, 1024);
+  CampaignOptions showOptions;
+  showOptions.scriptSources = showSet.scriptSources;
+  ContentID presenter;
+  TEST_OK(ParseID("presentation.slice:script.definition/presenter", presenter));
+  showOptions.scriptGrants.push_back(CapabilityGrant{presenter, {"presentation.emit", "time.read"}});
+  showOptions.presentationProvider = &provider;
+  showOptions.presentationLocale = "en";
+  ContentID showCampaign;
+  TEST_OK(ParseID("presentation.slice:campaign.definition/night_show", showCampaign));
   std::unique_ptr<CampaignSession> show;
-  TEST_OK(CampaignSession::create(show_resolved, show_campaign, 42, show, show_options));
-  TEST_CHECK(show->presentation_session() != nullptr);
+  TEST_OK(CampaignSession::Create(showResolved, showCampaign, 42, show, showOptions));
+  TEST_CHECK(show->PresentationSession() != nullptr);
 
-  std::unique_ptr<BattleSession> without_presentation;
-  std::unique_ptr<BattleSession> with_presentation;
-  TEST_OK(create_battle(battle_resolved, battle_set, kCtProvider, kCtEncounter, kCtScript, without_presentation));
-  TEST_OK(create_battle(battle_resolved, battle_set, kCtProvider, kCtEncounter, kCtScript, with_presentation));
-  TEST_CHECK(drive_manual(*without_presentation, 100));
+  std::unique_ptr<BattleSession> withoutPresentation;
+  std::unique_ptr<BattleSession> withPresentation;
+  TEST_OK(CreateBattle(battleResolved, battleSet, CTProvider, CTEncounter, CTScript, withoutPresentation));
+  TEST_OK(CreateBattle(battleResolved, battleSet, CTProvider, CTEncounter, CTScript, withPresentation));
+  TEST_CHECK(DriveManual(*withoutPresentation, 100));
   // Drive the second battle while mapping and evaluating every semantic observation.
-  for (std::size_t step = 0; step < 100 && with_presentation->lifecycle() == BattleLifecycle::active; ++step)
+  for (std::size_t step = 0; step < 100 && withPresentation->Lifecycle() == BattleLifecycle::Active; ++step)
   {
-    const auto participants = with_presentation->participants();
+    const auto participants = withPresentation->Participants();
     for (const auto& participant : participants)
     {
-      if (!participant.alive || participant.controller != ct::content::BattleController::manual ||
-          participant.action_pending)
+      if (!participant.alive || participant.controller != CT::Content::BattleController::Manual ||
+          participant.actionPending)
         continue;
       for (const auto& action : participant.actions)
-        if (with_presentation->submit_action(participant.handle, action))
+        if (withPresentation->SubmitAction(participant.handle, action))
           break;
     }
-    const std::size_t observation_before = with_presentation->observations().size();
-    TEST_OK(with_presentation->advance_tick());
-    const auto& observations = with_presentation->observations();
-    for (std::size_t index = observation_before; index < observations.size(); ++index)
+    const std::size_t observationBefore = withPresentation->Observations().size();
+    TEST_OK(withPresentation->AdvanceTick());
+    const auto& observations = withPresentation->Observations();
+    for (std::size_t index = observationBefore; index < observations.size(); ++index)
     {
-      ct::presentation::PresentationFrame frame;
-      TEST_OK(show->evaluate_battle_presentation(observations[index], with_presentation->tick(), "camp", &frame));
-      TEST_CHECK(!frame.display_list.empty());
+      CT::Presentation::PresentationFrame frame;
+      TEST_OK(show->EvaluateBattlePresentation(observations[index], withPresentation->Tick(), "camp", &frame));
+      TEST_CHECK(!frame.displayList.empty());
     }
   }
-  TEST_CHECK(with_presentation->lifecycle() == BattleLifecycle::completed);
-  TEST_CHECK(without_presentation->semantic_text() == with_presentation->semantic_text());
-  TEST_CHECK(without_presentation->semantic_fingerprint() == with_presentation->semantic_fingerprint());
-  TEST_CHECK(without_presentation->outcome() == with_presentation->outcome());
+  TEST_CHECK(withPresentation->Lifecycle() == BattleLifecycle::Completed);
+  TEST_CHECK(withoutPresentation->SemanticText() == withPresentation->SemanticText());
+  TEST_CHECK(withoutPresentation->SemanticFingerprint() == withPresentation->SemanticFingerprint());
+  TEST_CHECK(withoutPresentation->Outcome() == withPresentation->Outcome());
   const auto mapped =
-    ct::campaign::map_battle_presentation_observation(with_presentation->observations().front(), 3, "camp");
-  TEST_CHECK(mapped.logical_tick == 3u);
-  TEST_CHECK(mapped.scene_key == "camp");
+    CT::Campaign::MapBattlePresentationObservation(withPresentation->Observations().front(), 3, "camp");
+  TEST_CHECK(mapped.logicalTick == 3u);
+  TEST_CHECK(mapped.sceneKey == "camp");
   TEST_CHECK(mapped.entities.size() == 1u);
   TEST_CHECK(mapped.signals.size() == 1u);
-  TEST_CHECK(provider.frames().size() > 0u);
+  TEST_CHECK(provider.Frames().size() > 0u);
   return true;
 }
 
@@ -921,21 +919,21 @@ bool test_presentation_provider_invariance()
 
 int main()
 {
-  if (!test_ct_profile_lifecycle_ownership_and_actions())
+  if (!TestCTProfileLifecycleOwnershipAndActions())
     return 1;
-  if (!test_trace_invariance_and_rng_isolation())
+  if (!TestTraceInvarianceAndRNGIsolation())
     return 1;
-  if (!test_civic_profile_materially_different())
+  if (!TestCivicProfileMateriallyDifferent())
     return 1;
-  if (!test_failures_security_and_resource_budgets())
+  if (!TestFailuresSecurityAndResourceBudgets())
     return 1;
-  if (!test_campaign_outcome_duplicate_and_handover())
+  if (!TestCampaignOutcomeDuplicateAndHandover())
     return 1;
-  if (!test_content_replacement_and_authored_changes_without_rebuild())
+  if (!TestContentReplacementAndAuthoredChangesWithoutRebuild())
     return 1;
-  if (!test_dynamic_capacity_growth())
+  if (!TestDynamicCapacityGrowth())
     return 1;
-  if (!test_presentation_provider_invariance())
+  if (!TestPresentationProviderInvariance())
     return 1;
   std::cout << "m8-battle: all checks passed\n";
   return 0;

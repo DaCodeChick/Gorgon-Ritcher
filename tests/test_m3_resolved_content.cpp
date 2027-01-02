@@ -17,86 +17,86 @@
 namespace
 {
 
-using ct::content::ContentDefinition;
-using ct::content::ContentId;
-using ct::content::ContentOperation;
-using ct::content::ContentPackage;
-using ct::content::ContentProfile;
-using ct::content::DefinitionStatus;
-using ct::content::DisableOperation;
-using ct::content::PackageCatalog;
-using ct::content::PackageDependency;
-using ct::content::ResolvedContent;
-using ct::content::ResolvedDefinition;
-using ct::content::SyntheticTraitDefinition;
-using ct::content::SyntheticTraitOverlay;
-using ct::core::ErrorCategory;
-using test_m3_support::make_constraint;
-using test_m3_support::make_option;
-using test_m3_support::make_package;
-using test_m3_support::make_package_id;
-using test_m3_support::make_trait;
-using test_m3_support::make_trait_id;
+using CT::Content::ContentDefinition;
+using CT::Content::ContentID;
+using CT::Content::ContentOperation;
+using CT::Content::ContentPackage;
+using CT::Content::ContentProfile;
+using CT::Content::DefinitionStatus;
+using CT::Content::DisableOperation;
+using CT::Content::PackageCatalog;
+using CT::Content::PackageDependency;
+using CT::Content::ResolvedContent;
+using CT::Content::ResolvedDefinition;
+using CT::Content::SyntheticTraitDefinition;
+using CT::Content::SyntheticTraitOverlay;
+using CT::Core::ErrorCategory;
+using TestM3Support::MakeConstraint;
+using TestM3Support::MakeOption;
+using TestM3Support::MakePackage;
+using TestM3Support::MakePackageID;
+using TestM3Support::MakeTrait;
+using TestM3Support::MakeTraitID;
 
 static_assert(!std::is_copy_constructible_v<ResolvedContent>);
 static_assert(!std::is_copy_assignable_v<ResolvedContent>);
 static_assert(!std::is_move_constructible_v<ResolvedContent>);
 static_assert(!std::is_move_assignable_v<ResolvedContent>);
-static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().definitions()),
+static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().Definitions()),
                              const std::vector<ResolvedDefinition>&>);
-static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().find(std::declval<const ContentId&>())),
+static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().Find(std::declval<const ContentID&>())),
                              const ContentDefinition*>);
 static_assert(
-  std::is_same_v<decltype(std::declval<const ResolvedContent&>().find_trait(std::declval<const ContentId&>())),
+  std::is_same_v<decltype(std::declval<const ResolvedContent&>().FindTrait(std::declval<const ContentID&>())),
                  const SyntheticTraitDefinition*>);
-static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().revision()), const std::string&>);
+static_assert(std::is_same_v<decltype(std::declval<const ResolvedContent&>().Revision()), const std::string&>);
 
-ContentProfile profile_with(std::string name, std::initializer_list<std::string_view> roots)
+ContentProfile ProfileWith(std::string name, std::initializer_list<std::string_view> roots)
 {
   ContentProfile profile;
   profile.name = std::move(name);
   for (const std::string_view root : roots)
-    profile.packages.push_back(make_package_id(root));
+    profile.packages.push_back(MakePackageID(root));
   return profile;
 }
 
-bool test_immutability_and_shared_ownership()
+bool TestImmutabilityAndSharedOwnership()
 {
-  std::shared_ptr<const ResolvedContent> content = test_m3_support::make_fixture_content("ownership");
+  std::shared_ptr<const ResolvedContent> content = TestM3Support::MakeFixtureContent("ownership");
   TEST_CHECK(content != nullptr);
-  const std::string revision_before = content->revision();
-  const std::string semantic_before = content->semantic_text();
-  const std::string provenance_before = content->provenance_text();
+  const std::string revisionBefore = content->Revision();
+  const std::string semanticBefore = content->SemanticText();
+  const std::string provenanceBefore = content->ProvenanceText();
 
   std::weak_ptr<const ResolvedContent> observer = content;
   TEST_CHECK(!observer.expired());
-  std::shared_ptr<const ResolvedContent> second_owner = content;
-  std::shared_ptr<const ResolvedContent> third_owner = second_owner;
+  std::shared_ptr<const ResolvedContent> secondOwner = content;
+  std::shared_ptr<const ResolvedContent> thirdOwner = secondOwner;
   TEST_CHECK(content.use_count() == 3);
 
-  const ContentId fixture_id = make_trait_id("fixture.ns", "fixture_ownership");
-  const ContentDefinition* definition_before = content->find(fixture_id);
-  TEST_CHECK(definition_before != nullptr);
-  TEST_CHECK(content->find(fixture_id) == definition_before);
-  const SyntheticTraitDefinition* trait_before = content->find_trait(fixture_id);
-  TEST_CHECK(trait_before != nullptr);
-  TEST_CHECK(trait_before->label == "ownership");
+  const ContentID fixtureID = MakeTraitID("fixture.ns", "fixture_ownership");
+  const ContentDefinition* definitionBefore = content->Find(fixtureID);
+  TEST_CHECK(definitionBefore != nullptr);
+  TEST_CHECK(content->Find(fixtureID) == definitionBefore);
+  const SyntheticTraitDefinition* traitBefore = content->FindTrait(fixtureID);
+  TEST_CHECK(traitBefore != nullptr);
+  TEST_CHECK(traitBefore->label == "ownership");
 
-  second_owner.reset();
+  secondOwner.reset();
   TEST_CHECK(!observer.expired());
   TEST_CHECK(content.use_count() == 2);
-  TEST_CHECK(content->revision() == revision_before);
-  TEST_CHECK(content->semantic_text() == semantic_before);
-  TEST_CHECK(content->provenance_text() == provenance_before);
-  TEST_CHECK(content->find_trait(fixture_id) == trait_before);
-  TEST_CHECK(trait_before->label == "ownership");
+  TEST_CHECK(content->Revision() == revisionBefore);
+  TEST_CHECK(content->SemanticText() == semanticBefore);
+  TEST_CHECK(content->ProvenanceText() == provenanceBefore);
+  TEST_CHECK(content->FindTrait(fixtureID) == traitBefore);
+  TEST_CHECK(traitBefore->label == "ownership");
 
   // Copies of the shared pointer share one immutable object; releasing one keeps it alive.
-  std::shared_ptr<const ResolvedContent> retained = third_owner;
-  third_owner.reset();
+  std::shared_ptr<const ResolvedContent> retained = thirdOwner;
+  thirdOwner.reset();
   TEST_CHECK(!observer.expired());
   TEST_CHECK(content.get() == retained.get());
-  TEST_CHECK(retained->find(fixture_id) == definition_before);
+  TEST_CHECK(retained->Find(fixtureID) == definitionBefore);
   content.reset();
   TEST_CHECK(!observer.expired());
   TEST_CHECK(retained.use_count() == 1);
@@ -105,97 +105,97 @@ bool test_immutability_and_shared_ownership()
   return true;
 }
 
-bool test_independent_content_sets_and_stable_lookups()
+bool TestIndependentContentSetsAndStableLookups()
 {
-  ContentPackage core = make_package("independent_core", "1.0.0", "alice", "independent.core");
-  const ContentId target_id = make_trait_id("independent.core", "target");
-  core.definitions = {ContentDefinition{make_trait("independent.core", "target", "Original", 1)}};
-  ContentPackage modifier = make_package("independent_modifier", "1.0.0", "bob", "independent.modifier");
+  ContentPackage core = MakePackage("independent_core", "1.0.0", "alice", "independent.core");
+  const ContentID targetID = MakeTraitID("independent.core", "target");
+  core.definitions = {ContentDefinition{MakeTrait("independent.core", "target", "Original", 1)}};
+  ContentPackage modifier = MakePackage("independent_modifier", "1.0.0", "bob", "independent.modifier");
   modifier.dependencies.push_back(
-    PackageDependency{make_package_id("independent_core"), make_constraint(">=1.0.0"), false});
-  modifier.operations = {ContentOperation{target_id, SyntheticTraitOverlay{"Modified", 2}}};
+    PackageDependency{MakePackageID("independent_core"), MakeConstraint(">=1.0.0"), false});
+  modifier.operations = {ContentOperation{targetID, SyntheticTraitOverlay{"Modified", 2}}};
   PackageCatalog catalog;
-  TEST_OK(catalog.add(core));
-  TEST_OK(catalog.add(modifier));
+  TEST_OK(catalog.Add(core));
+  TEST_OK(catalog.Add(modifier));
 
   std::shared_ptr<const ResolvedContent> original;
   std::shared_ptr<const ResolvedContent> modified;
-  TEST_OK(ct::content::resolve_content(catalog, profile_with("original_profile", {"independent_core"}), original));
-  TEST_OK(ct::content::resolve_content(catalog, profile_with("modified_profile", {"independent_modifier"}), modified));
+  TEST_OK(CT::Content::ResolveContent(catalog, ProfileWith("original_profile", {"independent_core"}), original));
+  TEST_OK(CT::Content::ResolveContent(catalog, ProfileWith("modified_profile", {"independent_modifier"}), modified));
   TEST_CHECK(original != nullptr);
   TEST_CHECK(modified != nullptr);
   TEST_CHECK(original.get() != modified.get());
-  TEST_CHECK(original->revision() != modified->revision());
-  TEST_CHECK(original->provenance_fingerprint() != modified->provenance_fingerprint());
+  TEST_CHECK(original->Revision() != modified->Revision());
+  TEST_CHECK(original->ProvenanceFingerprint() != modified->ProvenanceFingerprint());
 
-  const ContentDefinition* original_definition = original->find(target_id);
-  const ContentDefinition* modified_definition = modified->find(target_id);
-  const SyntheticTraitDefinition* original_trait = original->find_trait(target_id);
-  const SyntheticTraitDefinition* modified_trait = modified->find_trait(target_id);
-  TEST_CHECK(original_definition != nullptr);
-  TEST_CHECK(modified_definition != nullptr);
-  TEST_CHECK(original_trait != nullptr);
-  TEST_CHECK(modified_trait != nullptr);
-  TEST_CHECK(original_trait->label == "Original");
-  TEST_CHECK(original_trait->magnitude == 1);
-  TEST_CHECK(modified_trait->label == "Modified");
-  TEST_CHECK(modified_trait->magnitude == 2);
-  TEST_CHECK(original_definition != modified_definition);
+  const ContentDefinition* originalDefinition = original->Find(targetID);
+  const ContentDefinition* modifiedDefinition = modified->Find(targetID);
+  const SyntheticTraitDefinition* originalTrait = original->FindTrait(targetID);
+  const SyntheticTraitDefinition* modifiedTrait = modified->FindTrait(targetID);
+  TEST_CHECK(originalDefinition != nullptr);
+  TEST_CHECK(modifiedDefinition != nullptr);
+  TEST_CHECK(originalTrait != nullptr);
+  TEST_CHECK(modifiedTrait != nullptr);
+  TEST_CHECK(originalTrait->label == "Original");
+  TEST_CHECK(originalTrait->magnitude == 1);
+  TEST_CHECK(modifiedTrait->label == "Modified");
+  TEST_CHECK(modifiedTrait->magnitude == 2);
+  TEST_CHECK(originalDefinition != modifiedDefinition);
 
   // Lookup pointers remain stable and owned by their respective content set.
-  TEST_CHECK(original->find(target_id) == original_definition);
-  TEST_CHECK(modified->find(target_id) == modified_definition);
-  const auto& original_definitions = original->definitions();
-  TEST_CHECK(&original_definitions.front().definition == original_definition);
+  TEST_CHECK(original->Find(targetID) == originalDefinition);
+  TEST_CHECK(modified->Find(targetID) == modifiedDefinition);
+  const auto& originalDefinitions = original->Definitions();
+  TEST_CHECK(&originalDefinitions.front().definition == originalDefinition);
   original = nullptr;
-  TEST_CHECK(modified_trait->label == "Modified");
-  TEST_CHECK(modified->find(target_id) == modified_definition);
+  TEST_CHECK(modifiedTrait->label == "Modified");
+  TEST_CHECK(modified->Find(targetID) == modifiedDefinition);
 
   // Two catalogs can contain the same semantic identity with different payloads.
-  auto make_separate = [](std::string_view label, std::int64_t magnitude)
+  auto makeSeparate = [](std::string_view label, std::int64_t magnitude)
   {
-    ContentPackage package = make_package("separate_pack", "1.0.0", "author", "separate.ns");
-    package.definitions = {ContentDefinition{make_trait("separate.ns", "shared", std::string(label), magnitude)}};
-    PackageCatalog separate_catalog;
-    test_m3_support::require_ok(separate_catalog.add(package), "add separate package");
-    return std::pair<PackageCatalog, ContentProfile>{std::move(separate_catalog),
-                                                     profile_with("separate_profile", {"separate_pack"})};
+    ContentPackage package = MakePackage("separate_pack", "1.0.0", "author", "separate.ns");
+    package.definitions = {ContentDefinition{MakeTrait("separate.ns", "shared", std::string(label), magnitude)}};
+    PackageCatalog separateCatalog;
+    TestM3Support::RequireOk(separateCatalog.Add(package), "add separate package");
+    return std::pair<PackageCatalog, ContentProfile>{std::move(separateCatalog),
+                                                     ProfileWith("separate_profile", {"separate_pack"})};
   };
-  auto first_inputs = make_separate("First", 10);
-  auto second_inputs = make_separate("Second", 20);
-  std::shared_ptr<const ResolvedContent> first_set;
-  std::shared_ptr<const ResolvedContent> second_set;
-  TEST_OK(ct::content::resolve_content(first_inputs.first, first_inputs.second, first_set));
-  TEST_OK(ct::content::resolve_content(second_inputs.first, second_inputs.second, second_set));
-  TEST_CHECK(first_set != nullptr);
-  TEST_CHECK(second_set != nullptr);
-  TEST_CHECK(first_set->revision() != second_set->revision());
-  const ContentId shared_id = make_trait_id("separate.ns", "shared");
-  const SyntheticTraitDefinition* first_shared = first_set->find_trait(shared_id);
-  const SyntheticTraitDefinition* second_shared = second_set->find_trait(shared_id);
-  TEST_CHECK(first_shared != nullptr);
-  TEST_CHECK(second_shared != nullptr);
-  TEST_CHECK(first_shared->label == "First");
-  TEST_CHECK(first_shared->magnitude == 10);
-  TEST_CHECK(second_shared->label == "Second");
-  TEST_CHECK(second_shared->magnitude == 20);
-  TEST_CHECK(first_set->provenance(shared_id) != nullptr);
-  TEST_CHECK(second_set->provenance(shared_id) != nullptr);
+  auto firstInputs = makeSeparate("First", 10);
+  auto secondInputs = makeSeparate("Second", 20);
+  std::shared_ptr<const ResolvedContent> firstSet;
+  std::shared_ptr<const ResolvedContent> secondSet;
+  TEST_OK(CT::Content::ResolveContent(firstInputs.first, firstInputs.second, firstSet));
+  TEST_OK(CT::Content::ResolveContent(secondInputs.first, secondInputs.second, secondSet));
+  TEST_CHECK(firstSet != nullptr);
+  TEST_CHECK(secondSet != nullptr);
+  TEST_CHECK(firstSet->Revision() != secondSet->Revision());
+  const ContentID sharedID = MakeTraitID("separate.ns", "shared");
+  const SyntheticTraitDefinition* firstShared = firstSet->FindTrait(sharedID);
+  const SyntheticTraitDefinition* secondShared = secondSet->FindTrait(sharedID);
+  TEST_CHECK(firstShared != nullptr);
+  TEST_CHECK(secondShared != nullptr);
+  TEST_CHECK(firstShared->label == "First");
+  TEST_CHECK(firstShared->magnitude == 10);
+  TEST_CHECK(secondShared->label == "Second");
+  TEST_CHECK(secondShared->magnitude == 20);
+  TEST_CHECK(firstSet->Provenance(sharedID) != nullptr);
+  TEST_CHECK(secondSet->Provenance(sharedID) != nullptr);
   return true;
 }
 
-bool test_semantic_provenance_separation_and_equivalence()
+bool TestSemanticProvenanceSeparationAndEquivalence()
 {
-  auto resolve_with_identity = [](std::string_view package_name, std::string_view contributor_name,
-                                  std::string_view profile_name, std::string_view version)
+  auto resolveWithIdentity = [](std::string_view packageName, std::string_view contributorName,
+                                std::string_view profileName, std::string_view version)
   {
-    ContentPackage package = make_package(package_name, version, contributor_name, "equivalent.ns");
-    package.definitions = {ContentDefinition{make_trait("equivalent.ns", "common", "Common", 7)}};
+    ContentPackage package = MakePackage(packageName, version, contributorName, "equivalent.ns");
+    package.definitions = {ContentDefinition{MakeTrait("equivalent.ns", "common", "Common", 7)}};
     PackageCatalog catalog;
-    test_m3_support::require_ok(catalog.add(package), "add equivalent package");
+    TestM3Support::RequireOk(catalog.Add(package), "add equivalent package");
     std::shared_ptr<const ResolvedContent> content;
-    test_m3_support::require_ok(
-      ct::content::resolve_content(catalog, profile_with(std::string(profile_name), {package_name}), content),
+    TestM3Support::RequireOk(
+      CT::Content::ResolveContent(catalog, ProfileWith(std::string(profileName), {packageName}), content),
       "resolve equivalent profile");
     if (content == nullptr)
       throw std::runtime_error("equivalent resolution returned null content");
@@ -203,129 +203,127 @@ bool test_semantic_provenance_separation_and_equivalence()
   };
 
   const std::shared_ptr<const ResolvedContent> first =
-    resolve_with_identity("equivalent_one", "alice", "profile_one", "1.0.0");
+    resolveWithIdentity("equivalent_one", "alice", "profile_one", "1.0.0");
   const std::shared_ptr<const ResolvedContent> second =
-    resolve_with_identity("equivalent_two", "bob", "profile_two", "2.0.0");
-  const ContentId common_id = make_trait_id("equivalent.ns", "common");
+    resolveWithIdentity("equivalent_two", "bob", "profile_two", "2.0.0");
+  const ContentID commonID = MakeTraitID("equivalent.ns", "common");
 
-  TEST_CHECK(first->revision() == second->revision());
-  TEST_CHECK(first->semantic_fingerprint() == second->semantic_fingerprint());
-  TEST_CHECK(first->semantic_text() == second->semantic_text());
-  TEST_CHECK(first->provenance_fingerprint() != second->provenance_fingerprint());
-  TEST_CHECK(first->provenance_text() != second->provenance_text());
-  TEST_CHECK(first->profile_name() == "profile_one");
-  TEST_CHECK(second->profile_name() == "profile_two");
+  TEST_CHECK(first->Revision() == second->Revision());
+  TEST_CHECK(first->SemanticFingerprint() == second->SemanticFingerprint());
+  TEST_CHECK(first->SemanticText() == second->SemanticText());
+  TEST_CHECK(first->ProvenanceFingerprint() != second->ProvenanceFingerprint());
+  TEST_CHECK(first->ProvenanceText() != second->ProvenanceText());
+  TEST_CHECK(first->ProfileName() == "profile_one");
+  TEST_CHECK(second->ProfileName() == "profile_two");
 
-  const SyntheticTraitDefinition* first_definition = first->find_trait(common_id);
-  const SyntheticTraitDefinition* second_definition = second->find_trait(common_id);
-  TEST_CHECK(first_definition != nullptr);
-  TEST_CHECK(second_definition != nullptr);
-  TEST_CHECK(*first_definition == *second_definition);
+  const SyntheticTraitDefinition* firstDefinition = first->FindTrait(commonID);
+  const SyntheticTraitDefinition* secondDefinition = second->FindTrait(commonID);
+  TEST_CHECK(firstDefinition != nullptr);
+  TEST_CHECK(secondDefinition != nullptr);
+  TEST_CHECK(*firstDefinition == *secondDefinition);
 
-  const auto* first_provenance = first->provenance(common_id);
-  const auto* second_provenance = second->provenance(common_id);
-  TEST_CHECK(first_provenance != nullptr);
-  TEST_CHECK(second_provenance != nullptr);
-  TEST_CHECK(first_provenance->status == DefinitionStatus::resolved);
-  TEST_CHECK(second_provenance->status == DefinitionStatus::resolved);
-  TEST_CHECK(first_provenance->history.size() == 1u);
-  TEST_CHECK(second_provenance->history.size() == 1u);
-  TEST_CHECK(first_provenance->history[0].contributor != second_provenance->history[0].contributor);
-  TEST_CHECK(first_provenance->history[0].package != second_provenance->history[0].package);
-  TEST_CHECK(first_provenance->history[0].version != second_provenance->history[0].version);
+  const auto* firstProvenance = first->Provenance(commonID);
+  const auto* secondProvenance = second->Provenance(commonID);
+  TEST_CHECK(firstProvenance != nullptr);
+  TEST_CHECK(secondProvenance != nullptr);
+  TEST_CHECK(firstProvenance->status == DefinitionStatus::Resolved);
+  TEST_CHECK(secondProvenance->status == DefinitionStatus::Resolved);
+  TEST_CHECK(firstProvenance->history.size() == 1u);
+  TEST_CHECK(secondProvenance->history.size() == 1u);
+  TEST_CHECK(firstProvenance->history[0].contributor != secondProvenance->history[0].contributor);
+  TEST_CHECK(firstProvenance->history[0].package != secondProvenance->history[0].package);
+  TEST_CHECK(firstProvenance->history[0].version != secondProvenance->history[0].version);
   return true;
 }
 
-bool test_reference_access_and_failed_resolution_publication()
+bool TestReferenceAccessAndFailedResolutionPublication()
 {
-  ContentPackage package = make_package("reference_set", "1.0.0", "alice", "reference.set");
-  package.definitions = {
-    ContentDefinition{make_trait("reference.set", "target", "Target", 3)},
-    ContentDefinition{make_option("reference.set", "holder", "Holder", 4,
-                                  test_m3_support::make_trait_reference("reference.set", "target"))}};
+  ContentPackage package = MakePackage("reference_set", "1.0.0", "alice", "reference.set");
+  package.definitions = {ContentDefinition{MakeTrait("reference.set", "target", "Target", 3)},
+                         ContentDefinition{MakeOption("reference.set", "holder", "Holder", 4,
+                                                      TestM3Support::MakeTraitReference("reference.set", "target"))}};
   PackageCatalog catalog;
-  TEST_OK(catalog.add(package));
-  const std::size_t catalog_size = catalog.size();
+  TEST_OK(catalog.Add(package));
+  const std::size_t catalogSize = catalog.Size();
   std::shared_ptr<const ResolvedContent> content;
-  TEST_OK(ct::content::resolve_content(catalog, profile_with("reference_profile", {"reference_set"}), content));
+  TEST_OK(CT::Content::ResolveContent(catalog, ProfileWith("reference_profile", {"reference_set"}), content));
   TEST_CHECK(content != nullptr);
-  const ContentId holder_id = test_m3_support::make_option_id("reference.set", "holder");
-  const ContentId target_id = make_trait_id("reference.set", "target");
-  const auto* holder = content->find_option(holder_id);
+  const ContentID holderID = TestM3Support::MakeOptionID("reference.set", "holder");
+  const ContentID targetID = MakeTraitID("reference.set", "target");
+  const auto* holder = content->FindOption(holderID);
   TEST_CHECK(holder != nullptr);
   TEST_CHECK(holder->trait.has_value());
-  TEST_CHECK(holder->trait->target == target_id);
-  TEST_CHECK(content->find_trait(holder->trait->target) != nullptr);
-  TEST_CHECK(content->find_trait(holder->trait->target) == content->find_trait(target_id));
-  TEST_CHECK(content->find_option(target_id) == nullptr);
-  TEST_CHECK(content->find_trait(holder_id) == nullptr);
-  TEST_CHECK(content->provenance(holder_id) != nullptr);
-  TEST_CHECK(content->provenance(target_id) != nullptr);
+  TEST_CHECK(holder->trait->target == targetID);
+  TEST_CHECK(content->FindTrait(holder->trait->target) != nullptr);
+  TEST_CHECK(content->FindTrait(holder->trait->target) == content->FindTrait(targetID));
+  TEST_CHECK(content->FindOption(targetID) == nullptr);
+  TEST_CHECK(content->FindTrait(holderID) == nullptr);
+  TEST_CHECK(content->Provenance(holderID) != nullptr);
+  TEST_CHECK(content->Provenance(targetID) != nullptr);
 
   // A failed resolution leaves an existing published result and the catalog untouched.
   const std::shared_ptr<const ResolvedContent> published = content;
-  const std::string revision_before = content->revision();
-  const std::string semantic_before = content->semantic_text();
-  const std::string provenance_before = content->provenance_text();
-  const auto failed =
-    ct::content::resolve_content(catalog, profile_with("failed_profile", {"absent_package"}), content);
-  TEST_ERROR(failed, ErrorCategory::validation, "content.missing_dependency");
+  const std::string revisionBefore = content->Revision();
+  const std::string semanticBefore = content->SemanticText();
+  const std::string provenanceBefore = content->ProvenanceText();
+  const auto failed = CT::Content::ResolveContent(catalog, ProfileWith("failed_profile", {"absent_package"}), content);
+  TEST_ERROR(failed, ErrorCategory::Validation, "content.missing_dependency");
   TEST_CHECK(content == published);
-  TEST_CHECK(content->revision() == revision_before);
-  TEST_CHECK(content->semantic_text() == semantic_before);
-  TEST_CHECK(content->provenance_text() == provenance_before);
-  TEST_CHECK(catalog.size() == catalog_size);
+  TEST_CHECK(content->Revision() == revisionBefore);
+  TEST_CHECK(content->SemanticText() == semanticBefore);
+  TEST_CHECK(content->ProvenanceText() == provenanceBefore);
+  TEST_CHECK(catalog.Size() == catalogSize);
 
   std::shared_ptr<const ResolvedContent> fresh;
-  const auto failed_fresh = ct::content::resolve_content(catalog, ContentProfile{"bad name", {package.id}}, fresh);
-  TEST_ERROR(failed_fresh, ErrorCategory::validation, "content.invalid_profile");
+  const auto failedFresh = CT::Content::ResolveContent(catalog, ContentProfile{"bad name", {package.id}}, fresh);
+  TEST_ERROR(failedFresh, ErrorCategory::Validation, "content.invalid_profile");
   TEST_CHECK(fresh == nullptr);
   return true;
 }
 
-bool test_empty_resolved_content_and_availability()
+bool TestEmptyResolvedContentAndAvailability()
 {
-  ContentPackage package = make_package("availability_pack", "1.0.0", "alice", "availability.ns");
-  const ContentId target_id = make_trait_id("availability.ns", "target");
-  package.definitions = {ContentDefinition{make_trait("availability.ns", "target", "Target", 1)}};
-  ContentPackage disable_pack = make_package("availability_disable", "1.0.0", "bob", "availability.off");
-  disable_pack.dependencies.push_back(
-    PackageDependency{make_package_id("availability_pack"), make_constraint(">=1.0.0"), false});
-  disable_pack.operations = {ContentOperation{target_id, DisableOperation{}}};
+  ContentPackage package = MakePackage("availability_pack", "1.0.0", "alice", "availability.ns");
+  const ContentID targetID = MakeTraitID("availability.ns", "target");
+  package.definitions = {ContentDefinition{MakeTrait("availability.ns", "target", "Target", 1)}};
+  ContentPackage disablePack = MakePackage("availability_disable", "1.0.0", "bob", "availability.off");
+  disablePack.dependencies.push_back(
+    PackageDependency{MakePackageID("availability_pack"), MakeConstraint(">=1.0.0"), false});
+  disablePack.operations = {ContentOperation{targetID, DisableOperation{}}};
   PackageCatalog catalog;
-  TEST_OK(catalog.add(package));
-  TEST_OK(catalog.add(disable_pack));
+  TEST_OK(catalog.Add(package));
+  TEST_OK(catalog.Add(disablePack));
 
   std::shared_ptr<const ResolvedContent> empty;
-  TEST_OK(ct::content::resolve_content(catalog, profile_with("empty", {}), empty));
+  TEST_OK(CT::Content::ResolveContent(catalog, ProfileWith("empty", {}), empty));
   TEST_CHECK(empty != nullptr);
-  TEST_CHECK(empty->definition_count() == 0u);
-  TEST_CHECK(empty->definitions().empty());
-  TEST_CHECK(empty->packages().empty());
-  TEST_CHECK(empty->provenance_records().empty());
-  TEST_CHECK(empty->find(target_id) == nullptr);
-  TEST_CHECK(empty->find(ContentId{}) == nullptr);
-  TEST_CHECK(empty->provenance(target_id) == nullptr);
-  TEST_CHECK(empty->revision().starts_with("ct-content-v1-"));
-  TEST_CHECK(empty->semantic_fingerprint() != 0u);
-  TEST_CHECK(empty->semantic_text() == "ct-content-semantic-v1\ndefinitions=0\n");
-  TEST_CHECK(empty->provenance_text().find("profile=empty") != std::string::npos);
-  TEST_CHECK(empty->provenance_text().find("packages=0") != std::string::npos);
+  TEST_CHECK(empty->DefinitionCount() == 0u);
+  TEST_CHECK(empty->Definitions().empty());
+  TEST_CHECK(empty->Packages().empty());
+  TEST_CHECK(empty->ProvenanceRecords().empty());
+  TEST_CHECK(empty->Find(targetID) == nullptr);
+  TEST_CHECK(empty->Find(ContentID{}) == nullptr);
+  TEST_CHECK(empty->Provenance(targetID) == nullptr);
+  TEST_CHECK(empty->Revision().starts_with("ct-content-v1-"));
+  TEST_CHECK(empty->SemanticFingerprint() != 0u);
+  TEST_CHECK(empty->SemanticText() == "ct-content-semantic-v1\ndefinitions=0\n");
+  TEST_CHECK(empty->ProvenanceText().find("profile=empty") != std::string::npos);
+  TEST_CHECK(empty->ProvenanceText().find("packages=0") != std::string::npos);
 
   std::shared_ptr<const ResolvedContent> inactive;
-  TEST_OK(ct::content::resolve_content(catalog, profile_with("inactive", {"availability_disable"}), inactive));
+  TEST_OK(CT::Content::ResolveContent(catalog, ProfileWith("inactive", {"availability_disable"}), inactive));
   TEST_CHECK(inactive != nullptr);
-  TEST_CHECK(inactive->definition_count() == 0u);
-  TEST_CHECK(inactive->find(target_id) == nullptr);
-  TEST_CHECK(inactive->find_trait(target_id) == nullptr);
-  TEST_CHECK(inactive->provenance_records().size() == 1u);
-  const auto* record = inactive->provenance(target_id);
+  TEST_CHECK(inactive->DefinitionCount() == 0u);
+  TEST_CHECK(inactive->Find(targetID) == nullptr);
+  TEST_CHECK(inactive->FindTrait(targetID) == nullptr);
+  TEST_CHECK(inactive->ProvenanceRecords().size() == 1u);
+  const auto* record = inactive->Provenance(targetID);
   TEST_CHECK(record != nullptr);
-  TEST_CHECK(record->status == DefinitionStatus::disabled);
+  TEST_CHECK(record->status == DefinitionStatus::Disabled);
   TEST_CHECK(record->history.size() == 2u);
-  TEST_CHECK(inactive->revision() == empty->revision());
-  TEST_CHECK(inactive->semantic_text() == empty->semantic_text());
-  TEST_CHECK(inactive->provenance_fingerprint() != empty->provenance_fingerprint());
+  TEST_CHECK(inactive->Revision() == empty->Revision());
+  TEST_CHECK(inactive->SemanticText() == empty->SemanticText());
+  TEST_CHECK(inactive->ProvenanceFingerprint() != empty->ProvenanceFingerprint());
   return true;
 }
 
@@ -333,15 +331,15 @@ bool test_empty_resolved_content_and_availability()
 
 int main()
 {
-  if (!test_immutability_and_shared_ownership())
+  if (!TestImmutabilityAndSharedOwnership())
     return 1;
-  if (!test_independent_content_sets_and_stable_lookups())
+  if (!TestIndependentContentSetsAndStableLookups())
     return 2;
-  if (!test_semantic_provenance_separation_and_equivalence())
+  if (!TestSemanticProvenanceSeparationAndEquivalence())
     return 3;
-  if (!test_reference_access_and_failed_resolution_publication())
+  if (!TestReferenceAccessAndFailedResolutionPublication())
     return 4;
-  if (!test_empty_resolved_content_and_availability())
+  if (!TestEmptyResolvedContentAndAvailability())
     return 5;
   return 0;
 }

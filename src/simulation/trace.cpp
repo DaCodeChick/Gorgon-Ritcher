@@ -2,56 +2,56 @@
 #include <ct/core/text.hpp>
 #include <ct/sim/trace.hpp>
 
-namespace ct::sim
+namespace CT::Sim
 {
 
-const char* to_string(TraceEventKind kind) noexcept
+const char* ToString(TraceEventKind kind) noexcept
 {
   switch (kind)
   {
-    case TraceEventKind::tick_started:
+    case TraceEventKind::TickStarted:
       return "tick_started";
-    case TraceEventKind::phase_started:
+    case TraceEventKind::PhaseStarted:
       return "phase_started";
-    case TraceEventKind::system_executed:
+    case TraceEventKind::SystemExecuted:
       return "system_executed";
-    case TraceEventKind::observation:
+    case TraceEventKind::Observation:
       return "observation";
-    case TraceEventKind::rng_draw:
+    case TraceEventKind::RNGDraw:
       return "rng_draw";
-    case TraceEventKind::handover_staged:
+    case TraceEventKind::HandoverStaged:
       return "handover_staged";
-    case TraceEventKind::handover_consumed:
+    case TraceEventKind::HandoverConsumed:
       return "handover_consumed";
-    case TraceEventKind::tick_completed:
+    case TraceEventKind::TickCompleted:
       return "tick_completed";
-    case TraceEventKind::context_created:
+    case TraceEventKind::ContextCreated:
       return "context_created";
-    case TraceEventKind::invocation_queued:
+    case TraceEventKind::InvocationQueued:
       return "invocation_queued";
-    case TraceEventKind::context_resumed:
+    case TraceEventKind::ContextResumed:
       return "context_resumed";
-    case TraceEventKind::context_waiting:
+    case TraceEventKind::ContextWaiting:
       return "context_waiting";
-    case TraceEventKind::host_operation:
+    case TraceEventKind::HostOperation:
       return "host_operation";
-    case TraceEventKind::capability_denied:
+    case TraceEventKind::CapabilityDenied:
       return "capability_denied";
-    case TraceEventKind::budget_exhausted:
+    case TraceEventKind::BudgetExhausted:
       return "budget_exhausted";
-    case TraceEventKind::event_completed:
+    case TraceEventKind::EventCompleted:
       return "event_completed";
-    case TraceEventKind::event_cancelled:
+    case TraceEventKind::EventCancelled:
       return "event_cancelled";
-    case TraceEventKind::event_failed:
+    case TraceEventKind::EventFailed:
       return "event_failed";
-    case TraceEventKind::context_invalidated:
+    case TraceEventKind::ContextInvalidated:
       return "context_invalidated";
   }
   return "unknown";
 }
 
-std::string trace_event_text(const TraceEvent& event)
+std::string TraceEventText(const TraceEvent& event)
 {
   std::string line;
   line += "seq=";
@@ -59,33 +59,33 @@ std::string trace_event_text(const TraceEvent& event)
   line += " tick=";
   line += std::to_string(event.tick);
   line += " phase=";
-  line += event.phase.has_value() ? to_string(*event.phase) : "tick";
+  line += event.phase.has_value() ? ToString(*event.phase) : "tick";
   line += " kind=";
-  line += to_string(event.kind);
+  line += ToString(event.kind);
   line += " label=";
-  core::append_canonical_text(line, event.label);
+  Core::AppendCanonicalText(line, event.label);
   line += " value=";
   line += std::to_string(event.value);
   line += '\n';
   return line;
 }
 
-std::string trace_text(const std::vector<TraceEvent>& events)
+std::string TraceText(const std::vector<TraceEvent>& events)
 {
   std::string text;
   for (const TraceEvent& event : events)
-    text += trace_event_text(event);
+    text += TraceEventText(event);
   return text;
 }
 
-std::uint64_t trace_fingerprint(const std::vector<TraceEvent>& events)
+std::uint64_t TraceFingerprint(const std::vector<TraceEvent>& events)
 {
-  return core::fnv1a64(trace_text(events));
+  return Core::FNV1a64(TraceText(events));
 }
 
-std::string hex_u64(std::uint64_t value)
+std::string HexU64(std::uint64_t value)
 {
-  return core::hex_u64(value, true);
+  return Core::HexU64(value, true);
 }
 
-} // namespace ct::sim
+} // namespace CT::Sim

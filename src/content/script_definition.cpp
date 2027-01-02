@@ -8,28 +8,28 @@
 #include <string>
 #include <string_view>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
 {
 
-core::Status check_identity_family(const ContentId& id, std::string_view family)
+Core::Status CheckIdentityFamily(const ContentID& id, std::string_view family)
 {
-  if (!id.valid() || id.family().value() != family)
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' must use family '" + std::string(family) + "'");
-  return core::Status::ok();
+  if (!id.Valid() || id.Family().Value() != family)
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.definition_family_mismatch",
+                               "Definition '" + id.Canonical() + "' must use family '" + std::string(family) + "'");
+  return Core::Status::Ok();
 }
 
-std::string token_excerpt(std::string_view token)
+std::string TokenExcerpt(std::string_view token)
 {
   std::string result;
-  const std::size_t limit = std::min(token.size(), detail::kDiagnosticExcerptLimit);
+  const std::size_t limit = std::min(token.size(), Detail::DiagnosticExcerptLimit);
   for (std::size_t index = 0; index < limit; ++index)
   {
     const unsigned char value = static_cast<unsigned char>(token[index]);
-    if (core::is_ascii_printable(value))
+    if (Core::IsAsciiPrintable(value))
       result.push_back(static_cast<char>(value));
     else
       result.push_back('?');
@@ -41,30 +41,30 @@ std::string token_excerpt(std::string_view token)
 
 } // namespace
 
-const char* to_string(EventContextKind kind) noexcept
+const char* ToString(EventContextKind kind) noexcept
 {
   switch (kind)
   {
-    case EventContextKind::campaign:
+    case EventContextKind::Campaign:
       return "campaign";
-    case EventContextKind::actor:
+    case EventContextKind::Actor:
       return "actor";
   }
   return "campaign";
 }
 
-core::Status validate_script_source_path(std::string_view source, const ContentLimits& limits)
+Core::Status ValidateScriptSourcePath(std::string_view source, const ContentLimits& limits)
 {
-  if (source.empty() || source.size() > limits.max_script_source_path_length)
+  if (source.empty() || source.size() > limits.maxScriptSourcePathLength)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_source",
-                               "Script source path '" + token_excerpt(source) + "' must be non-empty and within " +
-                                 std::to_string(limits.max_script_source_path_length) + " bytes");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_source",
+                               "Script source path '" + TokenExcerpt(source) + "' must be non-empty and within " +
+                                 std::to_string(limits.maxScriptSourcePathLength) + " bytes");
   }
   if (source.size() <= 5u || source.substr(source.size() - 5u) != ".luau")
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_source",
-                               "Script source path '" + token_excerpt(source) + "' must end in '.luau'");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_source",
+                               "Script source path '" + TokenExcerpt(source) + "' must end in '.luau'");
   }
   std::size_t start = 0;
   while (start <= source.size())
@@ -74,32 +74,31 @@ core::Status validate_script_source_path(std::string_view source, const ContentL
     const std::string_view component = source.substr(start, end - start);
     if (component.empty() || component == "." || component == "..")
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_source",
-                                 "Script source path '" + token_excerpt(source) + "' contains an unsafe component");
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_source",
+                                 "Script source path '" + TokenExcerpt(source) + "' contains an unsafe component");
     }
     for (const char character : component)
     {
-      if (!detail::is_path_segment_char(character))
+      if (!Detail::IsPathSegmentChar(character))
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_source",
-                                   "Script source path '" + token_excerpt(source) +
-                                     "' contains a disallowed character");
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_source",
+                                   "Script source path '" + TokenExcerpt(source) + "' contains a disallowed character");
       }
     }
     if (slash == std::string_view::npos)
       break;
     start = slash + 1u;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_script_entry(std::string_view entry, const ContentLimits& limits)
+Core::Status ValidateScriptEntry(std::string_view entry, const ContentLimits& limits)
 {
-  if (entry.empty() || entry.size() > limits.max_script_entry_length)
+  if (entry.empty() || entry.size() > limits.maxScriptEntryLength)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_entry",
-                               "Script entry '" + token_excerpt(entry) + "' must be non-empty and within " +
-                                 std::to_string(limits.max_script_entry_length) + " bytes");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_entry",
+                               "Script entry '" + TokenExcerpt(entry) + "' must be non-empty and within " +
+                                 std::to_string(limits.maxScriptEntryLength) + " bytes");
   }
   std::size_t start = 0;
   while (start <= entry.size())
@@ -109,166 +108,164 @@ core::Status validate_script_entry(std::string_view entry, const ContentLimits& 
     const std::string_view component = entry.substr(start, end - start);
     if (component.empty())
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_entry",
-                                 "Script entry '" + token_excerpt(entry) + "' is not a valid identifier path");
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_entry",
+                                 "Script entry '" + TokenExcerpt(entry) + "' is not a valid identifier path");
     }
     for (std::size_t index = 0; index < component.size(); ++index)
     {
       const char character = component[index];
-      const bool letter = core::is_ascii_alpha(character) || character == '_';
-      const bool digit = core::is_ascii_digit(character);
+      const bool letter = Core::IsAsciiAlpha(character) || character == '_';
+      const bool digit = Core::IsAsciiDigit(character);
       if (index == 0u ? !letter : !(letter || digit))
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.invalid_script_entry",
-                                   "Script entry '" + token_excerpt(entry) + "' is not a valid identifier path");
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_script_entry",
+                                   "Script entry '" + TokenExcerpt(entry) + "' is not a valid identifier path");
       }
     }
     if (dot == std::string_view::npos)
       break;
     start = dot + 1u;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_capability_token(std::string_view token, const ContentLimits& limits)
+Core::Status ValidateCapabilityToken(std::string_view token, const ContentLimits& limits)
 {
-  if (token.empty() || token.size() > limits.max_capability_token_length)
+  if (token.empty() || token.size() > limits.maxCapabilityTokenLength)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_capability_token",
-                               "Capability token '" + token_excerpt(token) + "' must be non-empty and within " +
-                                 std::to_string(limits.max_capability_token_length) + " bytes");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_capability_token",
+                               "Capability token '" + TokenExcerpt(token) + "' must be non-empty and within " +
+                                 std::to_string(limits.maxCapabilityTokenLength) + " bytes");
   }
   std::size_t start = 0;
   while (start <= token.size())
   {
     const std::size_t dot = token.find('.', start);
     const std::size_t end = dot == std::string_view::npos ? token.size() : dot;
-    if (!detail::valid_lower_token(token.substr(start, end - start), false))
+    if (!Detail::ValidLowerToken(token.substr(start, end - start), false))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_capability_token",
-                                 "Invalid capability token '" + token_excerpt(token) + "'");
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_capability_token",
+                                 "Invalid capability token '" + TokenExcerpt(token) + "'");
     }
     if (dot == std::string_view::npos)
       break;
     start = dot + 1u;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_event_trigger(std::string_view trigger, const ContentLimits& limits)
+Core::Status ValidateEventTrigger(std::string_view trigger, const ContentLimits& limits)
 {
-  if (trigger.empty() || trigger.size() > limits.max_event_trigger_length)
+  if (trigger.empty() || trigger.size() > limits.maxEventTriggerLength)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
-                               "Event trigger '" + token_excerpt(trigger) + "' must be non-empty and within " +
-                                 std::to_string(limits.max_event_trigger_length) + " bytes");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_event_trigger",
+                               "Event trigger '" + TokenExcerpt(trigger) + "' must be non-empty and within " +
+                                 std::to_string(limits.maxEventTriggerLength) + " bytes");
   }
-  if (!core::is_ascii_lower(trigger.front()))
+  if (!Core::IsAsciiLower(trigger.front()))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
-                               "Event trigger '" + token_excerpt(trigger) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_event_trigger",
+                               "Event trigger '" + TokenExcerpt(trigger) +
                                  "' must start with a lowercase ASCII letter");
   }
-  if (!detail::valid_lower_token(trigger, false))
+  if (!Detail::ValidLowerToken(trigger, false))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_trigger",
-                               "Event trigger '" + token_excerpt(trigger) + "' contains a disallowed character");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_event_trigger",
+                               "Event trigger '" + TokenExcerpt(trigger) + "' contains a disallowed character");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_script_definition_payload(std::string_view label, std::string_view description,
-                                                std::string_view source, std::string_view entry,
-                                                std::uint32_t host_api_version,
-                                                const std::vector<std::string>& capabilities,
-                                                const ContentLimits& limits)
+Core::Status ValidateScriptDefinitionPayload(std::string_view label, std::string_view description,
+                                             std::string_view source, std::string_view entry,
+                                             std::uint32_t hostAPIVersion, const std::vector<std::string>& capabilities,
+                                             const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(label, limits);
+  Core::Status status = ValidateContentLabel(label, limits);
   if (!status)
     return status;
-  status = validate_content_description(description, limits);
+  status = ValidateContentDescription(description, limits);
   if (!status)
     return status;
-  status = validate_script_source_path(source, limits);
+  status = ValidateScriptSourcePath(source, limits);
   if (!status)
     return status;
-  status = validate_script_entry(entry, limits);
+  status = ValidateScriptEntry(entry, limits);
   if (!status)
     return status;
-  if (host_api_version < kMinScriptHostApiVersion || host_api_version > kScriptHostApiVersion)
+  if (hostAPIVersion < MinScriptHostAPIVersion || hostAPIVersion > ScriptHostAPIVersion)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.unsupported_script_host_api",
-                               "Script requests unsupported host API version " + std::to_string(host_api_version) +
-                                 "; supported versions are " + std::to_string(kMinScriptHostApiVersion) + " through " +
-                                 std::to_string(kScriptHostApiVersion));
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.unsupported_script_host_api",
+                               "Script requests unsupported host API version " + std::to_string(hostAPIVersion) +
+                                 "; supported versions are " + std::to_string(MinScriptHostAPIVersion) + " through " +
+                                 std::to_string(ScriptHostAPIVersion));
   }
-  if (capabilities.size() > limits.max_script_capabilities)
+  if (capabilities.size() > limits.maxScriptCapabilities)
   {
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
                                "Script requests " + std::to_string(capabilities.size()) + " capabilities; limit is " +
-                                 std::to_string(limits.max_script_capabilities));
+                                 std::to_string(limits.maxScriptCapabilities));
   }
   for (std::size_t index = 0; index < capabilities.size(); ++index)
   {
-    status = validate_capability_token(capabilities[index], limits);
+    status = ValidateCapabilityToken(capabilities[index], limits);
     if (!status)
       return status;
     for (std::size_t prior = 0; prior < index; ++prior)
     {
       if (capabilities[prior] == capabilities[index])
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_capability",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_capability",
                                    "Script requests capability '" + capabilities[index] + "' more than once");
       }
     }
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_event_definition_payload(std::string_view label, std::string_view description,
-                                               std::string_view trigger, EventContextKind context,
-                                               const ContentReference& script, const ContentLimits& limits)
+Core::Status ValidateEventDefinitionPayload(std::string_view label, std::string_view description,
+                                            std::string_view trigger, EventContextKind context,
+                                            const ContentReference& script, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(label, limits);
+  Core::Status status = ValidateContentLabel(label, limits);
   if (!status)
     return status;
-  status = validate_content_description(description, limits);
+  status = ValidateContentDescription(description, limits);
   if (!status)
     return status;
-  status = validate_event_trigger(trigger, limits);
+  status = ValidateEventTrigger(trigger, limits);
   if (!status)
     return status;
-  if (context != EventContextKind::campaign && context != EventContextKind::actor)
+  if (context != EventContextKind::Campaign && context != EventContextKind::Actor)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_event_context",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_event_context",
                                "Event definition has an invalid context kind");
   }
-  if (!script.structurally_valid() || script.expected_family.value() != kScriptDefinitionFamily ||
-      script.target.family().value() != kScriptDefinitionFamily)
+  if (!script.StructurallyValid() || script.expectedFamily.Value() != ScriptDefinitionFamily ||
+      script.target.Family().Value() != ScriptDefinitionFamily)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
                                "Event definition script reference must target family 'script.definition'");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_new_script_definition(const ScriptDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewScriptDefinition(const ScriptDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = check_identity_family(definition.id, kScriptDefinitionFamily);
+  Core::Status status = CheckIdentityFamily(definition.id, ScriptDefinitionFamily);
   if (!status)
     return status;
-  return validate_script_definition_payload(definition.label, definition.description, definition.source,
-                                            definition.entry, definition.host_api_version,
-                                            definition.requested_capabilities, limits);
+  return ValidateScriptDefinitionPayload(definition.label, definition.description, definition.source, definition.entry,
+                                         definition.hostAPIVersion, definition.requestedCapabilities, limits);
 }
 
-core::Status validate_new_event_definition(const EventDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateNewEventDefinition(const EventDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = check_identity_family(definition.id, kEventDefinitionFamily);
+  Core::Status status = CheckIdentityFamily(definition.id, EventDefinitionFamily);
   if (!status)
     return status;
-  return validate_event_definition_payload(definition.label, definition.description, definition.trigger,
-                                           definition.context, definition.script, limits);
+  return ValidateEventDefinitionPayload(definition.label, definition.description, definition.trigger,
+                                        definition.context, definition.script, limits);
 }
 
-} // namespace ct::content
+} // namespace CT::Content

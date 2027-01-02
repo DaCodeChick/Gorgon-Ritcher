@@ -6,7 +6,7 @@
 #include <string_view>
 
 /// @brief Shared assertion helpers for minimal first-party test harnesses.
-namespace test_check
+namespace TestCheck
 {
 
 /// @brief Reports a failed boolean check on standard error.
@@ -15,7 +15,7 @@ namespace test_check
 /// @param file Source file name.
 /// @param line Source line number.
 /// @return True when the condition holds.
-inline bool check(bool condition, const char* expression, const char* file, int line)
+inline bool Check(bool condition, const char* expression, const char* file, int line)
 {
   if (condition)
     return true;
@@ -29,13 +29,13 @@ inline bool check(bool condition, const char* expression, const char* file, int 
 /// @param file Source file name.
 /// @param line Source line number.
 /// @return True when the status is ok.
-inline bool check_ok(const ct::core::Status& status, const char* expression, const char* file, int line)
+inline bool CheckOk(const CT::Core::Status& status, const char* expression, const char* file, int line)
 {
   if (status)
     return true;
-  const auto& diagnostic = status.diagnostics().front();
+  const auto& diagnostic = status.Diagnostics().front();
   std::cerr << "FAIL " << file << ':' << line << ": " << expression << " returned error "
-            << ct::core::to_string(diagnostic.category) << '/' << diagnostic.code << ": " << diagnostic.message << '\n';
+            << CT::Core::ToString(diagnostic.category) << '/' << diagnostic.code << ": " << diagnostic.message << '\n';
   return false;
 }
 
@@ -47,8 +47,8 @@ inline bool check_ok(const ct::core::Status& status, const char* expression, con
 /// @param file Source file name.
 /// @param line Source line number.
 /// @return True when the status is an error with the expected category and code.
-inline bool check_error(const ct::core::Status& status, ct::core::ErrorCategory category, std::string_view code,
-                        const char* expression, const char* file, int line)
+inline bool CheckError(const CT::Core::Status& status, CT::Core::ErrorCategory category, std::string_view code,
+                       const char* expression, const char* file, int line)
 {
   if (status)
   {
@@ -56,17 +56,17 @@ inline bool check_error(const ct::core::Status& status, ct::core::ErrorCategory 
               << " but returned ok\n";
     return false;
   }
-  if (status.diagnostics().empty())
+  if (status.Diagnostics().empty())
   {
     std::cerr << "FAIL " << file << ':' << line << ": " << expression
               << " returned an error status without a diagnostic\n";
     return false;
   }
-  const auto& diagnostic = status.diagnostics().front();
+  const auto& diagnostic = status.Diagnostics().front();
   if (diagnostic.category == category && diagnostic.code == code)
     return true;
   std::cerr << "FAIL " << file << ':' << line << ": " << expression << " expected error "
-            << ct::core::to_string(category) << '/' << code << " but got " << ct::core::to_string(diagnostic.category)
+            << CT::Core::ToString(category) << '/' << code << " but got " << CT::Core::ToString(diagnostic.category)
             << '/' << diagnostic.code << ": " << diagnostic.message << '\n';
   return false;
 }
@@ -78,15 +78,15 @@ inline bool check_error(const ct::core::Status& status, ct::core::ErrorCategory 
 /// @param file Source file name.
 /// @param line Source line number.
 /// @return True when the diagnostic message contains `needle`.
-inline bool check_message_contains(const ct::core::Status& status, std::string_view needle, const char* expression,
-                                   const char* file, int line)
+inline bool CheckMessageContains(const CT::Core::Status& status, std::string_view needle, const char* expression,
+                                 const char* file, int line)
 {
-  if (status || status.diagnostics().empty())
+  if (status || status.Diagnostics().empty())
   {
     std::cerr << "FAIL " << file << ':' << line << ": " << expression << " does not carry a diagnostic to inspect\n";
     return false;
   }
-  const std::string& message = status.diagnostics().front().message;
+  const std::string& message = status.Diagnostics().front().message;
   if (message.find(needle) != std::string::npos)
     return true;
   std::cerr << "FAIL " << file << ':' << line << ": " << expression << " diagnostic '" << message
@@ -94,4 +94,4 @@ inline bool check_message_contains(const ct::core::Status& status, std::string_v
   return false;
 }
 
-} // namespace test_check
+} // namespace TestCheck

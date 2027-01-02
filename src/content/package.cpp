@@ -7,98 +7,91 @@
 #include <utility>
 #include <vector>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
 {
 
-core::Status contextualize(const core::Status& status, std::string_view context)
+Core::Status Contextualize(const Core::Status& status, std::string_view context)
 {
   if (status)
     return status;
-  const core::Diagnostic& diagnostic = status.diagnostics().front();
-  return core::Status::error(diagnostic.category, diagnostic.code, std::string(context) + diagnostic.message);
+  const Core::Diagnostic& diagnostic = status.Diagnostics().front();
+  return Core::Status::Error(diagnostic.category, diagnostic.code, std::string(context) + diagnostic.message);
 }
 
-core::Status limit_exceeded(std::string_view package_id, std::string_view limit_name, std::size_t count,
-                            std::size_t limit)
+Core::Status LimitExceeded(std::string_view packageID, std::string_view limitName, std::size_t count, std::size_t limit)
 {
-  return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
-                             "Package '" + std::string(package_id) + "' exceeds " + std::string(limit_name) + ": " +
+  return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                             "Package '" + std::string(packageID) + "' exceeds " + std::string(limitName) + ": " +
                                std::to_string(count) + " declared, limit " + std::to_string(limit));
 }
 
-bool owns_namespace(const ContentPackage& package, const ContentNamespace& name_space) noexcept
+bool OwnsNamespace(const ContentPackage& package, const ContentNamespace& nameSpace) noexcept
 {
-  return std::find(package.owned_namespaces.begin(), package.owned_namespaces.end(), name_space) !=
-         package.owned_namespaces.end();
+  return std::find(package.ownedNamespaces.begin(), package.ownedNamespaces.end(), nameSpace) !=
+         package.ownedNamespaces.end();
 }
 
 } // namespace
 
-core::Status validate_package(const ContentPackage& package, const ContentLimits& limits)
+Core::Status ValidatePackage(const ContentPackage& package, const ContentLimits& limits)
 {
-  if (!package.id.valid())
+  if (!package.id.Valid())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_package_id",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_package_id",
                                "Package manifest has an invalid or missing identifier");
   }
-  const std::string_view package_id = package.id.value();
-  if (!package.version.valid())
+  const std::string_view packageID = package.id.Value();
+  if (!package.version.Valid())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_version",
-                               "Package '" + std::string(package_id) + "' has an invalid or missing version");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_version",
+                               "Package '" + std::string(packageID) + "' has an invalid or missing version");
   }
-  if (!package.contributor.valid())
+  if (!package.contributor.Valid())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_contributor",
-                               "Package '" + std::string(package_id) + "' has an invalid or missing contributor");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_contributor",
+                               "Package '" + std::string(packageID) + "' has an invalid or missing contributor");
   }
-  if (package.source_origin.has_value())
+  if (package.sourceOrigin.has_value())
   {
-    const core::Status origin_status = validate_source_origin(*package.source_origin, limits);
-    if (!origin_status)
+    const Core::Status originStatus = ValidateSourceOrigin(*package.sourceOrigin, limits);
+    if (!originStatus)
     {
-      const core::Diagnostic& diagnostic = origin_status.diagnostics().front();
-      return core::Status::error(diagnostic.category, diagnostic.code,
-                                 "Package '" + std::string(package_id) + "': " + diagnostic.message);
+      const Core::Diagnostic& diagnostic = originStatus.Diagnostics().front();
+      return Core::Status::Error(diagnostic.category, diagnostic.code,
+                                 "Package '" + std::string(packageID) + "': " + diagnostic.message);
     }
   }
 
-  if (package.owned_namespaces.size() > limits.max_namespaces_per_package)
+  if (package.ownedNamespaces.size() > limits.maxNamespacesPerPackage)
   {
-    return limit_exceeded(package_id, "owned namespace limit", package.owned_namespaces.size(),
-                          limits.max_namespaces_per_package);
+    return LimitExceeded(packageID, "owned namespace limit", package.ownedNamespaces.size(),
+                         limits.maxNamespacesPerPackage);
   }
-  if (package.dependencies.size() > limits.max_dependencies_per_package)
-  {
-    return limit_exceeded(package_id, "dependency limit", package.dependencies.size(),
-                          limits.max_dependencies_per_package);
-  }
-  if (package.definitions.size() > limits.max_definitions_per_package)
-  {
-    return limit_exceeded(package_id, "definition limit", package.definitions.size(),
-                          limits.max_definitions_per_package);
-  }
-  if (package.operations.size() > limits.max_operations_per_package)
-    return limit_exceeded(package_id, "operation limit", package.operations.size(), limits.max_operations_per_package);
+  if (package.dependencies.size() > limits.maxDependenciesPerPackage)
+    return LimitExceeded(packageID, "dependency limit", package.dependencies.size(), limits.maxDependenciesPerPackage);
+  if (package.definitions.size() > limits.maxDefinitionsPerPackage)
+    return LimitExceeded(packageID, "definition limit", package.definitions.size(), limits.maxDefinitionsPerPackage);
+  if (package.operations.size() > limits.maxOperationsPerPackage)
+    return LimitExceeded(packageID, "operation limit", package.operations.size(), limits.maxOperationsPerPackage);
 
-  for (std::size_t index = 0; index < package.owned_namespaces.size(); ++index)
+  for (std::size_t index = 0; index < package.ownedNamespaces.size(); ++index)
   {
-    const ContentNamespace& name_space = package.owned_namespaces[index];
-    if (!name_space.valid())
+    const ContentNamespace& nameSpace = package.ownedNamespaces[index];
+    if (!nameSpace.Valid())
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_namespace",
-                                 "Package '" + std::string(package_id) + "' declares an invalid owned namespace");
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_namespace",
+                                 "Package '" + std::string(packageID) + "' declares an invalid owned namespace");
     }
     for (std::size_t prior = 0; prior < index; ++prior)
     {
-      if (package.owned_namespaces[prior] == name_space)
+      if (package.ownedNamespaces[prior] == nameSpace)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_namespace",
-                                   "Package '" + std::string(package_id) + "' declares owned namespace '" +
-                                     name_space.value() + "' more than once");
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_namespace",
+                                   "Package '" + std::string(packageID) + "' declares owned namespace '" +
+                                     nameSpace.Value() + "' more than once");
       }
     }
   }
@@ -106,25 +99,25 @@ core::Status validate_package(const ContentPackage& package, const ContentLimits
   for (std::size_t index = 0; index < package.dependencies.size(); ++index)
   {
     const PackageDependency& dependency = package.dependencies[index];
-    if (!dependency.id.valid())
+    if (!dependency.id.Valid())
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_package_id",
-                                 "Package '" + std::string(package_id) +
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_package_id",
+                                 "Package '" + std::string(packageID) +
                                    "' declares a dependency with an invalid package identifier");
     }
-    if (dependency.constraint.op != VersionOperator::any && !dependency.constraint.version.valid())
+    if (dependency.constraint.op != VersionOperator::Any && !dependency.constraint.version.Valid())
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.invalid_version_constraint",
-                                 "Package '" + std::string(package_id) + "' dependency '" + dependency.id.value() +
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_version_constraint",
+                                 "Package '" + std::string(packageID) + "' dependency '" + dependency.id.Value() +
                                    "' has an invalid version bound");
     }
     for (std::size_t prior = 0; prior < index; ++prior)
     {
       if (package.dependencies[prior].id == dependency.id)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_dependency",
-                                   "Package '" + std::string(package_id) + "' declares duplicate dependency '" +
-                                     dependency.id.value() + "'");
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_dependency",
+                                   "Package '" + std::string(packageID) + "' declares duplicate dependency '" +
+                                     dependency.id.Value() + "'");
       }
     }
   }
@@ -132,24 +125,24 @@ core::Status validate_package(const ContentPackage& package, const ContentLimits
   for (std::size_t index = 0; index < package.definitions.size(); ++index)
   {
     const ContentDefinition& definition = package.definitions[index];
-    const core::Status definition_status = validate_new_definition(definition, limits);
-    if (!definition_status)
-      return contextualize(definition_status, "Package '" + std::string(package_id) + "': ");
-    const ContentId& id = definition_id(definition);
-    if (!owns_namespace(package, id.namespace_name()))
+    const Core::Status definitionStatus = ValidateNewDefinition(definition, limits);
+    if (!definitionStatus)
+      return Contextualize(definitionStatus, "Package '" + std::string(packageID) + "': ");
+    const ContentID& id = DefinitionID(definition);
+    if (!OwnsNamespace(package, id.NamespaceName()))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content.identity_not_owned",
-                                 "Definition '" + id.canonical() + "' uses namespace '" + id.namespace_name().value() +
-                                   "' that is not owned by package '" + std::string(package_id) + "' (contributor '" +
-                                   package.contributor.value() + "')");
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content.identity_not_owned",
+                                 "Definition '" + id.Canonical() + "' uses namespace '" + id.NamespaceName().Value() +
+                                   "' that is not owned by package '" + std::string(packageID) + "' (contributor '" +
+                                   package.contributor.Value() + "')");
     }
     for (std::size_t prior = 0; prior < index; ++prior)
     {
-      if (definition_id(package.definitions[prior]) == id)
+      if (DefinitionID(package.definitions[prior]) == id)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_definition",
-                                   "Package '" + std::string(package_id) + "' defines content identity '" +
-                                     id.canonical() + "' more than once");
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_definition",
+                                   "Package '" + std::string(packageID) + "' defines content identity '" +
+                                     id.Canonical() + "' more than once");
       }
     }
   }
@@ -157,54 +150,54 @@ core::Status validate_package(const ContentPackage& package, const ContentLimits
   for (std::size_t index = 0; index < package.operations.size(); ++index)
   {
     const ContentOperation& operation = package.operations[index];
-    const core::Status operation_status = validate_operation_shape(operation, limits);
-    if (!operation_status)
-      return contextualize(operation_status, "Package '" + std::string(package_id) + "': ");
+    const Core::Status operationStatus = ValidateOperationShape(operation, limits);
+    if (!operationStatus)
+      return Contextualize(operationStatus, "Package '" + std::string(packageID) + "': ");
     for (std::size_t prior = 0; prior < index; ++prior)
     {
       if (package.operations[prior].target == operation.target)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content.duplicate_operation",
-                                   "Package '" + std::string(package_id) +
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_operation",
+                                   "Package '" + std::string(packageID) +
                                      "' declares multiple composition operations targeting '" +
-                                     operation.target.canonical() + "'");
+                                     operation.target.Canonical() + "'");
       }
     }
   }
 
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
 PackageCatalog::PackageCatalog(ContentLimits limits) : limits_(std::move(limits)) {}
 
-core::Status PackageCatalog::add(ContentPackage package)
+Core::Status PackageCatalog::Add(ContentPackage package)
 {
-  const core::Status validation = validate_package(package, limits_);
+  const Core::Status validation = ValidatePackage(package, limits_);
   if (!validation)
     return validation;
 
   const auto iterator =
     std::lower_bound(packages_.begin(), packages_.end(), package.id,
-                     [](const ContentPackage& existing, const PackageId& id) { return existing.id < id; });
+                     [](const ContentPackage& existing, const PackageID& id) { return existing.id < id; });
   if (iterator != packages_.end() && iterator->id == package.id)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.duplicate_package",
-                               "Package '" + package.id.value() + "' is already present in the catalog");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.duplicate_package",
+                               "Package '" + package.id.Value() + "' is already present in the catalog");
   }
   packages_.insert(iterator, std::move(package));
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-const ContentPackage* PackageCatalog::find(const PackageId& id) const noexcept
+const ContentPackage* PackageCatalog::Find(const PackageID& id) const noexcept
 {
-  if (!id.valid())
+  if (!id.Valid())
     return nullptr;
   const auto iterator =
     std::lower_bound(packages_.begin(), packages_.end(), id,
-                     [](const ContentPackage& existing, const PackageId& target) { return existing.id < target; });
+                     [](const ContentPackage& existing, const PackageID& target) { return existing.id < target; });
   if (iterator == packages_.end() || iterator->id != id)
     return nullptr;
   return &(*iterator);
 }
 
-} // namespace ct::content
+} // namespace CT::Content

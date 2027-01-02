@@ -21,7 +21,7 @@
 #include <variant>
 #include <vector>
 
-namespace ct::content_io
+namespace CT::ContentIO
 {
 
 namespace
@@ -46,53 +46,53 @@ struct ParserContext final
   const std::vector<Line>* lines{nullptr};
 };
 
-core::Status parse_error(core::ErrorCategory category, std::string_view code, std::string_view source, std::size_t line,
-                         std::string_view message)
+Core::Status ParseError(Core::ErrorCategory category, std::string_view code, std::string_view source, std::size_t line,
+                        std::string_view message)
 {
-  return core::Status::error(category, std::string(code),
+  return Core::Status::Error(category, std::string(code),
                              std::string(source) + ":" + std::to_string(line) + ": " + std::string(message));
 }
 
-core::Status contextualize(core::Status status, std::string_view source, std::size_t line)
+Core::Status Contextualize(Core::Status status, std::string_view source, std::size_t line)
 {
   if (status)
     return status;
-  const core::Diagnostic& diagnostic = status.diagnostics().front();
-  return core::Status::error(diagnostic.category, diagnostic.code,
+  const Core::Diagnostic& diagnostic = status.Diagnostics().front();
+  return Core::Status::Error(diagnostic.category, diagnostic.code,
                              std::string(source) + ":" + std::to_string(line) + ": " + diagnostic.message);
 }
 
-core::Status contextualize(core::Status status, std::string_view source)
+Core::Status Contextualize(Core::Status status, std::string_view source)
 {
   if (status)
     return status;
-  const core::Diagnostic& diagnostic = status.diagnostics().front();
-  return core::Status::error(diagnostic.category, diagnostic.code, std::string(source) + ": " + diagnostic.message);
+  const Core::Diagnostic& diagnostic = status.Diagnostics().front();
+  return Core::Status::Error(diagnostic.category, diagnostic.code, std::string(source) + ": " + diagnostic.message);
 }
 
-core::Status validate_text(std::string_view text, std::string_view source, const AuthoredContentLimits& limits,
-                           std::vector<Line>& lines)
+Core::Status ValidateText(std::string_view text, std::string_view source, const AuthoredContentLimits& limits,
+                          std::vector<Line>& lines)
 {
-  if (text.size() > limits.max_file_bytes)
+  if (text.size() > limits.maxFileBytes)
   {
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                               std::string(source) + ": file exceeds " + std::to_string(limits.max_file_bytes) +
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                               std::string(source) + ": file exceeds " + std::to_string(limits.maxFileBytes) +
                                  " byte limit");
   }
   const auto invalid = [&]()
   {
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_text",
+    return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_text",
                                std::string(source) +
                                  ": malformed UTF-8, disallowed control byte or malformed line ending");
   };
-  const auto line_too_long = [&]()
+  const auto lineTooLong = [&]()
   {
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                               std::string(source) + ": line exceeds " + std::to_string(limits.max_line_length) +
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                               std::string(source) + ": line exceeds " + std::to_string(limits.maxLineLength) +
                                  " byte limit");
   };
-  std::size_t line_number = 1;
-  std::size_t line_start = 0;
+  std::size_t lineNumber = 1;
+  std::size_t lineStart = 0;
   std::size_t index = 0;
   while (index < text.size())
   {
@@ -100,11 +100,11 @@ core::Status validate_text(std::string_view text, std::string_view source, const
     if (value == '\n')
     {
       std::size_t end = index;
-      if (end > line_start && text[end - 1u] == '\r')
+      if (end > lineStart && text[end - 1u] == '\r')
         --end;
-      const std::string_view raw = text.substr(line_start, end - line_start);
-      if (raw.size() > limits.max_line_length)
-        return line_too_long();
+      const std::string_view raw = text.substr(lineStart, end - lineStart);
+      if (raw.size() > limits.maxLineLength)
+        return lineTooLong();
       if (raw.find('\r') != std::string_view::npos)
         return invalid();
       std::size_t first = 0;
@@ -119,17 +119,17 @@ core::Status validate_text(std::string_view text, std::string_view source, const
         if (trimmed.front() != '#')
         {
           Line line;
-          line.number = line_number;
+          line.number = lineNumber;
           line.text = std::string(trimmed);
           lines.push_back(std::move(line));
         }
       }
-      ++line_number;
-      line_start = index + 1u;
+      ++lineNumber;
+      lineStart = index + 1u;
       ++index;
       continue;
     }
-    if ((core::is_ascii_control(value) && value != '\r') ||
+    if ((Core::IsAsciiControl(value) && value != '\r') ||
         (value == '\r' && (index + 1u >= text.size() || text[index + 1u] != '\n')))
       return invalid();
     if (value < 0x80u)
@@ -177,14 +177,14 @@ core::Status validate_text(std::string_view text, std::string_view source, const
       return invalid();
     index += continuation + 1u;
   }
-  if (line_start < text.size())
+  if (lineStart < text.size())
   {
     const std::size_t end = text.size();
-    if (end > line_start && text[end - 1u] == '\r')
+    if (end > lineStart && text[end - 1u] == '\r')
       return invalid();
-    const std::string_view raw = text.substr(line_start, end - line_start);
-    if (raw.size() > limits.max_line_length)
-      return line_too_long();
+    const std::string_view raw = text.substr(lineStart, end - lineStart);
+    if (raw.size() > limits.maxLineLength)
+      return lineTooLong();
     if (raw.find('\r') != std::string_view::npos)
       return invalid();
     std::size_t first = 0;
@@ -199,27 +199,27 @@ core::Status validate_text(std::string_view text, std::string_view source, const
       if (trimmed.front() != '#')
       {
         Line line;
-        line.number = line_number;
+        line.number = lineNumber;
         line.text = std::string(trimmed);
         lines.push_back(std::move(line));
       }
     }
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status split_lines(std::string_view text, std::string_view source, const AuthoredContentLimits& limits,
-                         std::vector<Line>& lines)
+Core::Status SplitLines(std::string_view text, std::string_view source, const AuthoredContentLimits& limits,
+                        std::vector<Line>& lines)
 {
   std::vector<Line> parsed;
-  core::Status status = validate_text(text, source, limits, parsed);
+  Core::Status status = ValidateText(text, source, limits, parsed);
   if (!status)
     return status;
   lines = std::move(parsed);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-bool tokenize_line(std::string_view text, std::vector<Token>& tokens, std::string& error)
+bool TokenizeLine(std::string_view text, std::vector<Token>& tokens, std::string& error)
 {
   tokens.clear();
   std::size_t index = 0;
@@ -291,7 +291,7 @@ bool tokenize_line(std::string_view text, std::vector<Token>& tokens, std::strin
   return true;
 }
 
-bool parse_i64(const Token& token, std::int64_t& out, std::string& error)
+bool ParseI64(const Token& token, std::int64_t& out, std::string& error)
 {
   if (token.quoted || token.text.empty())
   {
@@ -311,7 +311,7 @@ bool parse_i64(const Token& token, std::int64_t& out, std::string& error)
   return true;
 }
 
-bool parse_bool_token(const Token& token, bool& out, std::string& error)
+bool ParseBoolToken(const Token& token, bool& out, std::string& error)
 {
   if (!token.quoted && token.text == "true")
   {
@@ -327,1064 +327,1062 @@ bool parse_bool_token(const Token& token, bool& out, std::string& error)
   return false;
 }
 
-core::Status parse_family_literal(std::string_view text, ct::content::ContentFamily& out)
+Core::Status ParseFamilyLiteral(std::string_view text, CT::Content::ContentFamily& out)
 {
-  return ct::content::parse_content_family(text, out);
+  return CT::Content::ParseContentFamily(text, out);
 }
 
-core::Status reference_from_id(std::string_view family, std::string_view id_text, ct::content::ContentReference& out,
-                               const std::string& source, std::size_t line, const AuthoredContentLimits& limits)
+Core::Status ReferenceFromID(std::string_view family, std::string_view idText, CT::Content::ContentReference& out,
+                             const std::string& source, std::size_t line, const AuthoredContentLimits& limits)
 {
-  ct::content::ContentId id;
-  core::Status status = ct::content::ContentId::parse(id_text, id, limits.content_limits);
+  CT::Content::ContentID id;
+  Core::Status status = CT::Content::ContentID::Parse(idText, id, limits.contentLimits);
   if (!status)
-    return contextualize(std::move(status), source, line);
-  ct::content::ContentFamily content_family;
-  status = parse_family_literal(family, content_family);
+    return Contextualize(std::move(status), source, line);
+  CT::Content::ContentFamily contentFamily;
+  status = ParseFamilyLiteral(family, contentFamily);
   if (!status)
-    return contextualize(std::move(status), source, line);
-  out = ct::content::ContentReference{content_family, id};
-  return core::Status::ok();
+    return Contextualize(std::move(status), source, line);
+  out = CT::Content::ContentReference{contentFamily, id};
+  return Core::Status::Ok();
 }
 
-core::Status reference_from_target_id(std::string_view id_text, ct::content::ContentReference& out,
-                                      const std::string& source, std::size_t line, const AuthoredContentLimits& limits)
+Core::Status ReferenceFromTargetID(std::string_view idText, CT::Content::ContentReference& out,
+                                   const std::string& source, std::size_t line, const AuthoredContentLimits& limits)
 {
-  ct::content::ContentId id;
-  core::Status status = ct::content::ContentId::parse(id_text, id, limits.content_limits);
+  CT::Content::ContentID id;
+  Core::Status status = CT::Content::ContentID::Parse(idText, id, limits.contentLimits);
   if (!status)
-    return contextualize(std::move(status), source, line);
-  out = ct::content::ContentReference{id.family(), id};
-  return core::Status::ok();
+    return Contextualize(std::move(status), source, line);
+  out = CT::Content::ContentReference{id.Family(), id};
+  return Core::Status::Ok();
 }
 
 struct TraitPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_magnitude{false};
+  bool hasMagnitude{false};
   std::int64_t magnitude{0};
 };
 
 struct OptionPayload final
 {
   bool overlay{false};
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_value{false};
+  bool hasValue{false};
   std::int64_t value{0};
-  bool has_trait{false};
-  ct::content::ContentReference trait{};
-  bool clear_trait{false};
+  bool hasTrait{false};
+  CT::Content::ContentReference trait{};
+  bool clearTrait{false};
 };
 
 struct CampaignDefinitionPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_description{false};
+  bool hasDescription{false};
   std::string description{};
-  bool has_profile{false};
+  bool hasProfile{false};
   std::string profile{};
-  std::vector<ct::content::PackageId> roots{};
-  bool has_bootstrap{false};
-  ct::content::ContentReference bootstrap{};
+  std::vector<CT::Content::PackageID> roots{};
+  bool hasBootstrap{false};
+  CT::Content::ContentReference bootstrap{};
 };
 
 struct BootstrapPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_stage{false};
-  ct::content::ContentReference stage{};
-  bool has_field{false};
-  ct::content::ContentReference field{};
-  bool has_presentation{false};
-  ct::content::ContentReference presentation{};
-  std::vector<ct::content::CampaignCounterInitial> counters{};
-  std::vector<ct::content::CampaignFlagInitial> flags{};
+  bool hasStage{false};
+  CT::Content::ContentReference stage{};
+  bool hasField{false};
+  CT::Content::ContentReference field{};
+  bool hasPresentation{false};
+  CT::Content::ContentReference presentation{};
+  std::vector<CT::Content::CampaignCounterInitial> counters{};
+  std::vector<CT::Content::CampaignFlagInitial> flags{};
 };
 
 struct CounterPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_minimum{false};
+  bool hasMinimum{false};
   std::int64_t minimum{0};
-  bool has_maximum{false};
+  bool hasMaximum{false};
   std::int64_t maximum{0};
-  bool has_initial{false};
+  bool hasInitial{false};
   std::int64_t initial{0};
 };
 
 struct FlagPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
 };
 
 struct StagePayload final
 {
   bool overlay{false};
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_description{false};
+  bool hasDescription{false};
   std::string description{};
-  bool transitions_present{false};
-  bool transitions_none{false};
-  std::vector<ct::content::CampaignTransition> transitions{};
+  bool transitionsPresent{false};
+  bool transitionsNone{false};
+  std::vector<CT::Content::CampaignTransition> transitions{};
 };
 
 struct OutcomePayload final
 {
   bool overlay{false};
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_description{false};
+  bool hasDescription{false};
   std::string description{};
-  bool has_success{false};
+  bool hasSuccess{false};
   bool success{true};
 };
 
 struct ScriptPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_description{false};
+  bool hasDescription{false};
   std::string description{};
-  bool has_source{false};
+  bool hasSource{false};
   std::string source{};
-  bool has_entry{false};
+  bool hasEntry{false};
   std::string entry{};
-  bool has_host_api{false};
-  std::uint32_t host_api{ct::content::kScriptHostApiVersion};
+  bool hasHostAPI{false};
+  std::uint32_t hostAPI{CT::Content::ScriptHostAPIVersion};
   std::vector<std::string> capabilities{};
 };
 
 struct EventPayload final
 {
-  bool has_label{false};
+  bool hasLabel{false};
   std::string label{};
-  bool has_description{false};
+  bool hasDescription{false};
   std::string description{};
-  bool has_trigger{false};
+  bool hasTrigger{false};
   std::string trigger{};
-  bool has_context{false};
-  ct::content::EventContextKind context{ct::content::EventContextKind::campaign};
-  bool has_script{false};
-  ct::content::ContentReference script{};
+  bool hasContext{false};
+  CT::Content::EventContextKind context{CT::Content::EventContextKind::Campaign};
+  bool hasScript{false};
+  CT::Content::ContentReference script{};
 };
 
-using CampaignTransition = ct::content::CampaignTransition;
+using CampaignTransition = CT::Content::CampaignTransition;
 
-core::Status parse_synthetic_trait_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                           TraitPayload& out)
+Core::Status ParseSyntheticTraitPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                        TraitPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "definition block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "definition block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (out.has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'label'");
-      out.has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (out.hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'label'");
+      out.hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "magnitude")
     {
       if (tokens.size() != 2)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'magnitude' requires one integer value");
-      if (out.has_magnitude)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'magnitude'");
-      std::string int_error;
-      if (!parse_i64(tokens[1], out.magnitude, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
-      out.has_magnitude = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'magnitude' requires one integer value");
+      if (out.hasMagnitude)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'magnitude'");
+      std::string intError;
+      if (!ParseI64(tokens[1], out.magnitude, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
+      out.hasMagnitude = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown trait field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown trait field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_synthetic_option_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                            bool overlay, OptionPayload& out)
+Core::Status ParseSyntheticOptionPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                         bool overlay, OptionPayload& out)
 {
   out.overlay = overlay;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "definition block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "definition block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (out.has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'label'");
-      out.has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (out.hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'label'");
+      out.hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "value")
     {
       if (tokens.size() != 2)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'value' requires one integer value");
-      if (out.has_value)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'value'");
-      std::string int_error;
-      if (!parse_i64(tokens[1], out.value, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
-      out.has_value = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'value' requires one integer value");
+      if (out.hasValue)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'value'");
+      std::string intError;
+      if (!ParseI64(tokens[1], out.value, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
+      out.hasValue = true;
     }
     else if ((!overlay && keyword == "trait") || (overlay && keyword == "set_trait"))
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires 'none' or a content identity");
-      if (out.has_trait || out.clear_trait)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate trait field");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires 'none' or a content identity");
+      if (out.hasTrait || out.clearTrait)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate trait field");
       if (tokens[1].text == "none")
       {
         if (overlay)
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                             "field 'set_trait' requires a content identity");
-        out.has_trait = false;
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                            "field 'set_trait' requires a content identity");
+        out.hasTrait = false;
       }
       else
       {
-        ct::content::ContentReference reference;
-        core::Status status = reference_from_id(ct::content::kSyntheticTraitFamily, tokens[1].text, reference,
-                                                std::string(ctx.source), line.number, *ctx.limits);
+        CT::Content::ContentReference reference;
+        Core::Status status = ReferenceFromID(CT::Content::SyntheticTraitFamily, tokens[1].text, reference,
+                                              std::string(ctx.source), line.number, *ctx.limits);
         if (!status)
           return status;
-        out.has_trait = true;
+        out.hasTrait = true;
         out.trait = reference;
       }
     }
     else if (overlay && keyword == "clear_trait")
     {
       if (tokens.size() != 1)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'clear_trait' takes no value");
-      if (out.has_trait || out.clear_trait)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate trait field");
-      out.clear_trait = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'clear_trait' takes no value");
+      if (out.hasTrait || out.clearTrait)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate trait field");
+      out.clearTrait = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown option field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown option field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_campaign_definition_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                               CampaignDefinitionPayload& out)
+Core::Status ParseCampaignDefinitionPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                            CampaignDefinitionPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "campaign definition block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "campaign definition block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label" || keyword == "description" || keyword == "profile")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one quoted text value");
-      bool* present = keyword == "label"         ? &out.has_label
-                      : keyword == "description" ? &out.has_description
-                                                 : &out.has_profile;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label"         ? &out.hasLabel
+                      : keyword == "description" ? &out.hasDescription
+                                                 : &out.hasProfile;
       std::string* target = keyword == "label"         ? &out.label
                             : keyword == "description" ? &out.description
                                                        : &out.profile;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field '" + keyword + "'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field '" + keyword + "'");
       *present = true;
       *target = tokens[1].text;
     }
     else if (keyword == "root")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'root' requires one package identifier");
-      ct::content::PackageId package_id;
-      core::Status status = ct::content::parse_package_id(tokens[1].text, package_id, ctx.limits->content_limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'root' requires one package identifier");
+      CT::Content::PackageID packageID;
+      Core::Status status = CT::Content::ParsePackageID(tokens[1].text, packageID, ctx.limits->contentLimits);
       if (!status)
-        return contextualize(std::move(status), ctx.source, line.number);
-      out.roots.push_back(package_id);
+        return Contextualize(std::move(status), ctx.source, line.number);
+      out.roots.push_back(packageID);
     }
     else if (keyword == "bootstrap")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'bootstrap' requires one content identity");
-      if (out.has_bootstrap)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'bootstrap'");
-      core::Status status = reference_from_id(ct::content::kCampaignBootstrapFamily, tokens[1].text, out.bootstrap,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'bootstrap' requires one content identity");
+      if (out.hasBootstrap)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'bootstrap'");
+      Core::Status status = ReferenceFromID(CT::Content::CampaignBootstrapFamily, tokens[1].text, out.bootstrap,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      out.has_bootstrap = true;
+      out.hasBootstrap = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown campaign definition field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown campaign definition field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_campaign_bootstrap_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                              BootstrapPayload& out)
+Core::Status ParseCampaignBootstrapPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                           BootstrapPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "campaign bootstrap block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "campaign bootstrap block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (out.has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'label'");
-      out.has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (out.hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'label'");
+      out.hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "stage")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'stage' requires one content identity");
-      if (out.has_stage)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'stage'");
-      core::Status status = reference_from_id(ct::content::kCampaignStageFamily, tokens[1].text, out.stage,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'stage' requires one content identity");
+      if (out.hasStage)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'stage'");
+      Core::Status status = ReferenceFromID(CT::Content::CampaignStageFamily, tokens[1].text, out.stage,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      out.has_stage = true;
+      out.hasStage = true;
     }
     else if (keyword == "field")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'field' requires one field-world content identity");
-      if (out.has_field)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'field'");
-      core::Status status = reference_from_id(ct::content::kFieldWorldFamily, tokens[1].text, out.field,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'field' requires one field-world content identity");
+      if (out.hasField)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'field'");
+      Core::Status status = ReferenceFromID(CT::Content::FieldWorldFamily, tokens[1].text, out.field,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      out.has_field = true;
+      out.hasField = true;
     }
     else if (keyword == "presentation")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'presentation' requires one presentation show content identity");
-      if (out.has_presentation)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'presentation'");
-      core::Status status = reference_from_id(ct::content::kPresentationShowFamily, tokens[1].text, out.presentation,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'presentation' requires one presentation show content identity");
+      if (out.hasPresentation)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'presentation'");
+      Core::Status status = ReferenceFromID(CT::Content::PresentationShowFamily, tokens[1].text, out.presentation,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      out.has_presentation = true;
+      out.hasPresentation = true;
     }
     else if (keyword == "initial_counter")
     {
       if (tokens.size() != 3 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'initial_counter' requires a counter identity and integer value");
-      ct::content::CampaignCounterInitial entry;
-      core::Status status = reference_from_id(ct::content::kCampaignCounterFamily, tokens[1].text, entry.counter,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'initial_counter' requires a counter identity and integer value");
+      CT::Content::CampaignCounterInitial entry;
+      Core::Status status = ReferenceFromID(CT::Content::CampaignCounterFamily, tokens[1].text, entry.counter,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      std::string int_error;
-      if (!parse_i64(tokens[2], entry.value, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
+      std::string intError;
+      if (!ParseI64(tokens[2], entry.value, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
       out.counters.push_back(entry);
     }
     else if (keyword == "initial_flag")
     {
       if (tokens.size() != 3 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'initial_flag' requires a flag identity and boolean value");
-      ct::content::CampaignFlagInitial entry;
-      core::Status status = reference_from_id(ct::content::kCampaignFlagFamily, tokens[1].text, entry.flag,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'initial_flag' requires a flag identity and boolean value");
+      CT::Content::CampaignFlagInitial entry;
+      Core::Status status = ReferenceFromID(CT::Content::CampaignFlagFamily, tokens[1].text, entry.flag,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      std::string bool_error;
-      if (!parse_bool_token(tokens[2], entry.value, bool_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           bool_error);
+      std::string boolError;
+      if (!ParseBoolToken(tokens[2], entry.value, boolError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          boolError);
       out.flags.push_back(entry);
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown campaign bootstrap field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown campaign bootstrap field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_campaign_counter_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                            CounterPayload& out)
+Core::Status ParseCampaignCounterPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                         CounterPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "campaign counter block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "campaign counter block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (out.has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'label'");
-      out.has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (out.hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'label'");
+      out.hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "minimum" || keyword == "maximum" || keyword == "initial")
     {
       if (tokens.size() != 2)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one integer value");
-      bool* present = keyword == "minimum"   ? &out.has_minimum
-                      : keyword == "maximum" ? &out.has_maximum
-                                             : &out.has_initial;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one integer value");
+      bool* present = keyword == "minimum" ? &out.hasMinimum : keyword == "maximum" ? &out.hasMaximum : &out.hasInitial;
       std::int64_t* target = keyword == "minimum" ? &out.minimum : keyword == "maximum" ? &out.maximum : &out.initial;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field '" + keyword + "'");
-      std::string int_error;
-      if (!parse_i64(tokens[1], *target, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field '" + keyword + "'");
+      std::string intError;
+      if (!ParseI64(tokens[1], *target, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
       *present = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown campaign counter field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown campaign counter field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_campaign_flag_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                         FlagPayload& out)
+Core::Status ParseCampaignFlagPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                      FlagPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "campaign flag block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "campaign flag block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (out.has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'label'");
-      out.has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (out.hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'label'");
+      out.hasLabel = true;
       out.label = tokens[1].text;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown campaign flag field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown campaign flag field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_condition_kind(std::string_view text, ct::content::CampaignConditionKind& out)
+Core::Status ParseConditionKind(std::string_view text, CT::Content::CampaignConditionKind& out)
 {
   if (text == "counter_at_least")
-    out = ct::content::CampaignConditionKind::counter_at_least;
+    out = CT::Content::CampaignConditionKind::CounterAtLeast;
   else if (text == "counter_at_most")
-    out = ct::content::CampaignConditionKind::counter_at_most;
+    out = CT::Content::CampaignConditionKind::CounterAtMost;
   else if (text == "counter_equals")
-    out = ct::content::CampaignConditionKind::counter_equals;
+    out = CT::Content::CampaignConditionKind::CounterEquals;
   else if (text == "flag_equals")
-    out = ct::content::CampaignConditionKind::flag_equals;
+    out = CT::Content::CampaignConditionKind::FlagEquals;
   else
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.unknown_construct",
+    return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct",
                                "unknown campaign condition kind '" + std::string(text) + "'");
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status parse_effect_kind(std::string_view text, ct::content::CampaignEffectKind& out)
+Core::Status ParseEffectKind(std::string_view text, CT::Content::CampaignEffectKind& out)
 {
   if (text == "counter_add")
-    out = ct::content::CampaignEffectKind::counter_add;
+    out = CT::Content::CampaignEffectKind::CounterAdd;
   else if (text == "counter_set")
-    out = ct::content::CampaignEffectKind::counter_set;
+    out = CT::Content::CampaignEffectKind::CounterSet;
   else if (text == "flag_set")
-    out = ct::content::CampaignEffectKind::flag_set;
+    out = CT::Content::CampaignEffectKind::FlagSet;
   else
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.unknown_construct",
+    return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct",
                                "unknown campaign effect kind '" + std::string(text) + "'");
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status parse_transition_block(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                    CampaignTransition& out)
+Core::Status ParseTransitionBlock(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                  CampaignTransition& out)
 {
-  if (ctx.limits->max_block_depth < 2u)
+  if (ctx.limits->maxBlockDepth < 2u)
   {
-    return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source, header_line,
-                       "transition block exceeds configured block depth limit");
+    return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source, headerLine,
+                      "transition block exceeds configured block depth limit");
   }
-  bool has_target = false;
+  bool hasTarget = false;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "transition block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "transition block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      if (!has_target)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                           "transition requires a 'target' field");
-      return core::Status::ok();
+      if (!hasTarget)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                          "transition requires a 'target' field");
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "condition")
     {
       if (tokens.size() != 4 || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'condition' requires kind, target identity and integer value");
-      ct::content::CampaignCondition condition;
-      core::Status status = parse_condition_kind(tokens[1].text, condition.kind);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'condition' requires kind, target identity and integer value");
+      CT::Content::CampaignCondition condition;
+      Core::Status status = ParseConditionKind(tokens[1].text, condition.kind);
       if (!status)
-        return contextualize(std::move(status), ctx.source, line.number);
-      const std::string_view required = condition.kind == ct::content::CampaignConditionKind::flag_equals
-                                          ? ct::content::kCampaignFlagFamily
-                                          : ct::content::kCampaignCounterFamily;
-      status = reference_from_id(required, tokens[2].text, condition.target, std::string(ctx.source), line.number,
-                                 *ctx.limits);
+        return Contextualize(std::move(status), ctx.source, line.number);
+      const std::string_view required = condition.kind == CT::Content::CampaignConditionKind::FlagEquals
+                                          ? CT::Content::CampaignFlagFamily
+                                          : CT::Content::CampaignCounterFamily;
+      status =
+        ReferenceFromID(required, tokens[2].text, condition.target, std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      std::string int_error;
-      if (!parse_i64(tokens[3], condition.value, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
+      std::string intError;
+      if (!ParseI64(tokens[3], condition.value, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
       out.conditions.push_back(condition);
     }
     else if (keyword == "effect")
     {
       if (tokens.size() != 4 || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'effect' requires kind, target identity and integer value");
-      ct::content::CampaignEffect effect;
-      core::Status status = parse_effect_kind(tokens[1].text, effect.kind);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'effect' requires kind, target identity and integer value");
+      CT::Content::CampaignEffect effect;
+      Core::Status status = ParseEffectKind(tokens[1].text, effect.kind);
       if (!status)
-        return contextualize(std::move(status), ctx.source, line.number);
-      const std::string_view required = effect.kind == ct::content::CampaignEffectKind::flag_set
-                                          ? ct::content::kCampaignFlagFamily
-                                          : ct::content::kCampaignCounterFamily;
+        return Contextualize(std::move(status), ctx.source, line.number);
+      const std::string_view required = effect.kind == CT::Content::CampaignEffectKind::FlagSet
+                                          ? CT::Content::CampaignFlagFamily
+                                          : CT::Content::CampaignCounterFamily;
       status =
-        reference_from_id(required, tokens[2].text, effect.target, std::string(ctx.source), line.number, *ctx.limits);
+        ReferenceFromID(required, tokens[2].text, effect.target, std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      std::string int_error;
-      if (!parse_i64(tokens[3], effect.value, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
+      std::string intError;
+      if (!ParseI64(tokens[3], effect.value, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
       out.effects.push_back(effect);
     }
     else if (keyword == "target")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'target' requires one content identity");
-      if (has_target)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'target'");
-      core::Status status =
-        reference_from_target_id(tokens[1].text, out.target, std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'target' requires one content identity");
+      if (hasTarget)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'target'");
+      Core::Status status =
+        ReferenceFromTargetID(tokens[1].text, out.target, std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      has_target = true;
+      hasTarget = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown transition field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown transition field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_campaign_stage_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                          bool overlay, StagePayload& out)
+Core::Status ParseCampaignStagePayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                       bool overlay, StagePayload& out)
 {
   out.overlay = overlay;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "campaign stage block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "campaign stage block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label" || keyword == "description")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one quoted text value");
-      bool* present = keyword == "label" ? &out.has_label : &out.has_description;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label" ? &out.hasLabel : &out.hasDescription;
       std::string* target = keyword == "label" ? &out.label : &out.description;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field '" + keyword + "'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field '" + keyword + "'");
       *present = true;
       *target = tokens[1].text;
     }
     else if (keyword == "transitions" && overlay)
     {
       if (tokens.size() != 2 || tokens[1].text != "none")
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'transitions' supports only 'none'");
-      if (out.transitions_present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate transitions declaration");
-      out.transitions_present = true;
-      out.transitions_none = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'transitions' supports only 'none'");
+      if (out.transitionsPresent)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate transitions declaration");
+      out.transitionsPresent = true;
+      out.transitionsNone = true;
     }
     else if (keyword == "transition")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'transition' requires one input token");
-      if (out.transitions_none)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "transitions 'none' cannot be combined with transition blocks");
-      if (out.transitions.size() >= ctx.limits->content_limits.max_transitions_per_stage)
-        return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                           line.number, "stage exceeds configured transition limit");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'transition' requires one input token");
+      if (out.transitionsNone)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "transitions 'none' cannot be combined with transition blocks");
+      if (out.transitions.size() >= ctx.limits->contentLimits.maxTransitionsPerStage)
+        return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source, line.number,
+                          "stage exceeds configured transition limit");
       CampaignTransition transition;
       transition.input = tokens[1].text;
-      const std::size_t transition_line = line.number;
+      const std::size_t transitionLine = line.number;
       ++index;
-      core::Status status = parse_transition_block(ctx, index, transition_line, transition);
+      Core::Status status = ParseTransitionBlock(ctx, index, transitionLine, transition);
       if (!status)
         return status;
-      out.transitions_present = true;
+      out.transitionsPresent = true;
       out.transitions.push_back(std::move(transition));
       continue;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown campaign stage field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown campaign stage field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_campaign_outcome_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                            bool overlay, OutcomePayload& out)
+Core::Status ParseCampaignOutcomePayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                         bool overlay, OutcomePayload& out)
 {
   out.overlay = overlay;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "campaign outcome block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "campaign outcome block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label" || keyword == "description")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one quoted text value");
-      bool* present = keyword == "label" ? &out.has_label : &out.has_description;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label" ? &out.hasLabel : &out.hasDescription;
       std::string* target = keyword == "label" ? &out.label : &out.description;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field '" + keyword + "'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field '" + keyword + "'");
       *present = true;
       *target = tokens[1].text;
     }
     else if (keyword == "success")
     {
       if (tokens.size() != 2)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'success' requires 'true' or 'false'");
-      if (out.has_success)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'success'");
-      std::string bool_error;
-      if (!parse_bool_token(tokens[1], out.success, bool_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           bool_error);
-      out.has_success = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'success' requires 'true' or 'false'");
+      if (out.hasSuccess)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'success'");
+      std::string boolError;
+      if (!ParseBoolToken(tokens[1], out.success, boolError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          boolError);
+      out.hasSuccess = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown campaign outcome field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown campaign outcome field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_script_definition_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                             ScriptPayload& out)
+Core::Status ParseScriptDefinitionPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                          ScriptPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "script definition block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "script definition block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label" || keyword == "description")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one quoted text value");
-      bool* present = keyword == "label" ? &out.has_label : &out.has_description;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label" ? &out.hasLabel : &out.hasDescription;
       std::string* target = keyword == "label" ? &out.label : &out.description;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field '" + keyword + "'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field '" + keyword + "'");
       *present = true;
       *target = tokens[1].text;
     }
     else if (keyword == "source")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'source' requires one quoted relative path");
-      if (out.has_source)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'source'");
-      out.has_source = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'source' requires one quoted relative path");
+      if (out.hasSource)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'source'");
+      out.hasSource = true;
       out.source = tokens[1].text;
     }
     else if (keyword == "entry")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'entry' requires one quoted function path");
-      if (out.has_entry)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'entry'");
-      out.has_entry = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'entry' requires one quoted function path");
+      if (out.hasEntry)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'entry'");
+      out.hasEntry = true;
       out.entry = tokens[1].text;
     }
     else if (keyword == "host_api")
     {
       if (tokens.size() != 2 || tokens[1].quoted || tokens[1].text.empty())
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'host_api' requires an unsigned integer");
-      if (out.has_host_api)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'host_api'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'host_api' requires an unsigned integer");
+      if (out.hasHostAPI)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'host_api'");
       std::uint32_t value = 0;
       const char* const begin = tokens[1].text.data();
       const char* const end = begin + tokens[1].text.size();
       const auto result = std::from_chars(begin, end, value, 10);
       if (result.ec != std::errc{} || result.ptr != end)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "invalid or out-of-range host API version '" + tokens[1].text + "'");
-      out.has_host_api = true;
-      out.host_api = value;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "invalid or out-of-range host API version '" + tokens[1].text + "'");
+      out.hasHostAPI = true;
+      out.hostAPI = value;
     }
     else if (keyword == "capability")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'capability' requires one unquoted capability token");
-      if (out.capabilities.size() >= ctx.limits->content_limits.max_script_capabilities)
-        return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                           line.number, "script exceeds configured capability declaration limit");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'capability' requires one unquoted capability token");
+      if (out.capabilities.size() >= ctx.limits->contentLimits.maxScriptCapabilities)
+        return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source, line.number,
+                          "script exceeds configured capability declaration limit");
       out.capabilities.push_back(tokens[1].text);
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown script field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown script field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status parse_event_definition_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                            EventPayload& out)
+Core::Status ParseEventDefinitionPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                         EventPayload& out)
 {
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "event definition block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "event definition block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         token_error);
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        tokenError);
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
       ++index;
-      return core::Status::ok();
+      return Core::Status::Ok();
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label" || keyword == "description")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one quoted text value");
-      bool* present = keyword == "label" ? &out.has_label : &out.has_description;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one quoted text value");
+      bool* present = keyword == "label" ? &out.hasLabel : &out.hasDescription;
       std::string* target = keyword == "label" ? &out.label : &out.description;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field '" + keyword + "'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field '" + keyword + "'");
       *present = true;
       *target = tokens[1].text;
     }
     else if (keyword == "trigger")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'trigger' requires one lowercase trigger token");
-      if (out.has_trigger)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'trigger'");
-      out.has_trigger = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'trigger' requires one lowercase trigger token");
+      if (out.hasTrigger)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'trigger'");
+      out.hasTrigger = true;
       out.trigger = tokens[1].text;
     }
     else if (keyword == "context")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'context' requires 'campaign' or 'actor'");
-      if (out.has_context)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'context'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'context' requires 'campaign' or 'actor'");
+      if (out.hasContext)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'context'");
       if (tokens[1].text == "campaign")
-        out.context = ct::content::EventContextKind::campaign;
+        out.context = CT::Content::EventContextKind::Campaign;
       else if (tokens[1].text == "actor")
-        out.context = ct::content::EventContextKind::actor;
+        out.context = CT::Content::EventContextKind::Actor;
       else
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "context must be 'campaign' or 'actor'");
-      out.has_context = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "context must be 'campaign' or 'actor'");
+      out.hasContext = true;
     }
     else if (keyword == "script")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'script' requires one script content identity");
-      if (out.has_script)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'script'");
-      core::Status status = reference_from_id(ct::content::kScriptDefinitionFamily, tokens[1].text, out.script,
-                                              std::string(ctx.source), line.number, *ctx.limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'script' requires one script content identity");
+      if (out.hasScript)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'script'");
+      Core::Status status = ReferenceFromID(CT::Content::ScriptDefinitionFamily, tokens[1].text, out.script,
+                                            std::string(ctx.source), line.number, *ctx.limits);
       if (!status)
         return status;
-      out.has_script = true;
+      out.hasScript = true;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown event field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown event field '" + keyword + "'");
     }
     ++index;
   }
 }
 
-core::Status require_present(const ParserContext& ctx, std::size_t line, bool present, std::string_view field)
+Core::Status RequirePresent(const ParserContext& ctx, std::size_t line, bool present, std::string_view field)
 {
   if (present)
-    return core::Status::ok();
-  return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, line,
-                     "missing required field '" + std::string(field) + "'");
+    return Core::Status::Ok();
+  return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, line,
+                    "missing required field '" + std::string(field) + "'");
 }
 
-bool parse_i32_token(const Token& token, std::int32_t& out, std::string& error)
+bool ParseI32Token(const Token& token, std::int32_t& out, std::string& error)
 {
   std::int64_t value = 0;
-  if (!parse_i64(token, value, error))
+  if (!ParseI64(token, value, error))
     return false;
   if (value < std::numeric_limits<std::int32_t>::min() || value > std::numeric_limits<std::int32_t>::max())
   {
@@ -1395,29 +1393,29 @@ bool parse_i32_token(const Token& token, std::int32_t& out, std::string& error)
   return true;
 }
 
-core::Status read_field_tokens(const ParserContext& ctx, const Line& line, std::vector<Token>& tokens)
+Core::Status ReadFieldTokens(const ParserContext& ctx, const Line& line, std::vector<Token>& tokens)
 {
-  std::string token_error;
-  if (!tokenize_line(line.text, tokens, token_error))
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                       token_error);
-  return core::Status::ok();
+  std::string tokenError;
+  if (!TokenizeLine(line.text, tokens, tokenError))
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                      tokenError);
+  return Core::Status::Ok();
 }
 
-core::Status parse_field_map_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                     ct::content::FieldMapDefinition& out)
+Core::Status ParseFieldMapPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                  CT::Content::FieldMapDefinition& out)
 {
-  bool has_label = false;
-  bool has_width = false;
-  bool has_height = false;
+  bool hasLabel = false;
+  bool hasWidth = false;
+  bool hasHeight = false;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "map block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "map block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+    if (Core::Status status = ReadFieldTokens(ctx, line, tokens); !status)
       return status;
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
@@ -1425,73 +1423,73 @@ core::Status parse_field_map_payload(const ParserContext& ctx, std::size_t& inde
       break;
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a map field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a map field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate map field 'label'");
-      has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate map field 'label'");
+      hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "width" || keyword == "height")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one integer value");
-      bool& present = keyword == "width" ? has_width : has_height;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one integer value");
+      bool& present = keyword == "width" ? hasWidth : hasHeight;
       std::int32_t& target = keyword == "width" ? out.width : out.height;
       if (present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate map field '" + keyword + "'");
-      std::string int_error;
-      if (!parse_i32_token(tokens[1], target, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate map field '" + keyword + "'");
+      std::string intError;
+      if (!ParseI32Token(tokens[1], target, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
       present = true;
     }
     else if (keyword == "row")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'row' requires one quoted tile row");
-      if (out.rows.size() >= ctx.limits->content_limits.max_field_height)
-        return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                           line.number, "map exceeds configured row limit");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'row' requires one quoted tile row");
+      if (out.rows.size() >= ctx.limits->contentLimits.maxFieldHeight)
+        return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source, line.number,
+                          "map exceeds configured row limit");
       out.rows.push_back(tokens[1].text);
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown map field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown map field '" + keyword + "'");
     }
     ++index;
   }
-  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasLabel, "label"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_width, "width"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasWidth, "width"); !status)
     return status;
-  return require_present(ctx, header_line, has_height, "height");
+  return RequirePresent(ctx, headerLine, hasHeight, "height");
 }
 
-core::Status parse_field_place_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                       ct::content::FieldPlaceDefinition& out)
+Core::Status ParseFieldPlacePayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                    CT::Content::FieldPlaceDefinition& out)
 {
-  bool has_label = false;
-  bool has_map = false;
+  bool hasLabel = false;
+  bool hasMap = false;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "place block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "place block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+    if (Core::Status status = ReadFieldTokens(ctx, line, tokens); !status)
       return status;
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
@@ -1499,29 +1497,29 @@ core::Status parse_field_place_payload(const ParserContext& ctx, std::size_t& in
       break;
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a place field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a place field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate place field 'label'");
-      has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate place field 'label'");
+      hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "map")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'map' requires one map name");
-      if (has_map)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate place field 'map'");
-      has_map = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'map' requires one map name");
+      if (hasMap)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate place field 'map'");
+      hasMap = true;
       out.map = tokens[1].text;
     }
     else if (keyword == "connect")
@@ -1529,52 +1527,51 @@ core::Status parse_field_place_payload(const ParserContext& ctx, std::size_t& in
       if (tokens.size() != 8 || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted || tokens[3].text != "to" ||
           tokens[4].quoted || tokens[5].quoted || tokens[5].text != "at" || tokens[6].quoted || tokens[7].quoted)
       {
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'connect' requires '<x> <y> to <place> at <x> <y>'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'connect' requires '<x> <y> to <place> at <x> <y>'");
       }
-      ct::content::FieldConnection connection;
-      std::string int_error;
-      if (!parse_i32_token(tokens[1], connection.from_x, int_error) ||
-          !parse_i32_token(tokens[2], connection.from_y, int_error) ||
-          !parse_i32_token(tokens[6], connection.to_x, int_error) ||
-          !parse_i32_token(tokens[7], connection.to_y, int_error))
+      CT::Content::FieldConnection connection;
+      std::string intError;
+      if (!ParseI32Token(tokens[1], connection.fromX, intError) ||
+          !ParseI32Token(tokens[2], connection.fromY, intError) ||
+          !ParseI32Token(tokens[6], connection.toX, intError) || !ParseI32Token(tokens[7], connection.toY, intError))
       {
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
       }
-      connection.target_place = tokens[4].text;
+      connection.targetPlace = tokens[4].text;
       out.connections.push_back(std::move(connection));
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown place field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown place field '" + keyword + "'");
     }
     ++index;
   }
-  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasLabel, "label"); !status)
     return status;
-  return require_present(ctx, header_line, has_map, "map");
+  return RequirePresent(ctx, headerLine, hasMap, "map");
 }
 
-core::Status parse_field_actor_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                       ct::content::FieldActorDefinition& out)
+Core::Status ParseFieldActorPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                    CT::Content::FieldActorDefinition& out)
 {
-  bool has_label = false;
-  bool has_role = false;
-  bool has_persistent = false;
-  bool has_place = false;
-  bool has_position = false;
-  bool has_facing = false;
-  bool has_interaction = false;
+  bool hasLabel = false;
+  bool hasRole = false;
+  bool hasPersistent = false;
+  bool hasPlace = false;
+  bool hasPosition = false;
+  bool hasFacing = false;
+  bool hasInteraction = false;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "actor block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "actor block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+    if (Core::Status status = ReadFieldTokens(ctx, line, tokens); !status)
       return status;
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
@@ -1582,118 +1579,117 @@ core::Status parse_field_actor_payload(const ParserContext& ctx, std::size_t& in
       break;
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected an actor field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected an actor field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate actor field 'label'");
-      has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate actor field 'label'");
+      hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "role")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'role' requires 'leader' or 'npc'");
-      if (has_role)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate actor field 'role'");
-      const std::optional<ct::content::FieldActorRole> role = ct::content::field_actor_role_from_token(tokens[1].text);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'role' requires 'leader' or 'npc'");
+      if (hasRole)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate actor field 'role'");
+      const std::optional<CT::Content::FieldActorRole> role = CT::Content::FieldActorRoleFromToken(tokens[1].text);
       if (!role.has_value())
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'role' requires 'leader' or 'npc'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'role' requires 'leader' or 'npc'");
       out.role = *role;
-      has_role = true;
+      hasRole = true;
     }
     else if (keyword == "persistent")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'persistent' requires 'true' or 'false'");
-      if (has_persistent)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate actor field 'persistent'");
-      std::string bool_error;
-      if (!parse_bool_token(tokens[1], out.persistent, bool_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           bool_error);
-      has_persistent = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'persistent' requires 'true' or 'false'");
+      if (hasPersistent)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate actor field 'persistent'");
+      std::string boolError;
+      if (!ParseBoolToken(tokens[1], out.persistent, boolError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          boolError);
+      hasPersistent = true;
     }
     else if (keyword == "place")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'place' requires 'none' or a place name");
-      if (has_place)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate actor field 'place'");
-      has_place = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'place' requires 'none' or a place name");
+      if (hasPlace)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate actor field 'place'");
+      hasPlace = true;
       out.place = tokens[1].text == "none" ? std::string{} : tokens[1].text;
     }
     else if (keyword == "position")
     {
       if (tokens.size() == 2 && !tokens[1].quoted && tokens[1].text == "none")
       {
-        if (has_position)
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
-                             line.number, "duplicate actor field 'position'");
-        has_position = true;
-        out.has_position = false;
+        if (hasPosition)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                            "duplicate actor field 'position'");
+        hasPosition = true;
+        out.hasPosition = false;
       }
       else if (tokens.size() == 3 && !tokens[1].quoted && !tokens[2].quoted)
       {
-        if (has_position)
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
-                             line.number, "duplicate actor field 'position'");
-        std::string int_error;
-        if (!parse_i32_token(tokens[1], out.x, int_error) || !parse_i32_token(tokens[2], out.y, int_error))
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                             int_error);
-        has_position = true;
-        out.has_position = true;
+        if (hasPosition)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                            "duplicate actor field 'position'");
+        std::string intError;
+        if (!ParseI32Token(tokens[1], out.x, intError) || !ParseI32Token(tokens[2], out.y, intError))
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                            intError);
+        hasPosition = true;
+        out.hasPosition = true;
       }
       else
       {
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'position' requires 'none' or two integer coordinates");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'position' requires 'none' or two integer coordinates");
       }
     }
     else if (keyword == "facing")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'facing' requires a cardinal direction");
-      if (has_facing)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate actor field 'facing'");
-      const std::optional<ct::content::FieldDirection> direction =
-        ct::content::field_direction_from_token(tokens[1].text);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'facing' requires a cardinal direction");
+      if (hasFacing)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate actor field 'facing'");
+      const std::optional<CT::Content::FieldDirection> direction = CT::Content::FieldDirectionFromToken(tokens[1].text);
       if (!direction.has_value())
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'facing' requires north, east, south or west");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'facing' requires north, east, south or west");
       out.facing = *direction;
-      has_facing = true;
+      hasFacing = true;
     }
     else if (keyword == "interact")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'interact' requires 'none' or an event identity");
-      if (has_interaction)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate actor field 'interact'");
-      has_interaction = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'interact' requires 'none' or an event identity");
+      if (hasInteraction)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate actor field 'interact'");
+      hasInteraction = true;
       if (tokens[1].text != "none")
       {
-        ct::content::ContentReference reference;
-        core::Status status = reference_from_id(ct::content::kEventDefinitionFamily, tokens[1].text, reference,
-                                                std::string(ctx.source), line.number, *ctx.limits);
+        CT::Content::ContentReference reference;
+        Core::Status status = ReferenceFromID(CT::Content::EventDefinitionFamily, tokens[1].text, reference,
+                                              std::string(ctx.source), line.number, *ctx.limits);
         if (!status)
           return status;
         out.interaction = reference;
@@ -1701,43 +1697,43 @@ core::Status parse_field_actor_payload(const ParserContext& ctx, std::size_t& in
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown actor field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown actor field '" + keyword + "'");
     }
     ++index;
   }
-  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasLabel, "label"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_role, "role"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasRole, "role"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_persistent, "persistent"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasPersistent, "persistent"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_place, "place"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasPlace, "place"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_position, "position"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasPosition, "position"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_facing, "facing"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasFacing, "facing"); !status)
     return status;
-  return require_present(ctx, header_line, has_interaction, "interact");
+  return RequirePresent(ctx, headerLine, hasInteraction, "interact");
 }
 
-core::Status parse_field_object_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                        ct::content::FieldObjectDefinition& out)
+Core::Status ParseFieldObjectPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                     CT::Content::FieldObjectDefinition& out)
 {
-  bool has_label = false;
-  bool has_place = false;
-  bool has_position = false;
-  bool has_blocking = false;
-  bool has_persistent = false;
-  bool has_interaction = false;
+  bool hasLabel = false;
+  bool hasPlace = false;
+  bool hasPosition = false;
+  bool hasBlocking = false;
+  bool hasPersistent = false;
+  bool hasInteraction = false;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "object block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "object block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+    if (Core::Status status = ReadFieldTokens(ctx, line, tokens); !status)
       return status;
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
@@ -1745,75 +1741,75 @@ core::Status parse_field_object_payload(const ParserContext& ctx, std::size_t& i
       break;
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected an object field keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected an object field keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'label' requires one quoted text value");
-      if (has_label)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate object field 'label'");
-      has_label = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'label' requires one quoted text value");
+      if (hasLabel)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate object field 'label'");
+      hasLabel = true;
       out.label = tokens[1].text;
     }
     else if (keyword == "place")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'place' requires one place name");
-      if (has_place)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate object field 'place'");
-      has_place = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'place' requires one place name");
+      if (hasPlace)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate object field 'place'");
+      hasPlace = true;
       out.place = tokens[1].text;
     }
     else if (keyword == "position")
     {
       if (tokens.size() != 3 || tokens[1].quoted || tokens[2].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'position' requires two integer coordinates");
-      if (has_position)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate object field 'position'");
-      std::string int_error;
-      if (!parse_i32_token(tokens[1], out.x, int_error) || !parse_i32_token(tokens[2], out.y, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
-      has_position = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'position' requires two integer coordinates");
+      if (hasPosition)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate object field 'position'");
+      std::string intError;
+      if (!ParseI32Token(tokens[1], out.x, intError) || !ParseI32Token(tokens[2], out.y, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
+      hasPosition = true;
     }
     else if (keyword == "blocking" || keyword == "persistent")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires 'true' or 'false'");
-      bool& present = keyword == "blocking" ? has_blocking : has_persistent;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires 'true' or 'false'");
+      bool& present = keyword == "blocking" ? hasBlocking : hasPersistent;
       bool& target = keyword == "blocking" ? out.blocking : out.persistent;
       if (present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate object field '" + keyword + "'");
-      std::string bool_error;
-      if (!parse_bool_token(tokens[1], target, bool_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           bool_error);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate object field '" + keyword + "'");
+      std::string boolError;
+      if (!ParseBoolToken(tokens[1], target, boolError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          boolError);
       present = true;
     }
     else if (keyword == "interact")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'interact' requires 'none' or an event identity");
-      if (has_interaction)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate object field 'interact'");
-      has_interaction = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'interact' requires 'none' or an event identity");
+      if (hasInteraction)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate object field 'interact'");
+      hasInteraction = true;
       if (tokens[1].text != "none")
       {
-        ct::content::ContentReference reference;
-        core::Status status = reference_from_id(ct::content::kEventDefinitionFamily, tokens[1].text, reference,
-                                                std::string(ctx.source), line.number, *ctx.limits);
+        CT::Content::ContentReference reference;
+        Core::Status status = ReferenceFromID(CT::Content::EventDefinitionFamily, tokens[1].text, reference,
+                                              std::string(ctx.source), line.number, *ctx.limits);
         if (!status)
           return status;
         out.interaction = reference;
@@ -1821,39 +1817,39 @@ core::Status parse_field_object_payload(const ParserContext& ctx, std::size_t& i
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown object field '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown object field '" + keyword + "'");
     }
     ++index;
   }
-  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasLabel, "label"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_place, "place"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasPlace, "place"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_position, "position"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasPosition, "position"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_blocking, "blocking"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasBlocking, "blocking"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_persistent, "persistent"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasPersistent, "persistent"); !status)
     return status;
-  return require_present(ctx, header_line, has_interaction, "interact");
+  return RequirePresent(ctx, headerLine, hasInteraction, "interact");
 }
 
-core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
-                                       ct::content::FieldWorldDefinition& out)
+Core::Status ParseFieldWorldPayload(const ParserContext& ctx, std::size_t& index, std::size_t headerLine,
+                                    CT::Content::FieldWorldDefinition& out)
 {
-  bool has_label = false;
-  bool has_description = false;
-  bool has_start = false;
-  bool has_leader = false;
+  bool hasLabel = false;
+  bool hasDescription = false;
+  bool hasStart = false;
+  bool hasLeader = false;
   while (true)
   {
     if (index >= ctx.lines->size())
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header_line,
-                         "field world block is missing terminating 'end'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, headerLine,
+                        "field world block is missing terminating 'end'");
     const Line& line = (*ctx.lines)[index];
     std::vector<Token> tokens;
-    if (core::Status status = read_field_tokens(ctx, line, tokens); !status)
+    if (Core::Status status = ReadFieldTokens(ctx, line, tokens); !status)
       return status;
     if (tokens.size() == 1 && !tokens[0].quoted && tokens[0].text == "end")
     {
@@ -1861,110 +1857,110 @@ core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& in
       break;
     }
     if (tokens.empty() || tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                         "expected a field world keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                        "expected a field world keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "label" || keyword == "description")
     {
       if (tokens.size() != 2 || !tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field '" + keyword + "' requires one quoted text value");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field '" + keyword + "' requires one quoted text value");
       if (keyword == "label")
       {
-        if (has_label)
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
-                             line.number, "duplicate field 'label'");
-        has_label = true;
+        if (hasLabel)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                            "duplicate field 'label'");
+        hasLabel = true;
         out.label = tokens[1].text;
       }
       else
       {
-        if (has_description)
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source,
-                             line.number, "duplicate field 'description'");
-        has_description = true;
+        if (hasDescription)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                            "duplicate field 'description'");
+        hasDescription = true;
         out.description = tokens[1].text;
       }
     }
     else if (keyword == "start")
     {
       if (tokens.size() != 4 || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'start' requires '<place> <x> <y>'");
-      if (has_start)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'start'");
-      std::string int_error;
-      if (!parse_i32_token(tokens[2], out.start_x, int_error) || !parse_i32_token(tokens[3], out.start_y, int_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           int_error);
-      out.start_place = tokens[1].text;
-      has_start = true;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'start' requires '<place> <x> <y>'");
+      if (hasStart)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'start'");
+      std::string intError;
+      if (!ParseI32Token(tokens[2], out.startX, intError) || !ParseI32Token(tokens[3], out.startY, intError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          intError);
+      out.startPlace = tokens[1].text;
+      hasStart = true;
     }
     else if (keyword == "leader")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "field 'leader' requires one actor name");
-      if (has_leader)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", ctx.source, line.number,
-                           "duplicate field 'leader'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "field 'leader' requires one actor name");
+      if (hasLeader)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", ctx.source, line.number,
+                          "duplicate field 'leader'");
       out.leader = tokens[1].text;
-      has_leader = true;
+      hasLeader = true;
     }
     else if (keyword == "map" || keyword == "place" || keyword == "actor" || keyword == "object")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                           "block '" + keyword + "' requires one local name");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
+                          "block '" + keyword + "' requires one local name");
       const std::string name = tokens[1].text;
-      const std::size_t block_line = line.number;
+      const std::size_t blockLine = line.number;
       ++index;
-      core::Status status = core::Status::ok();
+      Core::Status status = Core::Status::Ok();
       if (keyword == "map")
       {
-        if (out.maps.size() >= ctx.limits->content_limits.max_field_maps)
-          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                             line.number, "world exceeds configured map limit");
-        ct::content::FieldMapDefinition map;
+        if (out.maps.size() >= ctx.limits->contentLimits.maxFieldMaps)
+          return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source,
+                            line.number, "world exceeds configured map limit");
+        CT::Content::FieldMapDefinition map;
         map.name = name;
-        status = parse_field_map_payload(ctx, index, block_line, map);
+        status = ParseFieldMapPayload(ctx, index, blockLine, map);
         if (!status)
           return status;
         out.maps.push_back(std::move(map));
       }
       else if (keyword == "place")
       {
-        if (out.places.size() >= ctx.limits->content_limits.max_field_places)
-          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                             line.number, "world exceeds configured place limit");
-        ct::content::FieldPlaceDefinition place;
+        if (out.places.size() >= ctx.limits->contentLimits.maxFieldPlaces)
+          return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source,
+                            line.number, "world exceeds configured place limit");
+        CT::Content::FieldPlaceDefinition place;
         place.name = name;
-        status = parse_field_place_payload(ctx, index, block_line, place);
+        status = ParseFieldPlacePayload(ctx, index, blockLine, place);
         if (!status)
           return status;
         out.places.push_back(std::move(place));
       }
       else if (keyword == "actor")
       {
-        if (out.actors.size() + out.objects.size() >= ctx.limits->content_limits.max_field_entities)
-          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                             line.number, "world exceeds configured actor and object limit");
-        ct::content::FieldActorDefinition actor;
+        if (out.actors.size() + out.objects.size() >= ctx.limits->contentLimits.maxFieldEntities)
+          return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source,
+                            line.number, "world exceeds configured actor and object limit");
+        CT::Content::FieldActorDefinition actor;
         actor.name = name;
-        status = parse_field_actor_payload(ctx, index, block_line, actor);
+        status = ParseFieldActorPayload(ctx, index, blockLine, actor);
         if (!status)
           return status;
         out.actors.push_back(std::move(actor));
       }
       else
       {
-        if (out.actors.size() + out.objects.size() >= ctx.limits->content_limits.max_field_entities)
-          return parse_error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded", ctx.source,
-                             line.number, "world exceeds configured actor and object limit");
-        ct::content::FieldObjectDefinition object;
+        if (out.actors.size() + out.objects.size() >= ctx.limits->contentLimits.maxFieldEntities)
+          return ParseError(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded", ctx.source,
+                            line.number, "world exceeds configured actor and object limit");
+        CT::Content::FieldObjectDefinition object;
         object.name = name;
-        status = parse_field_object_payload(ctx, index, block_line, object);
+        status = ParseFieldObjectPayload(ctx, index, blockLine, object);
         if (!status)
           return status;
         out.objects.push_back(std::move(object));
@@ -1973,233 +1969,233 @@ core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& in
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "unknown field world keyword '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "unknown field world keyword '" + keyword + "'");
     }
     ++index;
   }
-  if (core::Status status = require_present(ctx, header_line, has_label, "label"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasLabel, "label"); !status)
     return status;
-  if (core::Status status = require_present(ctx, header_line, has_start, "start"); !status)
+  if (Core::Status status = RequirePresent(ctx, headerLine, hasStart, "start"); !status)
     return status;
-  return require_present(ctx, header_line, has_leader, "leader");
+  return RequirePresent(ctx, headerLine, hasLeader, "leader");
 }
 
 #include "authored_parse_common.hpp"
 #include "battle_parse.hpp"
 #include "presentation_parse.hpp"
 
-core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index, ct::content::ContentPackage& package)
+Core::Status ParseDefinitionBlock(const ParserContext& ctx, std::size_t& index, CT::Content::ContentPackage& package)
 {
   const Line header = (*ctx.lines)[index];
   std::vector<Token> tokens;
-  std::string token_error;
-  if (!tokenize_line(header.text, tokens, token_error))
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, header.number,
-                       token_error);
+  std::string tokenError;
+  if (!TokenizeLine(header.text, tokens, tokenError))
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, header.number,
+                      tokenError);
   if (tokens.size() != 2 || tokens[0].quoted || tokens[1].quoted || tokens[0].text != "definition")
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, header.number,
-                       "expected 'definition <content-id>'");
-  ct::content::ContentId id;
-  core::Status status = ct::content::ContentId::parse(tokens[1].text, id, ctx.limits->content_limits);
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, header.number,
+                      "expected 'definition <content-id>'");
+  CT::Content::ContentID id;
+  Core::Status status = CT::Content::ContentID::Parse(tokens[1].text, id, ctx.limits->contentLimits);
   if (!status)
-    return contextualize(std::move(status), ctx.source, header.number);
+    return Contextualize(std::move(status), ctx.source, header.number);
   std::size_t cursor = index + 1u;
-  const std::string_view family = id.family().value();
-  ct::content::ContentDefinition definition;
-  if (family == ct::content::kSyntheticTraitFamily)
+  const std::string_view family = id.Family().Value();
+  CT::Content::ContentDefinition definition;
+  if (family == CT::Content::SyntheticTraitFamily)
   {
     TraitPayload payload;
-    status = parse_synthetic_trait_payload(ctx, cursor, header.number, payload);
+    status = ParseSyntheticTraitPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_magnitude, "magnitude");
+    status = RequirePresent(ctx, header.number, payload.hasMagnitude, "magnitude");
     if (!status)
       return status;
-    definition = ct::content::SyntheticTraitDefinition{id, std::move(payload.label), payload.magnitude};
+    definition = CT::Content::SyntheticTraitDefinition{id, std::move(payload.label), payload.magnitude};
   }
-  else if (family == ct::content::kSyntheticOptionFamily)
+  else if (family == CT::Content::SyntheticOptionFamily)
   {
     OptionPayload payload;
-    status = parse_synthetic_option_payload(ctx, cursor, header.number, false, payload);
+    status = ParseSyntheticOptionPayload(ctx, cursor, header.number, false, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_value, "value");
+    status = RequirePresent(ctx, header.number, payload.hasValue, "value");
     if (!status)
       return status;
-    ct::content::SyntheticOptionDefinition option{id, std::move(payload.label), payload.value, std::nullopt};
-    if (payload.has_trait)
+    CT::Content::SyntheticOptionDefinition option{id, std::move(payload.label), payload.value, std::nullopt};
+    if (payload.hasTrait)
       option.trait = payload.trait;
     definition = std::move(option);
   }
-  else if (family == ct::content::kCampaignDefinitionFamily)
+  else if (family == CT::Content::CampaignDefinitionFamily)
   {
     CampaignDefinitionPayload payload;
-    status = parse_campaign_definition_payload(ctx, cursor, header.number, payload);
+    status = ParseCampaignDefinitionPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_profile, "profile");
+    status = RequirePresent(ctx, header.number, payload.hasProfile, "profile");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_bootstrap, "bootstrap");
+    status = RequirePresent(ctx, header.number, payload.hasBootstrap, "bootstrap");
     if (!status)
       return status;
-    ct::content::CampaignDefinition campaign;
+    CT::Content::CampaignDefinition campaign;
     campaign.id = id;
     campaign.label = std::move(payload.label);
     campaign.description = std::move(payload.description);
-    campaign.profile_name = std::move(payload.profile);
-    campaign.root_packages = std::move(payload.roots);
+    campaign.profileName = std::move(payload.profile);
+    campaign.rootPackages = std::move(payload.roots);
     campaign.bootstrap = payload.bootstrap;
     definition = std::move(campaign);
   }
-  else if (family == ct::content::kCampaignBootstrapFamily)
+  else if (family == CT::Content::CampaignBootstrapFamily)
   {
     BootstrapPayload payload;
-    status = parse_campaign_bootstrap_payload(ctx, cursor, header.number, payload);
+    status = ParseCampaignBootstrapPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_stage, "stage");
+    status = RequirePresent(ctx, header.number, payload.hasStage, "stage");
     if (!status)
       return status;
-    ct::content::CampaignBootstrapDefinition bootstrap;
+    CT::Content::CampaignBootstrapDefinition bootstrap;
     bootstrap.id = id;
     bootstrap.label = std::move(payload.label);
-    bootstrap.initial_stage = payload.stage;
-    if (payload.has_field)
-      bootstrap.field_world = payload.field;
-    if (payload.has_presentation)
+    bootstrap.initialStage = payload.stage;
+    if (payload.hasField)
+      bootstrap.fieldWorld = payload.field;
+    if (payload.hasPresentation)
       bootstrap.presentation = payload.presentation;
-    bootstrap.initial_counters = std::move(payload.counters);
-    bootstrap.initial_flags = std::move(payload.flags);
+    bootstrap.initialCounters = std::move(payload.counters);
+    bootstrap.initialFlags = std::move(payload.flags);
     definition = std::move(bootstrap);
   }
-  else if (family == ct::content::kCampaignCounterFamily)
+  else if (family == CT::Content::CampaignCounterFamily)
   {
     CounterPayload payload;
-    status = parse_campaign_counter_payload(ctx, cursor, header.number, payload);
+    status = ParseCampaignCounterPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_minimum, "minimum");
+    status = RequirePresent(ctx, header.number, payload.hasMinimum, "minimum");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_maximum, "maximum");
+    status = RequirePresent(ctx, header.number, payload.hasMaximum, "maximum");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_initial, "initial");
+    status = RequirePresent(ctx, header.number, payload.hasInitial, "initial");
     if (!status)
       return status;
-    definition = ct::content::CampaignCounterDefinition{id, std::move(payload.label), payload.minimum, payload.maximum,
+    definition = CT::Content::CampaignCounterDefinition{id, std::move(payload.label), payload.minimum, payload.maximum,
                                                         payload.initial};
   }
-  else if (family == ct::content::kCampaignFlagFamily)
+  else if (family == CT::Content::CampaignFlagFamily)
   {
     FlagPayload payload;
-    status = parse_campaign_flag_payload(ctx, cursor, header.number, payload);
+    status = ParseCampaignFlagPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    definition = ct::content::CampaignFlagDefinition{id, std::move(payload.label)};
+    definition = CT::Content::CampaignFlagDefinition{id, std::move(payload.label)};
   }
-  else if (family == ct::content::kCampaignStageFamily)
+  else if (family == CT::Content::CampaignStageFamily)
   {
     StagePayload payload;
-    status = parse_campaign_stage_payload(ctx, cursor, header.number, false, payload);
+    status = ParseCampaignStagePayload(ctx, cursor, header.number, false, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    ct::content::CampaignStageDefinition stage;
+    CT::Content::CampaignStageDefinition stage;
     stage.id = id;
     stage.label = std::move(payload.label);
     stage.description = std::move(payload.description);
     stage.transitions = std::move(payload.transitions);
     definition = std::move(stage);
   }
-  else if (family == ct::content::kCampaignOutcomeFamily)
+  else if (family == CT::Content::CampaignOutcomeFamily)
   {
     OutcomePayload payload;
-    status = parse_campaign_outcome_payload(ctx, cursor, header.number, false, payload);
+    status = ParseCampaignOutcomePayload(ctx, cursor, header.number, false, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_success, "success");
+    status = RequirePresent(ctx, header.number, payload.hasSuccess, "success");
     if (!status)
       return status;
-    ct::content::CampaignOutcomeDefinition outcome;
+    CT::Content::CampaignOutcomeDefinition outcome;
     outcome.id = id;
     outcome.label = std::move(payload.label);
     outcome.description = std::move(payload.description);
     outcome.success = payload.success;
     definition = std::move(outcome);
   }
-  else if (family == ct::content::kScriptDefinitionFamily)
+  else if (family == CT::Content::ScriptDefinitionFamily)
   {
     ScriptPayload payload;
-    status = parse_script_definition_payload(ctx, cursor, header.number, payload);
+    status = ParseScriptDefinitionPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_source, "source");
+    status = RequirePresent(ctx, header.number, payload.hasSource, "source");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_entry, "entry");
+    status = RequirePresent(ctx, header.number, payload.hasEntry, "entry");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_host_api, "host_api");
+    status = RequirePresent(ctx, header.number, payload.hasHostAPI, "host_api");
     if (!status)
       return status;
-    ct::content::ScriptDefinition script;
+    CT::Content::ScriptDefinition script;
     script.id = id;
     script.label = std::move(payload.label);
     script.description = std::move(payload.description);
     script.source = std::move(payload.source);
     script.entry = std::move(payload.entry);
-    script.host_api_version = payload.host_api;
-    script.requested_capabilities = std::move(payload.capabilities);
+    script.hostAPIVersion = payload.hostAPI;
+    script.requestedCapabilities = std::move(payload.capabilities);
     definition = std::move(script);
   }
-  else if (family == ct::content::kEventDefinitionFamily)
+  else if (family == CT::Content::EventDefinitionFamily)
   {
     EventPayload payload;
-    status = parse_event_definition_payload(ctx, cursor, header.number, payload);
+    status = ParseEventDefinitionPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_label, "label");
+    status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_trigger, "trigger");
+    status = RequirePresent(ctx, header.number, payload.hasTrigger, "trigger");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_context, "context");
+    status = RequirePresent(ctx, header.number, payload.hasContext, "context");
     if (!status)
       return status;
-    status = require_present(ctx, header.number, payload.has_script, "script");
+    status = RequirePresent(ctx, header.number, payload.hasScript, "script");
     if (!status)
       return status;
-    ct::content::EventDefinition event;
+    CT::Content::EventDefinition event;
     event.id = id;
     event.label = std::move(payload.label);
     event.description = std::move(payload.description);
@@ -2208,668 +2204,667 @@ core::Status parse_definition_block(const ParserContext& ctx, std::size_t& index
     event.script = payload.script;
     definition = std::move(event);
   }
-  else if (family == ct::content::kFieldWorldFamily)
+  else if (family == CT::Content::FieldWorldFamily)
   {
-    ct::content::FieldWorldDefinition world;
+    CT::Content::FieldWorldDefinition world;
     world.id = id;
-    status = parse_field_world_payload(ctx, cursor, header.number, world);
+    status = ParseFieldWorldPayload(ctx, cursor, header.number, world);
     if (!status)
       return status;
     definition = std::move(world);
   }
-  else if (family == ct::content::kPresentationVisualFamily)
+  else if (family == CT::Content::PresentationVisualFamily)
   {
-    ct::content::PresentationVisualDefinition payload;
+    CT::Content::PresentationVisualDefinition payload;
     payload.id = id;
-    status = parse_presentation_visual_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationVisualPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationAnimationFamily)
+  else if (family == CT::Content::PresentationAnimationFamily)
   {
-    ct::content::PresentationAnimationDefinition payload;
+    CT::Content::PresentationAnimationDefinition payload;
     payload.id = id;
-    status = parse_presentation_animation_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationAnimationPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationSceneFamily)
+  else if (family == CT::Content::PresentationSceneFamily)
   {
-    ct::content::PresentationSceneDefinition payload;
+    CT::Content::PresentationSceneDefinition payload;
     payload.id = id;
-    status = parse_presentation_scene_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationScenePayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationFontFamily)
+  else if (family == CT::Content::PresentationFontFamily)
   {
-    ct::content::PresentationFontDefinition payload;
+    CT::Content::PresentationFontDefinition payload;
     payload.id = id;
-    status = parse_presentation_font_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationFontPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationTextFamily)
+  else if (family == CT::Content::PresentationTextFamily)
   {
-    ct::content::PresentationTextDefinition payload;
+    CT::Content::PresentationTextDefinition payload;
     payload.id = id;
-    status = parse_presentation_text_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationTextPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationUiFamily)
+  else if (family == CT::Content::PresentationUIFamily)
   {
-    ct::content::PresentationUiDefinition payload;
+    CT::Content::PresentationUIDefinition payload;
     payload.id = id;
-    status = parse_presentation_ui_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationUIPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationAudioFamily)
+  else if (family == CT::Content::PresentationAudioFamily)
   {
-    ct::content::PresentationAudioDefinition payload;
+    CT::Content::PresentationAudioDefinition payload;
     payload.id = id;
-    status = parse_presentation_audio_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationAudioPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationCueFamily)
+  else if (family == CT::Content::PresentationCueFamily)
   {
-    ct::content::PresentationCueDefinition payload;
+    CT::Content::PresentationCueDefinition payload;
     payload.id = id;
-    status = parse_presentation_cue_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationCuePayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kPresentationShowFamily)
+  else if (family == CT::Content::PresentationShowFamily)
   {
-    ct::content::PresentationShowDefinition payload;
+    CT::Content::PresentationShowDefinition payload;
     payload.id = id;
-    status = parse_presentation_show_payload(ctx, cursor, header.number, payload);
+    status = ParsePresentationShowPayload(ctx, cursor, header.number, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
-  else if (family == ct::content::kBattleProfileFamily)
+  else if (family == CT::Content::BattleProfileFamily)
   {
-    ct::content::BattleProfileDefinition payload;
-    status = parse_battle_profile_payload(ctx, cursor, header.number, id, payload);
+    CT::Content::BattleProfileDefinition payload;
+    status = ParseBattleProfilePayload(ctx, cursor, header.number, id, payload);
     if (!status)
       return status;
     definition = std::move(payload);
   }
   else
   {
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, header.number,
-                       "unknown content family '" + std::string(family) + "'");
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, header.number,
+                      "unknown content family '" + std::string(family) + "'");
   }
 
-  status = ct::content::validate_new_definition(definition, ctx.limits->content_limits);
+  status = CT::Content::ValidateNewDefinition(definition, ctx.limits->contentLimits);
   if (!status)
-    return contextualize(std::move(status), ctx.source, header.number);
+    return Contextualize(std::move(status), ctx.source, header.number);
   package.definitions.push_back(std::move(definition));
   index = cursor;
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status parse_operation_block(const ParserContext& ctx, std::size_t& index, ct::content::ContentPackage& package)
+Core::Status ParseOperationBlock(const ParserContext& ctx, std::size_t& index, CT::Content::ContentPackage& package)
 {
   const Line header = (*ctx.lines)[index];
   std::vector<Token> tokens;
-  std::string token_error;
-  if (!tokenize_line(header.text, tokens, token_error))
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, header.number,
-                       token_error);
+  std::string tokenError;
+  if (!TokenizeLine(header.text, tokens, tokenError))
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, header.number,
+                      tokenError);
   if (tokens.size() != 3 || tokens[0].quoted || tokens[1].quoted || tokens[2].quoted || tokens[0].text != "operation")
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, header.number,
-                       "expected 'operation <target-id> <replace|overlay|disable|remove>'");
-  ct::content::ContentOperation operation;
-  core::Status status = ct::content::ContentId::parse(tokens[1].text, operation.target, ctx.limits->content_limits);
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, header.number,
+                      "expected 'operation <target-id> <replace|overlay|disable|remove>'");
+  CT::Content::ContentOperation operation;
+  Core::Status status = CT::Content::ContentID::Parse(tokens[1].text, operation.target, ctx.limits->contentLimits);
   if (!status)
-    return contextualize(std::move(status), ctx.source, header.number);
+    return Contextualize(std::move(status), ctx.source, header.number);
   const std::string& action = tokens[2].text;
   if (action != "replace" && action != "overlay" && action != "disable" && action != "remove")
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, header.number,
-                       "unknown operation action '" + action + "'");
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, header.number,
+                      "unknown operation action '" + action + "'");
   std::size_t cursor = index + 1u;
   if (action == "disable" || action == "remove")
   {
     while (true)
     {
       if (cursor >= ctx.lines->size())
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", ctx.source, header.number,
-                           "operation block is missing terminating 'end'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", ctx.source, header.number,
+                          "operation block is missing terminating 'end'");
       const Line& line = (*ctx.lines)[cursor];
-      std::vector<Token> body_tokens;
-      if (!tokenize_line(line.text, body_tokens, token_error))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", ctx.source, line.number,
-                           token_error);
-      if (body_tokens.size() == 1 && !body_tokens[0].quoted && body_tokens[0].text == "end")
+      std::vector<Token> bodyTokens;
+      if (!TokenizeLine(line.text, bodyTokens, tokenError))
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
+                          tokenError);
+      if (bodyTokens.size() == 1 && !bodyTokens[0].quoted && bodyTokens[0].text == "end")
       {
         ++cursor;
         break;
       }
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", ctx.source, line.number,
-                         "disable/remove operation takes no body fields");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", ctx.source, line.number,
+                        "disable/remove operation takes no body fields");
     }
-    operation.action = action == "disable" ? ct::content::CompositionAction{ct::content::DisableOperation{}}
-                                           : ct::content::CompositionAction{ct::content::RemoveOperation{}};
+    operation.action = action == "disable" ? CT::Content::CompositionAction{CT::Content::DisableOperation{}}
+                                           : CT::Content::CompositionAction{CT::Content::RemoveOperation{}};
   }
   else
   {
     const bool overlay = action == "overlay";
-    const std::string_view family = operation.target.family().value();
-    if (family == ct::content::kSyntheticTraitFamily)
+    const std::string_view family = operation.target.Family().Value();
+    if (family == CT::Content::SyntheticTraitFamily)
     {
       TraitPayload payload;
-      status = parse_synthetic_trait_payload(ctx, cursor, header.number, payload);
+      status = ParseSyntheticTraitPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
       if (overlay)
       {
-        if (!payload.has_label && !payload.has_magnitude)
-          return parse_error(core::ErrorCategory::validation, "content.invalid_operation", ctx.source, header.number,
-                             "trait overlay must change at least one field");
-        ct::content::SyntheticTraitOverlay trait_overlay;
-        if (payload.has_label)
-          trait_overlay.label = std::move(payload.label);
-        if (payload.has_magnitude)
-          trait_overlay.magnitude = payload.magnitude;
-        operation.action = std::move(trait_overlay);
+        if (!payload.hasLabel && !payload.hasMagnitude)
+          return ParseError(Core::ErrorCategory::Validation, "content.invalid_operation", ctx.source, header.number,
+                            "trait overlay must change at least one field");
+        CT::Content::SyntheticTraitOverlay traitOverlay;
+        if (payload.hasLabel)
+          traitOverlay.label = std::move(payload.label);
+        if (payload.hasMagnitude)
+          traitOverlay.magnitude = payload.magnitude;
+        operation.action = std::move(traitOverlay);
       }
       else
       {
-        status = require_present(ctx, header.number, payload.has_label, "label");
+        status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
         if (!status)
           return status;
-        status = require_present(ctx, header.number, payload.has_magnitude, "magnitude");
+        status = RequirePresent(ctx, header.number, payload.hasMagnitude, "magnitude");
         if (!status)
           return status;
-        operation.action = ct::content::SyntheticTraitReplacement{std::move(payload.label), payload.magnitude};
+        operation.action = CT::Content::SyntheticTraitReplacement{std::move(payload.label), payload.magnitude};
       }
     }
-    else if (family == ct::content::kSyntheticOptionFamily)
+    else if (family == CT::Content::SyntheticOptionFamily)
     {
       OptionPayload payload;
-      status = parse_synthetic_option_payload(ctx, cursor, header.number, overlay, payload);
+      status = ParseSyntheticOptionPayload(ctx, cursor, header.number, overlay, payload);
       if (!status)
         return status;
       if (overlay)
       {
-        if (!payload.has_label && !payload.has_value && !payload.has_trait && !payload.clear_trait)
-          return parse_error(core::ErrorCategory::validation, "content.invalid_operation", ctx.source, header.number,
-                             "option overlay must change at least one field or the trait reference");
-        ct::content::SyntheticOptionOverlay option_overlay;
-        if (payload.has_label)
-          option_overlay.label = std::move(payload.label);
-        if (payload.has_value)
-          option_overlay.value = payload.value;
-        if (payload.has_trait)
-          option_overlay.set_trait = payload.trait;
-        option_overlay.clear_trait = payload.clear_trait;
-        operation.action = std::move(option_overlay);
+        if (!payload.hasLabel && !payload.hasValue && !payload.hasTrait && !payload.clearTrait)
+          return ParseError(Core::ErrorCategory::Validation, "content.invalid_operation", ctx.source, header.number,
+                            "option overlay must change at least one field or the trait reference");
+        CT::Content::SyntheticOptionOverlay optionOverlay;
+        if (payload.hasLabel)
+          optionOverlay.label = std::move(payload.label);
+        if (payload.hasValue)
+          optionOverlay.value = payload.value;
+        if (payload.hasTrait)
+          optionOverlay.setTrait = payload.trait;
+        optionOverlay.clearTrait = payload.clearTrait;
+        operation.action = std::move(optionOverlay);
       }
       else
       {
-        status = require_present(ctx, header.number, payload.has_label, "label");
+        status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
         if (!status)
           return status;
-        status = require_present(ctx, header.number, payload.has_value, "value");
+        status = RequirePresent(ctx, header.number, payload.hasValue, "value");
         if (!status)
           return status;
-        ct::content::SyntheticOptionReplacement replacement{std::move(payload.label), payload.value, std::nullopt};
-        if (payload.has_trait)
+        CT::Content::SyntheticOptionReplacement replacement{std::move(payload.label), payload.value, std::nullopt};
+        if (payload.hasTrait)
           replacement.trait = payload.trait;
         operation.action = std::move(replacement);
       }
     }
-    else if (family == ct::content::kCampaignDefinitionFamily && !overlay)
+    else if (family == CT::Content::CampaignDefinitionFamily && !overlay)
     {
       CampaignDefinitionPayload payload;
-      status = parse_campaign_definition_payload(ctx, cursor, header.number, payload);
+      status = ParseCampaignDefinitionPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_label, "label");
+      status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_profile, "profile");
+      status = RequirePresent(ctx, header.number, payload.hasProfile, "profile");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_bootstrap, "bootstrap");
+      status = RequirePresent(ctx, header.number, payload.hasBootstrap, "bootstrap");
       if (!status)
         return status;
-      operation.action = ct::content::CampaignDefinitionReplacement{
+      operation.action = CT::Content::CampaignDefinitionReplacement{
         std::move(payload.label), std::move(payload.description), std::move(payload.profile), std::move(payload.roots),
         payload.bootstrap};
     }
-    else if (family == ct::content::kCampaignBootstrapFamily && !overlay)
+    else if (family == CT::Content::CampaignBootstrapFamily && !overlay)
     {
       BootstrapPayload payload;
-      status = parse_campaign_bootstrap_payload(ctx, cursor, header.number, payload);
+      status = ParseCampaignBootstrapPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_label, "label");
+      status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_stage, "stage");
+      status = RequirePresent(ctx, header.number, payload.hasStage, "stage");
       if (!status)
         return status;
-      std::optional<ct::content::ContentReference> field_world;
-      if (payload.has_field)
-        field_world = payload.field;
-      std::optional<ct::content::ContentReference> presentation;
-      if (payload.has_presentation)
+      std::optional<CT::Content::ContentReference> fieldWorld;
+      if (payload.hasField)
+        fieldWorld = payload.field;
+      std::optional<CT::Content::ContentReference> presentation;
+      if (payload.hasPresentation)
         presentation = payload.presentation;
-      operation.action = ct::content::CampaignBootstrapReplacement{
-        std::move(payload.label),    payload.stage,           field_world, presentation,
+      operation.action = CT::Content::CampaignBootstrapReplacement{
+        std::move(payload.label),    payload.stage,           fieldWorld, presentation,
         std::move(payload.counters), std::move(payload.flags)};
     }
-    else if (family == ct::content::kCampaignCounterFamily && !overlay)
+    else if (family == CT::Content::CampaignCounterFamily && !overlay)
     {
       CounterPayload payload;
-      status = parse_campaign_counter_payload(ctx, cursor, header.number, payload);
+      status = ParseCampaignCounterPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_label, "label");
+      status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_minimum, "minimum");
+      status = RequirePresent(ctx, header.number, payload.hasMinimum, "minimum");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_maximum, "maximum");
+      status = RequirePresent(ctx, header.number, payload.hasMaximum, "maximum");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_initial, "initial");
+      status = RequirePresent(ctx, header.number, payload.hasInitial, "initial");
       if (!status)
         return status;
-      operation.action = ct::content::CampaignCounterReplacement{std::move(payload.label), payload.minimum,
+      operation.action = CT::Content::CampaignCounterReplacement{std::move(payload.label), payload.minimum,
                                                                  payload.maximum, payload.initial};
     }
-    else if (family == ct::content::kCampaignFlagFamily && !overlay)
+    else if (family == CT::Content::CampaignFlagFamily && !overlay)
     {
       FlagPayload payload;
-      status = parse_campaign_flag_payload(ctx, cursor, header.number, payload);
+      status = ParseCampaignFlagPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_label, "label");
+      status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
       if (!status)
         return status;
-      operation.action = ct::content::CampaignFlagReplacement{std::move(payload.label)};
+      operation.action = CT::Content::CampaignFlagReplacement{std::move(payload.label)};
     }
-    else if (family == ct::content::kCampaignStageFamily)
+    else if (family == CT::Content::CampaignStageFamily)
     {
       StagePayload payload;
-      status = parse_campaign_stage_payload(ctx, cursor, header.number, overlay, payload);
+      status = ParseCampaignStagePayload(ctx, cursor, header.number, overlay, payload);
       if (!status)
         return status;
       if (overlay)
       {
-        if (!payload.has_label && !payload.has_description && !payload.transitions_present)
-          return parse_error(core::ErrorCategory::validation, "content.invalid_operation", ctx.source, header.number,
-                             "stage overlay must change at least one field");
-        ct::content::CampaignStageOverlay stage_overlay;
-        if (payload.has_label)
-          stage_overlay.label = std::move(payload.label);
-        if (payload.has_description)
-          stage_overlay.description = std::move(payload.description);
-        if (payload.transitions_present)
-          stage_overlay.transitions = std::move(payload.transitions);
-        operation.action = std::move(stage_overlay);
+        if (!payload.hasLabel && !payload.hasDescription && !payload.transitionsPresent)
+          return ParseError(Core::ErrorCategory::Validation, "content.invalid_operation", ctx.source, header.number,
+                            "stage overlay must change at least one field");
+        CT::Content::CampaignStageOverlay stageOverlay;
+        if (payload.hasLabel)
+          stageOverlay.label = std::move(payload.label);
+        if (payload.hasDescription)
+          stageOverlay.description = std::move(payload.description);
+        if (payload.transitionsPresent)
+          stageOverlay.transitions = std::move(payload.transitions);
+        operation.action = std::move(stageOverlay);
       }
       else
       {
-        status = require_present(ctx, header.number, payload.has_label, "label");
+        status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
         if (!status)
           return status;
-        operation.action = ct::content::CampaignStageReplacement{
+        operation.action = CT::Content::CampaignStageReplacement{
           std::move(payload.label), std::move(payload.description), std::move(payload.transitions)};
       }
     }
-    else if (family == ct::content::kCampaignOutcomeFamily)
+    else if (family == CT::Content::CampaignOutcomeFamily)
     {
       OutcomePayload payload;
-      status = parse_campaign_outcome_payload(ctx, cursor, header.number, overlay, payload);
+      status = ParseCampaignOutcomePayload(ctx, cursor, header.number, overlay, payload);
       if (!status)
         return status;
       if (overlay)
       {
-        if (!payload.has_label && !payload.has_description && !payload.has_success)
-          return parse_error(core::ErrorCategory::validation, "content.invalid_operation", ctx.source, header.number,
-                             "outcome overlay must change at least one field");
-        ct::content::CampaignOutcomeOverlay outcome_overlay;
-        if (payload.has_label)
-          outcome_overlay.label = std::move(payload.label);
-        if (payload.has_description)
-          outcome_overlay.description = std::move(payload.description);
-        if (payload.has_success)
-          outcome_overlay.success = payload.success;
-        operation.action = std::move(outcome_overlay);
+        if (!payload.hasLabel && !payload.hasDescription && !payload.hasSuccess)
+          return ParseError(Core::ErrorCategory::Validation, "content.invalid_operation", ctx.source, header.number,
+                            "outcome overlay must change at least one field");
+        CT::Content::CampaignOutcomeOverlay outcomeOverlay;
+        if (payload.hasLabel)
+          outcomeOverlay.label = std::move(payload.label);
+        if (payload.hasDescription)
+          outcomeOverlay.description = std::move(payload.description);
+        if (payload.hasSuccess)
+          outcomeOverlay.success = payload.success;
+        operation.action = std::move(outcomeOverlay);
       }
       else
       {
-        status = require_present(ctx, header.number, payload.has_label, "label");
+        status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
         if (!status)
           return status;
-        status = require_present(ctx, header.number, payload.has_success, "success");
+        status = RequirePresent(ctx, header.number, payload.hasSuccess, "success");
         if (!status)
           return status;
-        operation.action = ct::content::CampaignOutcomeReplacement{std::move(payload.label),
+        operation.action = CT::Content::CampaignOutcomeReplacement{std::move(payload.label),
                                                                    std::move(payload.description), payload.success};
       }
     }
-    else if (family == ct::content::kScriptDefinitionFamily && !overlay)
+    else if (family == CT::Content::ScriptDefinitionFamily && !overlay)
     {
       ScriptPayload payload;
-      status = parse_script_definition_payload(ctx, cursor, header.number, payload);
+      status = ParseScriptDefinitionPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_label, "label");
+      status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_source, "source");
+      status = RequirePresent(ctx, header.number, payload.hasSource, "source");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_entry, "entry");
+      status = RequirePresent(ctx, header.number, payload.hasEntry, "entry");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_host_api, "host_api");
+      status = RequirePresent(ctx, header.number, payload.hasHostAPI, "host_api");
       if (!status)
         return status;
-      operation.action = ct::content::ScriptDefinitionReplacement{
+      operation.action = CT::Content::ScriptDefinitionReplacement{
         std::move(payload.label), std::move(payload.description), std::move(payload.source), std::move(payload.entry),
-        payload.host_api,         std::move(payload.capabilities)};
+        payload.hostAPI,          std::move(payload.capabilities)};
     }
-    else if (family == ct::content::kEventDefinitionFamily && !overlay)
+    else if (family == CT::Content::EventDefinitionFamily && !overlay)
     {
       EventPayload payload;
-      status = parse_event_definition_payload(ctx, cursor, header.number, payload);
+      status = ParseEventDefinitionPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_label, "label");
+      status = RequirePresent(ctx, header.number, payload.hasLabel, "label");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_trigger, "trigger");
+      status = RequirePresent(ctx, header.number, payload.hasTrigger, "trigger");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_context, "context");
+      status = RequirePresent(ctx, header.number, payload.hasContext, "context");
       if (!status)
         return status;
-      status = require_present(ctx, header.number, payload.has_script, "script");
+      status = RequirePresent(ctx, header.number, payload.hasScript, "script");
       if (!status)
         return status;
       operation.action =
-        ct::content::EventDefinitionReplacement{std::move(payload.label), std::move(payload.description),
+        CT::Content::EventDefinitionReplacement{std::move(payload.label), std::move(payload.description),
                                                 std::move(payload.trigger), payload.context, payload.script};
     }
-    else if (family == ct::content::kFieldWorldFamily && !overlay)
+    else if (family == CT::Content::FieldWorldFamily && !overlay)
     {
-      ct::content::FieldWorldDefinition world;
+      CT::Content::FieldWorldDefinition world;
       world.id = operation.target;
-      status = parse_field_world_payload(ctx, cursor, header.number, world);
+      status = ParseFieldWorldPayload(ctx, cursor, header.number, world);
       if (!status)
         return status;
-      operation.action = ct::content::FieldWorldReplacement{std::move(world)};
+      operation.action = CT::Content::FieldWorldReplacement{std::move(world)};
     }
-    else if (family == ct::content::kPresentationVisualFamily && !overlay)
+    else if (family == CT::Content::PresentationVisualFamily && !overlay)
     {
-      ct::content::PresentationVisualDefinition payload;
+      CT::Content::PresentationVisualDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_visual_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationVisualPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationVisualReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationVisualReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationAnimationFamily && !overlay)
+    else if (family == CT::Content::PresentationAnimationFamily && !overlay)
     {
-      ct::content::PresentationAnimationDefinition payload;
+      CT::Content::PresentationAnimationDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_animation_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationAnimationPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationAnimationReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationAnimationReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationSceneFamily && !overlay)
+    else if (family == CT::Content::PresentationSceneFamily && !overlay)
     {
-      ct::content::PresentationSceneDefinition payload;
+      CT::Content::PresentationSceneDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_scene_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationScenePayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationSceneReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationSceneReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationFontFamily && !overlay)
+    else if (family == CT::Content::PresentationFontFamily && !overlay)
     {
-      ct::content::PresentationFontDefinition payload;
+      CT::Content::PresentationFontDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_font_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationFontPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationFontReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationFontReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationTextFamily && !overlay)
+    else if (family == CT::Content::PresentationTextFamily && !overlay)
     {
-      ct::content::PresentationTextDefinition payload;
+      CT::Content::PresentationTextDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_text_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationTextPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationTextReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationTextReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationUiFamily && !overlay)
+    else if (family == CT::Content::PresentationUIFamily && !overlay)
     {
-      ct::content::PresentationUiDefinition payload;
+      CT::Content::PresentationUIDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_ui_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationUIPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationUiReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationUIReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationAudioFamily && !overlay)
+    else if (family == CT::Content::PresentationAudioFamily && !overlay)
     {
-      ct::content::PresentationAudioDefinition payload;
+      CT::Content::PresentationAudioDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_audio_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationAudioPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationAudioReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationAudioReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationCueFamily && !overlay)
+    else if (family == CT::Content::PresentationCueFamily && !overlay)
     {
-      ct::content::PresentationCueDefinition payload;
+      CT::Content::PresentationCueDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_cue_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationCuePayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationCueReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationCueReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kBattleProfileFamily && !overlay)
+    else if (family == CT::Content::BattleProfileFamily && !overlay)
     {
-      ct::content::BattleProfileDefinition payload;
-      status = parse_battle_profile_payload(ctx, cursor, header.number, operation.target, payload);
+      CT::Content::BattleProfileDefinition payload;
+      status = ParseBattleProfilePayload(ctx, cursor, header.number, operation.target, payload);
       if (!status)
         return status;
-      operation.action = ct::content::BattleProfileReplacement{std::move(payload)};
+      operation.action = CT::Content::BattleProfileReplacement{std::move(payload)};
     }
-    else if (family == ct::content::kPresentationShowFamily && !overlay)
+    else if (family == CT::Content::PresentationShowFamily && !overlay)
     {
-      ct::content::PresentationShowDefinition payload;
+      CT::Content::PresentationShowDefinition payload;
       payload.id = operation.target;
-      status = parse_presentation_show_payload(ctx, cursor, header.number, payload);
+      status = ParsePresentationShowPayload(ctx, cursor, header.number, payload);
       if (!status)
         return status;
-      operation.action = ct::content::PresentationShowReplacement{std::move(payload)};
+      operation.action = CT::Content::PresentationShowReplacement{std::move(payload)};
     }
     else
     {
-      return parse_error(core::ErrorCategory::unsupported, "content_io.unsupported_operation", ctx.source,
-                         header.number,
-                         "operation action '" + action + "' is not supported for family '" + std::string(family) + "'");
+      return ParseError(Core::ErrorCategory::Unsupported, "content_io.unsupported_operation", ctx.source, header.number,
+                        "operation action '" + action + "' is not supported for family '" + std::string(family) + "'");
     }
   }
-  status = ct::content::validate_operation_shape(operation, ctx.limits->content_limits);
+  status = CT::Content::ValidateOperationShape(operation, ctx.limits->contentLimits);
   if (!status)
-    return contextualize(std::move(status), ctx.source, header.number);
+    return Contextualize(std::move(status), ctx.source, header.number);
   package.operations.push_back(std::move(operation));
   index = cursor;
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-bool condition_sort_less(const ct::content::CampaignCondition& first, const ct::content::CampaignCondition& second)
+bool ConditionSortLess(const CT::Content::CampaignCondition& first, const CT::Content::CampaignCondition& second)
 {
-  const std::string_view first_kind = ct::content::to_string(first.kind);
-  const std::string_view second_kind = ct::content::to_string(second.kind);
-  return std::tie(first_kind, first.target.target, first.value) <
-         std::tie(second_kind, second.target.target, second.value);
+  const std::string_view firstKind = CT::Content::ToString(first.kind);
+  const std::string_view secondKind = CT::Content::ToString(second.kind);
+  return std::tie(firstKind, first.target.target, first.value) <
+         std::tie(secondKind, second.target.target, second.value);
 }
 
-void normalize_transition(ct::content::CampaignTransition& transition)
+void NormalizeTransition(CT::Content::CampaignTransition& transition)
 {
-  std::sort(transition.conditions.begin(), transition.conditions.end(), condition_sort_less);
+  std::sort(transition.conditions.begin(), transition.conditions.end(), ConditionSortLess);
 }
 
-void normalize_transitions(std::vector<ct::content::CampaignTransition>& transitions)
+void NormalizeTransitions(std::vector<CT::Content::CampaignTransition>& transitions)
 {
-  for (ct::content::CampaignTransition& transition : transitions)
-    normalize_transition(transition);
+  for (CT::Content::CampaignTransition& transition : transitions)
+    NormalizeTransition(transition);
   std::sort(transitions.begin(), transitions.end(),
-            [](const ct::content::CampaignTransition& first, const ct::content::CampaignTransition& second)
+            [](const CT::Content::CampaignTransition& first, const CT::Content::CampaignTransition& second)
             { return first.input < second.input; });
 }
 
-void normalize_definition(ct::content::ContentDefinition& definition)
+void NormalizeDefinition(CT::Content::ContentDefinition& definition)
 {
-  if (auto* campaign = std::get_if<ct::content::CampaignDefinition>(&definition))
+  if (auto* campaign = std::get_if<CT::Content::CampaignDefinition>(&definition))
   {
-    std::sort(campaign->root_packages.begin(), campaign->root_packages.end(),
-              [](const ct::content::PackageId& first, const ct::content::PackageId& second)
-              { return first.value() < second.value(); });
+    std::sort(campaign->rootPackages.begin(), campaign->rootPackages.end(),
+              [](const CT::Content::PackageID& first, const CT::Content::PackageID& second)
+              { return first.Value() < second.Value(); });
   }
-  else if (auto* bootstrap = std::get_if<ct::content::CampaignBootstrapDefinition>(&definition))
+  else if (auto* bootstrap = std::get_if<CT::Content::CampaignBootstrapDefinition>(&definition))
   {
-    std::sort(bootstrap->initial_counters.begin(), bootstrap->initial_counters.end(),
-              [](const ct::content::CampaignCounterInitial& first, const ct::content::CampaignCounterInitial& second)
+    std::sort(bootstrap->initialCounters.begin(), bootstrap->initialCounters.end(),
+              [](const CT::Content::CampaignCounterInitial& first, const CT::Content::CampaignCounterInitial& second)
               { return first.counter.target < second.counter.target; });
-    std::sort(bootstrap->initial_flags.begin(), bootstrap->initial_flags.end(),
-              [](const ct::content::CampaignFlagInitial& first, const ct::content::CampaignFlagInitial& second)
+    std::sort(bootstrap->initialFlags.begin(), bootstrap->initialFlags.end(),
+              [](const CT::Content::CampaignFlagInitial& first, const CT::Content::CampaignFlagInitial& second)
               { return first.flag.target < second.flag.target; });
   }
-  else if (auto* stage = std::get_if<ct::content::CampaignStageDefinition>(&definition))
+  else if (auto* stage = std::get_if<CT::Content::CampaignStageDefinition>(&definition))
   {
-    normalize_transitions(stage->transitions);
+    NormalizeTransitions(stage->transitions);
   }
-  else if (auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
+  else if (auto* script = std::get_if<CT::Content::ScriptDefinition>(&definition))
   {
-    std::sort(script->requested_capabilities.begin(), script->requested_capabilities.end());
+    std::sort(script->requestedCapabilities.begin(), script->requestedCapabilities.end());
   }
-  else if (auto* field_world = std::get_if<ct::content::FieldWorldDefinition>(&definition))
+  else if (auto* fieldWorld = std::get_if<CT::Content::FieldWorldDefinition>(&definition))
   {
-    ct::content::normalize_field_world_definition(*field_world);
+    CT::Content::NormalizeFieldWorldDefinition(*fieldWorld);
   }
-  else if (auto* visual = std::get_if<ct::content::PresentationVisualDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*visual);
-  else if (auto* animation = std::get_if<ct::content::PresentationAnimationDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*animation);
-  else if (auto* scene = std::get_if<ct::content::PresentationSceneDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*scene);
-  else if (auto* font = std::get_if<ct::content::PresentationFontDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*font);
-  else if (auto* text = std::get_if<ct::content::PresentationTextDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*text);
-  else if (auto* ui = std::get_if<ct::content::PresentationUiDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*ui);
-  else if (auto* audio = std::get_if<ct::content::PresentationAudioDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*audio);
-  else if (auto* cue = std::get_if<ct::content::PresentationCueDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*cue);
-  else if (auto* show = std::get_if<ct::content::PresentationShowDefinition>(&definition))
-    ct::content::normalize_presentation_definition(*show);
-  else if (auto* battle = std::get_if<ct::content::BattleProfileDefinition>(&definition))
-    ct::content::normalize_battle_profile(*battle);
+  else if (auto* visual = std::get_if<CT::Content::PresentationVisualDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*visual);
+  else if (auto* animation = std::get_if<CT::Content::PresentationAnimationDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*animation);
+  else if (auto* scene = std::get_if<CT::Content::PresentationSceneDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*scene);
+  else if (auto* font = std::get_if<CT::Content::PresentationFontDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*font);
+  else if (auto* text = std::get_if<CT::Content::PresentationTextDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*text);
+  else if (auto* ui = std::get_if<CT::Content::PresentationUIDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*ui);
+  else if (auto* audio = std::get_if<CT::Content::PresentationAudioDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*audio);
+  else if (auto* cue = std::get_if<CT::Content::PresentationCueDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*cue);
+  else if (auto* show = std::get_if<CT::Content::PresentationShowDefinition>(&definition))
+    CT::Content::NormalizePresentationDefinition(*show);
+  else if (auto* battle = std::get_if<CT::Content::BattleProfileDefinition>(&definition))
+    CT::Content::NormalizeBattleProfile(*battle);
 }
 
-void normalize_action(ct::content::CompositionAction& action)
+void NormalizeAction(CT::Content::CompositionAction& action)
 {
-  if (auto* campaign = std::get_if<ct::content::CampaignDefinitionReplacement>(&action))
+  if (auto* campaign = std::get_if<CT::Content::CampaignDefinitionReplacement>(&action))
   {
-    std::sort(campaign->root_packages.begin(), campaign->root_packages.end(),
-              [](const ct::content::PackageId& first, const ct::content::PackageId& second)
-              { return first.value() < second.value(); });
+    std::sort(campaign->rootPackages.begin(), campaign->rootPackages.end(),
+              [](const CT::Content::PackageID& first, const CT::Content::PackageID& second)
+              { return first.Value() < second.Value(); });
   }
-  else if (auto* bootstrap = std::get_if<ct::content::CampaignBootstrapReplacement>(&action))
+  else if (auto* bootstrap = std::get_if<CT::Content::CampaignBootstrapReplacement>(&action))
   {
-    std::sort(bootstrap->initial_counters.begin(), bootstrap->initial_counters.end(),
-              [](const ct::content::CampaignCounterInitial& first, const ct::content::CampaignCounterInitial& second)
+    std::sort(bootstrap->initialCounters.begin(), bootstrap->initialCounters.end(),
+              [](const CT::Content::CampaignCounterInitial& first, const CT::Content::CampaignCounterInitial& second)
               { return first.counter.target < second.counter.target; });
-    std::sort(bootstrap->initial_flags.begin(), bootstrap->initial_flags.end(),
-              [](const ct::content::CampaignFlagInitial& first, const ct::content::CampaignFlagInitial& second)
+    std::sort(bootstrap->initialFlags.begin(), bootstrap->initialFlags.end(),
+              [](const CT::Content::CampaignFlagInitial& first, const CT::Content::CampaignFlagInitial& second)
               { return first.flag.target < second.flag.target; });
   }
-  else if (auto* script = std::get_if<ct::content::ScriptDefinitionReplacement>(&action))
+  else if (auto* script = std::get_if<CT::Content::ScriptDefinitionReplacement>(&action))
   {
-    std::sort(script->requested_capabilities.begin(), script->requested_capabilities.end());
+    std::sort(script->requestedCapabilities.begin(), script->requestedCapabilities.end());
   }
-  else if (auto* stage = std::get_if<ct::content::CampaignStageReplacement>(&action))
+  else if (auto* stage = std::get_if<CT::Content::CampaignStageReplacement>(&action))
   {
-    normalize_transitions(stage->transitions);
+    NormalizeTransitions(stage->transitions);
   }
-  else if (auto* stage_overlay = std::get_if<ct::content::CampaignStageOverlay>(&action))
+  else if (auto* stageOverlay = std::get_if<CT::Content::CampaignStageOverlay>(&action))
   {
-    if (stage_overlay->transitions.has_value())
-      normalize_transitions(*stage_overlay->transitions);
+    if (stageOverlay->transitions.has_value())
+      NormalizeTransitions(*stageOverlay->transitions);
   }
-  else if (auto* field_world = std::get_if<ct::content::FieldWorldReplacement>(&action))
+  else if (auto* fieldWorld = std::get_if<CT::Content::FieldWorldReplacement>(&action))
   {
-    ct::content::normalize_field_world_definition(field_world->world);
+    CT::Content::NormalizeFieldWorldDefinition(fieldWorld->world);
   }
-  else if (auto* visual = std::get_if<ct::content::PresentationVisualReplacement>(&action))
-    ct::content::normalize_presentation_definition(visual->visual);
-  else if (auto* animation = std::get_if<ct::content::PresentationAnimationReplacement>(&action))
-    ct::content::normalize_presentation_definition(animation->animation);
-  else if (auto* scene = std::get_if<ct::content::PresentationSceneReplacement>(&action))
-    ct::content::normalize_presentation_definition(scene->scene);
-  else if (auto* font = std::get_if<ct::content::PresentationFontReplacement>(&action))
-    ct::content::normalize_presentation_definition(font->font);
-  else if (auto* text = std::get_if<ct::content::PresentationTextReplacement>(&action))
-    ct::content::normalize_presentation_definition(text->text);
-  else if (auto* ui = std::get_if<ct::content::PresentationUiReplacement>(&action))
-    ct::content::normalize_presentation_definition(ui->ui);
-  else if (auto* audio = std::get_if<ct::content::PresentationAudioReplacement>(&action))
-    ct::content::normalize_presentation_definition(audio->audio);
-  else if (auto* cue = std::get_if<ct::content::PresentationCueReplacement>(&action))
-    ct::content::normalize_presentation_definition(cue->cue);
-  else if (auto* show = std::get_if<ct::content::PresentationShowReplacement>(&action))
-    ct::content::normalize_presentation_definition(show->show);
-  else if (auto* battle = std::get_if<ct::content::BattleProfileReplacement>(&action))
-    ct::content::normalize_battle_profile(battle->profile);
+  else if (auto* visual = std::get_if<CT::Content::PresentationVisualReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(visual->visual);
+  else if (auto* animation = std::get_if<CT::Content::PresentationAnimationReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(animation->animation);
+  else if (auto* scene = std::get_if<CT::Content::PresentationSceneReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(scene->scene);
+  else if (auto* font = std::get_if<CT::Content::PresentationFontReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(font->font);
+  else if (auto* text = std::get_if<CT::Content::PresentationTextReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(text->text);
+  else if (auto* ui = std::get_if<CT::Content::PresentationUIReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(ui->ui);
+  else if (auto* audio = std::get_if<CT::Content::PresentationAudioReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(audio->audio);
+  else if (auto* cue = std::get_if<CT::Content::PresentationCueReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(cue->cue);
+  else if (auto* show = std::get_if<CT::Content::PresentationShowReplacement>(&action))
+    CT::Content::NormalizePresentationDefinition(show->show);
+  else if (auto* battle = std::get_if<CT::Content::BattleProfileReplacement>(&action))
+    CT::Content::NormalizeBattleProfile(battle->profile);
 }
 
-void normalize_package(ct::content::ContentPackage& package)
+void NormalizePackage(CT::Content::ContentPackage& package)
 {
-  std::sort(package.owned_namespaces.begin(), package.owned_namespaces.end());
+  std::sort(package.ownedNamespaces.begin(), package.ownedNamespaces.end());
   std::sort(package.dependencies.begin(), package.dependencies.end(),
-            [](const ct::content::PackageDependency& first, const ct::content::PackageDependency& second)
+            [](const CT::Content::PackageDependency& first, const CT::Content::PackageDependency& second)
             { return first.id < second.id; });
-  for (ct::content::ContentDefinition& definition : package.definitions)
-    normalize_definition(definition);
+  for (CT::Content::ContentDefinition& definition : package.definitions)
+    NormalizeDefinition(definition);
   std::sort(package.definitions.begin(), package.definitions.end(),
-            [](const ct::content::ContentDefinition& first, const ct::content::ContentDefinition& second)
-            { return ct::content::definition_id(first) < ct::content::definition_id(second); });
-  for (ct::content::ContentOperation& operation : package.operations)
-    normalize_action(operation.action);
+            [](const CT::Content::ContentDefinition& first, const CT::Content::ContentDefinition& second)
+            { return CT::Content::DefinitionID(first) < CT::Content::DefinitionID(second); });
+  for (CT::Content::ContentOperation& operation : package.operations)
+    NormalizeAction(operation.action);
   std::sort(package.operations.begin(), package.operations.end(),
-            [](const ct::content::ContentOperation& first, const ct::content::ContentOperation& second)
+            [](const CT::Content::ContentOperation& first, const CT::Content::ContentOperation& second)
             { return first.target < second.target; });
 }
 
-void append_quoted(std::string& out, std::string_view text)
+void AppendQuoted(std::string& out, std::string_view text)
 {
   out.push_back('"');
   for (const char character : text)
@@ -2881,189 +2876,188 @@ void append_quoted(std::string& out, std::string_view text)
   out.push_back('"');
 }
 
-void append_line(std::string& out, std::string_view text)
+void AppendLine(std::string& out, std::string_view text)
 {
   out += text;
   out.push_back('\n');
 }
 
-void append_transitions_block(std::vector<ct::content::CampaignTransition> transitions, std::string& out)
+void AppendTransitionsBlock(std::vector<CT::Content::CampaignTransition> transitions, std::string& out)
 {
-  normalize_transitions(transitions);
-  for (const ct::content::CampaignTransition& transition : transitions)
+  NormalizeTransitions(transitions);
+  for (const CT::Content::CampaignTransition& transition : transitions)
   {
     out += "  transition ";
     out += transition.input;
     out.push_back('\n');
-    const std::vector<ct::content::CampaignCondition> conditions = transition.conditions;
-    for (const ct::content::CampaignCondition& condition : conditions)
+    const std::vector<CT::Content::CampaignCondition> conditions = transition.conditions;
+    for (const CT::Content::CampaignCondition& condition : conditions)
     {
       out += "    condition ";
-      out += ct::content::to_string(condition.kind);
+      out += CT::Content::ToString(condition.kind);
       out.push_back(' ');
-      out += condition.target.target.canonical();
+      out += condition.target.target.Canonical();
       out.push_back(' ');
       out += std::to_string(condition.value);
       out.push_back('\n');
     }
-    for (const ct::content::CampaignEffect& effect : transition.effects)
+    for (const CT::Content::CampaignEffect& effect : transition.effects)
     {
       out += "    effect ";
-      out += ct::content::to_string(effect.kind);
+      out += CT::Content::ToString(effect.kind);
       out.push_back(' ');
-      out += effect.target.target.canonical();
+      out += effect.target.target.Canonical();
       out.push_back(' ');
       out += std::to_string(effect.value);
       out.push_back('\n');
     }
     out += "    target ";
-    out += transition.target.target.canonical();
+    out += transition.target.target.Canonical();
     out.push_back('\n');
-    append_line(out, "  end");
+    AppendLine(out, "  end");
   }
 }
 
-void append_counter_initial_block(const std::vector<ct::content::CampaignCounterInitial>& counters, std::string& out)
+void AppendCounterInitialBlock(const std::vector<CT::Content::CampaignCounterInitial>& counters, std::string& out)
 {
-  std::vector<ct::content::CampaignCounterInitial> sorted = counters;
+  std::vector<CT::Content::CampaignCounterInitial> sorted = counters;
   std::sort(sorted.begin(), sorted.end(),
-            [](const ct::content::CampaignCounterInitial& first, const ct::content::CampaignCounterInitial& second)
+            [](const CT::Content::CampaignCounterInitial& first, const CT::Content::CampaignCounterInitial& second)
             { return first.counter.target < second.counter.target; });
-  for (const ct::content::CampaignCounterInitial& entry : sorted)
+  for (const CT::Content::CampaignCounterInitial& entry : sorted)
   {
     out += "  initial_counter ";
-    out += entry.counter.target.canonical();
+    out += entry.counter.target.Canonical();
     out.push_back(' ');
     out += std::to_string(entry.value);
     out.push_back('\n');
   }
 }
 
-void append_flag_initial_block(const std::vector<ct::content::CampaignFlagInitial>& flags, std::string& out)
+void AppendFlagInitialBlock(const std::vector<CT::Content::CampaignFlagInitial>& flags, std::string& out)
 {
-  std::vector<ct::content::CampaignFlagInitial> sorted = flags;
+  std::vector<CT::Content::CampaignFlagInitial> sorted = flags;
   std::sort(sorted.begin(), sorted.end(),
-            [](const ct::content::CampaignFlagInitial& first, const ct::content::CampaignFlagInitial& second)
+            [](const CT::Content::CampaignFlagInitial& first, const CT::Content::CampaignFlagInitial& second)
             { return first.flag.target < second.flag.target; });
-  for (const ct::content::CampaignFlagInitial& entry : sorted)
+  for (const CT::Content::CampaignFlagInitial& entry : sorted)
   {
     out += "  initial_flag ";
-    out += entry.flag.target.canonical();
+    out += entry.flag.target.Canonical();
     out.push_back(' ');
     out += entry.value ? "true" : "false";
     out.push_back('\n');
   }
 }
 
-void append_stage_fields(const std::string& label, const std::string& description,
-                         const std::vector<ct::content::CampaignTransition>& transitions, bool overlay,
-                         bool transitions_present, std::string& out)
+void AppendStageFields(const std::string& label, const std::string& description,
+                       const std::vector<CT::Content::CampaignTransition>& transitions, bool overlay,
+                       bool transitionsPresent, std::string& out)
 {
   if (overlay || !label.empty())
   {
     out += "  label ";
-    append_quoted(out, label);
+    AppendQuoted(out, label);
     out.push_back('\n');
   }
   if (overlay || !description.empty())
   {
     out += "  description ";
-    append_quoted(out, description);
+    AppendQuoted(out, description);
     out.push_back('\n');
   }
   if (overlay)
   {
-    if (transitions_present)
+    if (transitionsPresent)
     {
       if (transitions.empty())
-        append_line(out, "  transitions none");
+        AppendLine(out, "  transitions none");
       else
-        append_transitions_block(transitions, out);
+        AppendTransitionsBlock(transitions, out);
     }
   }
   else
   {
-    append_transitions_block(transitions, out);
+    AppendTransitionsBlock(transitions, out);
   }
 }
 
-void emit_field_world_payload(const ct::content::FieldWorldDefinition& source, std::string& out,
-                              std::string_view indent)
+void EmitFieldWorldPayload(const CT::Content::FieldWorldDefinition& source, std::string& out, std::string_view indent)
 {
-  ct::content::FieldWorldDefinition world = source;
-  ct::content::normalize_field_world_definition(world);
+  CT::Content::FieldWorldDefinition world = source;
+  CT::Content::NormalizeFieldWorldDefinition(world);
   const std::string inner(indent);
   const std::string nested = inner + "  ";
   out += inner + "label ";
-  append_quoted(out, world.label);
+  AppendQuoted(out, world.label);
   out.push_back('\n');
   out += inner + "description ";
-  append_quoted(out, world.description);
+  AppendQuoted(out, world.description);
   out.push_back('\n');
-  out += inner + "start " + world.start_place + " " + std::to_string(world.start_x) + " " +
-         std::to_string(world.start_y) + "\n";
+  out += inner + "start " + world.startPlace + " " + std::to_string(world.startX) + " " + std::to_string(world.startY) +
+         "\n";
   out += inner + "leader " + world.leader + "\n";
-  for (const ct::content::FieldMapDefinition& map : world.maps)
+  for (const CT::Content::FieldMapDefinition& map : world.maps)
   {
     out += inner + "map " + map.name + "\n";
     out += nested + "label ";
-    append_quoted(out, map.label);
+    AppendQuoted(out, map.label);
     out.push_back('\n');
     out += nested + "width " + std::to_string(map.width) + "\n";
     out += nested + "height " + std::to_string(map.height) + "\n";
     for (const std::string& row : map.rows)
     {
       out += nested + "row ";
-      append_quoted(out, row);
+      AppendQuoted(out, row);
       out.push_back('\n');
     }
     out += inner + "end\n";
   }
-  for (const ct::content::FieldPlaceDefinition& place : world.places)
+  for (const CT::Content::FieldPlaceDefinition& place : world.places)
   {
     out += inner + "place " + place.name + "\n";
     out += nested + "label ";
-    append_quoted(out, place.label);
+    AppendQuoted(out, place.label);
     out.push_back('\n');
     out += nested + "map " + place.map + "\n";
-    for (const ct::content::FieldConnection& connection : place.connections)
+    for (const CT::Content::FieldConnection& connection : place.connections)
     {
-      out += nested + "connect " + std::to_string(connection.from_x) + " " + std::to_string(connection.from_y) +
-             " to " + connection.target_place + " at " + std::to_string(connection.to_x) + " " +
-             std::to_string(connection.to_y) + "\n";
+      out += nested + "connect " + std::to_string(connection.fromX) + " " + std::to_string(connection.fromY) + " to " +
+             connection.targetPlace + " at " + std::to_string(connection.toX) + " " + std::to_string(connection.toY) +
+             "\n";
     }
     out += inner + "end\n";
   }
-  for (const ct::content::FieldActorDefinition& actor : world.actors)
+  for (const CT::Content::FieldActorDefinition& actor : world.actors)
   {
     out += inner + "actor " + actor.name + "\n";
     out += nested + "label ";
-    append_quoted(out, actor.label);
+    AppendQuoted(out, actor.label);
     out.push_back('\n');
-    out += nested + "role " + ct::content::to_string(actor.role) + "\n";
+    out += nested + "role " + CT::Content::ToString(actor.role) + "\n";
     out += nested + "persistent " + (actor.persistent ? "true" : "false") + "\n";
     out += nested + "place " + (actor.place.empty() ? "none" : actor.place) + "\n";
-    if (actor.has_position)
+    if (actor.hasPosition)
       out += nested + "position " + std::to_string(actor.x) + " " + std::to_string(actor.y) + "\n";
     else
       out += nested + "position none\n";
-    out += nested + "facing " + ct::content::to_string(actor.facing) + "\n";
+    out += nested + "facing " + CT::Content::ToString(actor.facing) + "\n";
     out += nested + "interact " +
-           (actor.interaction.has_value() ? actor.interaction->target.canonical() : std::string("none")) + "\n";
+           (actor.interaction.has_value() ? actor.interaction->target.Canonical() : std::string("none")) + "\n";
     out += inner + "end\n";
   }
-  for (const ct::content::FieldObjectDefinition& object : world.objects)
+  for (const CT::Content::FieldObjectDefinition& object : world.objects)
   {
     out += inner + "object " + object.name + "\n";
     out += nested + "label ";
-    append_quoted(out, object.label);
+    AppendQuoted(out, object.label);
     out.push_back('\n');
     out += nested + "place " + object.place + "\n";
     out += nested + "position " + std::to_string(object.x) + " " + std::to_string(object.y) + "\n";
     out += nested + "blocking " + (object.blocking ? "true" : "false") + "\n";
     out += nested + "persistent " + (object.persistent ? "true" : "false") + "\n";
     out += nested + "interact " +
-           (object.interaction.has_value() ? object.interaction->target.canonical() : std::string("none")) + "\n";
+           (object.interaction.has_value() ? object.interaction->target.Canonical() : std::string("none")) + "\n";
     out += inner + "end\n";
   }
 }
@@ -3071,362 +3065,361 @@ void emit_field_world_payload(const ct::content::FieldWorldDefinition& source, s
 #include "battle_serialize.hpp"
 #include "presentation_serialize.hpp"
 
-core::Status emit_definition_payload(const ct::content::ContentDefinition& definition, std::string& out)
+Core::Status EmitDefinitionPayload(const CT::Content::ContentDefinition& definition, std::string& out)
 {
-  if (const auto* trait = std::get_if<ct::content::SyntheticTraitDefinition>(&definition))
+  if (const auto* trait = std::get_if<CT::Content::SyntheticTraitDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, trait->label);
+    AppendQuoted(out, trait->label);
     out.push_back('\n');
     out += "  magnitude " + std::to_string(trait->magnitude) + "\n";
   }
-  else if (const auto* option = std::get_if<ct::content::SyntheticOptionDefinition>(&definition))
+  else if (const auto* option = std::get_if<CT::Content::SyntheticOptionDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, option->label);
+    AppendQuoted(out, option->label);
     out.push_back('\n');
     out += "  value " + std::to_string(option->value) + "\n";
-    out += option->trait.has_value() ? "  trait " + option->trait->target.canonical() + "\n" : "  trait none\n";
+    out += option->trait.has_value() ? "  trait " + option->trait->target.Canonical() + "\n" : "  trait none\n";
   }
-  else if (const auto* campaign = std::get_if<ct::content::CampaignDefinition>(&definition))
+  else if (const auto* campaign = std::get_if<CT::Content::CampaignDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, campaign->label);
+    AppendQuoted(out, campaign->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, campaign->description);
+    AppendQuoted(out, campaign->description);
     out.push_back('\n');
     out += "  profile ";
-    append_quoted(out, campaign->profile_name);
+    AppendQuoted(out, campaign->profileName);
     out.push_back('\n');
-    std::vector<ct::content::PackageId> roots = campaign->root_packages;
-    std::sort(roots.begin(), roots.end(), [](const ct::content::PackageId& first, const ct::content::PackageId& second)
-              { return first.value() < second.value(); });
-    for (const ct::content::PackageId& root : roots)
-      out += "  root " + root.value() + "\n";
-    out += "  bootstrap " + campaign->bootstrap.target.canonical() + "\n";
+    std::vector<CT::Content::PackageID> roots = campaign->rootPackages;
+    std::sort(roots.begin(), roots.end(), [](const CT::Content::PackageID& first, const CT::Content::PackageID& second)
+              { return first.Value() < second.Value(); });
+    for (const CT::Content::PackageID& root : roots)
+      out += "  root " + root.Value() + "\n";
+    out += "  bootstrap " + campaign->bootstrap.target.Canonical() + "\n";
   }
-  else if (const auto* bootstrap = std::get_if<ct::content::CampaignBootstrapDefinition>(&definition))
+  else if (const auto* bootstrap = std::get_if<CT::Content::CampaignBootstrapDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, bootstrap->label);
+    AppendQuoted(out, bootstrap->label);
     out.push_back('\n');
-    out += "  stage " + bootstrap->initial_stage.target.canonical() + "\n";
-    if (bootstrap->field_world.has_value())
-      out += "  field " + bootstrap->field_world->target.canonical() + "\n";
+    out += "  stage " + bootstrap->initialStage.target.Canonical() + "\n";
+    if (bootstrap->fieldWorld.has_value())
+      out += "  field " + bootstrap->fieldWorld->target.Canonical() + "\n";
     if (bootstrap->presentation.has_value())
-      out += "  presentation " + bootstrap->presentation->target.canonical() + "\n";
-    append_counter_initial_block(bootstrap->initial_counters, out);
-    append_flag_initial_block(bootstrap->initial_flags, out);
+      out += "  presentation " + bootstrap->presentation->target.Canonical() + "\n";
+    AppendCounterInitialBlock(bootstrap->initialCounters, out);
+    AppendFlagInitialBlock(bootstrap->initialFlags, out);
   }
-  else if (const auto* counter = std::get_if<ct::content::CampaignCounterDefinition>(&definition))
+  else if (const auto* counter = std::get_if<CT::Content::CampaignCounterDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, counter->label);
+    AppendQuoted(out, counter->label);
     out.push_back('\n');
     out += "  minimum " + std::to_string(counter->minimum) + "\n";
     out += "  maximum " + std::to_string(counter->maximum) + "\n";
-    out += "  initial " + std::to_string(counter->initial_value) + "\n";
+    out += "  initial " + std::to_string(counter->initialValue) + "\n";
   }
-  else if (const auto* flag = std::get_if<ct::content::CampaignFlagDefinition>(&definition))
+  else if (const auto* flag = std::get_if<CT::Content::CampaignFlagDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, flag->label);
+    AppendQuoted(out, flag->label);
     out.push_back('\n');
   }
-  else if (const auto* stage = std::get_if<ct::content::CampaignStageDefinition>(&definition))
+  else if (const auto* stage = std::get_if<CT::Content::CampaignStageDefinition>(&definition))
   {
-    append_stage_fields(stage->label, stage->description, stage->transitions, false, true, out);
+    AppendStageFields(stage->label, stage->description, stage->transitions, false, true, out);
   }
-  else if (const auto* outcome = std::get_if<ct::content::CampaignOutcomeDefinition>(&definition))
+  else if (const auto* outcome = std::get_if<CT::Content::CampaignOutcomeDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, outcome->label);
+    AppendQuoted(out, outcome->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, outcome->description);
+    AppendQuoted(out, outcome->description);
     out.push_back('\n');
     out += outcome->success ? "  success true\n" : "  success false\n";
   }
-  else if (const auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
+  else if (const auto* script = std::get_if<CT::Content::ScriptDefinition>(&definition))
   {
     out += "  label ";
-    append_quoted(out, script->label);
+    AppendQuoted(out, script->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, script->description);
+    AppendQuoted(out, script->description);
     out.push_back('\n');
     out += "  source ";
-    append_quoted(out, script->source);
+    AppendQuoted(out, script->source);
     out.push_back('\n');
     out += "  entry ";
-    append_quoted(out, script->entry);
+    AppendQuoted(out, script->entry);
     out.push_back('\n');
-    out += "  host_api " + std::to_string(script->host_api_version) + "\n";
-    std::vector<std::string> capabilities = script->requested_capabilities;
+    out += "  host_api " + std::to_string(script->hostAPIVersion) + "\n";
+    std::vector<std::string> capabilities = script->requestedCapabilities;
     std::sort(capabilities.begin(), capabilities.end());
     for (const std::string& capability : capabilities)
       out += "  capability " + capability + "\n";
   }
-  else if (const auto* field_world = std::get_if<ct::content::FieldWorldDefinition>(&definition))
+  else if (const auto* fieldWorld = std::get_if<CT::Content::FieldWorldDefinition>(&definition))
   {
-    emit_field_world_payload(*field_world, out, "  ");
+    EmitFieldWorldPayload(*fieldWorld, out, "  ");
   }
-  else if (const auto* visual = std::get_if<ct::content::PresentationVisualDefinition>(&definition))
-    return emit_presentation_definition_payload(*visual, out);
-  else if (const auto* animation = std::get_if<ct::content::PresentationAnimationDefinition>(&definition))
-    return emit_presentation_definition_payload(*animation, out);
-  else if (const auto* scene = std::get_if<ct::content::PresentationSceneDefinition>(&definition))
-    return emit_presentation_definition_payload(*scene, out);
-  else if (const auto* font = std::get_if<ct::content::PresentationFontDefinition>(&definition))
-    return emit_presentation_definition_payload(*font, out);
-  else if (const auto* text = std::get_if<ct::content::PresentationTextDefinition>(&definition))
-    return emit_presentation_definition_payload(*text, out);
-  else if (const auto* ui = std::get_if<ct::content::PresentationUiDefinition>(&definition))
-    return emit_presentation_definition_payload(*ui, out);
-  else if (const auto* audio = std::get_if<ct::content::PresentationAudioDefinition>(&definition))
-    return emit_presentation_definition_payload(*audio, out);
-  else if (const auto* cue = std::get_if<ct::content::PresentationCueDefinition>(&definition))
-    return emit_presentation_definition_payload(*cue, out);
-  else if (const auto* show = std::get_if<ct::content::PresentationShowDefinition>(&definition))
-    return emit_presentation_definition_payload(*show, out);
-  else if (const auto* battle = std::get_if<ct::content::BattleProfileDefinition>(&definition))
-    return emit_battle_profile_payload(*battle, out);
+  else if (const auto* visual = std::get_if<CT::Content::PresentationVisualDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*visual, out);
+  else if (const auto* animation = std::get_if<CT::Content::PresentationAnimationDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*animation, out);
+  else if (const auto* scene = std::get_if<CT::Content::PresentationSceneDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*scene, out);
+  else if (const auto* font = std::get_if<CT::Content::PresentationFontDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*font, out);
+  else if (const auto* text = std::get_if<CT::Content::PresentationTextDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*text, out);
+  else if (const auto* ui = std::get_if<CT::Content::PresentationUIDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*ui, out);
+  else if (const auto* audio = std::get_if<CT::Content::PresentationAudioDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*audio, out);
+  else if (const auto* cue = std::get_if<CT::Content::PresentationCueDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*cue, out);
+  else if (const auto* show = std::get_if<CT::Content::PresentationShowDefinition>(&definition))
+    return EmitPresentationDefinitionPayload(*show, out);
+  else if (const auto* battle = std::get_if<CT::Content::BattleProfileDefinition>(&definition))
+    return EmitBattleProfilePayload(*battle, out);
   else
   {
-    const auto& event = std::get<ct::content::EventDefinition>(definition);
+    const auto& event = std::get<CT::Content::EventDefinition>(definition);
     out += "  label ";
-    append_quoted(out, event.label);
+    AppendQuoted(out, event.label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, event.description);
+    AppendQuoted(out, event.description);
     out.push_back('\n');
     out += "  trigger " + event.trigger + "\n";
-    out += "  context " + std::string(ct::content::to_string(event.context)) + "\n";
-    out += "  script " + event.script.target.canonical() + "\n";
+    out += "  context " + std::string(CT::Content::ToString(event.context)) + "\n";
+    out += "  script " + event.script.target.Canonical() + "\n";
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status emit_operation_payload(const ct::content::ContentOperation& operation, std::string& out)
+Core::Status EmitOperationPayload(const CT::Content::ContentOperation& operation, std::string& out)
 {
-  if (std::holds_alternative<ct::content::DisableOperation>(operation.action) ||
-      std::holds_alternative<ct::content::RemoveOperation>(operation.action))
-    return core::Status::ok();
-  if (const auto* trait_replacement = std::get_if<ct::content::SyntheticTraitReplacement>(&operation.action))
+  if (std::holds_alternative<CT::Content::DisableOperation>(operation.action) ||
+      std::holds_alternative<CT::Content::RemoveOperation>(operation.action))
+    return Core::Status::Ok();
+  if (const auto* traitReplacement = std::get_if<CT::Content::SyntheticTraitReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, trait_replacement->label);
+    AppendQuoted(out, traitReplacement->label);
     out.push_back('\n');
-    out += "  magnitude " + std::to_string(trait_replacement->magnitude) + "\n";
+    out += "  magnitude " + std::to_string(traitReplacement->magnitude) + "\n";
   }
-  else if (const auto* trait_overlay = std::get_if<ct::content::SyntheticTraitOverlay>(&operation.action))
+  else if (const auto* traitOverlay = std::get_if<CT::Content::SyntheticTraitOverlay>(&operation.action))
   {
-    if (trait_overlay->label.has_value())
+    if (traitOverlay->label.has_value())
     {
       out += "  label ";
-      append_quoted(out, *trait_overlay->label);
+      AppendQuoted(out, *traitOverlay->label);
       out.push_back('\n');
     }
-    if (trait_overlay->magnitude.has_value())
-      out += "  magnitude " + std::to_string(*trait_overlay->magnitude) + "\n";
+    if (traitOverlay->magnitude.has_value())
+      out += "  magnitude " + std::to_string(*traitOverlay->magnitude) + "\n";
   }
-  else if (const auto* option_replacement = std::get_if<ct::content::SyntheticOptionReplacement>(&operation.action))
+  else if (const auto* optionReplacement = std::get_if<CT::Content::SyntheticOptionReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, option_replacement->label);
+    AppendQuoted(out, optionReplacement->label);
     out.push_back('\n');
-    out += "  value " + std::to_string(option_replacement->value) + "\n";
-    out += option_replacement->trait.has_value() ? "  trait " + option_replacement->trait->target.canonical() + "\n"
-                                                 : "  trait none\n";
+    out += "  value " + std::to_string(optionReplacement->value) + "\n";
+    out += optionReplacement->trait.has_value() ? "  trait " + optionReplacement->trait->target.Canonical() + "\n"
+                                                : "  trait none\n";
   }
-  else if (const auto* option_overlay = std::get_if<ct::content::SyntheticOptionOverlay>(&operation.action))
+  else if (const auto* optionOverlay = std::get_if<CT::Content::SyntheticOptionOverlay>(&operation.action))
   {
-    if (option_overlay->label.has_value())
+    if (optionOverlay->label.has_value())
     {
       out += "  label ";
-      append_quoted(out, *option_overlay->label);
+      AppendQuoted(out, *optionOverlay->label);
       out.push_back('\n');
     }
-    if (option_overlay->value.has_value())
-      out += "  value " + std::to_string(*option_overlay->value) + "\n";
-    if (option_overlay->set_trait.has_value())
-      out += "  set_trait " + option_overlay->set_trait->target.canonical() + "\n";
-    if (option_overlay->clear_trait)
-      append_line(out, "  clear_trait");
+    if (optionOverlay->value.has_value())
+      out += "  value " + std::to_string(*optionOverlay->value) + "\n";
+    if (optionOverlay->setTrait.has_value())
+      out += "  set_trait " + optionOverlay->setTrait->target.Canonical() + "\n";
+    if (optionOverlay->clearTrait)
+      AppendLine(out, "  clear_trait");
   }
-  else if (const auto* definition_replacement =
-             std::get_if<ct::content::CampaignDefinitionReplacement>(&operation.action))
+  else if (const auto* definitionReplacement =
+             std::get_if<CT::Content::CampaignDefinitionReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, definition_replacement->label);
+    AppendQuoted(out, definitionReplacement->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, definition_replacement->description);
+    AppendQuoted(out, definitionReplacement->description);
     out.push_back('\n');
     out += "  profile ";
-    append_quoted(out, definition_replacement->profile_name);
+    AppendQuoted(out, definitionReplacement->profileName);
     out.push_back('\n');
-    std::vector<ct::content::PackageId> roots = definition_replacement->root_packages;
-    std::sort(roots.begin(), roots.end(), [](const ct::content::PackageId& first, const ct::content::PackageId& second)
-              { return first.value() < second.value(); });
-    for (const ct::content::PackageId& root : roots)
-      out += "  root " + root.value() + "\n";
-    out += "  bootstrap " + definition_replacement->bootstrap.target.canonical() + "\n";
+    std::vector<CT::Content::PackageID> roots = definitionReplacement->rootPackages;
+    std::sort(roots.begin(), roots.end(), [](const CT::Content::PackageID& first, const CT::Content::PackageID& second)
+              { return first.Value() < second.Value(); });
+    for (const CT::Content::PackageID& root : roots)
+      out += "  root " + root.Value() + "\n";
+    out += "  bootstrap " + definitionReplacement->bootstrap.target.Canonical() + "\n";
   }
-  else if (const auto* bootstrap_replacement =
-             std::get_if<ct::content::CampaignBootstrapReplacement>(&operation.action))
+  else if (const auto* bootstrapReplacement = std::get_if<CT::Content::CampaignBootstrapReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, bootstrap_replacement->label);
+    AppendQuoted(out, bootstrapReplacement->label);
     out.push_back('\n');
-    out += "  stage " + bootstrap_replacement->initial_stage.target.canonical() + "\n";
-    if (bootstrap_replacement->field_world.has_value())
-      out += "  field " + bootstrap_replacement->field_world->target.canonical() + "\n";
-    if (bootstrap_replacement->presentation.has_value())
-      out += "  presentation " + bootstrap_replacement->presentation->target.canonical() + "\n";
-    append_counter_initial_block(bootstrap_replacement->initial_counters, out);
-    append_flag_initial_block(bootstrap_replacement->initial_flags, out);
+    out += "  stage " + bootstrapReplacement->initialStage.target.Canonical() + "\n";
+    if (bootstrapReplacement->fieldWorld.has_value())
+      out += "  field " + bootstrapReplacement->fieldWorld->target.Canonical() + "\n";
+    if (bootstrapReplacement->presentation.has_value())
+      out += "  presentation " + bootstrapReplacement->presentation->target.Canonical() + "\n";
+    AppendCounterInitialBlock(bootstrapReplacement->initialCounters, out);
+    AppendFlagInitialBlock(bootstrapReplacement->initialFlags, out);
   }
-  else if (const auto* counter_replacement = std::get_if<ct::content::CampaignCounterReplacement>(&operation.action))
+  else if (const auto* counterReplacement = std::get_if<CT::Content::CampaignCounterReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, counter_replacement->label);
+    AppendQuoted(out, counterReplacement->label);
     out.push_back('\n');
-    out += "  minimum " + std::to_string(counter_replacement->minimum) + "\n";
-    out += "  maximum " + std::to_string(counter_replacement->maximum) + "\n";
-    out += "  initial " + std::to_string(counter_replacement->initial_value) + "\n";
+    out += "  minimum " + std::to_string(counterReplacement->minimum) + "\n";
+    out += "  maximum " + std::to_string(counterReplacement->maximum) + "\n";
+    out += "  initial " + std::to_string(counterReplacement->initialValue) + "\n";
   }
-  else if (const auto* flag_replacement = std::get_if<ct::content::CampaignFlagReplacement>(&operation.action))
+  else if (const auto* flagReplacement = std::get_if<CT::Content::CampaignFlagReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, flag_replacement->label);
+    AppendQuoted(out, flagReplacement->label);
     out.push_back('\n');
   }
-  else if (const auto* stage_replacement = std::get_if<ct::content::CampaignStageReplacement>(&operation.action))
+  else if (const auto* stageReplacement = std::get_if<CT::Content::CampaignStageReplacement>(&operation.action))
   {
-    append_stage_fields(stage_replacement->label, stage_replacement->description, stage_replacement->transitions, false,
-                        true, out);
+    AppendStageFields(stageReplacement->label, stageReplacement->description, stageReplacement->transitions, false,
+                      true, out);
   }
-  else if (const auto* stage_overlay_action = std::get_if<ct::content::CampaignStageOverlay>(&operation.action))
+  else if (const auto* stageOverlayAction = std::get_if<CT::Content::CampaignStageOverlay>(&operation.action))
   {
-    bool has_label = stage_overlay_action->label.has_value();
-    bool has_description = stage_overlay_action->description.has_value();
-    if (has_label)
+    bool hasLabel = stageOverlayAction->label.has_value();
+    bool hasDescription = stageOverlayAction->description.has_value();
+    if (hasLabel)
     {
       out += "  label ";
-      append_quoted(out, *stage_overlay_action->label);
+      AppendQuoted(out, *stageOverlayAction->label);
       out.push_back('\n');
     }
-    if (has_description)
+    if (hasDescription)
     {
       out += "  description ";
-      append_quoted(out, *stage_overlay_action->description);
+      AppendQuoted(out, *stageOverlayAction->description);
       out.push_back('\n');
     }
-    if (stage_overlay_action->transitions.has_value())
+    if (stageOverlayAction->transitions.has_value())
     {
-      if (stage_overlay_action->transitions->empty())
-        append_line(out, "  transitions none");
+      if (stageOverlayAction->transitions->empty())
+        AppendLine(out, "  transitions none");
       else
-        append_transitions_block(*stage_overlay_action->transitions, out);
+        AppendTransitionsBlock(*stageOverlayAction->transitions, out);
     }
   }
-  else if (const auto* outcome_replacement = std::get_if<ct::content::CampaignOutcomeReplacement>(&operation.action))
+  else if (const auto* outcomeReplacement = std::get_if<CT::Content::CampaignOutcomeReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, outcome_replacement->label);
+    AppendQuoted(out, outcomeReplacement->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, outcome_replacement->description);
+    AppendQuoted(out, outcomeReplacement->description);
     out.push_back('\n');
-    out += outcome_replacement->success ? "  success true\n" : "  success false\n";
+    out += outcomeReplacement->success ? "  success true\n" : "  success false\n";
   }
-  else if (const auto* script_replacement = std::get_if<ct::content::ScriptDefinitionReplacement>(&operation.action))
+  else if (const auto* scriptReplacement = std::get_if<CT::Content::ScriptDefinitionReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, script_replacement->label);
+    AppendQuoted(out, scriptReplacement->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, script_replacement->description);
+    AppendQuoted(out, scriptReplacement->description);
     out.push_back('\n');
     out += "  source ";
-    append_quoted(out, script_replacement->source);
+    AppendQuoted(out, scriptReplacement->source);
     out.push_back('\n');
     out += "  entry ";
-    append_quoted(out, script_replacement->entry);
+    AppendQuoted(out, scriptReplacement->entry);
     out.push_back('\n');
-    out += "  host_api " + std::to_string(script_replacement->host_api_version) + "\n";
-    std::vector<std::string> capabilities = script_replacement->requested_capabilities;
+    out += "  host_api " + std::to_string(scriptReplacement->hostAPIVersion) + "\n";
+    std::vector<std::string> capabilities = scriptReplacement->requestedCapabilities;
     std::sort(capabilities.begin(), capabilities.end());
     for (const std::string& capability : capabilities)
       out += "  capability " + capability + "\n";
   }
-  else if (const auto* event_replacement = std::get_if<ct::content::EventDefinitionReplacement>(&operation.action))
+  else if (const auto* eventReplacement = std::get_if<CT::Content::EventDefinitionReplacement>(&operation.action))
   {
     out += "  label ";
-    append_quoted(out, event_replacement->label);
+    AppendQuoted(out, eventReplacement->label);
     out.push_back('\n');
     out += "  description ";
-    append_quoted(out, event_replacement->description);
+    AppendQuoted(out, eventReplacement->description);
     out.push_back('\n');
-    out += "  trigger " + event_replacement->trigger + "\n";
-    out += "  context " + std::string(ct::content::to_string(event_replacement->context)) + "\n";
-    out += "  script " + event_replacement->script.target.canonical() + "\n";
+    out += "  trigger " + eventReplacement->trigger + "\n";
+    out += "  context " + std::string(CT::Content::ToString(eventReplacement->context)) + "\n";
+    out += "  script " + eventReplacement->script.target.Canonical() + "\n";
   }
-  else if (const auto* field_replacement = std::get_if<ct::content::FieldWorldReplacement>(&operation.action))
+  else if (const auto* fieldReplacement = std::get_if<CT::Content::FieldWorldReplacement>(&operation.action))
   {
-    emit_field_world_payload(field_replacement->world, out, "  ");
+    EmitFieldWorldPayload(fieldReplacement->world, out, "  ");
   }
-  else if (const auto* visual = std::get_if<ct::content::PresentationVisualReplacement>(&operation.action))
-    return emit_presentation_definition_payload(visual->visual, out);
-  else if (const auto* animation = std::get_if<ct::content::PresentationAnimationReplacement>(&operation.action))
-    return emit_presentation_definition_payload(animation->animation, out);
-  else if (const auto* scene = std::get_if<ct::content::PresentationSceneReplacement>(&operation.action))
-    return emit_presentation_definition_payload(scene->scene, out);
-  else if (const auto* font = std::get_if<ct::content::PresentationFontReplacement>(&operation.action))
-    return emit_presentation_definition_payload(font->font, out);
-  else if (const auto* text = std::get_if<ct::content::PresentationTextReplacement>(&operation.action))
-    return emit_presentation_definition_payload(text->text, out);
-  else if (const auto* ui = std::get_if<ct::content::PresentationUiReplacement>(&operation.action))
-    return emit_presentation_definition_payload(ui->ui, out);
-  else if (const auto* audio = std::get_if<ct::content::PresentationAudioReplacement>(&operation.action))
-    return emit_presentation_definition_payload(audio->audio, out);
-  else if (const auto* cue = std::get_if<ct::content::PresentationCueReplacement>(&operation.action))
-    return emit_presentation_definition_payload(cue->cue, out);
-  else if (const auto* show = std::get_if<ct::content::PresentationShowReplacement>(&operation.action))
-    return emit_presentation_definition_payload(show->show, out);
-  else if (const auto* battle = std::get_if<ct::content::BattleProfileReplacement>(&operation.action))
-    return emit_battle_profile_payload(battle->profile, out);
+  else if (const auto* visual = std::get_if<CT::Content::PresentationVisualReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(visual->visual, out);
+  else if (const auto* animation = std::get_if<CT::Content::PresentationAnimationReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(animation->animation, out);
+  else if (const auto* scene = std::get_if<CT::Content::PresentationSceneReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(scene->scene, out);
+  else if (const auto* font = std::get_if<CT::Content::PresentationFontReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(font->font, out);
+  else if (const auto* text = std::get_if<CT::Content::PresentationTextReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(text->text, out);
+  else if (const auto* ui = std::get_if<CT::Content::PresentationUIReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(ui->ui, out);
+  else if (const auto* audio = std::get_if<CT::Content::PresentationAudioReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(audio->audio, out);
+  else if (const auto* cue = std::get_if<CT::Content::PresentationCueReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(cue->cue, out);
+  else if (const auto* show = std::get_if<CT::Content::PresentationShowReplacement>(&operation.action))
+    return EmitPresentationDefinitionPayload(show->show, out);
+  else if (const auto* battle = std::get_if<CT::Content::BattleProfileReplacement>(&operation.action))
+    return EmitBattleProfilePayload(battle->profile, out);
   else
   {
-    const auto& outcome_overlay_action = std::get<ct::content::CampaignOutcomeOverlay>(operation.action);
-    if (outcome_overlay_action.label.has_value())
+    const auto& outcomeOverlayAction = std::get<CT::Content::CampaignOutcomeOverlay>(operation.action);
+    if (outcomeOverlayAction.label.has_value())
     {
       out += "  label ";
-      append_quoted(out, *outcome_overlay_action.label);
+      AppendQuoted(out, *outcomeOverlayAction.label);
       out.push_back('\n');
     }
-    if (outcome_overlay_action.description.has_value())
+    if (outcomeOverlayAction.description.has_value())
     {
       out += "  description ";
-      append_quoted(out, *outcome_overlay_action.description);
+      AppendQuoted(out, *outcomeOverlayAction.description);
       out.push_back('\n');
     }
-    if (outcome_overlay_action.success.has_value())
-      out += *outcome_overlay_action.success ? "  success true\n" : "  success false\n";
+    if (outcomeOverlayAction.success.has_value())
+      out += *outcomeOverlayAction.success ? "  success true\n" : "  success false\n";
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-bool valid_path_component(std::string_view component)
+bool ValidPathComponent(std::string_view component)
 {
   if (component.empty() || component == "." || component == "..")
     return false;
   for (const char character : component)
   {
     const unsigned char value = static_cast<unsigned char>(character);
-    if (core::is_ascii_control(value) || character == '/' || character == '\\' || character == ':')
+    if (Core::IsAsciiControl(value) || character == '/' || character == '\\' || character == ':')
       return false;
   }
   return true;
@@ -3438,8 +3431,8 @@ struct CollectedFile final
   std::string relative{};
 };
 
-core::Status collect_files(const std::filesystem::path& root, const AuthoredContentLimits& limits,
-                           std::vector<CollectedFile>& files)
+Core::Status CollectFiles(const std::filesystem::path& root, const AuthoredContentLimits& limits,
+                          std::vector<CollectedFile>& files)
 {
   struct PendingDirectory final
   {
@@ -3462,7 +3455,7 @@ core::Status collect_files(const std::filesystem::path& root, const AuthoredCont
     }
     if (ec)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                  "Cannot enumerate campaign content directory '" + current.relative +
                                    "': " + ec.message());
     }
@@ -3473,36 +3466,36 @@ core::Status collect_files(const std::filesystem::path& root, const AuthoredCont
     {
       const std::filesystem::directory_entry& entry = *iterator;
       const std::string name = entry.path().filename().generic_string();
-      if (!valid_path_component(name))
+      if (!ValidPathComponent(name))
       {
-        return core::Status::error(core::ErrorCategory::validation, "content_io.unsafe_path",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.unsafe_path",
                                    "Campaign content entry has an unsafe path component");
       }
       const std::string relative = current.relative.empty() ? name : current.relative + "/" + name;
       if (relative.size() > 512u)
       {
-        return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
+        return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
                                    "Campaign content relative path exceeds 512 bytes");
       }
-      std::error_code status_ec;
-      const std::filesystem::file_status status = entry.symlink_status(status_ec);
-      if (status_ec)
+      std::error_code statusEc;
+      const std::filesystem::file_status status = entry.symlink_status(statusEc);
+      if (statusEc)
       {
-        return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
-                                   "Cannot inspect campaign content entry '" + relative + "': " + status_ec.message());
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
+                                   "Cannot inspect campaign content entry '" + relative + "': " + statusEc.message());
       }
       if (std::filesystem::is_symlink(status))
       {
-        return core::Status::error(core::ErrorCategory::validation, "content_io.symlink_rejected",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.symlink_rejected",
                                    "Campaign content symlink is not allowed: '" + relative + "'");
       }
       if (std::filesystem::is_directory(status))
       {
-        if (current.depth + 1u > limits.max_directory_depth)
+        if (current.depth + 1u > limits.maxDirectoryDepth)
         {
-          return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
+          return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
                                      "Campaign content directory depth exceeds " +
-                                       std::to_string(limits.max_directory_depth));
+                                       std::to_string(limits.maxDirectoryDepth));
         }
         pending.push_back(PendingDirectory{entry.path(), relative, current.depth + 1u});
       }
@@ -3510,31 +3503,31 @@ core::Status collect_files(const std::filesystem::path& root, const AuthoredCont
       {
         if (entry.path().extension() != ".ctpkg")
           continue;
-        if (files.size() >= limits.max_files)
+        if (files.size() >= limits.maxFiles)
         {
-          return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                                     "Campaign content file count exceeds " + std::to_string(limits.max_files));
+          return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                                     "Campaign content file count exceeds " + std::to_string(limits.maxFiles));
         }
         if (!std::filesystem::path(relative).is_relative())
         {
-          return core::Status::error(core::ErrorCategory::validation, "content_io.unsafe_path",
+          return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.unsafe_path",
                                      "Campaign content path escapes the selected root");
         }
         files.push_back(CollectedFile{entry.path(), relative});
       }
       else
       {
-        return core::Status::error(core::ErrorCategory::validation, "content_io.unsafe_path",
+        return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.unsafe_path",
                                    "Campaign content entry is not a regular file or directory: '" + relative + "'");
       }
     }
   }
   std::sort(files.begin(), files.end(),
             [](const CollectedFile& first, const CollectedFile& second) { return first.relative < second.relative; });
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_source_text(std::string_view text, std::string_view source)
+Core::Status ValidateSourceText(std::string_view text, std::string_view source)
 {
   std::size_t index = 0;
   while (index < text.size())
@@ -3542,9 +3535,9 @@ core::Status validate_source_text(std::string_view text, std::string_view source
     const unsigned char value = static_cast<unsigned char>(text[index]);
     if (value < 0x80u)
     {
-      if (core::is_ascii_control(value) && value != '\n' && value != '\r' && value != '\t')
+      if (Core::IsAsciiControl(value) && value != '\n' && value != '\r' && value != '\t')
       {
-        return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+        return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_source",
                                    std::string(source) + ": source contains a disallowed control byte");
       }
       ++index;
@@ -3569,12 +3562,12 @@ core::Status validate_source_text(std::string_view text, std::string_view source
     }
     else
     {
-      return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+      return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_source",
                                  std::string(source) + ": source contains malformed UTF-8");
     }
     if (index + continuation >= text.size())
     {
-      return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+      return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_source",
                                  std::string(source) + ": source contains truncated UTF-8");
     }
     for (std::size_t offset = 1; offset <= continuation; ++offset)
@@ -3582,7 +3575,7 @@ core::Status validate_source_text(std::string_view text, std::string_view source
       const unsigned char next = static_cast<unsigned char>(text[index + offset]);
       if ((next & 0xC0u) != 0x80u)
       {
-        return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+        return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_source",
                                    std::string(source) + ": source contains malformed UTF-8");
       }
       codepoint = (codepoint << 6u) | (next & 0x3Fu);
@@ -3590,25 +3583,25 @@ core::Status validate_source_text(std::string_view text, std::string_view source
     if ((continuation == 2 && codepoint < 0x800u) || (continuation == 3 && codepoint < 0x10000u) ||
         (codepoint >= 0xD800u && codepoint <= 0xDFFFu) || codepoint > 0x10FFFFu)
     {
-      return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_source",
+      return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_source",
                                  std::string(source) + ": source contains invalid UTF-8");
     }
     index += continuation + 1u;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status load_source_file(const std::filesystem::path& root, const std::string& relative,
-                              const AuthoredContentLimits& limits, std::string& out)
+Core::Status LoadSourceFile(const std::filesystem::path& root, const std::string& relative,
+                            const AuthoredContentLimits& limits, std::string& out)
 {
-  core::Status status = ct::content::validate_script_source_path(relative, limits.content_limits);
+  Core::Status status = CT::Content::ValidateScriptSourcePath(relative, limits.contentLimits);
   if (!status)
     return status;
   std::error_code ec;
-  const std::filesystem::path canonical_root = std::filesystem::weakly_canonical(root, ec);
+  const std::filesystem::path canonicalRoot = std::filesystem::weakly_canonical(root, ec);
   if (ec)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                "Cannot resolve campaign content root for source '" + relative + "': " + ec.message());
   }
   std::filesystem::path current = root;
@@ -3619,223 +3612,223 @@ core::Status load_source_file(const std::filesystem::path& root, const std::stri
     const std::size_t end = slash == std::string::npos ? relative.size() : slash;
     const std::string component = relative.substr(start, end - start);
     current /= component;
-    const std::filesystem::file_status component_status = std::filesystem::symlink_status(current, ec);
+    const std::filesystem::file_status componentStatus = std::filesystem::symlink_status(current, ec);
     if (ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.missing_source",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.missing_source",
                                  "Declared script source '" + relative + "' is missing");
     }
-    if (ec || !std::filesystem::exists(component_status))
+    if (ec || !std::filesystem::exists(componentStatus))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.missing_source",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.missing_source",
                                  "Declared script source '" + relative + "' is missing or unreadable");
     }
-    if (std::filesystem::is_symlink(component_status))
+    if (std::filesystem::is_symlink(componentStatus))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.symlink_rejected",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.symlink_rejected",
                                  "Script source path must not contain symbolic links: '" + relative + "'");
     }
     if (slash == std::string::npos)
       break;
-    if (!std::filesystem::is_directory(component_status))
+    if (!std::filesystem::is_directory(componentStatus))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.missing_source",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.missing_source",
                                  "Declared script source '" + relative + "' is missing");
     }
     start = slash + 1u;
   }
-  const std::filesystem::file_status file_status = std::filesystem::symlink_status(current, ec);
-  if (ec || std::filesystem::is_symlink(file_status) || !std::filesystem::is_regular_file(file_status))
+  const std::filesystem::file_status fileStatus = std::filesystem::symlink_status(current, ec);
+  if (ec || std::filesystem::is_symlink(fileStatus) || !std::filesystem::is_regular_file(fileStatus))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.invalid_source",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.invalid_source",
                                "Declared script source '" + relative + "' is not a regular file");
   }
-  const std::filesystem::path canonical_file = std::filesystem::weakly_canonical(current, ec);
+  const std::filesystem::path canonicalFile = std::filesystem::weakly_canonical(current, ec);
   if (ec)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                "Cannot resolve declared script source '" + relative + "': " + ec.message());
   }
-  const std::filesystem::path contained = std::filesystem::relative(canonical_file, canonical_root, ec);
+  const std::filesystem::path contained = std::filesystem::relative(canonicalFile, canonicalRoot, ec);
   if (ec || contained.empty() || contained.is_absolute() || *contained.begin() == "..")
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.unsafe_path",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.unsafe_path",
                                "Declared script source '" + relative + "' escapes the campaign content root");
   }
   const std::uintmax_t size = std::filesystem::file_size(current, ec);
   if (ec)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                "Cannot read size of script source '" + relative + "': " + ec.message());
   }
-  if (size > limits.max_source_bytes)
+  if (size > limits.maxSourceBytes)
   {
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                               relative + ": script source exceeds " + std::to_string(limits.max_source_bytes) +
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                               relative + ": script source exceeds " + std::to_string(limits.maxSourceBytes) +
                                  " byte limit");
   }
   std::ifstream stream(current, std::ios::binary);
   if (!stream)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                "Cannot open script source '" + relative + "'");
   }
   std::string content;
-  content.resize(limits.max_source_bytes + 1u);
+  content.resize(limits.maxSourceBytes + 1u);
   stream.read(content.data(), static_cast<std::streamsize>(content.size()));
   const std::streamsize got = stream.gcount();
   if (stream.bad() || (!stream.eof() && got <= 0))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                "Cannot read script source '" + relative + "'");
   }
   content.resize(static_cast<std::size_t>(got));
-  if (content.size() > limits.max_source_bytes)
+  if (content.size() > limits.maxSourceBytes)
   {
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                               relative + ": script source exceeds " + std::to_string(limits.max_source_bytes) +
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                               relative + ": script source exceeds " + std::to_string(limits.maxSourceBytes) +
                                  " byte limit");
   }
-  status = validate_source_text(content, relative);
+  status = ValidateSourceText(content, relative);
   if (!status)
     return status;
   out = std::move(content);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
 } // namespace
 
-core::Status parse_package_text(std::string_view text, std::string_view source_id, ct::content::ContentPackage& out,
-                                const AuthoredContentLimits& limits)
+Core::Status ParsePackageText(std::string_view text, std::string_view sourceID, CT::Content::ContentPackage& out,
+                              const AuthoredContentLimits& limits)
 {
   std::vector<Line> lines;
-  core::Status status = split_lines(text, source_id, limits, lines);
+  Core::Status status = SplitLines(text, sourceID, limits, lines);
   if (!status)
     return status;
   if (lines.empty())
   {
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_format",
-                               std::string(source_id) + ": empty file; expected 'format ct-authored-content-v1'");
+    return Core::Status::Error(Core::ErrorCategory::MalformedInput, "content_io.invalid_format",
+                               std::string(sourceID) + ": empty file; expected 'format ct-authored-content-v1'");
   }
-  auto tokenize_at = [&](const Line& line, std::vector<Token>& tokens) -> core::Status
+  auto tokenizeAt = [&](const Line& line, std::vector<Token>& tokens) -> Core::Status
   {
-    std::string token_error;
-    if (!tokenize_line(line.text, tokens, token_error))
+    std::string tokenError;
+    if (!TokenizeLine(line.text, tokens, tokenError))
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", source_id, line.number,
-                         token_error);
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", sourceID, line.number,
+                        tokenError);
     }
     if (tokens.empty())
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", source_id, line.number,
-                         "empty content line");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", sourceID, line.number,
+                        "empty content line");
     }
-    return core::Status::ok();
+    return Core::Status::Ok();
   };
   {
     std::vector<Token> tokens;
-    status = tokenize_at(lines.front(), tokens);
+    status = tokenizeAt(lines.front(), tokens);
     if (!status)
       return status;
     if (tokens.size() != 2 || tokens[0].quoted || tokens[1].quoted || tokens[0].text != "format" ||
         tokens[1].text != "ct-authored-content-v1")
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_format", source_id,
-                         lines.front().number, "expected 'format ct-authored-content-v1' as the first content line");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", sourceID,
+                        lines.front().number, "expected 'format ct-authored-content-v1' as the first content line");
     }
   }
 
-  ct::content::ContentPackage package;
-  bool has_package = false;
-  bool has_version = false;
-  bool has_contributor = false;
-  bool has_origin = false;
-  std::string package_text;
-  std::string version_text;
-  std::string contributor_text;
-  std::size_t scalar_line = lines.front().number;
-  const ParserContext ctx{source_id, &limits, &lines};
+  CT::Content::ContentPackage package;
+  bool hasPackage = false;
+  bool hasVersion = false;
+  bool hasContributor = false;
+  bool hasOrigin = false;
+  std::string packageText;
+  std::string versionText;
+  std::string contributorText;
+  std::size_t scalarLine = lines.front().number;
+  const ParserContext ctx{sourceID, &limits, &lines};
   std::size_t index = 1;
   while (index < lines.size())
   {
     const Line& line = lines[index];
     std::vector<Token> tokens;
-    status = tokenize_at(line, tokens);
+    status = tokenizeAt(line, tokens);
     if (!status)
       return status;
     if (tokens[0].quoted)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", source_id, line.number,
-                         "expected a top-level keyword");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", sourceID, line.number,
+                        "expected a top-level keyword");
     const std::string& keyword = tokens[0].text;
     if (keyword == "package" || keyword == "version" || keyword == "contributor")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                           "field '" + keyword + "' requires one unquoted value");
-      bool* present = keyword == "package" ? &has_package : keyword == "version" ? &has_version : &has_contributor;
-      std::string* target = keyword == "package"   ? &package_text
-                            : keyword == "version" ? &version_text
-                                                   : &contributor_text;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                          "field '" + keyword + "' requires one unquoted value");
+      bool* present = keyword == "package" ? &hasPackage : keyword == "version" ? &hasVersion : &hasContributor;
+      std::string* target = keyword == "package"   ? &packageText
+                            : keyword == "version" ? &versionText
+                                                   : &contributorText;
       if (*present)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", source_id, line.number,
-                           "duplicate field '" + keyword + "'");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", sourceID, line.number,
+                          "duplicate field '" + keyword + "'");
       *present = true;
       *target = tokens[1].text;
       if (keyword == "package")
-        scalar_line = line.number;
+        scalarLine = line.number;
       ++index;
     }
     else if (keyword == "origin")
     {
       if (tokens.size() != 2 && tokens.size() != 3)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                           "field 'origin' requires a kind and optional locator");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                          "field 'origin' requires a kind and optional locator");
       if (tokens[1].quoted || (tokens.size() == 3 && tokens[2].quoted))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                           "origin fields must be unquoted tokens");
-      if (has_origin)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.duplicate_field", source_id, line.number,
-                           "duplicate field 'origin'");
-      has_origin = true;
-      ct::content::SourceOrigin origin;
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                          "origin fields must be unquoted tokens");
+      if (hasOrigin)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", sourceID, line.number,
+                          "duplicate field 'origin'");
+      hasOrigin = true;
+      CT::Content::SourceOrigin origin;
       origin.kind = tokens[1].text;
       if (tokens.size() == 3)
         origin.locator = tokens[2].text;
-      package.source_origin = std::move(origin);
+      package.sourceOrigin = std::move(origin);
       ++index;
     }
     else if (keyword == "namespace")
     {
       if (tokens.size() != 2 || tokens[1].quoted)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                           "field 'namespace' requires one namespace token");
-      ct::content::ContentNamespace name_space;
-      status = ct::content::parse_content_namespace(tokens[1].text, name_space, limits.content_limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                          "field 'namespace' requires one namespace token");
+      CT::Content::ContentNamespace nameSpace;
+      status = CT::Content::ParseContentNamespace(tokens[1].text, nameSpace, limits.contentLimits);
       if (!status)
-        return contextualize(std::move(status), source_id, line.number);
-      package.owned_namespaces.push_back(name_space);
+        return Contextualize(std::move(status), sourceID, line.number);
+      package.ownedNamespaces.push_back(nameSpace);
       ++index;
     }
     else if (keyword == "dependency")
     {
       if (tokens.size() != 3 && tokens.size() != 4)
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                           "field 'dependency' requires package id, constraint and optional 'optional' flag");
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                          "field 'dependency' requires package id, constraint and optional 'optional' flag");
       if (tokens[1].quoted || tokens[2].quoted || (tokens.size() == 4 && tokens[3].quoted))
-        return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                           "dependency fields must be unquoted tokens");
-      ct::content::PackageDependency dependency;
-      status = ct::content::parse_package_id(tokens[1].text, dependency.id, limits.content_limits);
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                          "dependency fields must be unquoted tokens");
+      CT::Content::PackageDependency dependency;
+      status = CT::Content::ParsePackageID(tokens[1].text, dependency.id, limits.contentLimits);
       if (!status)
-        return contextualize(std::move(status), source_id, line.number);
-      status = ct::content::parse_version_constraint(tokens[2].text, dependency.constraint, limits.content_limits);
+        return Contextualize(std::move(status), sourceID, line.number);
+      status = CT::Content::ParseVersionConstraint(tokens[2].text, dependency.constraint, limits.contentLimits);
       if (!status)
-        return contextualize(std::move(status), source_id, line.number);
+        return Contextualize(std::move(status), sourceID, line.number);
       if (tokens.size() == 4)
       {
         if (tokens[3].text != "optional")
-          return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", source_id, line.number,
-                             "unexpected dependency flag '" + tokens[3].text + "'");
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", sourceID, line.number,
+                            "unexpected dependency flag '" + tokens[3].text + "'");
         dependency.optional = true;
       }
       package.dependencies.push_back(std::move(dependency));
@@ -3843,298 +3836,298 @@ core::Status parse_package_text(std::string_view text, std::string_view source_i
     }
     else if (keyword == "definition")
     {
-      status = parse_definition_block(ctx, index, package);
+      status = ParseDefinitionBlock(ctx, index, package);
       if (!status)
         return status;
     }
     else if (keyword == "operation")
     {
-      status = parse_operation_block(ctx, index, package);
+      status = ParseOperationBlock(ctx, index, package);
       if (!status)
         return status;
     }
     else
     {
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.unknown_construct", source_id, line.number,
-                         "unknown top-level construct '" + keyword + "'");
+      return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", sourceID, line.number,
+                        "unknown top-level construct '" + keyword + "'");
     }
   }
 
-  if (!has_package)
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", source_id, 1,
-                       "missing required field 'package'");
-  if (!has_version)
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", source_id, 1,
-                       "missing required field 'version'");
-  if (!has_contributor)
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.missing_field", source_id, 1,
-                       "missing required field 'contributor'");
-  (void)scalar_line;
-  status = ct::content::parse_package_id(package_text, package.id, limits.content_limits);
+  if (!hasPackage)
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", sourceID, 1,
+                      "missing required field 'package'");
+  if (!hasVersion)
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", sourceID, 1,
+                      "missing required field 'version'");
+  if (!hasContributor)
+    return ParseError(Core::ErrorCategory::MalformedInput, "content_io.missing_field", sourceID, 1,
+                      "missing required field 'contributor'");
+  (void)scalarLine;
+  status = CT::Content::ParsePackageID(packageText, package.id, limits.contentLimits);
   if (!status)
-    return contextualize(std::move(status), source_id, 1);
-  status = ct::content::PackageVersion::parse(version_text, package.version, limits.content_limits);
+    return Contextualize(std::move(status), sourceID, 1);
+  status = CT::Content::PackageVersion::Parse(versionText, package.version, limits.contentLimits);
   if (!status)
-    return contextualize(std::move(status), source_id, 1);
-  status = ct::content::parse_contributor_id(contributor_text, package.contributor, limits.content_limits);
+    return Contextualize(std::move(status), sourceID, 1);
+  status = CT::Content::ParseContributorID(contributorText, package.contributor, limits.contentLimits);
   if (!status)
-    return contextualize(std::move(status), source_id, 1);
+    return Contextualize(std::move(status), sourceID, 1);
 
-  normalize_package(package);
-  status = ct::content::validate_package(package, limits.content_limits);
+  NormalizePackage(package);
+  status = CT::Content::ValidatePackage(package, limits.contentLimits);
   if (!status)
-    return contextualize(std::move(status), source_id);
+    return Contextualize(std::move(status), sourceID);
   out = std::move(package);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status serialize_package_canonical(const ct::content::ContentPackage& package, std::string& out)
+Core::Status SerializePackageCanonical(const CT::Content::ContentPackage& package, std::string& out)
 {
-  core::Status status = ct::content::validate_package(package);
+  Core::Status status = CT::Content::ValidatePackage(package);
   if (!status)
     return status;
-  ct::content::ContentPackage normalized = package;
-  normalize_package(normalized);
+  CT::Content::ContentPackage normalized = package;
+  NormalizePackage(normalized);
   std::string text;
   text += "format ct-authored-content-v1\n";
-  text += "package " + normalized.id.value() + "\n";
-  text += "version " + normalized.version.canonical() + "\n";
-  text += "contributor " + normalized.contributor.value() + "\n";
-  if (normalized.source_origin.has_value())
+  text += "package " + normalized.id.Value() + "\n";
+  text += "version " + normalized.version.Canonical() + "\n";
+  text += "contributor " + normalized.contributor.Value() + "\n";
+  if (normalized.sourceOrigin.has_value())
   {
-    text += "origin " + normalized.source_origin->kind;
-    if (!normalized.source_origin->locator.empty())
-      text += " " + normalized.source_origin->locator;
+    text += "origin " + normalized.sourceOrigin->kind;
+    if (!normalized.sourceOrigin->locator.empty())
+      text += " " + normalized.sourceOrigin->locator;
     text.push_back('\n');
   }
-  for (const ct::content::ContentNamespace& name_space : normalized.owned_namespaces)
-    text += "namespace " + name_space.value() + "\n";
-  for (const ct::content::PackageDependency& dependency : normalized.dependencies)
+  for (const CT::Content::ContentNamespace& nameSpace : normalized.ownedNamespaces)
+    text += "namespace " + nameSpace.Value() + "\n";
+  for (const CT::Content::PackageDependency& dependency : normalized.dependencies)
   {
-    text += "dependency " + dependency.id.value() + " " + dependency.constraint.canonical();
+    text += "dependency " + dependency.id.Value() + " " + dependency.constraint.Canonical();
     if (dependency.optional)
       text += " optional";
     text.push_back('\n');
   }
-  for (const ct::content::ContentDefinition& definition : normalized.definitions)
+  for (const CT::Content::ContentDefinition& definition : normalized.definitions)
   {
-    text += "definition " + ct::content::definition_id(definition).canonical() + "\n";
-    status = emit_definition_payload(definition, text);
+    text += "definition " + CT::Content::DefinitionID(definition).Canonical() + "\n";
+    status = EmitDefinitionPayload(definition, text);
     if (!status)
       return status;
     text += "end\n";
   }
-  for (const ct::content::ContentOperation& operation : normalized.operations)
+  for (const CT::Content::ContentOperation& operation : normalized.operations)
   {
-    text += "operation " + operation.target.canonical() + " " +
-            ct::content::to_string(ct::content::operation_kind(operation.action)) + "\n";
-    status = emit_operation_payload(operation, text);
+    text += "operation " + operation.target.Canonical() + " " +
+            CT::Content::ToString(CT::Content::OperationKind(operation.action)) + "\n";
+    status = EmitOperationPayload(operation, text);
     if (!status)
       return status;
     text += "end\n";
   }
   out = std::move(text);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status ingest_authored_content_directory(const std::filesystem::path& root, AuthoredContentSet& out,
-                                               const AuthoredContentLimits& limits)
+Core::Status IngestAuthoredContentDirectory(const std::filesystem::path& root, AuthoredContentSet& out,
+                                            const AuthoredContentLimits& limits)
 {
   if (root.empty())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.invalid_root",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.invalid_root",
                                "Campaign content root directory must not be empty");
   }
   std::error_code ec;
-  const std::filesystem::file_status root_status = std::filesystem::symlink_status(root, ec);
+  const std::filesystem::file_status rootStatus = std::filesystem::symlink_status(root, ec);
   if (ec)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                "Cannot inspect campaign content root: " + ec.message());
   }
-  if (std::filesystem::is_symlink(root_status))
+  if (std::filesystem::is_symlink(rootStatus))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.symlink_rejected",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.symlink_rejected",
                                "Campaign content root must not be a symbolic link");
   }
-  if (!std::filesystem::is_directory(root_status))
+  if (!std::filesystem::is_directory(rootStatus))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content_io.invalid_root",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.invalid_root",
                                "Campaign content root is not a directory");
   }
   std::vector<CollectedFile> collected;
-  core::Status status = collect_files(root, limits, collected);
+  Core::Status status = CollectFiles(root, limits, collected);
   if (!status)
     return status;
 
   AuthoredContentSet result;
-  result.catalog = ct::content::PackageCatalog(limits.content_limits);
+  result.catalog = CT::Content::PackageCatalog(limits.contentLimits);
   for (const CollectedFile& file : collected)
   {
-    std::error_code status_ec;
-    const std::filesystem::file_status file_status = std::filesystem::symlink_status(file.path, status_ec);
-    if (status_ec)
+    std::error_code statusEc;
+    const std::filesystem::file_status fileStatus = std::filesystem::symlink_status(file.path, statusEc);
+    if (statusEc)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
-                                 "Cannot inspect '" + file.relative + "': " + status_ec.message());
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
+                                 "Cannot inspect '" + file.relative + "': " + statusEc.message());
     }
-    if (std::filesystem::is_symlink(file_status) || !std::filesystem::is_regular_file(file_status))
+    if (std::filesystem::is_symlink(fileStatus) || !std::filesystem::is_regular_file(fileStatus))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.symlink_rejected",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.symlink_rejected",
                                  "Campaign content path is not a regular file: '" + file.relative + "'");
     }
-    const std::uintmax_t size = std::filesystem::file_size(file.path, status_ec);
-    if (status_ec)
+    const std::uintmax_t size = std::filesystem::file_size(file.path, statusEc);
+    if (statusEc)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
-                                 "Cannot read size of '" + file.relative + "': " + status_ec.message());
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
+                                 "Cannot read size of '" + file.relative + "': " + statusEc.message());
     }
-    if (size > limits.max_file_bytes)
+    if (size > limits.maxFileBytes)
     {
-      return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                                 file.relative + ": file exceeds " + std::to_string(limits.max_file_bytes) +
+      return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                                 file.relative + ": file exceeds " + std::to_string(limits.maxFileBytes) +
                                    " byte limit");
     }
     std::ifstream stream(file.path, std::ios::binary);
     if (!stream)
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                  "Cannot open campaign content file '" + file.relative + "'");
     }
     std::string content;
-    content.resize(limits.max_file_bytes + 1u);
+    content.resize(limits.maxFileBytes + 1u);
     stream.read(content.data(), static_cast<std::streamsize>(content.size()));
     const std::streamsize got = stream.gcount();
     if (stream.bad() || (!stream.eof() && got <= 0))
     {
-      return core::Status::error(core::ErrorCategory::validation, "content_io.io_error",
+      return Core::Status::Error(Core::ErrorCategory::Validation, "content_io.io_error",
                                  "Cannot read campaign content file '" + file.relative + "'");
     }
     content.resize(static_cast<std::size_t>(got));
-    if (content.size() > limits.max_file_bytes)
+    if (content.size() > limits.maxFileBytes)
     {
-      return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                                 file.relative + ": file exceeds " + std::to_string(limits.max_file_bytes) +
+      return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                                 file.relative + ": file exceeds " + std::to_string(limits.maxFileBytes) +
                                    " byte limit");
     }
-    ct::content::ContentPackage package;
-    status = parse_package_text(content, file.relative, package, limits);
+    CT::Content::ContentPackage package;
+    status = ParsePackageText(content, file.relative, package, limits);
     if (!status)
       return status;
-    status = result.catalog.add(package);
+    status = result.catalog.Add(package);
     if (!status)
-      return contextualize(std::move(status), file.relative);
+      return Contextualize(std::move(status), file.relative);
     result.files.push_back(AuthoredContentFile{file.relative, std::move(package)});
   }
   std::sort(result.files.begin(), result.files.end(),
             [](const AuthoredContentFile& first, const AuthoredContentFile& second)
-            { return first.relative_path < second.relative_path; });
-  std::set<std::string> declared_sources;
+            { return first.relativePath < second.relativePath; });
+  std::set<std::string> declaredSources;
   for (const AuthoredContentFile& file : result.files)
   {
-    for (const ct::content::ContentDefinition& definition : file.package.definitions)
-      if (const auto* script = std::get_if<ct::content::ScriptDefinition>(&definition))
-        declared_sources.insert(script->source);
-    for (const ct::content::ContentOperation& operation : file.package.operations)
-      if (const auto* replacement = std::get_if<ct::content::ScriptDefinitionReplacement>(&operation.action))
-        declared_sources.insert(replacement->source);
+    for (const CT::Content::ContentDefinition& definition : file.package.definitions)
+      if (const auto* script = std::get_if<CT::Content::ScriptDefinition>(&definition))
+        declaredSources.insert(script->source);
+    for (const CT::Content::ContentOperation& operation : file.package.operations)
+      if (const auto* replacement = std::get_if<CT::Content::ScriptDefinitionReplacement>(&operation.action))
+        declaredSources.insert(replacement->source);
   }
-  if (declared_sources.size() > limits.max_source_files)
+  if (declaredSources.size() > limits.maxSourceFiles)
   {
-    return core::Status::error(core::ErrorCategory::resource_exhausted, "content_io.limit_exceeded",
-                               "Campaign content references " + std::to_string(declared_sources.size()) +
-                                 " script sources; limit is " + std::to_string(limits.max_source_files));
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content_io.limit_exceeded",
+                               "Campaign content references " + std::to_string(declaredSources.size()) +
+                                 " script sources; limit is " + std::to_string(limits.maxSourceFiles));
   }
-  for (const std::string& source_path : declared_sources)
+  for (const std::string& sourcePath : declaredSources)
   {
     ScriptSourceFile source;
-    source.path = source_path;
-    status = load_source_file(root, source_path, limits, source.text);
+    source.path = sourcePath;
+    status = LoadSourceFile(root, sourcePath, limits, source.text);
     if (!status)
       return status;
-    result.script_sources.push_back(std::move(source));
+    result.scriptSources.push_back(std::move(source));
   }
   out = std::move(result);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status resolve_authored_campaign(const ct::content::PackageCatalog& catalog,
-                                       const ct::content::ContentId& campaign_id,
-                                       std::shared_ptr<const ct::content::ResolvedContent>& out,
-                                       const ct::content::ResolutionOptions& options)
+Core::Status ResolveAuthoredCampaign(const CT::Content::PackageCatalog& catalog,
+                                     const CT::Content::ContentID& campaignID,
+                                     std::shared_ptr<const CT::Content::ResolvedContent>& out,
+                                     const CT::Content::ResolutionOptions& options)
 {
-  if (!campaign_id.valid())
+  if (!campaignID.Valid())
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_identity",
                                "Campaign identity must be a valid content identity");
   }
-  if (campaign_id.family().value() != ct::content::kCampaignDefinitionFamily)
+  if (campaignID.Family().Value() != CT::Content::CampaignDefinitionFamily)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.missing_campaign",
-                               "Content identity '" + campaign_id.canonical() +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.missing_campaign",
+                               "Content identity '" + campaignID.Canonical() +
                                  "' is not a campaign definition (family 'campaign.definition')");
   }
-  const ct::content::CampaignDefinition* found = nullptr;
-  for (const ct::content::ContentPackage& package : catalog.packages())
+  const CT::Content::CampaignDefinition* found = nullptr;
+  for (const CT::Content::ContentPackage& package : catalog.Packages())
   {
-    for (const ct::content::ContentDefinition& definition : package.definitions)
+    for (const CT::Content::ContentDefinition& definition : package.definitions)
     {
-      if (ct::content::definition_id(definition) == campaign_id)
+      if (CT::Content::DefinitionID(definition) == campaignID)
       {
         if (found != nullptr)
         {
-          return core::Status::error(core::ErrorCategory::validation, "content.ambiguous_campaign",
-                                     "Campaign identity '" + campaign_id.canonical() +
+          return Core::Status::Error(Core::ErrorCategory::Validation, "content.ambiguous_campaign",
+                                     "Campaign identity '" + campaignID.Canonical() +
                                        "' is defined by more than one catalog package");
         }
-        found = std::get_if<ct::content::CampaignDefinition>(&definition);
+        found = std::get_if<CT::Content::CampaignDefinition>(&definition);
         if (found == nullptr)
         {
-          return core::Status::error(core::ErrorCategory::validation, "content.missing_campaign",
-                                     "Content identity '" + campaign_id.canonical() + "' is not a campaign definition");
+          return Core::Status::Error(Core::ErrorCategory::Validation, "content.missing_campaign",
+                                     "Content identity '" + campaignID.Canonical() + "' is not a campaign definition");
         }
       }
     }
   }
   if (found == nullptr)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.missing_campaign",
-                               "Campaign definition '" + campaign_id.canonical() + "' is not present in the catalog");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.missing_campaign",
+                               "Campaign definition '" + campaignID.Canonical() + "' is not present in the catalog");
   }
-  ct::content::ContentProfile profile;
-  profile.name = found->profile_name;
-  profile.packages = found->root_packages;
-  std::shared_ptr<const ct::content::ResolvedContent> resolved;
-  core::Status status = ct::content::resolve_content(catalog, profile, resolved, options);
+  CT::Content::ContentProfile profile;
+  profile.name = found->profileName;
+  profile.packages = found->rootPackages;
+  std::shared_ptr<const CT::Content::ResolvedContent> resolved;
+  Core::Status status = CT::Content::ResolveContent(catalog, profile, resolved, options);
   if (!status)
     return status;
   if (resolved == nullptr)
   {
-    return core::Status::error(core::ErrorCategory::internal_defect, "content_io.internal_defect",
+    return Core::Status::Error(Core::ErrorCategory::InternalDefect, "content_io.internal_defect",
                                "Resolution succeeded without publishing resolved content");
   }
-  const ct::content::ContentDefinition* resolved_definition = resolved->find(campaign_id);
-  if (resolved_definition == nullptr)
+  const CT::Content::ContentDefinition* resolvedDefinition = resolved->Find(campaignID);
+  if (resolvedDefinition == nullptr)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.campaign_unavailable",
-                               "Campaign definition '" + campaign_id.canonical() +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.campaign_unavailable",
+                               "Campaign definition '" + campaignID.Canonical() +
                                  "' is disabled or removed in the resolved content");
   }
-  const auto* resolved_campaign = std::get_if<ct::content::CampaignDefinition>(resolved_definition);
-  if (resolved_campaign == nullptr)
+  const auto* resolvedCampaign = std::get_if<CT::Content::CampaignDefinition>(resolvedDefinition);
+  if (resolvedCampaign == nullptr)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.campaign_unavailable",
-                               "Resolved identity '" + campaign_id.canonical() + "' is not a campaign definition");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.campaign_unavailable",
+                               "Resolved identity '" + campaignID.Canonical() + "' is not a campaign definition");
   }
-  if (resolved_campaign->profile_name != profile.name)
+  if (resolvedCampaign->profileName != profile.name)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.campaign_profile_mismatch",
-                               "Resolved campaign definition '" + campaign_id.canonical() + "' selects profile '" +
-                                 resolved_campaign->profile_name + "' but resolution used profile '" + profile.name +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.campaign_profile_mismatch",
+                               "Resolved campaign definition '" + campaignID.Canonical() + "' selects profile '" +
+                                 resolvedCampaign->profileName + "' but resolution used profile '" + profile.name +
                                  "'");
   }
   out = std::move(resolved);
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-} // namespace ct::content_io
+} // namespace CT::ContentIO

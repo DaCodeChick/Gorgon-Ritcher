@@ -15,311 +15,310 @@
 namespace
 {
 
-using ct::content::ContentFamily;
-using ct::content::ContentId;
-using ct::content::ContentLimits;
-using ct::content::ContentLocalName;
-using ct::content::ContentNamespace;
-using ct::content::ContentReference;
-using ct::content::ContributorId;
-using ct::content::PackageId;
-using ct::content::PackageVersion;
-using ct::content::SourceOrigin;
-using ct::content::VersionConstraint;
-using ct::content::VersionOperator;
-using ct::core::ErrorCategory;
+using CT::Content::ContentFamily;
+using CT::Content::ContentID;
+using CT::Content::ContentLimits;
+using CT::Content::ContentLocalName;
+using CT::Content::ContentNamespace;
+using CT::Content::ContentReference;
+using CT::Content::ContributorID;
+using CT::Content::PackageID;
+using CT::Content::PackageVersion;
+using CT::Content::SourceOrigin;
+using CT::Content::VersionConstraint;
+using CT::Content::VersionOperator;
+using CT::Core::ErrorCategory;
 
-bool test_valid_identity_equality_ordering_and_namespace_isolation()
+bool TestValidIdentityEqualityOrderingAndNamespaceIsolation()
 {
-  ContentNamespace name_space;
-  TEST_OK(ct::content::parse_content_namespace("starlight.schema", name_space));
-  TEST_CHECK(name_space.valid());
-  TEST_CHECK(name_space.value() == "starlight.schema");
+  ContentNamespace nameSpace;
+  TEST_OK(CT::Content::ParseContentNamespace("starlight.schema", nameSpace));
+  TEST_CHECK(nameSpace.Valid());
+  TEST_CHECK(nameSpace.Value() == "starlight.schema");
 
   ContentFamily family;
-  TEST_OK(ct::content::parse_content_family("synthetic.trait", family));
-  TEST_CHECK(family.valid());
-  TEST_CHECK(family.value() == "synthetic.trait");
+  TEST_OK(CT::Content::ParseContentFamily("synthetic.trait", family));
+  TEST_CHECK(family.Valid());
+  TEST_CHECK(family.Value() == "synthetic.trait");
 
-  ContentLocalName local_name;
-  TEST_OK(ct::content::parse_content_local_name("ember_spark", local_name));
-  TEST_CHECK(local_name.valid());
-  TEST_CHECK(local_name.value() == "ember_spark");
+  ContentLocalName localName;
+  TEST_OK(CT::Content::ParseContentLocalName("ember_spark", localName));
+  TEST_CHECK(localName.Valid());
+  TEST_CHECK(localName.Value() == "ember_spark");
 
-  ContentId id;
-  TEST_OK(ContentId::parse("starlight.schema:synthetic.trait/ember_spark", id));
-  TEST_CHECK(id.valid());
-  TEST_CHECK(id.canonical() == "starlight.schema:synthetic.trait/ember_spark");
-  TEST_CHECK(id.namespace_name() == name_space);
-  TEST_CHECK(id.family() == family);
-  TEST_CHECK(id.local_name() == local_name);
+  ContentID id;
+  TEST_OK(ContentID::Parse("starlight.schema:synthetic.trait/ember_spark", id));
+  TEST_CHECK(id.Valid());
+  TEST_CHECK(id.Canonical() == "starlight.schema:synthetic.trait/ember_spark");
+  TEST_CHECK(id.NamespaceName() == nameSpace);
+  TEST_CHECK(id.Family() == family);
+  TEST_CHECK(id.LocalName() == localName);
 
   // Typed identity is independent of package, contributor or storage context.
-  ContentId same_id;
-  TEST_OK(ContentId::parse("starlight.schema:synthetic.trait/ember_spark", same_id));
-  TEST_CHECK(id == same_id);
-  TEST_CHECK(std::hash<ContentId>{}(id) == std::hash<ContentId>{}(same_id));
-  std::unordered_set<ContentId> identity_set;
-  identity_set.insert(id);
-  identity_set.insert(same_id);
-  TEST_CHECK(identity_set.size() == 1u);
+  ContentID sameID;
+  TEST_OK(ContentID::Parse("starlight.schema:synthetic.trait/ember_spark", sameID));
+  TEST_CHECK(id == sameID);
+  TEST_CHECK(std::hash<ContentID>{}(id) == std::hash<ContentID>{}(sameID));
+  std::unordered_set<ContentID> identitySet;
+  identitySet.insert(id);
+  identitySet.insert(sameID);
+  TEST_CHECK(identitySet.size() == 1u);
 
-  ContentId isolated_namespace;
-  TEST_OK(ContentId::parse("zeta.schema:synthetic.trait/ember_spark", isolated_namespace));
-  TEST_CHECK(id != isolated_namespace);
-  TEST_CHECK(id < isolated_namespace);
-  TEST_CHECK(!(isolated_namespace < id));
+  ContentID isolatedNamespace;
+  TEST_OK(ContentID::Parse("zeta.schema:synthetic.trait/ember_spark", isolatedNamespace));
+  TEST_CHECK(id != isolatedNamespace);
+  TEST_CHECK(id < isolatedNamespace);
+  TEST_CHECK(!(isolatedNamespace < id));
 
-  ContentId other_family;
-  TEST_OK(ContentId::parse("starlight.schema:synthetic.option/ember_spark", other_family));
-  ContentId other_local;
-  TEST_OK(ContentId::parse("starlight.schema:synthetic.trait/dawn", other_local));
-  TEST_CHECK(other_family < id);
-  TEST_CHECK(other_family < other_local);
-  TEST_CHECK(other_local < id);
+  ContentID otherFamily;
+  TEST_OK(ContentID::Parse("starlight.schema:synthetic.option/ember_spark", otherFamily));
+  ContentID otherLocal;
+  TEST_OK(ContentID::Parse("starlight.schema:synthetic.trait/dawn", otherLocal));
+  TEST_CHECK(otherFamily < id);
+  TEST_CHECK(otherFamily < otherLocal);
+  TEST_CHECK(otherLocal < id);
 
-  std::set<ContentId> ordered_ids;
-  ordered_ids.insert(isolated_namespace);
-  ordered_ids.insert(other_local);
-  ordered_ids.insert(id);
-  ordered_ids.insert(other_family);
-  const std::vector<ContentId> expected{other_family, other_local, id, isolated_namespace};
-  TEST_CHECK(std::vector<ContentId>(ordered_ids.begin(), ordered_ids.end()) == expected);
+  std::set<ContentID> orderedIds;
+  orderedIds.insert(isolatedNamespace);
+  orderedIds.insert(otherLocal);
+  orderedIds.insert(id);
+  orderedIds.insert(otherFamily);
+  const std::vector<ContentID> expected{otherFamily, otherLocal, id, isolatedNamespace};
+  TEST_CHECK(std::vector<ContentID>(orderedIds.begin(), orderedIds.end()) == expected);
 
-  const ContentId invalid;
-  TEST_CHECK(!invalid.valid());
-  TEST_CHECK(invalid.canonical().empty());
+  const ContentID invalid;
+  TEST_CHECK(!invalid.Valid());
+  TEST_CHECK(invalid.Canonical().empty());
   TEST_CHECK(invalid < id);
   TEST_CHECK(!(id < invalid));
 
-  PackageId package_id;
-  TEST_OK(ct::content::parse_package_id("core_rules", package_id));
-  TEST_CHECK(package_id.valid());
-  TEST_CHECK(package_id.value() == "core_rules");
-  PackageId same_package_id;
-  TEST_OK(ct::content::parse_package_id("core_rules", same_package_id));
-  TEST_CHECK(package_id == same_package_id);
-  TEST_CHECK(std::hash<PackageId>{}(package_id) == std::hash<PackageId>{}(same_package_id));
+  PackageID packageID;
+  TEST_OK(CT::Content::ParsePackageID("core_rules", packageID));
+  TEST_CHECK(packageID.Valid());
+  TEST_CHECK(packageID.Value() == "core_rules");
+  PackageID samePackageID;
+  TEST_OK(CT::Content::ParsePackageID("core_rules", samePackageID));
+  TEST_CHECK(packageID == samePackageID);
+  TEST_CHECK(std::hash<PackageID>{}(packageID) == std::hash<PackageID>{}(samePackageID));
 
-  ContributorId contributor_id;
-  TEST_OK(ct::content::parse_contributor_id("alice", contributor_id));
-  TEST_CHECK(contributor_id.valid());
-  TEST_CHECK(contributor_id.value() == "alice");
-  TEST_CHECK(std::hash<ContributorId>{}(contributor_id) == std::hash<ContributorId>{}(contributor_id));
+  ContributorID contributorID;
+  TEST_OK(CT::Content::ParseContributorID("alice", contributorID));
+  TEST_CHECK(contributorID.Valid());
+  TEST_CHECK(contributorID.Value() == "alice");
+  TEST_CHECK(std::hash<ContributorID>{}(contributorID) == std::hash<ContributorID>{}(contributorID));
 
   // Numeric local tokens are not accepted as semantic identities.
-  TEST_ERROR(ContentId::parse("starlight.schema:synthetic.trait/123", id), ErrorCategory::validation,
+  TEST_ERROR(ContentID::Parse("starlight.schema:synthetic.trait/123", id), ErrorCategory::Validation,
              "content.invalid_local_name");
-  TEST_ERROR(ContentId::parse("0x40:synthetic.trait/name", id), ErrorCategory::validation, "content.invalid_namespace");
-  TEST_CHECK(id.canonical() == "starlight.schema:synthetic.trait/ember_spark");
+  TEST_ERROR(ContentID::Parse("0x40:synthetic.trait/name", id), ErrorCategory::Validation, "content.invalid_namespace");
+  TEST_CHECK(id.Canonical() == "starlight.schema:synthetic.trait/ember_spark");
   return true;
 }
 
-bool test_invalid_identity_diagnostics_and_bounds()
+bool TestInvalidIdentityDiagnosticsAndBounds()
 {
-  ContentNamespace namespace_out;
-  TEST_OK(ct::content::parse_content_namespace("kept.ns", namespace_out));
-  const std::vector<std::string> bad_namespaces{
+  ContentNamespace namespaceOut;
+  TEST_OK(CT::Content::ParseContentNamespace("kept.ns", namespaceOut));
+  const std::vector<std::string> badNamespaces{
     "", "Upper", "1leading", "has space", "double..dot", ".leading", "trailing.", "has-dash", "a:b", "a/b", "a\nb"};
-  for (const std::string& text : bad_namespaces)
+  for (const std::string& text : badNamespaces)
   {
-    TEST_ERROR(ct::content::parse_content_namespace(text, namespace_out), ErrorCategory::validation,
+    TEST_ERROR(CT::Content::ParseContentNamespace(text, namespaceOut), ErrorCategory::Validation,
                "content.invalid_namespace");
-    TEST_CHECK(namespace_out.value() == "kept.ns");
+    TEST_CHECK(namespaceOut.Value() == "kept.ns");
   }
 
-  ContentFamily family_out;
-  TEST_OK(ct::content::parse_content_family("kept.family", family_out));
+  ContentFamily familyOut;
+  TEST_OK(CT::Content::ParseContentFamily("kept.family", familyOut));
   for (const std::string& text : std::vector<std::string>{"", "Bad", "a..b", "a.", "a b", "1a.b"})
   {
-    TEST_ERROR(ct::content::parse_content_family(text, family_out), ErrorCategory::validation,
-               "content.invalid_family");
-    TEST_CHECK(family_out.value() == "kept.family");
+    TEST_ERROR(CT::Content::ParseContentFamily(text, familyOut), ErrorCategory::Validation, "content.invalid_family");
+    TEST_CHECK(familyOut.Value() == "kept.family");
   }
 
-  ContentLocalName local_out;
-  TEST_OK(ct::content::parse_content_local_name("kept_local", local_out));
+  ContentLocalName localOut;
+  TEST_OK(CT::Content::ParseContentLocalName("kept_local", localOut));
   for (const std::string& text : std::vector<std::string>{"", "Upper", "with-dash", "with.dot", "slash/name", "1digit",
                                                           "space name", "tab\tname"})
   {
-    TEST_ERROR(ct::content::parse_content_local_name(text, local_out), ErrorCategory::validation,
+    TEST_ERROR(CT::Content::ParseContentLocalName(text, localOut), ErrorCategory::Validation,
                "content.invalid_local_name");
-    TEST_CHECK(local_out.value() == "kept_local");
+    TEST_CHECK(localOut.Value() == "kept_local");
   }
 
-  ContentId id_out;
-  TEST_OK(ContentId::parse("kept.ns:synthetic.trait/kept", id_out));
-  TEST_ERROR(ContentId::parse("", id_out), ErrorCategory::validation, "content.invalid_identity");
-  TEST_ERROR(ContentId::parse("no-colon", id_out), ErrorCategory::validation, "content.invalid_identity");
-  TEST_ERROR(ContentId::parse("ns:no-slash", id_out), ErrorCategory::validation, "content.invalid_identity");
-  TEST_ERROR(ContentId::parse("ns:family/name/extra", id_out), ErrorCategory::validation, "content.invalid_identity");
-  TEST_ERROR(ContentId::parse("a:b:c/family/name", id_out), ErrorCategory::validation, "content.invalid_identity");
-  TEST_ERROR(ContentId::parse("Ns:synthetic.trait/name", id_out), ErrorCategory::validation,
+  ContentID idOut;
+  TEST_OK(ContentID::Parse("kept.ns:synthetic.trait/kept", idOut));
+  TEST_ERROR(ContentID::Parse("", idOut), ErrorCategory::Validation, "content.invalid_identity");
+  TEST_ERROR(ContentID::Parse("no-colon", idOut), ErrorCategory::Validation, "content.invalid_identity");
+  TEST_ERROR(ContentID::Parse("ns:no-slash", idOut), ErrorCategory::Validation, "content.invalid_identity");
+  TEST_ERROR(ContentID::Parse("ns:family/name/extra", idOut), ErrorCategory::Validation, "content.invalid_identity");
+  TEST_ERROR(ContentID::Parse("a:b:c/family/name", idOut), ErrorCategory::Validation, "content.invalid_identity");
+  TEST_ERROR(ContentID::Parse("Ns:synthetic.trait/name", idOut), ErrorCategory::Validation,
              "content.invalid_namespace");
-  TEST_ERROR(ContentId::parse("ns:Family/name", id_out), ErrorCategory::validation, "content.invalid_family");
-  TEST_ERROR(ContentId::parse("ns:synthetic.trait/Bad", id_out), ErrorCategory::validation,
+  TEST_ERROR(ContentID::Parse("ns:Family/name", idOut), ErrorCategory::Validation, "content.invalid_family");
+  TEST_ERROR(ContentID::Parse("ns:synthetic.trait/Bad", idOut), ErrorCategory::Validation,
              "content.invalid_local_name");
-  TEST_CHECK(id_out.canonical() == "kept.ns:synthetic.trait/kept");
+  TEST_CHECK(idOut.Canonical() == "kept.ns:synthetic.trait/kept");
 
-  PackageId package_out;
-  TEST_OK(ct::content::parse_package_id("kept", package_out));
-  TEST_ERROR(ct::content::parse_package_id("", package_out), ErrorCategory::validation, "content.invalid_package_id");
-  TEST_ERROR(ct::content::parse_package_id("Bad-Id", package_out), ErrorCategory::validation,
+  PackageID packageOut;
+  TEST_OK(CT::Content::ParsePackageID("kept", packageOut));
+  TEST_ERROR(CT::Content::ParsePackageID("", packageOut), ErrorCategory::Validation, "content.invalid_package_id");
+  TEST_ERROR(CT::Content::ParsePackageID("Bad-Id", packageOut), ErrorCategory::Validation,
              "content.invalid_package_id");
-  TEST_CHECK(package_out.value() == "kept");
+  TEST_CHECK(packageOut.Value() == "kept");
 
-  ContributorId contributor_out;
-  TEST_OK(ct::content::parse_contributor_id("kept", contributor_out));
-  TEST_ERROR(ct::content::parse_contributor_id("", contributor_out), ErrorCategory::validation,
+  ContributorID contributorOut;
+  TEST_OK(CT::Content::ParseContributorID("kept", contributorOut));
+  TEST_ERROR(CT::Content::ParseContributorID("", contributorOut), ErrorCategory::Validation,
              "content.invalid_contributor");
-  TEST_ERROR(ct::content::parse_contributor_id("bad.name", contributor_out), ErrorCategory::validation,
+  TEST_ERROR(CT::Content::ParseContributorID("bad.name", contributorOut), ErrorCategory::Validation,
              "content.invalid_contributor");
-  TEST_CHECK(contributor_out.value() == "kept");
+  TEST_CHECK(contributorOut.Value() == "kept");
 
   // Component limits are configurable and enforced without echoing unbounded input.
   ContentLimits tight;
-  tight.max_namespace_length = 8;
-  tight.max_local_name_length = 6;
-  tight.max_package_id_length = 4;
-  TEST_ERROR(ct::content::parse_content_namespace("abcdefghij", namespace_out, tight), ErrorCategory::validation,
+  tight.maxNamespaceLength = 8;
+  tight.maxLocalNameLength = 6;
+  tight.maxPackageIDLength = 4;
+  TEST_ERROR(CT::Content::ParseContentNamespace("abcdefghij", namespaceOut, tight), ErrorCategory::Validation,
              "content.invalid_namespace");
-  TEST_ERROR(ct::content::parse_content_local_name("abcdefg", local_out, tight), ErrorCategory::validation,
+  TEST_ERROR(CT::Content::ParseContentLocalName("abcdefg", localOut, tight), ErrorCategory::Validation,
              "content.invalid_local_name");
-  TEST_ERROR(ct::content::parse_package_id("abcde", package_out, tight), ErrorCategory::validation,
+  TEST_ERROR(CT::Content::ParsePackageID("abcde", packageOut, tight), ErrorCategory::Validation,
              "content.invalid_package_id");
 
-  std::string long_name(4000u, 'a');
-  const ct::core::Status long_status = ct::content::parse_content_namespace(long_name, namespace_out);
-  TEST_ERROR(long_status, ErrorCategory::validation, "content.invalid_namespace");
-  TEST_CHECK(long_status.diagnostics().front().message.size() < 300u);
-  TEST_CHECK(long_status.diagnostics().front().message.find("...") != std::string::npos);
-  TEST_CHECK(namespace_out.value() == "kept.ns");
+  std::string longName(4000u, 'a');
+  const CT::Core::Status longStatus = CT::Content::ParseContentNamespace(longName, namespaceOut);
+  TEST_ERROR(longStatus, ErrorCategory::Validation, "content.invalid_namespace");
+  TEST_CHECK(longStatus.Diagnostics().front().message.size() < 300u);
+  TEST_CHECK(longStatus.Diagnostics().front().message.find("...") != std::string::npos);
+  TEST_CHECK(namespaceOut.Value() == "kept.ns");
 
   ContentLimits raised;
-  raised.max_namespace_length = 256;
-  std::string long_namespace(200u, 'a');
-  TEST_OK(ct::content::parse_content_namespace(long_namespace, namespace_out, raised));
-  TEST_CHECK(namespace_out.value() == long_namespace);
+  raised.maxNamespaceLength = 256;
+  std::string longNamespace(200u, 'a');
+  TEST_OK(CT::Content::ParseContentNamespace(longNamespace, namespaceOut, raised));
+  TEST_CHECK(namespaceOut.Value() == longNamespace);
   return true;
 }
 
-bool test_versions_constraints_and_source_origins()
+bool TestVersionsConstraintsAndSourceOrigins()
 {
   PackageVersion version;
-  TEST_OK(PackageVersion::parse("1.10.2", version));
-  TEST_CHECK(version.valid());
-  TEST_CHECK(version.major() == 1u);
-  TEST_CHECK(version.minor() == 10u);
-  TEST_CHECK(version.patch() == 2u);
-  TEST_CHECK(version.canonical() == "1.10.2");
+  TEST_OK(PackageVersion::Parse("1.10.2", version));
+  TEST_CHECK(version.Valid());
+  TEST_CHECK(version.Major() == 1u);
+  TEST_CHECK(version.Minor() == 10u);
+  TEST_CHECK(version.Patch() == 2u);
+  TEST_CHECK(version.Canonical() == "1.10.2");
 
   PackageVersion other;
-  TEST_OK(PackageVersion::parse("1.2.99", other));
+  TEST_OK(PackageVersion::Parse("1.2.99", other));
   TEST_CHECK(other < version);
   PackageVersion zero;
-  TEST_OK(PackageVersion::parse("0.0.0", zero));
+  TEST_OK(PackageVersion::Parse("0.0.0", zero));
   TEST_CHECK(zero < other);
   TEST_CHECK(version > zero);
   TEST_CHECK(std::hash<PackageVersion>{}(version) == std::hash<PackageVersion>{}(version));
 
-  TEST_ERROR(PackageVersion::parse("", version), ErrorCategory::validation, "content.invalid_version");
-  TEST_CHECK(version.canonical() == "1.10.2");
+  TEST_ERROR(PackageVersion::Parse("", version), ErrorCategory::Validation, "content.invalid_version");
+  TEST_CHECK(version.Canonical() == "1.10.2");
   for (const std::string text : {"1", "1.2", "1.2.3.4", "01.2.3", "1.02.3", "1.2.03", "-1.2.3", "+1.2.3", " 1.2.3",
                                  "1.2.3 ", "a.b.c", "1.2.x", "18446744073709551616.0.0"})
   {
-    TEST_ERROR(PackageVersion::parse(text, version), ErrorCategory::validation, "content.invalid_version");
-    TEST_CHECK(version.canonical() == "1.10.2");
+    TEST_ERROR(PackageVersion::Parse(text, version), ErrorCategory::Validation, "content.invalid_version");
+    TEST_CHECK(version.Canonical() == "1.10.2");
   }
-  const PackageVersion invalid_version;
-  TEST_CHECK(!invalid_version.valid());
-  TEST_CHECK(invalid_version < zero);
+  const PackageVersion invalidVersion;
+  TEST_CHECK(!invalidVersion.Valid());
+  TEST_CHECK(invalidVersion < zero);
 
   VersionConstraint constraint;
-  TEST_OK(ct::content::parse_version_constraint("any", constraint));
-  TEST_CHECK(constraint.op == VersionOperator::any);
-  TEST_CHECK(constraint.canonical() == "any");
-  TEST_CHECK(constraint.matches(zero));
-  TEST_CHECK(constraint.matches(version));
-  TEST_CHECK(!constraint.matches(invalid_version));
+  TEST_OK(CT::Content::ParseVersionConstraint("any", constraint));
+  TEST_CHECK(constraint.op == VersionOperator::Any);
+  TEST_CHECK(constraint.Canonical() == "any");
+  TEST_CHECK(constraint.Matches(zero));
+  TEST_CHECK(constraint.Matches(version));
+  TEST_CHECK(!constraint.Matches(invalidVersion));
 
-  TEST_OK(ct::content::parse_version_constraint("1.2.3", constraint));
-  TEST_CHECK(constraint.op == VersionOperator::equal);
-  TEST_CHECK(constraint.canonical() == "=1.2.3");
-  TEST_CHECK(constraint.matches(other) == false);
+  TEST_OK(CT::Content::ParseVersionConstraint("1.2.3", constraint));
+  TEST_CHECK(constraint.op == VersionOperator::Equal);
+  TEST_CHECK(constraint.Canonical() == "=1.2.3");
+  TEST_CHECK(constraint.Matches(other) == false);
   PackageVersion exact;
-  TEST_OK(PackageVersion::parse("1.2.3", exact));
-  TEST_CHECK(constraint.matches(exact));
+  TEST_OK(PackageVersion::Parse("1.2.3", exact));
+  TEST_CHECK(constraint.Matches(exact));
 
-  TEST_OK(ct::content::parse_version_constraint(">=1.0.0", constraint));
-  TEST_CHECK(constraint.canonical() == ">=1.0.0");
-  TEST_CHECK(constraint.matches(exact));
-  TEST_CHECK(constraint.matches(version));
-  TEST_CHECK(!constraint.matches(zero));
+  TEST_OK(CT::Content::ParseVersionConstraint(">=1.0.0", constraint));
+  TEST_CHECK(constraint.Canonical() == ">=1.0.0");
+  TEST_CHECK(constraint.Matches(exact));
+  TEST_CHECK(constraint.Matches(version));
+  TEST_CHECK(!constraint.Matches(zero));
 
-  TEST_OK(ct::content::parse_version_constraint(">1.0.0", constraint));
-  TEST_CHECK(constraint.canonical() == ">1.0.0");
-  TEST_CHECK(constraint.matches(exact));
-  TEST_CHECK(constraint.matches(other));
-  TEST_CHECK(!constraint.matches(zero));
+  TEST_OK(CT::Content::ParseVersionConstraint(">1.0.0", constraint));
+  TEST_CHECK(constraint.Canonical() == ">1.0.0");
+  TEST_CHECK(constraint.Matches(exact));
+  TEST_CHECK(constraint.Matches(other));
+  TEST_CHECK(!constraint.Matches(zero));
 
-  TEST_OK(ct::content::parse_version_constraint("<=1.2.3", constraint));
-  TEST_CHECK(constraint.canonical() == "<=1.2.3");
-  TEST_CHECK(constraint.matches(exact));
-  TEST_CHECK(constraint.matches(zero));
-  TEST_CHECK(!constraint.matches(version));
+  TEST_OK(CT::Content::ParseVersionConstraint("<=1.2.3", constraint));
+  TEST_CHECK(constraint.Canonical() == "<=1.2.3");
+  TEST_CHECK(constraint.Matches(exact));
+  TEST_CHECK(constraint.Matches(zero));
+  TEST_CHECK(!constraint.Matches(version));
 
-  TEST_OK(ct::content::parse_version_constraint("<1.2.3", constraint));
-  TEST_CHECK(constraint.canonical() == "<1.2.3");
-  TEST_CHECK(!constraint.matches(exact));
-  TEST_CHECK(constraint.matches(zero));
+  TEST_OK(CT::Content::ParseVersionConstraint("<1.2.3", constraint));
+  TEST_CHECK(constraint.Canonical() == "<1.2.3");
+  TEST_CHECK(!constraint.Matches(exact));
+  TEST_CHECK(constraint.Matches(zero));
 
-  TEST_OK(ct::content::parse_version_constraint("=1.2.3", constraint));
-  TEST_CHECK(constraint.canonical() == "=1.2.3");
-  TEST_CHECK(constraint.matches(exact));
+  TEST_OK(CT::Content::ParseVersionConstraint("=1.2.3", constraint));
+  TEST_CHECK(constraint.Canonical() == "=1.2.3");
+  TEST_CHECK(constraint.Matches(exact));
 
   for (const std::string text : {"", ">=", "=>1.2.3", ">= 1.2.3", "1.2.3,<2.0.0", "~1.2.3", "1.2", "1.2.3 "})
   {
-    TEST_ERROR(ct::content::parse_version_constraint(text, constraint), ErrorCategory::validation,
+    TEST_ERROR(CT::Content::ParseVersionConstraint(text, constraint), ErrorCategory::Validation,
                "content.invalid_version_constraint");
-    TEST_CHECK(constraint.canonical() == "=1.2.3");
+    TEST_CHECK(constraint.Canonical() == "=1.2.3");
   }
 
-  TEST_OK(ct::content::validate_source_origin(SourceOrigin{"authored", ""}));
-  TEST_OK(ct::content::validate_source_origin(SourceOrigin{"converted", "maps/zone_01.json"}));
-  TEST_OK(ct::content::validate_source_origin(SourceOrigin{"imported", "records/a-b/c.d"}));
+  TEST_OK(CT::Content::ValidateSourceOrigin(SourceOrigin{"authored", ""}));
+  TEST_OK(CT::Content::ValidateSourceOrigin(SourceOrigin{"converted", "maps/zone_01.json"}));
+  TEST_OK(CT::Content::ValidateSourceOrigin(SourceOrigin{"imported", "records/a-b/c.d"}));
 
-  const std::vector<SourceOrigin> bad_origins{
+  const std::vector<SourceOrigin> badOrigins{
     SourceOrigin{"", ""},         SourceOrigin{"Bad", ""},         SourceOrigin{"has space", ""},
     SourceOrigin{"kind", "/abs"}, SourceOrigin{"kind", "C:/file"}, SourceOrigin{"kind", ".."},
     SourceOrigin{"kind", "../x"}, SourceOrigin{"kind", "a/../b"},  SourceOrigin{"kind", "a\\b"},
     SourceOrigin{"kind", "a//b"}, SourceOrigin{"kind", "a/"},      SourceOrigin{"kind", "file name"},
     SourceOrigin{"kind", "a:b"},  SourceOrigin{"kind", "a\nb"},    SourceOrigin{"kind", "a?b"},
   };
-  for (const SourceOrigin& origin : bad_origins)
-    TEST_ERROR(ct::content::validate_source_origin(origin), ErrorCategory::validation, "content.invalid_origin");
+  for (const SourceOrigin& origin : badOrigins)
+    TEST_ERROR(CT::Content::ValidateSourceOrigin(origin), ErrorCategory::Validation, "content.invalid_origin");
 
   ContentLimits limits;
-  limits.max_origin_kind_length = 4;
-  limits.max_origin_locator_length = 8;
-  TEST_ERROR(ct::content::validate_source_origin(SourceOrigin{"kinds", ""}, limits), ErrorCategory::validation,
+  limits.maxOriginKindLength = 4;
+  limits.maxOriginLocatorLength = 8;
+  TEST_ERROR(CT::Content::ValidateSourceOrigin(SourceOrigin{"kinds", ""}, limits), ErrorCategory::Validation,
              "content.invalid_origin");
-  TEST_ERROR(ct::content::validate_source_origin(SourceOrigin{"kind", "abcdefghi"}, limits), ErrorCategory::validation,
+  TEST_ERROR(CT::Content::ValidateSourceOrigin(SourceOrigin{"kind", "abcdefghi"}, limits), ErrorCategory::Validation,
              "content.invalid_origin");
   return true;
 }
 
-bool test_reference_shape()
+bool TestReferenceShape()
 {
-  const ContentReference valid{test_m3_support::make_family("synthetic.trait"),
-                               test_m3_support::make_trait_id("demo.ns", "target")};
-  TEST_CHECK(valid.structurally_valid());
-  const ContentReference default_reference;
-  TEST_CHECK(!default_reference.structurally_valid());
-  const ContentReference wrong_family{test_m3_support::make_family("synthetic.option"),
-                                      test_m3_support::make_trait_id("demo.ns", "target")};
-  TEST_CHECK(wrong_family.structurally_valid());
-  TEST_CHECK(wrong_family.expected_family != valid.expected_family);
-  TEST_CHECK(wrong_family.target == valid.target);
+  const ContentReference valid{TestM3Support::MakeFamily("synthetic.trait"),
+                               TestM3Support::MakeTraitID("demo.ns", "target")};
+  TEST_CHECK(valid.StructurallyValid());
+  const ContentReference defaultReference;
+  TEST_CHECK(!defaultReference.StructurallyValid());
+  const ContentReference wrongFamily{TestM3Support::MakeFamily("synthetic.option"),
+                                     TestM3Support::MakeTraitID("demo.ns", "target")};
+  TEST_CHECK(wrongFamily.StructurallyValid());
+  TEST_CHECK(wrongFamily.expectedFamily != valid.expectedFamily);
+  TEST_CHECK(wrongFamily.target == valid.target);
   return true;
 }
 
@@ -327,13 +326,13 @@ bool test_reference_shape()
 
 int main()
 {
-  if (!test_valid_identity_equality_ordering_and_namespace_isolation())
+  if (!TestValidIdentityEqualityOrderingAndNamespaceIsolation())
     return 1;
-  if (!test_invalid_identity_diagnostics_and_bounds())
+  if (!TestInvalidIdentityDiagnosticsAndBounds())
     return 2;
-  if (!test_versions_constraints_and_source_origins())
+  if (!TestVersionsConstraintsAndSourceOrigins())
     return 3;
-  if (!test_reference_shape())
+  if (!TestReferenceShape())
     return 4;
   return 0;
 }

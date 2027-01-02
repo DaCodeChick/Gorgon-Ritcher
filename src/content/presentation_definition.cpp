@@ -14,46 +14,46 @@
 #include <utility>
 #include <vector>
 
-namespace ct::content
+namespace CT::Content
 {
 
 namespace
 {
 
-core::Status presentation_error(std::string message)
+Core::Status PresentationError(std::string message)
 {
-  return core::Status::error(core::ErrorCategory::validation, "content.invalid_presentation_definition",
+  return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_presentation_definition",
                              std::move(message));
 }
 
-core::Status limit_error(std::string_view what, std::size_t count, std::size_t limit)
+Core::Status LimitError(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return detail::content_limit_error("Presentation", what, count, limit);
+  return Detail::ContentLimitError("Presentation", what, count, limit);
 }
 
-bool valid_local_token(std::string_view text, const ContentLimits& limits) noexcept
+bool ValidLocalToken(std::string_view text, const ContentLimits& limits) noexcept
 {
-  return is_valid_local_token(text, limits);
+  return IsValidLocalToken(text, limits);
 }
 
-bool valid_dotted(std::string_view text, const ContentLimits& limits) noexcept
+bool ValidDotted(std::string_view text, const ContentLimits& limits) noexcept
 {
-  return detail::valid_dotted_tokens(text) && text.size() <= limits.max_family_length * 2u;
+  return Detail::ValidDottedTokens(text) && text.size() <= limits.maxFamilyLength * 2u;
 }
 
-bool valid_locale_shape(std::string_view locale) noexcept
+bool ValidLocaleShape(std::string_view locale) noexcept
 {
-  if (locale.empty() || !core::is_ascii_lower(locale.front()))
+  if (locale.empty() || !Core::IsAsciiLower(locale.front()))
     return false;
-  if (!(core::is_ascii_lower(locale.back()) || core::is_ascii_digit(locale.back())))
+  if (!(Core::IsAsciiLower(locale.back()) || Core::IsAsciiDigit(locale.back())))
     return false;
   for (const char character : locale)
-    if (!(core::is_ascii_lower(character) || core::is_ascii_digit(character) || character == '-' || character == '_'))
+    if (!(Core::IsAsciiLower(character) || Core::IsAsciiDigit(character) || character == '-' || character == '_'))
       return false;
   return true;
 }
 
-bool valid_color_shape(std::string_view color) noexcept
+bool ValidColorShape(std::string_view color) noexcept
 {
   if (color.size() != 6u)
     return false;
@@ -67,734 +67,728 @@ bool valid_color_shape(std::string_view color) noexcept
   return true;
 }
 
-core::Status validate_capability_requirement(const PresentationCapabilityRequirement& requirement,
-                                             const ContentLimits& limits)
+Core::Status ValidateCapabilityRequirement(const PresentationCapabilityRequirement& requirement,
+                                           const ContentLimits& limits)
 {
-  if (!valid_dotted(requirement.capability, limits))
-    return presentation_error("Presentation capability token is not a valid dotted lowercase token");
-  if (requirement.min_version == 0u)
-    return presentation_error("Presentation capability requirement version must be positive");
-  if (!requirement.fallback_capability.empty())
+  if (!ValidDotted(requirement.capability, limits))
+    return PresentationError("Presentation capability token is not a valid dotted lowercase token");
+  if (requirement.minVersion == 0u)
+    return PresentationError("Presentation capability requirement version must be positive");
+  if (!requirement.fallbackCapability.empty())
   {
-    if (!valid_dotted(requirement.fallback_capability, limits))
-      return presentation_error("Presentation fallback capability token is not a valid dotted lowercase token");
-    if (requirement.fallback_version == 0u)
-      return presentation_error("Presentation fallback capability version must be positive");
-    if (requirement.fallback_capability == requirement.capability)
-      return presentation_error("Presentation fallback capability must differ from the required capability");
+    if (!ValidDotted(requirement.fallbackCapability, limits))
+      return PresentationError("Presentation fallback capability token is not a valid dotted lowercase token");
+    if (requirement.fallbackVersion == 0u)
+      return PresentationError("Presentation fallback capability version must be positive");
+    if (requirement.fallbackCapability == requirement.capability)
+      return PresentationError("Presentation fallback capability must differ from the required capability");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_requirements(const std::vector<PresentationCapabilityRequirement>& requirements,
-                                   const ContentLimits& limits)
+Core::Status ValidateRequirements(const std::vector<PresentationCapabilityRequirement>& requirements,
+                                  const ContentLimits& limits)
 {
-  if (requirements.size() > limits.max_presentation_requirements)
-    return limit_error("presentation capability requirements", requirements.size(),
-                       limits.max_presentation_requirements);
+  if (requirements.size() > limits.maxPresentationRequirements)
+    return LimitError("presentation capability requirements", requirements.size(), limits.maxPresentationRequirements);
   for (const PresentationCapabilityRequirement& requirement : requirements)
   {
-    core::Status status = validate_capability_requirement(requirement, limits);
+    Core::Status status = ValidateCapabilityRequirement(requirement, limits);
     if (!status)
       return status;
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-bool requirement_less(const PresentationCapabilityRequirement& first,
-                      const PresentationCapabilityRequirement& second) noexcept
+bool RequirementLess(const PresentationCapabilityRequirement& first,
+                     const PresentationCapabilityRequirement& second) noexcept
 {
   if (first.capability != second.capability)
     return first.capability < second.capability;
-  if (first.min_version != second.min_version)
-    return first.min_version < second.min_version;
-  if (first.fallback_capability != second.fallback_capability)
-    return first.fallback_capability < second.fallback_capability;
-  return first.fallback_version < second.fallback_version;
+  if (first.minVersion != second.minVersion)
+    return first.minVersion < second.minVersion;
+  if (first.fallbackCapability != second.fallbackCapability)
+    return first.fallbackCapability < second.fallbackCapability;
+  return first.fallbackVersion < second.fallbackVersion;
 }
 
-void normalize_requirements(std::vector<PresentationCapabilityRequirement>& requirements)
+void NormalizeRequirements(std::vector<PresentationCapabilityRequirement>& requirements)
 {
-  std::sort(requirements.begin(), requirements.end(), requirement_less);
+  std::sort(requirements.begin(), requirements.end(), RequirementLess);
 }
 
-core::Status check_reference(const ContentReference& reference, std::string_view expected_family,
-                             std::string_view field_name, const ContentLimits& limits)
+Core::Status CheckReference(const ContentReference& reference, std::string_view expectedFamily,
+                            std::string_view fieldName, const ContentLimits& limits)
 {
-  if (!detail::reference_shape_valid(reference, limits) || reference.expected_family.value() != expected_family ||
-      reference.target.family().value() != expected_family)
+  if (!Detail::ReferenceShapeValid(reference, limits) || reference.expectedFamily.Value() != expectedFamily ||
+      reference.target.Family().Value() != expectedFamily)
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_reference",
-                               "Field '" + std::string(field_name) + "' must reference family '" +
-                                 std::string(expected_family) + "'");
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_reference",
+                               "Field '" + std::string(fieldName) + "' must reference family '" +
+                                 std::string(expectedFamily) + "'");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_bounded_text(std::string_view text, std::string_view what, const ContentLimits& limits,
-                                   bool allow_empty)
+Core::Status ValidateBoundedText(std::string_view text, std::string_view what, const ContentLimits& limits,
+                                 bool allowEmpty)
 {
-  if (!allow_empty && text.empty())
-    return presentation_error(std::string(what) + " must not be empty");
-  if (text.size() > limits.max_presentation_text_length)
-    return limit_error(what, text.size(), limits.max_presentation_text_length);
-  if (detail::has_ascii_control(text))
-    return presentation_error(std::string(what) + " must not contain ASCII control bytes");
-  return core::Status::ok();
+  if (!allowEmpty && text.empty())
+    return PresentationError(std::string(what) + " must not be empty");
+  if (text.size() > limits.maxPresentationTextLength)
+    return LimitError(what, text.size(), limits.maxPresentationTextLength);
+  if (Detail::HasAsciiControl(text))
+    return PresentationError(std::string(what) + " must not contain ASCII control bytes");
+  return Core::Status::Ok();
 }
 
-void normalize_visual(PresentationVisualDefinition& definition)
+void NormalizeVisual(PresentationVisualDefinition& definition)
 {
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
   for (std::string& color : definition.palette)
     std::transform(
       color.begin(), color.end(), color.begin(), [](char character)
       { return character >= 'A' && character <= 'F' ? static_cast<char>(character - 'A' + 'a') : character; });
 }
 
-core::Status validate_visual(const PresentationVisualDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateVisual(const PresentationVisualDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
   if (definition.width <= 0 || definition.height <= 0)
-    return presentation_error("Presentation visual dimensions must be positive");
-  if (definition.palette.size() > limits.max_presentation_palette)
-    return limit_error("presentation palette entries", definition.palette.size(), limits.max_presentation_palette);
-  if (definition.color_mode == PresentationColorMode::indexed && definition.palette.empty())
-    return presentation_error("Indexed presentation visual requires at least one palette entry");
-  if (definition.color_mode == PresentationColorMode::true_color && !definition.palette.empty())
-    return presentation_error("True-color presentation visual must not declare palette entries");
+    return PresentationError("Presentation visual dimensions must be positive");
+  if (definition.palette.size() > limits.maxPresentationPalette)
+    return LimitError("presentation palette entries", definition.palette.size(), limits.maxPresentationPalette);
+  if (definition.colorMode == PresentationColorMode::Indexed && definition.palette.empty())
+    return PresentationError("Indexed presentation visual requires at least one palette entry");
+  if (definition.colorMode == PresentationColorMode::TrueColor && !definition.palette.empty())
+    return PresentationError("True-color presentation visual must not declare palette entries");
   for (const std::string& color : definition.palette)
-    if (!valid_color_shape(color))
-      return presentation_error("Presentation palette entry must be a lowercase rrggbb color token");
-  return validate_requirements(definition.requirements, limits);
+    if (!ValidColorShape(color))
+      return PresentationError("Presentation palette entry must be a lowercase rrggbb color token");
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_animation(const PresentationAnimationDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateAnimation(const PresentationAnimationDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
   if (definition.frames.empty())
-    return presentation_error("Presentation animation requires at least one frame");
-  if (definition.frames.size() > limits.max_presentation_animation_frames)
-    return limit_error("presentation animation frames", definition.frames.size(),
-                       limits.max_presentation_animation_frames);
+    return PresentationError("Presentation animation requires at least one frame");
+  if (definition.frames.size() > limits.maxPresentationAnimationFrames)
+    return LimitError("presentation animation frames", definition.frames.size(), limits.maxPresentationAnimationFrames);
   for (const PresentationAnimationFrame& frame : definition.frames)
   {
-    status = check_reference(frame.visual, kPresentationVisualFamily, "visual", limits);
+    status = CheckReference(frame.visual, PresentationVisualFamily, "visual", limits);
     if (!status)
       return status;
-    if (frame.hold_ticks <= 0)
-      return presentation_error("Presentation animation frame hold_ticks must be positive");
+    if (frame.holdTicks <= 0)
+      return PresentationError("Presentation animation frame hold_ticks must be positive");
   }
   for (std::size_t index = 1; index < definition.frames.size(); ++index)
     if (definition.frames[index - 1] == definition.frames[index])
-      return presentation_error("Presentation animation must not declare consecutive identical frames");
-  return validate_requirements(definition.requirements, limits);
+      return PresentationError("Presentation animation must not declare consecutive identical frames");
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_scene(const PresentationSceneDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateScene(const PresentationSceneDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
   if (definition.layers.empty())
-    return presentation_error("Presentation scene requires at least one layer");
-  if (definition.layers.size() > limits.max_presentation_scene_layers)
-    return limit_error("presentation scene layers", definition.layers.size(), limits.max_presentation_scene_layers);
-  std::set<std::string> layer_names;
+    return PresentationError("Presentation scene requires at least one layer");
+  if (definition.layers.size() > limits.maxPresentationSceneLayers)
+    return LimitError("presentation scene layers", definition.layers.size(), limits.maxPresentationSceneLayers);
+  std::set<std::string> layerNames;
   for (const PresentationLayerDefinition& layer : definition.layers)
   {
-    if (!valid_local_token(layer.name, limits))
-      return presentation_error("Presentation layer name is not a valid local token");
-    if (!layer_names.insert(layer.name).second)
-      return presentation_error("Presentation layer '" + layer.name + "' is declared more than once");
+    if (!ValidLocalToken(layer.name, limits))
+      return PresentationError("Presentation layer name is not a valid local token");
+    if (!layerNames.insert(layer.name).second)
+      return PresentationError("Presentation layer '" + layer.name + "' is declared more than once");
     if (layer.visual.has_value() == layer.animation.has_value())
-      return presentation_error("Presentation layer '" + layer.name +
-                                "' must reference exactly one visual or animation");
+      return PresentationError("Presentation layer '" + layer.name +
+                               "' must reference exactly one visual or animation");
     if (layer.visual.has_value())
     {
-      status = check_reference(*layer.visual, kPresentationVisualFamily, "visual", limits);
+      status = CheckReference(*layer.visual, PresentationVisualFamily, "visual", limits);
       if (!status)
         return status;
     }
     if (layer.animation.has_value())
     {
-      status = check_reference(*layer.animation, kPresentationAnimationFamily, "animation", limits);
+      status = CheckReference(*layer.animation, PresentationAnimationFamily, "animation", limits);
       if (!status)
         return status;
     }
     if (layer.opacity < 0 || layer.opacity > 255)
-      return presentation_error("Presentation layer opacity must be within 0..255");
+      return PresentationError("Presentation layer opacity must be within 0..255");
     if (layer.parallax < 0 || layer.parallax > 1000)
-      return presentation_error("Presentation layer parallax must be within 0..1000 percent");
-    if (layer.has_clip && (layer.clip_width <= 0 || layer.clip_height <= 0))
-      return presentation_error("Presentation layer clip rectangle must have positive width and height");
+      return PresentationError("Presentation layer parallax must be within 0..1000 percent");
+    if (layer.hasClip && (layer.clipWidth <= 0 || layer.clipHeight <= 0))
+      return PresentationError("Presentation layer clip rectangle must have positive width and height");
   }
   if (definition.camera.zoom <= 0)
-    return presentation_error("Presentation camera zoom must be positive");
-  if (definition.camera.viewport_width <= 0 || definition.camera.viewport_height <= 0)
-    return presentation_error("Presentation viewport dimensions must be positive");
+    return PresentationError("Presentation camera zoom must be positive");
+  if (definition.camera.viewportWidth <= 0 || definition.camera.viewportHeight <= 0)
+    return PresentationError("Presentation viewport dimensions must be positive");
   if (definition.transition.ticks < 0)
-    return presentation_error("Presentation transition ticks must be non-negative");
-  if (!valid_color_shape(definition.backdrop_color))
-    return presentation_error("Presentation scene backdrop color must be a lowercase rrggbb token");
-  return validate_requirements(definition.requirements, limits);
+    return PresentationError("Presentation transition ticks must be non-negative");
+  if (!ValidColorShape(definition.backdropColor))
+    return PresentationError("Presentation scene backdrop color must be a lowercase rrggbb token");
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_font(const PresentationFontDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateFont(const PresentationFontDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
-  if (!valid_local_token(definition.family, limits))
-    return presentation_error("Presentation font family is not a valid local token");
-  if (!valid_local_token(definition.style, limits))
-    return presentation_error("Presentation font style is not a valid local token");
+  if (!ValidLocalToken(definition.family, limits))
+    return PresentationError("Presentation font family is not a valid local token");
+  if (!ValidLocalToken(definition.style, limits))
+    return PresentationError("Presentation font style is not a valid local token");
   if (definition.ascent < 0 || definition.descent < 0)
-    return presentation_error("Presentation font metrics must be non-negative");
-  if (definition.glyph_ranges.size() > limits.max_presentation_glyph_ranges)
-    return limit_error("presentation glyph ranges", definition.glyph_ranges.size(),
-                       limits.max_presentation_glyph_ranges);
-  for (const PresentationGlyphRange& range : definition.glyph_ranges)
+    return PresentationError("Presentation font metrics must be non-negative");
+  if (definition.glyphRanges.size() > limits.maxPresentationGlyphRanges)
+    return LimitError("presentation glyph ranges", definition.glyphRanges.size(), limits.maxPresentationGlyphRanges);
+  for (const PresentationGlyphRange& range : definition.glyphRanges)
     if (range.first > range.last || range.last > 0x10FFFFu)
-      return presentation_error("Presentation glyph range must be ordered within Unicode code point bounds");
+      return PresentationError("Presentation glyph range must be ordered within Unicode code point bounds");
   if (definition.fallback.has_value())
   {
-    status = check_reference(*definition.fallback, kPresentationFontFamily, "fallback", limits);
+    status = CheckReference(*definition.fallback, PresentationFontFamily, "fallback", limits);
     if (!status)
       return status;
     if (definition.fallback->target == definition.id)
-      return presentation_error("Presentation font fallback must not reference itself");
+      return PresentationError("Presentation font fallback must not reference itself");
   }
-  return validate_requirements(definition.requirements, limits);
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_text(const PresentationTextDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateText(const PresentationTextDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
-  if (!valid_local_token(definition.key, limits))
-    return presentation_error("Presentation text key is not a valid local token");
-  status = validate_presentation_locale(definition.default_locale, limits);
+  if (!ValidLocalToken(definition.key, limits))
+    return PresentationError("Presentation text key is not a valid local token");
+  status = ValidatePresentationLocale(definition.defaultLocale, limits);
   if (!status)
     return status;
-  if (!definition.fallback_locale.empty())
+  if (!definition.fallbackLocale.empty())
   {
-    status = validate_presentation_locale(definition.fallback_locale, limits);
+    status = ValidatePresentationLocale(definition.fallbackLocale, limits);
     if (!status)
       return status;
   }
-  status = validate_bounded_text(definition.default_text, "presentation default text", limits, false);
+  status = ValidateBoundedText(definition.defaultText, "presentation default text", limits, false);
   if (!status)
     return status;
-  if (definition.entries.size() > limits.max_presentation_text_entries)
-    return limit_error("presentation localized entries", definition.entries.size(),
-                       limits.max_presentation_text_entries);
+  if (definition.entries.size() > limits.maxPresentationTextEntries)
+    return LimitError("presentation localized entries", definition.entries.size(), limits.maxPresentationTextEntries);
   std::set<std::string> locales;
   for (const PresentationTextEntry& entry : definition.entries)
   {
-    status = validate_presentation_locale(entry.locale, limits);
+    status = ValidatePresentationLocale(entry.locale, limits);
     if (!status)
       return status;
-    if (entry.locale == definition.default_locale)
-      return presentation_error("Presentation text must not duplicate its default locale in localized entries");
+    if (entry.locale == definition.defaultLocale)
+      return PresentationError("Presentation text must not duplicate its default locale in localized entries");
     if (!locales.insert(entry.locale).second)
-      return presentation_error("Presentation text locale '" + entry.locale + "' is declared more than once");
-    status = validate_bounded_text(entry.text, "presentation localized text", limits, false);
+      return PresentationError("Presentation text locale '" + entry.locale + "' is declared more than once");
+    status = ValidateBoundedText(entry.text, "presentation localized text", limits, false);
     if (!status)
       return status;
   }
   if (definition.font.has_value())
   {
-    status = check_reference(*definition.font, kPresentationFontFamily, "font", limits);
+    status = CheckReference(*definition.font, PresentationFontFamily, "font", limits);
     if (!status)
       return status;
   }
   if (definition.alignment != "left" && definition.alignment != "center" && definition.alignment != "right")
-    return presentation_error("Presentation text alignment must be left, center or right");
-  if (definition.max_width <= 0 || definition.max_lines <= 0)
-    return presentation_error("Presentation text layout limits must be positive");
-  return validate_requirements(definition.requirements, limits);
+    return PresentationError("Presentation text alignment must be left, center or right");
+  if (definition.maxWidth <= 0 || definition.maxLines <= 0)
+    return PresentationError("Presentation text layout limits must be positive");
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_ui(const PresentationUiDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateUI(const PresentationUIDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
   if (definition.elements.empty())
-    return presentation_error("Presentation UI requires at least one element");
-  if (definition.elements.size() > limits.max_presentation_ui_elements)
-    return limit_error("presentation UI elements", definition.elements.size(), limits.max_presentation_ui_elements);
+    return PresentationError("Presentation UI requires at least one element");
+  if (definition.elements.size() > limits.maxPresentationUIElements)
+    return LimitError("presentation UI elements", definition.elements.size(), limits.maxPresentationUIElements);
   std::set<std::string> names;
-  bool initial_focus_found = definition.initial_focus.empty();
-  for (const PresentationUiElementDefinition& element : definition.elements)
+  bool initialFocusFound = definition.initialFocus.empty();
+  for (const PresentationUIElementDefinition& element : definition.elements)
   {
-    if (!valid_local_token(element.name, limits))
-      return presentation_error("Presentation UI element name is not a valid local token");
+    if (!ValidLocalToken(element.name, limits))
+      return PresentationError("Presentation UI element name is not a valid local token");
     if (!names.insert(element.name).second)
-      return presentation_error("Presentation UI element '" + element.name + "' is declared more than once");
-    if (!valid_local_token(element.kind, limits))
-      return presentation_error("Presentation UI element kind is not a valid local token");
+      return PresentationError("Presentation UI element '" + element.name + "' is declared more than once");
+    if (!ValidLocalToken(element.kind, limits))
+      return PresentationError("Presentation UI element kind is not a valid local token");
     if (element.width <= 0 || element.height <= 0)
-      return presentation_error("Presentation UI element dimensions must be positive");
-    if (!element.action.empty() && !valid_local_token(element.action, limits))
-      return presentation_error("Presentation UI element action is not a valid local token");
+      return PresentationError("Presentation UI element dimensions must be positive");
+    if (!element.action.empty() && !ValidLocalToken(element.action, limits))
+      return PresentationError("Presentation UI element action is not a valid local token");
     if (element.text.has_value())
     {
-      status = check_reference(*element.text, kPresentationTextFamily, "text", limits);
+      status = CheckReference(*element.text, PresentationTextFamily, "text", limits);
       if (!status)
         return status;
     }
     if (element.visual.has_value())
     {
-      status = check_reference(*element.visual, kPresentationVisualFamily, "visual", limits);
+      status = CheckReference(*element.visual, PresentationVisualFamily, "visual", limits);
       if (!status)
         return status;
     }
-    if (!definition.initial_focus.empty() && element.name == definition.initial_focus)
+    if (!definition.initialFocus.empty() && element.name == definition.initialFocus)
     {
       if (!element.focusable)
-        return presentation_error("Presentation UI initial focus must name a focusable element");
-      initial_focus_found = true;
+        return PresentationError("Presentation UI initial focus must name a focusable element");
+      initialFocusFound = true;
     }
   }
-  if (!initial_focus_found)
-    return presentation_error("Presentation UI initial focus '" + definition.initial_focus +
-                              "' does not name a declared element");
-  return validate_requirements(definition.requirements, limits);
+  if (!initialFocusFound)
+    return PresentationError("Presentation UI initial focus '" + definition.initialFocus +
+                             "' does not name a declared element");
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_audio(const PresentationAudioDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateAudio(const PresentationAudioDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
   if (definition.tempo <= 0)
-    return presentation_error("Presentation audio tempo must be positive");
-  if (definition.steps.size() > limits.max_presentation_audio_steps)
-    return limit_error("presentation audio steps", definition.steps.size(), limits.max_presentation_audio_steps);
-  if (definition.representation == PresentationAudioRepresentation::sequence)
+    return PresentationError("Presentation audio tempo must be positive");
+  if (definition.steps.size() > limits.maxPresentationAudioSteps)
+    return LimitError("presentation audio steps", definition.steps.size(), limits.maxPresentationAudioSteps);
+  if (definition.representation == PresentationAudioRepresentation::Sequence)
   {
     if (definition.steps.empty())
-      return presentation_error("Sequence presentation audio requires at least one step");
-    if (definition.sample_frames != 0)
-      return presentation_error("Sequence presentation audio must not declare sample_frames");
+      return PresentationError("Sequence presentation audio requires at least one step");
+    if (definition.sampleFrames != 0)
+      return PresentationError("Sequence presentation audio must not declare sample_frames");
     for (const PresentationAudioStep& step : definition.steps)
     {
       if (step.tick < 0)
-        return presentation_error("Presentation audio step tick must be non-negative");
+        return PresentationError("Presentation audio step tick must be non-negative");
       if (step.tone < 0 || step.tone > 127)
-        return presentation_error("Presentation audio tone must be within 0..127");
-      if (step.duration_ticks <= 0)
-        return presentation_error("Presentation audio step duration must be positive");
+        return PresentationError("Presentation audio tone must be within 0..127");
+      if (step.durationTicks <= 0)
+        return PresentationError("Presentation audio step duration must be positive");
       if (step.gain < 0 || step.gain > 255)
-        return presentation_error("Presentation audio step gain must be within 0..255");
+        return PresentationError("Presentation audio step gain must be within 0..255");
     }
-    if (definition.loop_start < 0 || definition.loop_end < definition.loop_start ||
-        definition.loop_end > static_cast<std::int32_t>(definition.steps.size()))
-      return presentation_error("Presentation audio loop region is outside the sequence step range");
-    if (definition.loop && definition.loop_end <= definition.loop_start)
-      return presentation_error("Looping presentation audio requires a non-empty loop region");
+    if (definition.loopStart < 0 || definition.loopEnd < definition.loopStart ||
+        definition.loopEnd > static_cast<std::int32_t>(definition.steps.size()))
+      return PresentationError("Presentation audio loop region is outside the sequence step range");
+    if (definition.loop && definition.loopEnd <= definition.loopStart)
+      return PresentationError("Looping presentation audio requires a non-empty loop region");
   }
   else
   {
     if (!definition.steps.empty())
-      return presentation_error("Sample presentation audio must not declare sequence steps");
-    if (definition.sample_frames <= 0)
-      return presentation_error("Sample presentation audio requires positive sample_frames");
-    if (definition.loop || definition.loop_start != 0 || definition.loop_end != 0)
-      return presentation_error("Sample presentation audio must not declare sequence loop region fields");
+      return PresentationError("Sample presentation audio must not declare sequence steps");
+    if (definition.sampleFrames <= 0)
+      return PresentationError("Sample presentation audio requires positive sample_frames");
+    if (definition.loop || definition.loopStart != 0 || definition.loopEnd != 0)
+      return PresentationError("Sample presentation audio must not declare sequence loop region fields");
   }
-  return validate_requirements(definition.requirements, limits);
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_cue(const PresentationCueDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateCue(const PresentationCueDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
   if (definition.entries.empty())
-    return presentation_error("Presentation cue timeline requires at least one entry");
-  if (definition.entries.size() > limits.max_presentation_cue_entries)
-    return limit_error("presentation cue entries", definition.entries.size(), limits.max_presentation_cue_entries);
+    return PresentationError("Presentation cue timeline requires at least one entry");
+  if (definition.entries.size() > limits.maxPresentationCueEntries)
+    return LimitError("presentation cue entries", definition.entries.size(), limits.maxPresentationCueEntries);
   for (const PresentationCueEntry& entry : definition.entries)
   {
     if (entry.tick < 0)
-      return presentation_error("Presentation cue tick must be non-negative");
+      return PresentationError("Presentation cue tick must be non-negative");
     if (entry.gain < 0 || entry.gain > 255)
-      return presentation_error("Presentation cue gain must be within 0..255");
-    if (entry.duration_ticks < 0)
-      return presentation_error("Presentation cue duration must be non-negative");
+      return PresentationError("Presentation cue gain must be within 0..255");
+    if (entry.durationTicks < 0)
+      return PresentationError("Presentation cue duration must be non-negative");
     if (entry.audio.has_value())
     {
-      status = check_reference(*entry.audio, kPresentationAudioFamily, "audio", limits);
+      status = CheckReference(*entry.audio, PresentationAudioFamily, "audio", limits);
       if (!status)
         return status;
     }
-    const bool requires_audio =
-      entry.action == PresentationCueAction::play_music || entry.action == PresentationCueAction::play_sfx;
-    if (requires_audio && !entry.audio.has_value())
-      return presentation_error("Presentation cue play action requires an audio reference");
-    if (!requires_audio && entry.audio.has_value())
-      return presentation_error("Presentation cue action does not accept an audio reference");
-    if (entry.loop && entry.action != PresentationCueAction::play_music)
-      return presentation_error("Presentation cue loop is only valid for music play actions");
-    if (entry.action == PresentationCueAction::fade_music && entry.duration_ticks == 0)
-      return presentation_error("Presentation cue fade action requires positive duration");
+    const bool requiresAudio =
+      entry.action == PresentationCueAction::PlayMusic || entry.action == PresentationCueAction::PlaySfx;
+    if (requiresAudio && !entry.audio.has_value())
+      return PresentationError("Presentation cue play action requires an audio reference");
+    if (!requiresAudio && entry.audio.has_value())
+      return PresentationError("Presentation cue action does not accept an audio reference");
+    if (entry.loop && entry.action != PresentationCueAction::PlayMusic)
+      return PresentationError("Presentation cue loop is only valid for music play actions");
+    if (entry.action == PresentationCueAction::FadeMusic && entry.durationTicks == 0)
+      return PresentationError("Presentation cue fade action requires positive duration");
   }
-  return validate_requirements(definition.requirements, limits);
+  return ValidateRequirements(definition.requirements, limits);
 }
 
-core::Status validate_show(const PresentationShowDefinition& definition, const ContentLimits& limits)
+Core::Status ValidateShow(const PresentationShowDefinition& definition, const ContentLimits& limits)
 {
-  core::Status status = validate_content_label(definition.label, limits);
+  Core::Status status = ValidateContentLabel(definition.label, limits);
   if (!status)
     return status;
-  status = validate_content_description(definition.description, limits);
+  status = ValidateContentDescription(definition.description, limits);
   if (!status)
     return status;
-  status = check_reference(definition.scene, kPresentationSceneFamily, "scene", limits);
+  status = CheckReference(definition.scene, PresentationSceneFamily, "scene", limits);
   if (!status)
     return status;
-  status = check_reference(definition.ui, kPresentationUiFamily, "ui", limits);
+  status = CheckReference(definition.ui, PresentationUIFamily, "ui", limits);
   if (!status)
     return status;
-  status = check_reference(definition.cue, kPresentationCueFamily, "cue", limits);
+  status = CheckReference(definition.cue, PresentationCueFamily, "cue", limits);
   if (!status)
     return status;
-  if (definition.texts.size() > limits.max_presentation_show_texts)
-    return limit_error("presentation show text references", definition.texts.size(),
-                       limits.max_presentation_show_texts);
+  if (definition.texts.size() > limits.maxPresentationShowTexts)
+    return LimitError("presentation show text references", definition.texts.size(), limits.maxPresentationShowTexts);
   for (const ContentReference& text : definition.texts)
   {
-    status = check_reference(text, kPresentationTextFamily, "text", limits);
+    status = CheckReference(text, PresentationTextFamily, "text", limits);
     if (!status)
       return status;
   }
   if (definition.font.has_value())
   {
-    status = check_reference(*definition.font, kPresentationFontFamily, "font", limits);
+    status = CheckReference(*definition.font, PresentationFontFamily, "font", limits);
     if (!status)
       return status;
   }
-  status = validate_presentation_locale(definition.default_locale, limits);
+  status = ValidatePresentationLocale(definition.defaultLocale, limits);
   if (!status)
     return status;
-  status = validate_presentation_locale(definition.fallback_locale, limits);
+  status = ValidatePresentationLocale(definition.fallbackLocale, limits);
   if (!status)
     return status;
-  return validate_requirements(definition.requirements, limits);
+  return ValidateRequirements(definition.requirements, limits);
 }
 
 } // namespace
 
-const char* to_string(PresentationVisualKind kind) noexcept
+const char* ToString(PresentationVisualKind kind) noexcept
 {
   switch (kind)
   {
-    case PresentationVisualKind::sprite:
+    case PresentationVisualKind::Sprite:
       return "sprite";
-    case PresentationVisualKind::layer:
+    case PresentationVisualKind::Layer:
       return "layer";
-    case PresentationVisualKind::backdrop:
+    case PresentationVisualKind::Backdrop:
       return "backdrop";
-    case PresentationVisualKind::effect_source:
+    case PresentationVisualKind::EffectSource:
       return "effect_source";
   }
   return "sprite";
 }
 
-std::optional<PresentationVisualKind> presentation_visual_kind_from_token(std::string_view token) noexcept
+std::optional<PresentationVisualKind> PresentationVisualKindFromToken(std::string_view token) noexcept
 {
   if (token == "sprite")
-    return PresentationVisualKind::sprite;
+    return PresentationVisualKind::Sprite;
   if (token == "layer")
-    return PresentationVisualKind::layer;
+    return PresentationVisualKind::Layer;
   if (token == "backdrop")
-    return PresentationVisualKind::backdrop;
+    return PresentationVisualKind::Backdrop;
   if (token == "effect_source")
-    return PresentationVisualKind::effect_source;
+    return PresentationVisualKind::EffectSource;
   return std::nullopt;
 }
 
-const char* to_string(PresentationColorMode mode) noexcept
+const char* ToString(PresentationColorMode mode) noexcept
 {
   switch (mode)
   {
-    case PresentationColorMode::indexed:
+    case PresentationColorMode::Indexed:
       return "indexed";
-    case PresentationColorMode::true_color:
+    case PresentationColorMode::TrueColor:
       return "true_color";
   }
   return "indexed";
 }
 
-std::optional<PresentationColorMode> presentation_color_mode_from_token(std::string_view token) noexcept
+std::optional<PresentationColorMode> PresentationColorModeFromToken(std::string_view token) noexcept
 {
   if (token == "indexed")
-    return PresentationColorMode::indexed;
+    return PresentationColorMode::Indexed;
   if (token == "true_color")
-    return PresentationColorMode::true_color;
+    return PresentationColorMode::TrueColor;
   return std::nullopt;
 }
 
-const char* to_string(PresentationEffectKind kind) noexcept
+const char* ToString(PresentationEffectKind kind) noexcept
 {
   switch (kind)
   {
-    case PresentationEffectKind::none:
+    case PresentationEffectKind::None:
       return "none";
-    case PresentationEffectKind::palette_cycle:
+    case PresentationEffectKind::PaletteCycle:
       return "palette_cycle";
-    case PresentationEffectKind::scroll:
+    case PresentationEffectKind::Scroll:
       return "scroll";
-    case PresentationEffectKind::blend_add:
+    case PresentationEffectKind::BlendAdd:
       return "blend_add";
-    case PresentationEffectKind::mask:
+    case PresentationEffectKind::Mask:
       return "mask";
-    case PresentationEffectKind::particles:
+    case PresentationEffectKind::Particles:
       return "particles";
-    case PresentationEffectKind::dynamic_lighting:
+    case PresentationEffectKind::DynamicLighting:
       return "dynamic_lighting";
-    case PresentationEffectKind::programmable:
+    case PresentationEffectKind::Programmable:
       return "programmable";
   }
   return "none";
 }
 
-std::optional<PresentationEffectKind> presentation_effect_kind_from_token(std::string_view token) noexcept
+std::optional<PresentationEffectKind> PresentationEffectKindFromToken(std::string_view token) noexcept
 {
   for (const PresentationEffectKind kind :
-       {PresentationEffectKind::none, PresentationEffectKind::palette_cycle, PresentationEffectKind::scroll,
-        PresentationEffectKind::blend_add, PresentationEffectKind::mask, PresentationEffectKind::particles,
-        PresentationEffectKind::dynamic_lighting, PresentationEffectKind::programmable})
+       {PresentationEffectKind::None, PresentationEffectKind::PaletteCycle, PresentationEffectKind::Scroll,
+        PresentationEffectKind::BlendAdd, PresentationEffectKind::Mask, PresentationEffectKind::Particles,
+        PresentationEffectKind::DynamicLighting, PresentationEffectKind::Programmable})
   {
-    if (token == to_string(kind))
+    if (token == ToString(kind))
       return kind;
   }
   return std::nullopt;
 }
 
-const char* to_string(PresentationBlendMode mode) noexcept
+const char* ToString(PresentationBlendMode mode) noexcept
 {
   switch (mode)
   {
-    case PresentationBlendMode::alpha:
+    case PresentationBlendMode::Alpha:
       return "alpha";
-    case PresentationBlendMode::add:
+    case PresentationBlendMode::Add:
       return "add";
-    case PresentationBlendMode::multiply:
+    case PresentationBlendMode::Multiply:
       return "multiply";
   }
   return "alpha";
 }
 
-std::optional<PresentationBlendMode> presentation_blend_mode_from_token(std::string_view token) noexcept
+std::optional<PresentationBlendMode> PresentationBlendModeFromToken(std::string_view token) noexcept
 {
   if (token == "alpha")
-    return PresentationBlendMode::alpha;
+    return PresentationBlendMode::Alpha;
   if (token == "add")
-    return PresentationBlendMode::add;
+    return PresentationBlendMode::Add;
   if (token == "multiply")
-    return PresentationBlendMode::multiply;
+    return PresentationBlendMode::Multiply;
   return std::nullopt;
 }
 
-const char* to_string(PresentationTransitionKind kind) noexcept
+const char* ToString(PresentationTransitionKind kind) noexcept
 {
   switch (kind)
   {
-    case PresentationTransitionKind::cut:
+    case PresentationTransitionKind::Cut:
       return "cut";
-    case PresentationTransitionKind::fade:
+    case PresentationTransitionKind::Fade:
       return "fade";
-    case PresentationTransitionKind::slide:
+    case PresentationTransitionKind::Slide:
       return "slide";
-    case PresentationTransitionKind::wipe:
+    case PresentationTransitionKind::Wipe:
       return "wipe";
-    case PresentationTransitionKind::dissolve:
+    case PresentationTransitionKind::Dissolve:
       return "dissolve";
   }
   return "cut";
 }
 
-std::optional<PresentationTransitionKind> presentation_transition_kind_from_token(std::string_view token) noexcept
+std::optional<PresentationTransitionKind> PresentationTransitionKindFromToken(std::string_view token) noexcept
 {
   if (token == "cut")
-    return PresentationTransitionKind::cut;
+    return PresentationTransitionKind::Cut;
   if (token == "fade")
-    return PresentationTransitionKind::fade;
+    return PresentationTransitionKind::Fade;
   if (token == "slide")
-    return PresentationTransitionKind::slide;
+    return PresentationTransitionKind::Slide;
   if (token == "wipe")
-    return PresentationTransitionKind::wipe;
+    return PresentationTransitionKind::Wipe;
   if (token == "dissolve")
-    return PresentationTransitionKind::dissolve;
+    return PresentationTransitionKind::Dissolve;
   return std::nullopt;
 }
 
-const char* to_string(TextExecutionFamily family) noexcept
+const char* ToString(TextExecutionFamily family) noexcept
 {
   switch (family)
   {
-    case TextExecutionFamily::menu:
+    case TextExecutionFamily::Menu:
       return "menu";
-    case TextExecutionFamily::dialogue:
+    case TextExecutionFamily::Dialogue:
       return "dialogue";
-    case TextExecutionFamily::help:
+    case TextExecutionFamily::Help:
       return "help";
   }
   return "dialogue";
 }
 
-std::optional<TextExecutionFamily> text_execution_family_from_token(std::string_view token) noexcept
+std::optional<TextExecutionFamily> TextExecutionFamilyFromToken(std::string_view token) noexcept
 {
   if (token == "menu")
-    return TextExecutionFamily::menu;
+    return TextExecutionFamily::Menu;
   if (token == "dialogue")
-    return TextExecutionFamily::dialogue;
+    return TextExecutionFamily::Dialogue;
   if (token == "help")
-    return TextExecutionFamily::help;
+    return TextExecutionFamily::Help;
   return std::nullopt;
 }
 
-const char* to_string(PresentationAudioKind kind) noexcept
+const char* ToString(PresentationAudioKind kind) noexcept
 {
   switch (kind)
   {
-    case PresentationAudioKind::music:
+    case PresentationAudioKind::Music:
       return "music";
-    case PresentationAudioKind::sound_effect:
+    case PresentationAudioKind::SoundEffect:
       return "sound_effect";
   }
   return "music";
 }
 
-std::optional<PresentationAudioKind> presentation_audio_kind_from_token(std::string_view token) noexcept
+std::optional<PresentationAudioKind> PresentationAudioKindFromToken(std::string_view token) noexcept
 {
   if (token == "music")
-    return PresentationAudioKind::music;
+    return PresentationAudioKind::Music;
   if (token == "sound_effect")
-    return PresentationAudioKind::sound_effect;
+    return PresentationAudioKind::SoundEffect;
   return std::nullopt;
 }
 
-const char* to_string(PresentationAudioRepresentation representation) noexcept
+const char* ToString(PresentationAudioRepresentation representation) noexcept
 {
   switch (representation)
   {
-    case PresentationAudioRepresentation::sequence:
+    case PresentationAudioRepresentation::Sequence:
       return "sequence";
-    case PresentationAudioRepresentation::sample:
+    case PresentationAudioRepresentation::Sample:
       return "sample";
   }
   return "sequence";
 }
 
-std::optional<PresentationAudioRepresentation>
-presentation_audio_representation_from_token(std::string_view token) noexcept
+std::optional<PresentationAudioRepresentation> PresentationAudioRepresentationFromToken(std::string_view token) noexcept
 {
   if (token == "sequence")
-    return PresentationAudioRepresentation::sequence;
+    return PresentationAudioRepresentation::Sequence;
   if (token == "sample")
-    return PresentationAudioRepresentation::sample;
+    return PresentationAudioRepresentation::Sample;
   return std::nullopt;
 }
 
-const char* to_string(PresentationCueAction action) noexcept
+const char* ToString(PresentationCueAction action) noexcept
 {
   switch (action)
   {
-    case PresentationCueAction::play_music:
+    case PresentationCueAction::PlayMusic:
       return "play_music";
-    case PresentationCueAction::stop_music:
+    case PresentationCueAction::StopMusic:
       return "stop_music";
-    case PresentationCueAction::fade_music:
+    case PresentationCueAction::FadeMusic:
       return "fade_music";
-    case PresentationCueAction::play_sfx:
+    case PresentationCueAction::PlaySfx:
       return "play_sfx";
-    case PresentationCueAction::stop_sfx:
+    case PresentationCueAction::StopSfx:
       return "stop_sfx";
-    case PresentationCueAction::set_gain:
+    case PresentationCueAction::SetGain:
       return "set_gain";
   }
   return "play_music";
 }
 
-std::optional<PresentationCueAction> presentation_cue_action_from_token(std::string_view token) noexcept
+std::optional<PresentationCueAction> PresentationCueActionFromToken(std::string_view token) noexcept
 {
   for (const PresentationCueAction action :
-       {PresentationCueAction::play_music, PresentationCueAction::stop_music, PresentationCueAction::fade_music,
-        PresentationCueAction::play_sfx, PresentationCueAction::stop_sfx, PresentationCueAction::set_gain})
+       {PresentationCueAction::PlayMusic, PresentationCueAction::StopMusic, PresentationCueAction::FadeMusic,
+        PresentationCueAction::PlaySfx, PresentationCueAction::StopSfx, PresentationCueAction::SetGain})
   {
-    if (token == to_string(action))
+    if (token == ToString(action))
       return action;
   }
   return std::nullopt;
 }
 
-core::Status validate_presentation_locale(std::string_view locale, const ContentLimits& limits)
+Core::Status ValidatePresentationLocale(std::string_view locale, const ContentLimits& limits)
 {
-  if (locale.empty() || locale.size() > limits.max_family_length || !valid_locale_shape(locale))
+  if (locale.empty() || locale.size() > limits.maxFamilyLength || !ValidLocaleShape(locale))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_presentation_locale",
-                               "Invalid presentation locale token '" + detail::diagnostic_excerpt(locale) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_presentation_locale",
+                               "Invalid presentation locale token '" + Detail::DiagnosticExcerpt(locale) +
                                  "': expected a lowercase locale token such as 'en' or 'fr-ca'");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-core::Status validate_presentation_color(std::string_view color, const ContentLimits& limits)
+Core::Status ValidatePresentationColor(std::string_view color, const ContentLimits& limits)
 {
-  if (color.size() > limits.max_family_length || !valid_color_shape(color))
+  if (color.size() > limits.maxFamilyLength || !ValidColorShape(color))
   {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_presentation_color",
-                               "Invalid presentation color token '" + detail::diagnostic_excerpt(color) +
+    return Core::Status::Error(Core::ErrorCategory::Validation, "content.invalid_presentation_color",
+                               "Invalid presentation color token '" + Detail::DiagnosticExcerpt(color) +
                                  "': expected rrggbb");
   }
-  return core::Status::ok();
+  return Core::Status::Ok();
 }
 
-void normalize_presentation_definition(PresentationVisualDefinition& definition)
+void NormalizePresentationDefinition(PresentationVisualDefinition& definition)
 {
-  normalize_visual(definition);
+  NormalizeVisual(definition);
 }
 
-void normalize_presentation_definition(PresentationAnimationDefinition& definition)
+void NormalizePresentationDefinition(PresentationAnimationDefinition& definition)
 {
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationSceneDefinition& definition)
+void NormalizePresentationDefinition(PresentationSceneDefinition& definition)
 {
   std::sort(definition.layers.begin(), definition.layers.end(),
             [](const PresentationLayerDefinition& first, const PresentationLayerDefinition& second)
@@ -803,42 +797,42 @@ void normalize_presentation_definition(PresentationSceneDefinition& definition)
                 return first.order < second.order;
               return first.name < second.name;
             });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationFontDefinition& definition)
+void NormalizePresentationDefinition(PresentationFontDefinition& definition)
 {
-  std::sort(definition.glyph_ranges.begin(), definition.glyph_ranges.end(),
+  std::sort(definition.glyphRanges.begin(), definition.glyphRanges.end(),
             [](const PresentationGlyphRange& first, const PresentationGlyphRange& second)
             {
               if (first.first != second.first)
                 return first.first < second.first;
               return first.last < second.last;
             });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationTextDefinition& definition)
+void NormalizePresentationDefinition(PresentationTextDefinition& definition)
 {
   std::sort(definition.entries.begin(), definition.entries.end(),
             [](const PresentationTextEntry& first, const PresentationTextEntry& second)
             { return first.locale < second.locale; });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationUiDefinition& definition)
+void NormalizePresentationDefinition(PresentationUIDefinition& definition)
 {
   std::sort(definition.elements.begin(), definition.elements.end(),
-            [](const PresentationUiElementDefinition& first, const PresentationUiElementDefinition& second)
+            [](const PresentationUIElementDefinition& first, const PresentationUIElementDefinition& second)
             {
               if (first.order != second.order)
                 return first.order < second.order;
               return first.name < second.name;
             });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationAudioDefinition& definition)
+void NormalizePresentationDefinition(PresentationAudioDefinition& definition)
 {
   std::sort(definition.steps.begin(), definition.steps.end(),
             [](const PresentationAudioStep& first, const PresentationAudioStep& second)
@@ -847,175 +841,170 @@ void normalize_presentation_definition(PresentationAudioDefinition& definition)
                 return first.tick < second.tick;
               if (first.tone != second.tone)
                 return first.tone < second.tone;
-              if (first.duration_ticks != second.duration_ticks)
-                return first.duration_ticks < second.duration_ticks;
+              if (first.durationTicks != second.durationTicks)
+                return first.durationTicks < second.durationTicks;
               return first.gain < second.gain;
             });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationCueDefinition& definition)
+void NormalizePresentationDefinition(PresentationCueDefinition& definition)
 {
   std::sort(definition.entries.begin(), definition.entries.end(),
             [](const PresentationCueEntry& first, const PresentationCueEntry& second)
             {
               if (first.tick != second.tick)
                 return first.tick < second.tick;
-              const std::string_view first_action = to_string(first.action);
-              const std::string_view second_action = to_string(second.action);
-              if (first_action != second_action)
-                return first_action < second_action;
-              const std::string first_audio = first.audio.has_value() ? first.audio->target.canonical() : std::string();
-              const std::string second_audio =
-                second.audio.has_value() ? second.audio->target.canonical() : std::string();
-              if (first_audio != second_audio)
-                return first_audio < second_audio;
+              const std::string_view firstAction = ToString(first.action);
+              const std::string_view secondAction = ToString(second.action);
+              if (firstAction != secondAction)
+                return firstAction < secondAction;
+              const std::string firstAudio = first.audio.has_value() ? first.audio->target.Canonical() : std::string();
+              const std::string secondAudio =
+                second.audio.has_value() ? second.audio->target.Canonical() : std::string();
+              if (firstAudio != secondAudio)
+                return firstAudio < secondAudio;
               if (first.gain != second.gain)
                 return first.gain < second.gain;
-              if (first.duration_ticks != second.duration_ticks)
-                return first.duration_ticks < second.duration_ticks;
+              if (first.durationTicks != second.durationTicks)
+                return first.durationTicks < second.durationTicks;
               return first.loop < second.loop;
             });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-void normalize_presentation_definition(PresentationShowDefinition& definition)
+void NormalizePresentationDefinition(PresentationShowDefinition& definition)
 {
   std::sort(definition.texts.begin(), definition.texts.end(),
             [](const ContentReference& first, const ContentReference& second) { return first.target < second.target; });
-  normalize_requirements(definition.requirements);
+  NormalizeRequirements(definition.requirements);
 }
 
-core::Status validate_presentation_visual_payload(const PresentationVisualDefinition& payload,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationVisualPayload(const PresentationVisualDefinition& payload, const ContentLimits& limits)
 {
   PresentationVisualDefinition normalized = payload;
-  normalize_presentation_definition(normalized);
-  return validate_visual(normalized, limits);
+  NormalizePresentationDefinition(normalized);
+  return ValidateVisual(normalized, limits);
 }
 
-core::Status validate_presentation_animation_payload(const PresentationAnimationDefinition& payload,
-                                                     const ContentLimits& limits)
-{
-  return validate_animation(payload, limits);
-}
-
-core::Status validate_presentation_scene_payload(const PresentationSceneDefinition& payload,
-                                                 const ContentLimits& limits)
-{
-  return validate_scene(payload, limits);
-}
-
-core::Status validate_presentation_font_payload(const PresentationFontDefinition& payload, const ContentLimits& limits)
-{
-  return validate_font(payload, limits);
-}
-
-core::Status validate_presentation_text_payload(const PresentationTextDefinition& payload, const ContentLimits& limits)
-{
-  return validate_text(payload, limits);
-}
-
-core::Status validate_presentation_ui_payload(const PresentationUiDefinition& payload, const ContentLimits& limits)
-{
-  return validate_ui(payload, limits);
-}
-
-core::Status validate_presentation_audio_payload(const PresentationAudioDefinition& payload,
-                                                 const ContentLimits& limits)
-{
-  return validate_audio(payload, limits);
-}
-
-core::Status validate_presentation_cue_payload(const PresentationCueDefinition& payload, const ContentLimits& limits)
-{
-  return validate_cue(payload, limits);
-}
-
-core::Status validate_presentation_show_payload(const PresentationShowDefinition& payload, const ContentLimits& limits)
-{
-  return validate_show(payload, limits);
-}
-
-core::Status validate_new_presentation_definition(const PresentationVisualDefinition& definition,
+Core::Status ValidatePresentationAnimationPayload(const PresentationAnimationDefinition& payload,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationVisualFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_visual(definition, limits);
+  return ValidateAnimation(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationAnimationDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationScenePayload(const PresentationSceneDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationAnimationFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_animation(definition, limits);
+  return ValidateScene(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationSceneDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationFontPayload(const PresentationFontDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationSceneFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_scene(definition, limits);
+  return ValidateFont(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationFontDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationTextPayload(const PresentationTextDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationFontFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_font(definition, limits);
+  return ValidateText(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationTextDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationUIPayload(const PresentationUIDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationTextFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_text(definition, limits);
+  return ValidateUI(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationUiDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationAudioPayload(const PresentationAudioDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationUiFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_ui(definition, limits);
+  return ValidateAudio(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationAudioDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationCuePayload(const PresentationCueDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationAudioFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_audio(definition, limits);
+  return ValidateCue(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationCueDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidatePresentationShowPayload(const PresentationShowDefinition& payload, const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationCueFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_cue(definition, limits);
+  return ValidateShow(payload, limits);
 }
 
-core::Status validate_new_presentation_definition(const PresentationShowDefinition& definition,
-                                                  const ContentLimits& limits)
+Core::Status ValidateNewPresentationDefinition(const PresentationVisualDefinition& definition,
+                                               const ContentLimits& limits)
 {
-  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationShowFamily);
-  if (!identity_status)
-    return identity_status;
-  return validate_show(definition, limits);
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationVisualFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateVisual(definition, limits);
 }
 
-} // namespace ct::content
+Core::Status ValidateNewPresentationDefinition(const PresentationAnimationDefinition& definition,
+                                               const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationAnimationFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateAnimation(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationSceneDefinition& definition,
+                                               const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationSceneFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateScene(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationFontDefinition& definition,
+                                               const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationFontFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateFont(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationTextDefinition& definition,
+                                               const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationTextFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateText(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationUIDefinition& definition, const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationUIFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateUI(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationAudioDefinition& definition,
+                                               const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationAudioFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateAudio(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationCueDefinition& definition, const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationCueFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateCue(definition, limits);
+}
+
+Core::Status ValidateNewPresentationDefinition(const PresentationShowDefinition& definition,
+                                               const ContentLimits& limits)
+{
+  const Core::Status identityStatus = Detail::CheckDefinitionFamily(definition.id, PresentationShowFamily);
+  if (!identityStatus)
+    return identityStatus;
+  return ValidateShow(definition, limits);
+}
+
+} // namespace CT::Content
