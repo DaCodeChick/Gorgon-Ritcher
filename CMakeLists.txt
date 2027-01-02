@@ -177,6 +177,7 @@ endforeach()
 
 add_library(ct_scripting STATIC
   src/scripting/event_runtime.cpp
+  src/scripting/luau_infrastructure.cpp
   src/scripting/rule_runtime.cpp
 )
 add_library(ct::scripting ALIAS ct_scripting)

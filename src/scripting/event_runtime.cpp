@@ -1,3 +1,5 @@
+#include "luau_infrastructure.hpp"
+
 #include <ct/core/ascii.hpp>
 #include <ct/core/hash.hpp>
 #include <ct/scripting/event_runtime.hpp>
@@ -35,58 +37,11 @@ namespace ct::scripting
 
 namespace
 {
-
-struct AllocState final
-{
-  std::size_t bytes{0};
-  std::size_t peak{0};
-  std::size_t limit{0};
-  bool limit_enabled{false};
-  bool limit_hit{false};
-};
-
-void* tracked_alloc(void* userdata, void* pointer, std::size_t old_size, std::size_t new_size) noexcept
-{
-  AllocState* state = static_cast<AllocState*>(userdata);
-  if (state == nullptr)
-    return nullptr;
-  if (new_size == 0)
-  {
-    if (pointer != nullptr)
-    {
-      if (old_size <= state->bytes)
-        state->bytes -= old_size;
-      else
-        state->bytes = 0;
-      std::free(pointer);
-    }
-    return nullptr;
-  }
-  const std::size_t previous = pointer == nullptr ? 0 : old_size;
-  if (new_size > previous)
-  {
-    const std::size_t growth = new_size - previous;
-    if (state->limit_enabled && (growth > state->limit || state->bytes > state->limit - growth))
-    {
-      state->limit_hit = true;
-      return nullptr;
-    }
-  }
-  void* result = std::realloc(pointer, new_size);
-  if (result == nullptr)
-    return nullptr;
-  if (new_size >= previous)
-  {
-    state->bytes += new_size - previous;
-    if (state->bytes > state->peak)
-      state->peak = state->bytes;
-  }
-  else
-  {
-    state->bytes -= previous - new_size;
-  }
-  return result;
-}
+using detail::compile_luau_source;
+using detail::create_sandboxed_luau_vm;
+using detail::luau_bounded_excerpt;
+using detail::luau_resource_error;
+using detail::luau_validation_error;
 
 struct CapabilityName final
 {
@@ -103,37 +58,9 @@ constexpr CapabilityName kCapabilityNames[] = {
   {Capability::rules_hook, "rules.hook"},
 };
 
-core::Status script_error(std::string code, std::string message)
-{
-  return core::Status::error(core::ErrorCategory::validation, std::move(code), std::move(message));
-}
-
 core::Status script_refused(std::string code, std::string message)
 {
   return core::Status::error(core::ErrorCategory::refused, std::move(code), std::move(message));
-}
-
-core::Status script_resource(std::string code, std::string message)
-{
-  return core::Status::error(core::ErrorCategory::resource_exhausted, std::move(code), std::move(message));
-}
-
-std::string bounded_excerpt(std::string_view text, std::size_t limit)
-{
-  if (limit == 0)
-    return {};
-  const std::size_t count = std::min(text.size(), limit);
-  std::string out;
-  out.reserve(count);
-  for (std::size_t index = 0; index < count; ++index)
-  {
-    const unsigned char value = static_cast<unsigned char>(text[index]);
-    if (core::is_ascii_control(value))
-      out.push_back(' ');
-    else
-      out.push_back(static_cast<char>(value));
-  }
-  return out;
 }
 
 std::string first_status_message(const core::Status& status)
@@ -290,7 +217,7 @@ struct EventRuntime::Impl final
   sim::Simulation* simulation{nullptr};
   HostCallbacks host{};
   ExecutionLimits limits{};
-  AllocState alloc{};
+  detail::LuauAllocState alloc{};
   lua_State* vm{nullptr};
   std::shared_ptr<Lifetime> lifetime{};
   std::map<std::string, const content::EventDefinition*> events{};
@@ -414,7 +341,7 @@ struct EventRuntime::Impl final
     if (context->abort_code.empty())
     {
       context->abort_code = std::move(code);
-      context->abort_message = bounded_excerpt(message, limits.max_diagnostic_length);
+      context->abort_message = luau_bounded_excerpt(message, limits.max_diagnostic_length);
       context->abort_line = line;
     }
     luaL_error(L, "script host operation refused");
@@ -446,55 +373,10 @@ struct EventRuntime::Impl final
     ++context->host_calls;
   }
 
-  static void remove_global(lua_State* L, const char* name)
-  {
-    lua_pushnil(L);
-    lua_setfield(L, LUA_GLOBALSINDEX, name);
-  }
-
   core::Status initialize_vm()
   {
-    try
-    {
-      vm = lua_newstate(&tracked_alloc, &alloc);
-    }
-    catch (const std::exception&)
-    {
-      vm = nullptr;
-    }
-    if (vm == nullptr)
-      return script_resource("script.memory_budget_exhausted", "Unable to allocate the Luau VM state");
-    try
-    {
-      luaL_openlibs(vm);
-      for (const char* name : {"os", "debug", "print", "gcinfo", "getfenv", "setfenv", "newproxy", "load", "loadstring",
-                               "dofile", "loadfile", "require", "collectgarbage", "module"})
-        remove_global(vm, name);
-      lua_getglobal(vm, "math");
-      if (lua_istable(vm, -1))
-      {
-        for (const char* name : {"random", "randomseed", "noise"})
-        {
-          lua_pushnil(vm);
-          lua_setfield(vm, -2, name);
-        }
-      }
-      lua_pop(vm, 1);
-      luaL_sandbox(vm);
-      lua_Callbacks* callbacks = lua_callbacks(vm);
-      callbacks->userdata = this;
-      callbacks->interrupt = &Impl::interrupt_callback;
-      alloc.limit = limits.max_memory_bytes;
-      alloc.limit_enabled = true;
-      if (alloc.bytes > alloc.limit)
-        return script_resource("script.memory_budget_exhausted",
-                               "Luau VM initialization exceeds the configured memory budget");
-    }
-    catch (const std::exception&)
-    {
-      return script_error("script.vm_init_failed", "Luau VM library initialization failed");
-    }
-    return core::Status::ok();
+    return create_sandboxed_luau_vm(alloc,
+                                    detail::LuauVmSetup{limits.max_memory_bytes, this, &Impl::interrupt_callback}, vm);
   }
 
   std::string error_message(lua_State* L) const
@@ -504,7 +386,7 @@ struct EventRuntime::Impl final
       std::size_t length = 0;
       const char* text = lua_tolstring(L, -1, &length);
       if (text != nullptr)
-        return bounded_excerpt(std::string_view(text, length), limits.max_diagnostic_length);
+        return luau_bounded_excerpt(std::string_view(text, length), limits.max_diagnostic_length);
     }
     return "Luau execution failed";
   }
@@ -622,7 +504,7 @@ struct EventRuntime::Impl final
   core::Status run_top_level(Context& context, lua_State* loader, const CompiledScript& script, std::uint32_t& line)
   {
     if (loader == nullptr)
-      return script_error("script.load_failed", "Script loader thread is unavailable");
+      return luau_validation_error("script.load_failed", "Script loader thread is unavailable");
     int load_status = 0;
     try
     {
@@ -631,16 +513,16 @@ struct EventRuntime::Impl final
     catch (const std::exception&)
     {
       if (alloc.limit_hit)
-        return script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return script_error("script.load_failed", "Luau bytecode loading failed");
+        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return luau_validation_error("script.load_failed", "Luau bytecode loading failed");
     }
     if (load_status != 0)
     {
       const std::string message = error_message(loader);
       line = error_line(loader, message);
       if (alloc.limit_hit || load_status == LUA_ERRMEM)
-        return script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return script_error("script.load_failed", message);
+        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return luau_validation_error("script.load_failed", message);
     }
     context.prepare_phase = true;
     int call_status = 0;
@@ -652,24 +534,24 @@ struct EventRuntime::Impl final
     {
       context.prepare_phase = false;
       if (alloc.limit_hit)
-        return script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return script_error("script.load_failed", "Luau module loading failed");
+        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return luau_validation_error("script.load_failed", "Luau module loading failed");
     }
     context.prepare_phase = false;
     if (alloc.limit_hit)
-      return script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
     if (!context.abort_code.empty())
     {
       line = context.abort_line;
-      return script_error(context.abort_code, context.abort_message);
+      return luau_validation_error(context.abort_code, context.abort_message);
     }
     if (call_status != 0)
     {
       const std::string message = error_message(loader);
       line = error_line(loader, message);
       if (call_status == LUA_ERRMEM)
-        return script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
-      return script_error("script.load_failed", message);
+        return luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted during loading");
+      return luau_validation_error("script.load_failed", message);
     }
     return core::Status::ok();
   }
@@ -677,7 +559,7 @@ struct EventRuntime::Impl final
   core::Status probe_script(const CompiledScript& script)
   {
     if (vm == nullptr)
-      return script_error("script.vm_unavailable", "Luau VM is unavailable");
+      return luau_validation_error("script.vm_unavailable", "Luau VM is unavailable");
     const int base_top = lua_gettop(vm);
     Context probe;
     probe.owner = this;
@@ -695,7 +577,7 @@ struct EventRuntime::Impl final
       lua_State* loader = lua_newthread(vm);
       if (loader == nullptr)
       {
-        status = script_resource("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
+        status = luau_resource_error("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
       }
       else
       {
@@ -703,17 +585,18 @@ struct EventRuntime::Impl final
         std::uint32_t line = 0;
         status = run_top_level(probe, loader, script, line);
         if (status && !push_entry_function(loader, script.entry))
-          status =
-            script_error("script.invalid_entry", "Entry function '" + script.entry + "' is not defined by script '" +
-                                                   script.script_id.canonical() + "'");
+          status = luau_validation_error("script.invalid_entry", "Entry function '" + script.entry +
+                                                                   "' is not defined by script '" +
+                                                                   script.script_id.canonical() + "'");
       }
     }
     catch (const std::exception&)
     {
       if (alloc.limit_hit)
-        status = script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted while validating");
+        status =
+          luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted while validating");
       else
-        status = script_error("script.load_failed", "Luau module validation failed");
+        status = luau_validation_error("script.load_failed", "Luau module validation failed");
     }
     lua_settop(vm, base_top);
     active = previous_active;
@@ -723,7 +606,7 @@ struct EventRuntime::Impl final
   core::Status prepare_execution(Context& context)
   {
     if (context.compiled == nullptr || vm == nullptr)
-      return script_error("script.load_failed", "Compiled script artifact is unavailable");
+      return luau_validation_error("script.load_failed", "Compiled script artifact is unavailable");
     const int base_top = lua_gettop(vm);
     alloc.limit_hit = false;
     core::Status status = core::Status::ok();
@@ -732,7 +615,7 @@ struct EventRuntime::Impl final
       lua_State* loader = lua_newthread(vm);
       if (loader == nullptr)
       {
-        status = script_resource("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
+        status = luau_resource_error("script.memory_budget_exhausted", "Unable to allocate a Luau loader thread");
       }
       else
       {
@@ -745,16 +628,17 @@ struct EventRuntime::Impl final
         {
           if (!push_entry_function(loader, context.compiled->entry))
           {
-            status = script_error("script.invalid_entry", "Entry function '" + context.compiled->entry +
-                                                            "' is not defined by script '" +
-                                                            context.script_id.canonical() + "'");
+            status = luau_validation_error("script.invalid_entry", "Entry function '" + context.compiled->entry +
+                                                                     "' is not defined by script '" +
+                                                                     context.script_id.canonical() + "'");
           }
           else
           {
             lua_State* coroutine = lua_newthread(vm);
             if (coroutine == nullptr)
             {
-              status = script_resource("script.memory_budget_exhausted", "Unable to allocate a Luau execution thread");
+              status =
+                luau_resource_error("script.memory_budget_exhausted", "Unable to allocate a Luau execution thread");
             }
             else
             {
@@ -771,9 +655,10 @@ struct EventRuntime::Impl final
     catch (const std::exception&)
     {
       if (alloc.limit_hit)
-        status = script_resource("script.memory_budget_exhausted", "Luau memory budget was exhausted while loading");
+        status =
+          luau_resource_error("script.memory_budget_exhausted", "Luau memory budget was exhausted while loading");
       else
-        status = script_error("script.load_failed", "Luau module loading failed");
+        status = luau_validation_error("script.load_failed", "Luau module loading failed");
       context.thread = nullptr;
       context.thread_ref = LUA_NOREF;
       context.thread_prepared = false;
@@ -818,7 +703,7 @@ struct EventRuntime::Impl final
     context.wait_requested = false;
     context.wait_deadline = 0;
     context.diagnostic_code = std::move(code);
-    context.diagnostic_message = bounded_excerpt(message, limits.max_diagnostic_length);
+    context.diagnostic_message = luau_bounded_excerpt(message, limits.max_diagnostic_length);
     context.diagnostic_line = line;
     release_thread(context);
     record_context_terminal(context, sim::TraceEventKind::event_failed, context.diagnostic_code);
@@ -842,7 +727,7 @@ struct EventRuntime::Impl final
     context.wait_requested = false;
     context.wait_deadline = 0;
     context.diagnostic_code = std::move(code);
-    context.diagnostic_message = bounded_excerpt(message, limits.max_diagnostic_length);
+    context.diagnostic_message = luau_bounded_excerpt(message, limits.max_diagnostic_length);
     release_thread(context);
     record_context_terminal(context, sim::TraceEventKind::context_invalidated, context.diagnostic_code);
   }
@@ -917,20 +802,20 @@ struct EventRuntime::Impl final
       return script_refused("event.actor_not_allowed",
                             "Campaign-scoped event '" + event.trigger + "' does not accept an actor");
     if (has_actor && (simulation == nullptr || !simulation->entities().is_alive(actor)))
-      return script_error("event.invalid_actor", "Actor handle is not a live entity of this session");
+      return luau_validation_error("event.invalid_actor", "Actor handle is not a live entity of this session");
     if (static_cast<std::size_t>(depth) > limits.max_nesting_depth)
-      return script_resource("script.nesting_budget_exhausted", "Nested event invocation depth is exhausted");
+      return luau_resource_error("script.nesting_budget_exhausted", "Nested event invocation depth is exhausted");
     if (contexts.size() >= limits.max_contexts)
       prune_terminal_contexts();
     if (contexts.size() >= limits.max_contexts || limits.max_contexts == 0)
-      return script_resource("script.context_limit_exceeded", "Execution context limit is exhausted");
+      return luau_resource_error("script.context_limit_exceeded", "Execution context limit is exhausted");
     try
     {
       queue_context(event, has_actor, actor, depth, out);
     }
     catch (const std::exception&)
     {
-      return script_error("script.load_failed", "Unable to create execution context");
+      return luau_validation_error("script.load_failed", "Unable to create execution context");
     }
     return core::Status::ok();
   }
@@ -1820,7 +1705,7 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
   if (callbacks.read_counter == nullptr || callbacks.read_flag == nullptr || callbacks.write_counter == nullptr ||
       callbacks.write_flag == nullptr || callbacks.actor_info == nullptr)
   {
-    return script_error("script.invalid_content", "Host callbacks must all be non-null");
+    return luau_validation_error("script.invalid_content", "Host callbacks must all be non-null");
   }
   const bool any_field_callbacks =
     callbacks.field_place != nullptr || callbacks.field_leader != nullptr || callbacks.field_object_solid != nullptr ||
@@ -1831,7 +1716,7 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     callbacks.field_object_present != nullptr && callbacks.field_actor_present != nullptr &&
     callbacks.field_set_object_solid != nullptr;
   if (any_field_callbacks && !all_field_callbacks)
-    return script_error("script.invalid_content", "Field host callbacks must be complete");
+    return luau_validation_error("script.invalid_content", "Field host callbacks must be complete");
   bool presentation_requested = false;
   for (const content::ResolvedDefinition& resolved_definition : resolved.definitions())
     if (const auto* script = std::get_if<content::ScriptDefinition>(&resolved_definition.definition))
@@ -1839,8 +1724,8 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
         if (token == "presentation.emit")
           presentation_requested = true;
   if (presentation_requested && callbacks.presentation_emit == nullptr)
-    return script_error("script.invalid_content",
-                        "Presentation host callback must be non-null when scripts request presentation.emit");
+    return luau_validation_error("script.invalid_content",
+                                 "Presentation host callback must be non-null when scripts request presentation.emit");
   auto impl = std::make_unique<Impl>();
   impl->resolved = &resolved;
   impl->simulation = &simulation;
@@ -1854,39 +1739,39 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     if (const auto* event = std::get_if<content::EventDefinition>(&resolved_definition.definition))
     {
       if (!event_defs.emplace(event->trigger, event).second)
-        return script_error("script.invalid_content", "Duplicate event trigger '" + event->trigger + "'");
+        return luau_validation_error("script.invalid_content", "Duplicate event trigger '" + event->trigger + "'");
       referenced_scripts.insert(event->script.target);
     }
   }
   if (referenced_scripts.size() > limits.max_source_files)
-    return script_resource("script.source_limit_exceeded",
-                           "Referenced script source count exceeds the configured limit");
+    return luau_resource_error("script.source_limit_exceeded",
+                               "Referenced script source count exceeds the configured limit");
 
   std::map<std::string, std::string_view> source_texts;
   for (const content::ScriptSource& source : sources)
     if (!source_texts.emplace(source.path, std::string_view(source.text)).second)
-      return script_error("script.invalid_content", "Duplicate script source path '" + source.path + "'");
+      return luau_validation_error("script.invalid_content", "Duplicate script source path '" + source.path + "'");
 
   std::size_t total_compiled_bytes = 0;
   for (const content::ContentId& script_id : referenced_scripts)
   {
     const content::ContentDefinition* definition = resolved.find(script_id);
     if (definition == nullptr)
-      return script_error("script.invalid_content", "Event references missing script definition");
+      return luau_validation_error("script.invalid_content", "Event references missing script definition");
     const auto* script = std::get_if<content::ScriptDefinition>(definition);
     if (script == nullptr)
-      return script_error("script.invalid_content", "Event script reference is not a script definition");
+      return luau_validation_error("script.invalid_content", "Event script reference is not a script definition");
     if (script->host_api_version < content::kMinScriptHostApiVersion ||
         script->host_api_version > content::kScriptHostApiVersion)
-      return script_error("script.unsupported_host_api", "Script '" + script_id.canonical() +
-                                                           "' requires unsupported host API version " +
-                                                           std::to_string(script->host_api_version));
+      return luau_validation_error("script.unsupported_host_api", "Script '" + script_id.canonical() +
+                                                                    "' requires unsupported host API version " +
+                                                                    std::to_string(script->host_api_version));
     const core::Status source_status = content::validate_script_source_path(script->source);
     if (!source_status)
-      return script_error("script.invalid_content", first_status_message(source_status));
+      return luau_validation_error("script.invalid_content", first_status_message(source_status));
     const core::Status entry_status = content::validate_script_entry(script->entry);
     if (!entry_status)
-      return script_error("script.invalid_content", first_status_message(entry_status));
+      return luau_validation_error("script.invalid_content", first_status_message(entry_status));
 
     CapabilityMask requested_mask = 0;
     std::set<std::string> seen_tokens;
@@ -1894,63 +1779,43 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     {
       const core::Status token_status = content::validate_capability_token(token);
       if (!token_status)
-        return script_error("script.unknown_capability", "Script declares an invalid capability token");
+        return luau_validation_error("script.unknown_capability", "Script declares an invalid capability token");
       const std::optional<Capability> capability = capability_from_token(token);
       if (!capability.has_value())
-        return script_error("script.unknown_capability", "Script declares unknown capability '" + token + "'");
+        return luau_validation_error("script.unknown_capability", "Script declares unknown capability '" + token + "'");
       if (!seen_tokens.insert(token).second)
-        return script_error("script.unknown_capability", "Script declares duplicate capability '" + token + "'");
+        return luau_validation_error("script.unknown_capability",
+                                     "Script declares duplicate capability '" + token + "'");
       if (script->host_api_version < 2u &&
           (*capability == Capability::field_read || *capability == Capability::field_write))
-        return script_error("script.invalid_content", "Script '" + script_id.canonical() +
-                                                        "' requests a field capability below host API version 2");
+        return luau_validation_error("script.invalid_content",
+                                     "Script '" + script_id.canonical() +
+                                       "' requests a field capability below host API version 2");
       if (script->host_api_version < 3u && *capability == Capability::presentation_emit)
-        return script_error("script.invalid_content",
-                            "Script '" + script_id.canonical() +
-                              "' requests a presentation capability below host API version 3");
+        return luau_validation_error("script.invalid_content",
+                                     "Script '" + script_id.canonical() +
+                                       "' requests a presentation capability below host API version 3");
       if (script->host_api_version < 4u && *capability == Capability::rules_hook)
-        return script_error("script.invalid_content", "Script '" + script_id.canonical() +
-                                                        "' requests a rules capability below host API version 4");
+        return luau_validation_error("script.invalid_content",
+                                     "Script '" + script_id.canonical() +
+                                       "' requests a rules capability below host API version 4");
       requested_mask |= capability_bit(*capability);
     }
 
     const auto source_iterator = source_texts.find(script->source);
     if (source_iterator == source_texts.end())
-      return script_error("script.missing_source",
-                          "Source file '" + script->source + "' is missing for script '" + script_id.canonical() + "'");
+      return luau_validation_error("script.missing_source", "Source file '" + script->source +
+                                                              "' is missing for script '" + script_id.canonical() +
+                                                              "'");
     const std::string_view source = source_iterator->second;
-    if (source.size() > limits.max_source_bytes)
-      return script_resource("script.source_limit_exceeded", "Script source exceeds the configured byte limit");
-
-    lua_CompileOptions options{};
-    options.optimizationLevel = 1;
-    options.debugLevel = 1;
-    std::size_t compiled_size = 0;
-    char* raw = nullptr;
-    try
-    {
-      raw = luau_compile(source.data(), source.size(), &options, &compiled_size);
-    }
-    catch (const std::exception&)
-    {
-      raw = nullptr;
-    }
-    if (raw == nullptr)
-      return script_resource("script.compiled_limit_exceeded", "Luau compiler did not return a compiled artifact");
-    const std::unique_ptr<char, void (*)(void*)> compiled_guard(raw, &std::free);
-    if (compiled_size == 0)
-      return script_error("script.compile_failed", "Luau compiler returned an empty artifact");
-    if (raw[0] == 0)
-    {
-      const std::string_view raw_message(raw + 1, compiled_size > 1 ? compiled_size - 1 : 0);
-      const std::string message = bounded_excerpt(raw_message, limits.max_diagnostic_length);
-      const std::uint32_t line = line_from_message(raw_message);
-      (void)line;
-      return script_error("script.compile_failed", message.empty() ? "Luau compilation failed" : message);
-    }
-    if (compiled_size > limits.max_compiled_bytes || total_compiled_bytes > limits.max_compiled_bytes - compiled_size)
-      return script_resource("script.compiled_limit_exceeded", "Compiled script artifacts exceed the configured limit");
-    total_compiled_bytes += compiled_size;
+    std::vector<char> bytecode;
+    if (core::Status status = compile_luau_source(source, limits, bytecode); !status)
+      return status;
+    if (bytecode.size() > limits.max_compiled_bytes ||
+        total_compiled_bytes > limits.max_compiled_bytes - bytecode.size())
+      return luau_resource_error("script.compiled_limit_exceeded",
+                                 "Compiled script artifacts exceed the configured limit");
+    total_compiled_bytes += bytecode.size();
     Impl::CompiledScript entry;
     entry.script_id = script_id;
     entry.host_api_version = script->host_api_version;
@@ -1958,7 +1823,7 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
     entry.entry = script->entry;
     entry.chunkname = script->source;
     entry.requested_mask = requested_mask;
-    entry.bytecode.assign(raw, raw + compiled_size);
+    entry.bytecode = std::move(bytecode);
     impl->compiled.emplace(script_id, std::move(entry));
   }
   impl->events = std::move(event_defs);
@@ -1966,13 +1831,13 @@ core::Status EventRuntime::create(const content::ResolvedContent& resolved, sim:
   for (const CapabilityGrant& grant : grants)
   {
     if (!grant.script.valid() || grant.script.family().value() != content::kScriptDefinitionFamily)
-      return script_error("script.invalid_grant", "Capability grant uses an invalid script identity");
+      return luau_validation_error("script.invalid_grant", "Capability grant uses an invalid script identity");
     CapabilityMask mask = 0;
     for (const std::string& token : grant.capabilities)
     {
       const std::optional<Capability> capability = capability_from_token(token);
       if (!capability.has_value())
-        return script_error("script.invalid_grant", "Capability grant contains unknown token '" + token + "'");
+        return luau_validation_error("script.invalid_grant", "Capability grant contains unknown token '" + token + "'");
       mask |= capability_bit(*capability);
     }
     impl->grants[grant.script] |= mask;
@@ -2019,7 +1884,7 @@ core::Status EventRuntime::cancel(ContextId id)
 {
   const auto iterator = impl_->contexts.find(id);
   if (iterator == impl_->contexts.end())
-    return script_error("event.invalid_context", "Unknown execution context identity");
+    return luau_validation_error("event.invalid_context", "Unknown execution context identity");
   Impl::Context& context = *iterator->second;
   if (context.state != ContextState::queued && context.state != ContextState::waiting &&
       context.state != ContextState::running)
