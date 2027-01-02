@@ -251,6 +251,16 @@ struct BattleCampaignState final
 [[nodiscard]] Core::Status ApplyBattleOutcome(const Content::ResolvedContent& resolved, const BattleOutcome& outcome,
                                               BattleCampaignState& state);
 
+/// @brief Validates persistent roster, applied-outcome ledger, counter totals and flag
+/// values against resolved content, including battle-profile nested character and
+/// equipment declarations.
+/// @param resolved Selected resolved content.
+/// @param state Persistent battle campaign state to validate.
+/// @return Status::Ok(); validation/`battle.invalid_campaign_state` when state is
+/// malformed, unavailable, duplicated or not in canonical order.
+[[nodiscard]] Core::Status ValidateBattleCampaignState(const Content::ResolvedContent& resolved,
+                                                       const BattleCampaignState& state);
+
 /// @brief Deterministic battle runtime owning EnTT-backed participants and isolated RNG.
 ///
 /// Each session owns one `Sim::Simulation`, one battle controller entity and one entity per

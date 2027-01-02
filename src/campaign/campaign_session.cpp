@@ -554,6 +554,7 @@ Core::Status CampaignSession::Create(std::shared_ptr<const Content::ResolvedCont
       return status;
   }
   session->presentationLimits_ = options.presentationLimits;
+  session->presentationProvider_ = options.presentationProvider;
   if (bootstrap->presentation.has_value())
   {
     Presentation::PresentationOptions presentationOptions;
@@ -564,6 +565,8 @@ Core::Status CampaignSession::Create(std::shared_ptr<const Content::ResolvedCont
                                                                 session->presentationSession_);
         !status.IsOk())
       return status;
+    session->presentationShowID_ = bootstrap->presentation->target;
+    session->presentationLocale_ = session->presentationSession_->Locale();
   }
   const bool hasEventDefinitions =
     std::any_of(resolvedContent->Definitions().begin(), resolvedContent->Definitions().end(),
@@ -1259,6 +1262,239 @@ Core::Status CampaignSession::SubmitInput(std::string_view input)
     lifecycle_ = CampaignLifecycle::Completed;
     if (eventRuntime_ != nullptr)
       (void)eventRuntime_->InvalidateAll("session.completed", "Campaign session completed");
+  }
+  return RefreshPresentation();
+}
+
+Core::Status CampaignSession::CapturePersistentState(CampaignPersistentState& out) const
+{
+  if (lifecycle_ == CampaignLifecycle::Terminated)
+    return Refused("campaign.terminated",
+                   "Campaign '" + campaignID_.Canonical() + "' is terminated and cannot be saved");
+  if (auto status = BattleHandoverRefusal(); !status.IsOk())
+    return status;
+  if (pending_.has_value())
+    return Refused("campaign.execution_state_unsupported",
+                   "Campaign '" + campaignID_.Canonical() + "' has a transition tick in progress");
+  if (fieldRuntime_ != nullptr &&
+      (fieldRuntime_->CommandPending() || fieldRuntime_->HasPendingInteractionObservation()))
+    return Refused("campaign.execution_state_unsupported",
+                   "Campaign '" + campaignID_.Canonical() + "' has a pending field command or observation");
+  if (!pendingPresentationSignals_.empty())
+    return Refused("campaign.execution_state_unsupported",
+                   "Campaign '" + campaignID_.Canonical() + "' has unconsumed presentation signals");
+  CampaignPersistentState state;
+  state.campaignID = campaignID_;
+  state.contentRevision = contentRevision_;
+  state.lifecycle = lifecycle_;
+  state.currentStage = currentStage_;
+  state.outcome = outcome_;
+  state.outcomeSuccess = outcomeSuccess_;
+  state.counters = counters_;
+  state.flags = flags_;
+  state.transitionCount = transitionCount_;
+  state.seed = seed_;
+  if (auto status = simulation_.Snapshot(state.simulation); !status.IsOk())
+    return status;
+  if (fieldRuntime_ != nullptr)
+  {
+    Field::FieldSnapshot fieldSnapshot;
+    if (auto status = fieldRuntime_->CaptureSnapshot(fieldSnapshot); !status.IsOk())
+      return status;
+    state.field = std::move(fieldSnapshot);
+    state.fieldWorld = fieldRuntime_->WorldID();
+  }
+  state.battle = battleState_;
+  state.hasEventRuntime = eventRuntime_ != nullptr;
+  if (eventRuntime_ != nullptr)
+  {
+    if (auto status = eventRuntime_->CaptureSnapshot(state.eventRuntime); !status.IsOk())
+    {
+      const Core::Diagnostic& diagnostic = status.Diagnostics().front();
+      return Refused("campaign.execution_state_unsupported",
+                     "Campaign '" + campaignID_.Canonical() +
+                       "' has active event execution state: " + diagnostic.message);
+    }
+  }
+  if (presentationSession_ != nullptr)
+  {
+    state.presentationShow = presentationShowID_;
+    state.presentationLocale = presentationLocale_;
+    state.presentationFocus = presentationFocus_;
+  }
+  state.lastFieldInteraction = lastFieldInteraction_;
+  out = std::move(state);
+  return Core::Status::Ok();
+}
+
+Core::Status CampaignSession::ValidatePersistentState(const CampaignPersistentState& state) const
+{
+  const auto invalid = [&](std::string message)
+  {
+    return InvalidCampaign("campaign.invalid_persistent_state",
+                           "Campaign '" + campaignID_.Canonical() + "' persistent state: " + std::move(message));
+  };
+  if (state.campaignID != campaignID_)
+    return invalid("campaign identity does not match session");
+  if (state.contentRevision != contentRevision_ || state.simulation.contentRevision != contentRevision_)
+    return invalid("content revision does not match session content revision '" + contentRevision_ + "'");
+  if (state.lifecycle != CampaignLifecycle::Active && state.lifecycle != CampaignLifecycle::Paused &&
+      state.lifecycle != CampaignLifecycle::Completed)
+    return invalid("lifecycle must be active, paused or completed");
+  const auto* stageDefinition = content_->Find(state.currentStage);
+  if (stageDefinition == nullptr || std::get_if<Content::CampaignStageDefinition>(stageDefinition) == nullptr)
+    return invalid("current stage '" + state.currentStage.Canonical() + "' is not an active campaign stage");
+  if (state.lifecycle == CampaignLifecycle::Completed)
+  {
+    if (!state.outcome.has_value() || !state.outcomeSuccess.has_value())
+      return invalid("completed lifecycle requires outcome and success flag");
+    const auto* outcomeDefinition = content_->Find(*state.outcome);
+    const auto* outcome =
+      outcomeDefinition == nullptr ? nullptr : std::get_if<Content::CampaignOutcomeDefinition>(outcomeDefinition);
+    if (outcome == nullptr || outcome->success != *state.outcomeSuccess)
+      return invalid("outcome identity or success flag is inconsistent with resolved content");
+  }
+  else if (state.outcome.has_value() || state.outcomeSuccess.has_value())
+  {
+    return invalid("active or paused lifecycle must not carry a terminal outcome");
+  }
+  if (state.counters.size() != counters_.size() || state.flags.size() != flags_.size())
+    return invalid("counter or flag collections do not match active definitions");
+  for (std::size_t index = 0; index < state.counters.size(); ++index)
+  {
+    if (state.counters[index].id != counters_[index].id)
+      return invalid("counter identities or order do not match active definitions");
+    const auto* definition = FindCounterDefinition(*content_, state.counters[index].id);
+    if (definition == nullptr || state.counters[index].value < definition->minimum ||
+        state.counters[index].value > definition->maximum)
+      return invalid("counter '" + state.counters[index].id.Canonical() + "' is outside declared bounds");
+  }
+  for (std::size_t index = 0; index < state.flags.size(); ++index)
+    if (state.flags[index].id != flags_[index].id)
+      return invalid("flag identities or order do not match active definitions");
+  const bool paused = state.lifecycle == CampaignLifecycle::Paused;
+  if (state.simulation.paused != paused)
+    return invalid("simulation pause flag does not match lifecycle");
+  if (fieldRuntime_ == nullptr)
+  {
+    if (state.field.has_value() || state.fieldWorld.has_value())
+      return invalid("field state is present but the session has no field world");
+    if (state.transitionCount > state.simulation.completedTicks)
+      return invalid("transition count exceeds simulation ticks");
+  }
+  else
+  {
+    if (!state.field.has_value() || !state.fieldWorld.has_value())
+      return invalid("field world state is missing");
+    if (*state.fieldWorld != fieldRuntime_->WorldID())
+      return invalid("field world identity does not match active field world");
+    if (state.transitionCount > state.simulation.completedTicks)
+      return invalid("transition count exceeds simulation ticks");
+    if (auto status = fieldRuntime_->ValidateSnapshot(*state.field); !status.IsOk())
+      return status;
+    if (auto status = fieldRuntime_->ValidateStoreSnapshot(*state.field, state.simulation.entities); !status.IsOk())
+      return status;
+  }
+  if (state.seed != seed_)
+    return invalid("seed does not match session construction seed");
+  if (Core::Status status = Battle::ValidateBattleCampaignState(*content_, state.battle); !status.IsOk())
+    return invalid(status.Diagnostics().front().message);
+  if (eventRuntime_ == nullptr)
+  {
+    if (state.hasEventRuntime || !state.eventRuntime.contexts.empty() || state.eventRuntime.nextContextID != 1u)
+      return invalid("event execution history is present but the session has no event runtime");
+  }
+  else
+  {
+    if (!state.hasEventRuntime)
+      return invalid("event execution history is missing for an active event runtime");
+    if (auto status = eventRuntime_->ValidateSnapshot(state.eventRuntime, state.simulation.entities.records.size());
+        !status.IsOk())
+      return status;
+  }
+  if (state.lastFieldInteraction.accepted && state.lastFieldInteraction.context == 0u)
+    return invalid("accepted field interaction has an invalid context identity");
+  if (presentationSession_ == nullptr)
+  {
+    if (state.presentationShow.has_value() || !state.presentationLocale.empty() || !state.presentationFocus.empty())
+      return invalid("presentation state is present but the session has no presentation show");
+  }
+  else
+  {
+    if (!state.presentationShow.has_value() || *state.presentationShow != presentationShowID_)
+      return invalid("presentation show identity does not match session show");
+    if (presentationProvider_ == nullptr)
+      return Refused("presentation.provider_required", "Presentation reconstruction requires a provider");
+    Presentation::PresentationOptions options;
+    options.locale = state.presentationLocale;
+    options.limits = presentationLimits_;
+    std::unique_ptr<Presentation::PresentationSession> candidate;
+    if (auto status = Presentation::PresentationSession::Create(content_, presentationShowID_, *presentationProvider_,
+                                                                options, candidate);
+        !status.IsOk())
+      return status;
+    if (state.presentationFocus.size() > 256u ||
+        std::any_of(state.presentationFocus.begin(), state.presentationFocus.end(),
+                    [](char character)
+                    {
+                      const unsigned char value = static_cast<unsigned char>(character);
+                      return value < 0x20u || value == 0x7Fu;
+                    }))
+      return invalid("presentation focus descriptor is oversized or contains control bytes");
+  }
+  return Core::Status::Ok();
+}
+
+Core::Status CampaignSession::RestorePersistentState(const CampaignPersistentState& state)
+{
+  if (auto status = ValidatePersistentState(state); !status.IsOk())
+    return status;
+  std::unique_ptr<Presentation::PresentationSession> restoredPresentation;
+  if (presentationSession_ != nullptr)
+  {
+    Presentation::PresentationOptions options;
+    options.locale = state.presentationLocale;
+    options.limits = presentationLimits_;
+    if (auto status = Presentation::PresentationSession::Create(content_, presentationShowID_, *presentationProvider_,
+                                                                options, restoredPresentation);
+        !status.IsOk())
+      return status;
+  }
+  if (auto status = simulation_.Restore(state.simulation); !status.IsOk())
+    return status;
+  if (fieldRuntime_ != nullptr)
+  {
+    if (auto status = fieldRuntime_->RestoreSnapshot(*state.field); !status.IsOk())
+      return status;
+  }
+  if (eventRuntime_ != nullptr)
+  {
+    if (auto status = eventRuntime_->RestoreSnapshot(state.eventRuntime, state.simulation.entities.records.size());
+        !status.IsOk())
+      return status;
+  }
+  lifecycle_ = state.lifecycle;
+  currentStage_ = state.currentStage;
+  outcome_ = state.outcome;
+  outcomeSuccess_ = state.outcomeSuccess;
+  counters_ = state.counters;
+  flags_ = state.flags;
+  transitionCount_ = state.transitionCount;
+  battleState_ = state.battle;
+  lastFieldInteraction_ = state.lastFieldInteraction;
+  pending_.reset();
+  activeHandover_.reset();
+  pendingPresentationSignals_.clear();
+  presentationFocus_ = state.presentationFocus;
+  if (presentationSession_ != nullptr)
+  {
+    presentationSession_ = std::move(restoredPresentation);
+    presentationLocale_ = presentationSession_->Locale();
+  }
+  else
+  {
+    presentationFocus_.clear();
+    presentationLocale_.clear();
   }
   return RefreshPresentation();
 }

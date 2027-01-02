@@ -1936,6 +1936,153 @@ std::optional<EventContextInfo> EventRuntime::Context(ContextID id) const
   return Impl::ContextInfo(id, *iterator->second);
 }
 
+Core::Status EventRuntime::CaptureSnapshot(EventRuntimeSnapshot& out) const
+{
+  EventRuntimeSnapshot snapshot;
+  snapshot.nextContextID = impl_->nextContextID;
+  const std::span<const Sim::EntityID> alive =
+    impl_->simulation == nullptr ? std::span<const Sim::EntityID>{} : impl_->simulation->Entities().AliveEntities();
+  for (const auto& [id, contextPtr] : impl_->contexts)
+  {
+    const Impl::Context& context = *contextPtr;
+    const bool terminal = context.state == ContextState::Completed || context.state == ContextState::Failed ||
+                          context.state == ContextState::Cancelled || context.state == ContextState::Invalidated;
+    if (!terminal)
+    {
+      return Core::Status::Error(Core::ErrorCategory::Refused, "script.active_contexts",
+                                 "Event context " + std::to_string(id) + " is in non-terminal state '" +
+                                   ToString(context.state) + "' and cannot be persisted");
+    }
+    EventContextSnapshot entry;
+    entry.id = id;
+    entry.state = context.state;
+    entry.eventID = context.eventID;
+    entry.scriptID = context.scriptID;
+    entry.trigger = context.trigger;
+    entry.hasActor = context.hasActor;
+    if (context.hasActor)
+    {
+      for (std::size_t index = 0; index < alive.size(); ++index)
+      {
+        if (alive[index] == context.actor)
+        {
+          entry.actorRecordIndex = static_cast<std::uint64_t>(index);
+          break;
+        }
+      }
+    }
+    entry.createdTick = context.createdTick;
+    entry.waitDeadline = context.waitDeadline;
+    entry.nestingDepth = context.nestingDepth;
+    entry.capabilities = context.capabilities;
+    entry.resumes = context.resumes;
+    entry.safepointsTotal = context.safepointsTotal;
+    entry.hostCalls = context.hostCalls;
+    entry.diagnosticCode = context.diagnosticCode;
+    entry.diagnosticMessage = context.diagnosticMessage;
+    entry.diagnosticLine = context.diagnosticLine;
+    entry.ledgerHash = context.ledgerHash.Value();
+    snapshot.contexts.push_back(std::move(entry));
+  }
+  out = std::move(snapshot);
+  return Core::Status::Ok();
+}
+
+Core::Status EventRuntime::ValidateSnapshot(const EventRuntimeSnapshot& snapshot, std::size_t entityRecordCount) const
+{
+  if (snapshot.nextContextID == 0u)
+    return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                               "Event snapshot next context identity must be nonzero");
+  if (snapshot.contexts.size() > impl_->limits.maxContexts)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "event.context_limit_exceeded",
+                               "Event snapshot context count exceeds configured limit");
+  ContextID previous = 0;
+  for (const EventContextSnapshot& entry : snapshot.contexts)
+  {
+    if (entry.id == 0u || entry.id >= snapshot.nextContextID || (previous != 0u && entry.id <= previous))
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot context identities are invalid or out of order");
+    previous = entry.id;
+    const bool terminal = entry.state == ContextState::Completed || entry.state == ContextState::Failed ||
+                          entry.state == ContextState::Cancelled || entry.state == ContextState::Invalidated;
+    if (!terminal)
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot includes a non-terminal context");
+    if (!entry.eventID.Valid() || !entry.scriptID.Valid())
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot context has invalid event or script identity");
+    const Content::ContentDefinition* eventDefinition =
+      impl_->resolved == nullptr ? nullptr : impl_->resolved->Find(entry.eventID);
+    if (eventDefinition == nullptr || std::get_if<Content::EventDefinition>(eventDefinition) == nullptr ||
+        impl_->compiled.find(entry.scriptID) == impl_->compiled.end())
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot references unavailable event or script definitions");
+    if (entry.hasActor)
+    {
+      if (!entry.actorRecordIndex.has_value() || *entry.actorRecordIndex >= entityRecordCount)
+        return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                   "Event snapshot actor ordinal is outside restored entity records");
+    }
+    else if (entry.actorRecordIndex.has_value())
+    {
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot has an actor ordinal without an actor subject");
+    }
+    if (entry.trigger.empty() || entry.trigger.size() > impl_->limits.maxDiagnosticLength ||
+        entry.diagnosticCode.size() > impl_->limits.maxDiagnosticLength ||
+        entry.diagnosticMessage.size() > impl_->limits.maxDiagnosticLength || entry.waitDeadline > entry.createdTick)
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot contains oversized or malformed context metadata");
+  }
+  return Core::Status::Ok();
+}
+
+Core::Status EventRuntime::RestoreSnapshot(const EventRuntimeSnapshot& snapshot, std::size_t entityRecordCount)
+{
+  if (Core::Status status = ValidateSnapshot(snapshot, entityRecordCount); !status)
+    return status;
+  std::map<ContextID, std::unique_ptr<Impl::Context>> restored;
+  const std::span<const Sim::EntityID> alive =
+    impl_->simulation == nullptr ? std::span<const Sim::EntityID>{} : impl_->simulation->Entities().AliveEntities();
+  if (alive.size() != entityRecordCount)
+    return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                               "Restored entity count does not match the event snapshot expectation");
+  for (const EventContextSnapshot& entry : snapshot.contexts)
+  {
+    auto context = std::make_unique<Impl::Context>();
+    context->owner = impl_.get();
+    context->id = entry.id;
+    context->state = entry.state;
+    context->eventID = entry.eventID;
+    context->scriptID = entry.scriptID;
+    context->trigger = entry.trigger;
+    const auto compiledIterator = impl_->compiled.find(entry.scriptID);
+    if (compiledIterator == impl_->compiled.end())
+      return Core::Status::Error(Core::ErrorCategory::Validation, "event.invalid_snapshot",
+                                 "Event snapshot references an unavailable compiled script");
+    context->compiled = &compiledIterator->second;
+    context->hasActor = entry.hasActor;
+    if (entry.hasActor && entry.actorRecordIndex.has_value())
+      context->actor = alive[static_cast<std::size_t>(*entry.actorRecordIndex)];
+    context->createdTick = entry.createdTick;
+    context->waitDeadline = entry.waitDeadline;
+    context->nestingDepth = entry.nestingDepth;
+    context->capabilities = entry.capabilities;
+    context->resumes = entry.resumes;
+    context->safepointsTotal = entry.safepointsTotal;
+    context->hostCalls = entry.hostCalls;
+    context->diagnosticCode = entry.diagnosticCode;
+    context->diagnosticMessage = entry.diagnosticMessage;
+    context->diagnosticLine = entry.diagnosticLine;
+    context->ledgerHash.RestoreValue(entry.ledgerHash);
+    restored.emplace(entry.id, std::move(context));
+  }
+  impl_->contexts = std::move(restored);
+  impl_->nextContextID = snapshot.nextContextID;
+  impl_->active = nullptr;
+  return Core::Status::Ok();
+}
+
 void EventRuntime::AppendSemanticText(std::string& out) const
 {
   out += "ct-execution-v1\n";

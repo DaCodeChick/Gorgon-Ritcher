@@ -36,6 +36,11 @@ public:
   /// @brief Returns the current 64-bit hash value.
   [[nodiscard]] constexpr std::uint64_t Value() const noexcept { return value_; }
 
+  /// @brief Restores a previously captured hash state value.
+  /// @param value Captured value from `Value()`.
+  /// @note Used only by explicit snapshot/restore contracts; ordinary hashing never needs it.
+  constexpr void RestoreValue(std::uint64_t value) noexcept { value_ = value; }
+
 private:
   std::uint64_t value_{FNV1a64OffsetBasis};
 };

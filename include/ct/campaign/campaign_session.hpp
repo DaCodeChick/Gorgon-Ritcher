@@ -117,6 +117,59 @@ struct CampaignSessionSnapshot final
   friend bool operator==(const CampaignSessionSnapshot&, const CampaignSessionSnapshot&) = default;
 };
 
+/// @brief Durable semantic campaign state for M9 persistence capture and restoration.
+///
+/// This is a transfer value owned by domain capture/restore contracts, not a second
+/// runtime state model. It contains the complete semantic campaign state plus references
+/// to authoritative owned simulation, field, battle, terminal event-history and
+/// presentation reconstruction state. It excludes traces, presentation provider frames,
+/// runtime handles, backend resources and active execution continuations.
+struct CampaignPersistentState final
+{
+  /// Campaign definition identity.
+  Content::ContentID campaignID{};
+  /// Semantic revision of the resolved content bound to the session.
+  std::string contentRevision{};
+  /// Campaign lifecycle; active, paused and completed states are persistable.
+  CampaignLifecycle lifecycle{CampaignLifecycle::Active};
+  /// Current campaign stage identity.
+  Content::ContentID currentStage{};
+  /// Reached terminal outcome identity, if any.
+  std::optional<Content::ContentID> outcome{};
+  /// Outcome success flag when an outcome was reached.
+  std::optional<bool> outcomeSuccess{};
+  /// Campaign counters in canonical identity order.
+  std::vector<CampaignStateCounter> counters{};
+  /// Campaign flags in canonical identity order.
+  std::vector<CampaignStateFlag> flags{};
+  /// Number of accepted campaign transitions.
+  std::uint64_t transitionCount{0};
+  /// Explicit deterministic seed recorded for the session.
+  std::uint64_t seed{0};
+  /// Owned deterministic simulation snapshot including clock, entities and RNG streams.
+  Sim::SimulationSnapshot simulation{};
+  /// Optional field world state when the campaign owns an authored field world.
+  std::optional<Field::FieldSnapshot> field{};
+  /// Authored field world identity when `field` is present.
+  std::optional<Content::ContentID> fieldWorld{};
+  /// Persistent battle-facing roster, progression, ledger and totals state.
+  Battle::BattleCampaignState battle{};
+  /// Terminal event execution history.
+  Scripting::EventRuntimeSnapshot eventRuntime{};
+  /// True when the session owns an event runtime (even if its history is empty).
+  bool hasEventRuntime{false};
+  /// Presentation show identity when the campaign owns a presentation session.
+  std::optional<Content::ContentID> presentationShow{};
+  /// Effective presentation locale setting.
+  std::string presentationLocale{};
+  /// Durable logical UI focus setting.
+  std::string presentationFocus{};
+  /// Most recent accepted field interaction descriptor used for logical presentation.
+  Field::FieldInteractionOutcome lastFieldInteraction{};
+
+  friend bool operator==(const CampaignPersistentState&, const CampaignPersistentState&) = default;
+};
+
 /// @brief Independent deterministic campaign session with explicit lifecycle and typed
 /// input-driven progression.
 ///
@@ -400,6 +453,37 @@ public:
                                                         std::uint64_t logicalTick, std::string sceneKey,
                                                         Presentation::PresentationFrame* out = nullptr);
 
+  /// @brief Captures durable semantic campaign state for persistence.
+  ///
+  /// Refuses terminated campaigns, active battle handovers, pending field commands or
+  /// observations, pending presentation signals and any non-terminal event context. The
+  /// presence of event definitions, terminal event history or a presentation session is
+  /// not by itself a refusal. Completed campaigns record their terminal outcome. The
+  /// existing in-memory `Snapshot()` contract is unchanged.
+  /// @param out Receives persistent state only on success; unchanged on error.
+  /// @return Status::Ok(); refused/`campaign.terminated`, `campaign.battle_active`,
+  /// `campaign.execution_state_unsupported` for active execution state, or the owning
+  /// simulation/field/runtime capture status.
+  [[nodiscard]] Core::Status CapturePersistentState(CampaignPersistentState& out) const;
+  /// @brief Validates persistent state against this session's content and runtime
+  /// bindings without mutating the session.
+  /// @param state State to validate.
+  /// @return Status::Ok(); validation/`campaign.invalid_persistent_state`, owning
+  /// simulation/field/event/presentation validation statuses or missing-content codes.
+  [[nodiscard]] Core::Status ValidatePersistentState(const CampaignPersistentState& state) const;
+  /// @brief Validates and restores durable semantic state into this fresh session.
+  ///
+  /// All structural and domain validation occurs before mutation. On success the
+  /// simulation, field, event terminal history, battle state, campaign progression and
+  /// reconstructed presentation session are replaced; earlier entity handles become
+  /// stale through simulation restore. Initialization side effects do not overwrite
+  /// restored state.
+  /// @param state Validated persistent state captured from equivalent resolved content.
+  /// @return Status::Ok(); refused/`campaign.invalid_state` when the session cannot
+  /// restore; validation statuses from persistent-state validation, simulation restore,
+  /// field restore, event restore or presentation reconstruction.
+  [[nodiscard]] Core::Status RestorePersistentState(const CampaignPersistentState& state);
+
   /// @brief Captures complete in-memory campaign and simulation state.
   /// @param out Receives the snapshot only on success; unchanged on error.
   /// @return Status::Ok(); refused/`campaign.terminated` for a terminated session,
@@ -500,6 +584,9 @@ private:
   std::vector<std::string> pendingPresentationSignals_{};
   std::string presentationFocus_{};
   Presentation::PresentationLimits presentationLimits_{};
+  Presentation::PresentationProvider* presentationProvider_{nullptr};
+  Content::ContentID presentationShowID_{};
+  std::string presentationLocale_{};
   std::optional<PendingTransition> pending_{};
   Field::FieldInteractionOutcome lastFieldInteraction_{};
   std::optional<Battle::FieldBattleHandover> activeHandover_{};

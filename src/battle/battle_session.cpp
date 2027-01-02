@@ -2064,6 +2064,80 @@ std::uint64_t BattleSession::SemanticFingerprint() const
   return Core::FNV1a64(SemanticText());
 }
 
+Core::Status ValidateBattleCampaignState(const Content::ResolvedContent& resolved, const BattleCampaignState& state)
+{
+  const auto hasCharacter = [&](const Content::ContentID& id)
+  {
+    for (const Content::ResolvedDefinition& entry : resolved.Definitions())
+    {
+      const auto* profile = std::get_if<Content::BattleProfileDefinition>(&entry.definition);
+      if (profile != nullptr &&
+          std::any_of(profile->characters.begin(), profile->characters.end(),
+                      [&id](const Content::BattleCharacterDefinition& character) { return character.id == id; }))
+        return true;
+    }
+    return false;
+  };
+  const auto hasEquipment = [&](const Content::ContentID& id)
+  {
+    for (const Content::ResolvedDefinition& entry : resolved.Definitions())
+    {
+      const auto* profile = std::get_if<Content::BattleProfileDefinition>(&entry.definition);
+      if (profile != nullptr &&
+          std::any_of(profile->equipment.begin(), profile->equipment.end(),
+                      [&id](const Content::BattleEquipmentDefinition& equipment) { return equipment.id == id; }))
+        return true;
+    }
+    return false;
+  };
+  for (std::size_t index = 0; index < state.roster.size(); ++index)
+  {
+    const BattleCampaignState::RosterEntry& entry = state.roster[index];
+    if (entry.character.Family().Value() != Content::BattleCharacterFamily || !hasCharacter(entry.character) ||
+        entry.experience < 0 || entry.level < 1 ||
+        (index > 0u && !(state.roster[index - 1u].character < entry.character)))
+      return ValidationError("battle.invalid_campaign_state",
+                             "Persistent battle roster entry is invalid, duplicated or unsorted");
+    for (std::size_t equipmentIndex = 0; equipmentIndex < entry.equipment.size(); ++equipmentIndex)
+    {
+      const Content::ContentID& equipment = entry.equipment[equipmentIndex];
+      if (equipment.Family().Value() != Content::BattleEquipmentFamily || !hasEquipment(equipment) ||
+          (equipmentIndex > 0u && !(entry.equipment[equipmentIndex - 1u] < equipment)))
+        return ValidationError("battle.invalid_campaign_state",
+                               "Persistent battle roster equipment is unavailable, duplicated or unsorted");
+    }
+  }
+  for (std::size_t index = 0; index < state.appliedOutcomes.size(); ++index)
+  {
+    const std::string& token = state.appliedOutcomes[index];
+    if (token.empty() || (index > 0u && state.appliedOutcomes[index - 1u] == token))
+      return ValidationError("battle.invalid_campaign_state",
+                             "Persistent applied-outcome ledger contains an empty or duplicate token");
+  }
+  for (std::size_t index = 0; index < state.counterTotals.size(); ++index)
+  {
+    const Content::ContentID& id = state.counterTotals[index].first;
+    const Content::ContentDefinition* definition = resolved.Find(id);
+    if (id.Family().Value() != Content::CampaignCounterFamily || definition == nullptr ||
+        std::get_if<Content::CampaignCounterDefinition>(definition) == nullptr ||
+        (index > 0u && !(state.counterTotals[index - 1u].first < id)))
+      return ValidationError(
+        "battle.invalid_campaign_state",
+        "Persistent battle counter totals reference an unavailable, duplicate or unsorted counter");
+  }
+  for (std::size_t index = 0; index < state.flagValues.size(); ++index)
+  {
+    const Content::ContentID& id = state.flagValues[index].first;
+    const Content::ContentDefinition* definition = resolved.Find(id);
+    if (id.Family().Value() != Content::CampaignFlagFamily || definition == nullptr ||
+        std::get_if<Content::CampaignFlagDefinition>(definition) == nullptr ||
+        (index > 0u && !(state.flagValues[index - 1u].first < id)))
+      return ValidationError("battle.invalid_campaign_state",
+                             "Persistent battle flag values reference an unavailable, duplicate or unsorted flag");
+  }
+  return Core::Status::Ok();
+}
+
 Core::Status ApplyBattleOutcome(const Content::ResolvedContent& resolved, const BattleOutcome& outcome,
                                 BattleCampaignState& state)
 {

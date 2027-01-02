@@ -240,6 +240,66 @@ struct EventContextInfo final
   std::uint32_t diagnosticLine{0};
 };
 
+/// @brief Captured terminal execution context metadata; never contains VM threads or
+/// coroutine stacks.
+///
+/// Only contexts in terminal states (`completed`, `failed`, `cancelled`, `invalidated`)
+/// may be captured. `actorRecordIndex` is a canonical ordinal in the owning simulation's
+/// live entity order used solely to reconstruct terminal diagnostic actor association
+/// after entity restore; it is not a runtime handle or durable entity identity.
+struct EventContextSnapshot final
+{
+  /// Monotonic context identity.
+  ContextID id{0};
+  /// Terminal lifecycle state.
+  ContextState state{ContextState::Completed};
+  /// Event definition identity.
+  Content::ContentID eventID{};
+  /// Script definition identity.
+  Content::ContentID scriptID{};
+  /// Trigger token that created this context.
+  std::string trigger{};
+  /// Whether the context had an actor subject.
+  bool hasActor{false};
+  /// Canonical live-entity ordinal for the actor subject when still alive at capture.
+  std::optional<std::uint64_t> actorRecordIndex{};
+  /// Logical tick at which the invocation was created.
+  std::uint64_t createdTick{0};
+  /// Logical tick deadline for a wait; zero when not waiting.
+  std::uint64_t waitDeadline{0};
+  /// Nested invocation depth; top-level events have depth zero.
+  std::uint32_t nestingDepth{0};
+  /// Effective capability bitmask.
+  CapabilityMask capabilities{0};
+  /// Number of host-controlled resumes performed.
+  std::uint64_t resumes{0};
+  /// Cumulative Luau interrupt safepoints counted for this context.
+  std::uint64_t safepointsTotal{0};
+  /// Number of capability-authorized host operation invocations attempted.
+  std::uint64_t hostCalls{0};
+  /// Bounded diagnostic failure code.
+  std::string diagnosticCode{};
+  /// Bounded diagnostic message excerpt.
+  std::string diagnosticMessage{};
+  /// Source line associated with a failure; zero when unavailable.
+  std::uint32_t diagnosticLine{0};
+  /// Semantic host-operation ledger hash.
+  std::uint64_t ledgerHash{0xCBF29CE484222325ULL};
+
+  friend bool operator==(const EventContextSnapshot&, const EventContextSnapshot&) = default;
+};
+
+/// @brief Captured terminal execution history for one event runtime.
+struct EventRuntimeSnapshot final
+{
+  /// Next monotonic context identity assigned by the runtime.
+  ContextID nextContextID{1};
+  /// Terminal contexts in ascending identity order.
+  std::vector<EventContextSnapshot> contexts{};
+
+  friend bool operator==(const EventRuntimeSnapshot&, const EventRuntimeSnapshot&) = default;
+};
+
 /// @brief Owns one session's Luau VM, compiled script artifacts, host-managed event
 /// contexts, deterministic scheduling, continuations, capabilities and budgets.
 ///
@@ -321,6 +381,26 @@ public:
   /// @param id Context identity.
   /// @return Copy of the context view, or empty when the identity is not retained.
   [[nodiscard]] std::optional<EventContextInfo> Context(ContextID id) const;
+  /// @brief Captures terminal execution context metadata for persistence.
+  /// @param out Receives the snapshot only on success; unchanged on error.
+  /// @return Status::Ok(); refused/`script.active_contexts` when any queued, running or
+  /// waiting context exists (suspended continuations cannot be faithfully persisted).
+  [[nodiscard]] Core::Status CaptureSnapshot(EventRuntimeSnapshot& out) const;
+  /// @brief Validates a terminal execution snapshot against active content and bounds.
+  /// @param snapshot Snapshot to validate.
+  /// @param entityRecordCount Number of entity records in the restored simulation
+  /// snapshot; actor ordinals must be within this count.
+  /// @return Status::Ok(); validation/`event.invalid_snapshot` for non-terminal states,
+  /// duplicate/out-of-order identities, invalid actor ordinals, missing script/event
+  /// definitions, diagnostics exceeding configured bounds or invalid next identity;
+  /// resource_exhausted/`event.context_limit_exceeded` when context count exceeds limit.
+  [[nodiscard]] Core::Status ValidateSnapshot(const EventRuntimeSnapshot& snapshot,
+                                              std::size_t entityRecordCount) const;
+  /// @brief Restores validated terminal context metadata without VM threads.
+  /// @param snapshot Previously validated snapshot.
+  /// @param entityRecordCount Must match the restored live entity count.
+  /// @return Status::Ok(); validation/`event.invalid_snapshot` or the validation status.
+  [[nodiscard]] Core::Status RestoreSnapshot(const EventRuntimeSnapshot& snapshot, std::size_t entityRecordCount);
   /// @brief Appends canonical semantic execution state text for session fingerprints.
   ///
   /// Covers context metadata, diagnostics, resource counters and per-context ledger

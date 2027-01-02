@@ -90,7 +90,7 @@ struct LuauVMSetup final
 /// @brief Compiles validated Luau source text into bytecode with size and artifact bounds.
 /// @param source Script source text.
 /// @param limits Execution source, compiled-byte and diagnostic limits.
-/// @param bytecode Receives compiled bytecode only on success.
+/// @param bytecode Cleared before validation; receives compiled bytecode only on success (empty on failure).
 /// @return Status::Ok(); resource_exhausted/`script.source_limit_exceeded`,
 /// `script.memory_budget_exhausted` or `script.compiled_limit_exceeded`;
 /// validation/`script.compile_failed`.
