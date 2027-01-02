@@ -518,3 +518,53 @@ add_test(NAME ct_m7_headless_reproducibility
           "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m7_demo_check.cmake"
 )
+
+add_library(ct_converter STATIC
+  tools/converter/rom.cpp
+  tools/converter/provenance.cpp
+  tools/converter/converter_internal.cpp
+  tools/converter/extract.cpp
+  tools/converter/emit.cpp
+  tools/converter/publish.cpp
+)
+add_library(CT::Converter ALIAS ct_converter)
+target_include_directories(ct_converter PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/tools/converter>"
+)
+target_link_libraries(ct_converter PUBLIC CT::ContentIO CT::Content CT::Core)
+ct_configure_first_party_target(ct_converter)
+get_target_property(CT_CONVERTER_LINK_LIBRARIES ct_converter LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_CONVERTER_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "CT::ContentIO" AND NOT dependency STREQUAL "CT::Content" AND NOT dependency STREQUAL "CT::Core")
+    message(FATAL_ERROR "ct_converter has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_executable(ct_converter_tool tools/converter/main.cpp)
+set_target_properties(ct_converter_tool PROPERTIES OUTPUT_NAME gorgon-ritcher-converter)
+add_executable(CT::ConverterTool ALIAS ct_converter_tool)
+target_link_libraries(ct_converter_tool PRIVATE CT::Converter CT::ContentIO CT::Content CT::Core)
+ct_configure_first_party_target(ct_converter_tool)
+get_target_property(CT_CONVERTER_TOOL_LINK_LIBRARIES ct_converter_tool LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_CONVERTER_TOOL_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "CT::Converter" AND NOT dependency STREQUAL "CT::ContentIO" AND NOT dependency STREQUAL "CT::Content" AND NOT dependency STREQUAL "CT::Core")
+    message(FATAL_ERROR "ct_converter_tool has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
+add_executable(ct_m10_test_converter tests/test_m10_converter.cpp)
+target_link_libraries(ct_m10_test_converter PRIVATE CT::Converter CT::ContentIO CT::Content CT::Core)
+target_compile_definitions(ct_m10_test_converter PRIVATE
+  CT_M10_HEADLESS="$<TARGET_FILE:ct_headless>"
+  CT_M10_CONVERTER_TOOL="$<TARGET_FILE:ct_converter_tool>"
+  CT_M10_PERSISTENCE_TOOL="$<TARGET_FILE:ct_persistence_tool>")
+ct_configure_first_party_target(ct_m10_test_converter)
+add_test(NAME ct_m10_converter COMMAND ct_m10_test_converter)
+set_tests_properties(ct_m10_converter PROPERTIES PASS_REGULAR_EXPRESSION "m10-converter: all checks passed")
+add_executable(ct_m10_budget tools/m10_budget/main.cpp)
+target_link_libraries(ct_m10_budget PRIVATE CT::Converter CT::ContentIO CT::Content CT::Core)
+target_include_directories(ct_m10_budget PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+ct_configure_first_party_target(ct_m10_budget)
+add_test(NAME ct_m10_budget COMMAND ct_m10_budget)
+set_tests_properties(ct_m10_budget PROPERTIES PASS_REGULAR_EXPRESSION "m10-budget: all measurements completed")
