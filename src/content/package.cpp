@@ -1,6 +1,6 @@
-#include <ct/content/package.hpp>
-
 #include "content_text.hpp"
+
+#include <ct/content/package.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -54,27 +54,27 @@ Core::Status ValidatePersistenceField(const std::string& packageID, const Persis
                             "invalid field name '" + DiagnosticExcerpt(field.name) + "'");
   switch (field.type)
   {
-  case PersistenceFieldType::Integer:
-    if (field.minimum > field.maximum || field.maxBytes != 0u || field.referenceFamily.Valid())
-      return PersistenceError(packageID, "content.invalid_persistence_schema",
-                              "integer field '" + field.name + "' has invalid bounds or unexpected attributes");
-    return Core::Status::Ok();
-  case PersistenceFieldType::Boolean:
-    if (field.minimum != 0 || field.maximum != 0 || field.maxBytes != 0u || field.referenceFamily.Valid())
-      return PersistenceError(packageID, "content.invalid_persistence_schema",
-                              "boolean field '" + field.name + "' has unexpected attributes");
-    return Core::Status::Ok();
-  case PersistenceFieldType::Text:
-    if (field.minimum != 0 || field.maximum != 0 || field.maxBytes == 0u ||
-        field.maxBytes > MaxPersistenceTextBytes || field.referenceFamily.Valid())
-      return PersistenceError(packageID, "content.invalid_persistence_schema",
-                              "text field '" + field.name + "' has invalid maximum byte length");
-    return Core::Status::Ok();
-  case PersistenceFieldType::Reference:
-    if (field.minimum != 0 || field.maximum != 0 || field.maxBytes != 0u || !field.referenceFamily.Valid())
-      return PersistenceError(packageID, "content.invalid_persistence_schema",
-                              "reference field '" + field.name + "' requires an expected content family");
-    return Core::Status::Ok();
+    case PersistenceFieldType::Integer:
+      if (field.minimum > field.maximum || field.maxBytes != 0u || field.referenceFamily.Valid())
+        return PersistenceError(packageID, "content.invalid_persistence_schema",
+                                "integer field '" + field.name + "' has invalid bounds or unexpected attributes");
+      return Core::Status::Ok();
+    case PersistenceFieldType::Boolean:
+      if (field.minimum != 0 || field.maximum != 0 || field.maxBytes != 0u || field.referenceFamily.Valid())
+        return PersistenceError(packageID, "content.invalid_persistence_schema",
+                                "boolean field '" + field.name + "' has unexpected attributes");
+      return Core::Status::Ok();
+    case PersistenceFieldType::Text:
+      if (field.minimum != 0 || field.maximum != 0 || field.maxBytes == 0u ||
+          field.maxBytes > MaxPersistenceTextBytes || field.referenceFamily.Valid())
+        return PersistenceError(packageID, "content.invalid_persistence_schema",
+                                "text field '" + field.name + "' has invalid maximum byte length");
+      return Core::Status::Ok();
+    case PersistenceFieldType::Reference:
+      if (field.minimum != 0 || field.maximum != 0 || field.maxBytes != 0u || !field.referenceFamily.Valid())
+        return PersistenceError(packageID, "content.invalid_persistence_schema",
+                                "reference field '" + field.name + "' requires an expected content family");
+      return Core::Status::Ok();
   }
   return PersistenceError(packageID, "content.invalid_persistence_schema", "unknown persistence field type");
 }
@@ -146,9 +146,7 @@ Core::Status ValidatePersistenceMetadata(const ContentPackage& package, const Co
   {
     return std::any_of(package.persistenceReplacements.begin(), package.persistenceReplacements.end(),
                        [&source, &target](const PersistenceReplacementDefinition& replacement)
-                       {
-                         return replacement.sourceNamespace == source && replacement.targetNamespace == target;
-                       });
+                       { return replacement.sourceNamespace == source && replacement.targetNamespace == target; });
   };
 
   for (std::size_t index = 0; index < package.persistenceMigrations.size(); ++index)
@@ -181,39 +179,39 @@ Core::Status ValidatePersistenceMetadata(const ContentPackage& package, const Co
                                 "migration uses an invalid field name");
       switch (operation.kind)
       {
-      case PersistenceMigrationOperationKind::RenameField:
-        if (!ValidPersistenceFieldName(operation.targetField) || operation.targetField == operation.field)
-          return PersistenceError(packageID, "content.invalid_persistence_migration",
-                                  "rename migration requires distinct valid field names");
-        break;
-      case PersistenceMigrationOperationKind::RemoveField:
-        break;
-      case PersistenceMigrationOperationKind::AddIntegerField:
-        if (operation.minimum > operation.maximum)
-          return PersistenceError(packageID, "content.invalid_persistence_migration",
-                                  "add-integer migration has an inverted range");
-        break;
-      case PersistenceMigrationOperationKind::AddBooleanField:
-        break;
-      case PersistenceMigrationOperationKind::AddTextField:
-        if (operation.maxBytes == 0u || operation.maxBytes > MaxPersistenceTextBytes ||
-            operation.text.size() > operation.maxBytes)
-          return PersistenceError(packageID, "content.invalid_persistence_migration",
-                                  "add-text migration has invalid maximum length or default text");
-        break;
-      case PersistenceMigrationOperationKind::TransformAdd:
-      case PersistenceMigrationOperationKind::TransformSet:
-        break;
-      case PersistenceMigrationOperationKind::TransformClamp:
-        if (operation.minimum > operation.maximum)
-          return PersistenceError(packageID, "content.invalid_persistence_migration",
-                                  "clamp migration has an inverted range");
-        break;
-      case PersistenceMigrationOperationKind::RemapReference:
-        if (!operation.oldReference.Valid() || !operation.newReference.Valid())
-          return PersistenceError(packageID, "content.invalid_persistence_migration",
-                                  "remap migration requires valid source and target content identities");
-        break;
+        case PersistenceMigrationOperationKind::RenameField:
+          if (!ValidPersistenceFieldName(operation.targetField) || operation.targetField == operation.field)
+            return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                    "rename migration requires distinct valid field names");
+          break;
+        case PersistenceMigrationOperationKind::RemoveField:
+          break;
+        case PersistenceMigrationOperationKind::AddIntegerField:
+          if (operation.minimum > operation.maximum)
+            return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                    "add-integer migration has an inverted range");
+          break;
+        case PersistenceMigrationOperationKind::AddBooleanField:
+          break;
+        case PersistenceMigrationOperationKind::AddTextField:
+          if (operation.maxBytes == 0u || operation.maxBytes > MaxPersistenceTextBytes ||
+              operation.text.size() > operation.maxBytes)
+            return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                    "add-text migration has invalid maximum length or default text");
+          break;
+        case PersistenceMigrationOperationKind::TransformAdd:
+        case PersistenceMigrationOperationKind::TransformSet:
+          break;
+        case PersistenceMigrationOperationKind::TransformClamp:
+          if (operation.minimum > operation.maximum)
+            return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                    "clamp migration has an inverted range");
+          break;
+        case PersistenceMigrationOperationKind::RemapReference:
+          if (!operation.oldReference.Valid() || !operation.newReference.Valid())
+            return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                    "remap migration requires valid source and target content identities");
+          break;
       }
     }
   }

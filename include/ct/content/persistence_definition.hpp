@@ -148,8 +148,7 @@ struct PersistenceMigrationDefinition final
   /// Ordered bounded operations applied deterministically.
   std::vector<PersistenceMigrationOperation> operations{};
 
-  friend bool operator==(const PersistenceMigrationDefinition&, const PersistenceMigrationDefinition&) =
-    default;
+  friend bool operator==(const PersistenceMigrationDefinition&, const PersistenceMigrationDefinition&) = default;
 };
 
 /// @brief Explicit authorization to replace a saved package and transfer namespace state.
@@ -164,8 +163,7 @@ struct PersistenceReplacementDefinition final
   /// Destination namespace owned by the declaring package.
   ContentNamespace targetNamespace{};
 
-  friend bool operator==(const PersistenceReplacementDefinition&, const PersistenceReplacementDefinition&) =
-    default;
+  friend bool operator==(const PersistenceReplacementDefinition&, const PersistenceReplacementDefinition&) = default;
 };
 
 /// @brief Authored profile identity and persistence compatibility version.

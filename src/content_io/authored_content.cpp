@@ -1983,8 +1983,8 @@ Core::Status ParseFieldWorldPayload(const ParserContext& ctx, std::size_t& index
 
 #include "authored_parse_common.hpp"
 #include "battle_parse.hpp"
-#include "presentation_parse.hpp"
 #include "persistence_parse.hpp"
+#include "presentation_parse.hpp"
 
 Core::Status ParseDefinitionBlock(const ParserContext& ctx, std::size_t& index, CT::Content::ContentPackage& package)
 {
@@ -2854,12 +2854,10 @@ void NormalizePackage(CT::Content::ContentPackage& package)
     std::sort(schema.fields.begin(), schema.fields.end(),
               [](const CT::Content::PersistenceFieldDefinition& first,
                  const CT::Content::PersistenceFieldDefinition& second) { return first.name < second.name; });
-  std::sort(package.persistenceSchemas.begin(), package.persistenceSchemas.end(),
-            [](const CT::Content::PersistenceSchemaDefinition& first,
-               const CT::Content::PersistenceSchemaDefinition& second)
-            {
-              return std::tie(first.nameSpace, first.version) < std::tie(second.nameSpace, second.version);
-            });
+  std::sort(
+    package.persistenceSchemas.begin(), package.persistenceSchemas.end(),
+    [](const CT::Content::PersistenceSchemaDefinition& first, const CT::Content::PersistenceSchemaDefinition& second)
+    { return std::tie(first.nameSpace, first.version) < std::tie(second.nameSpace, second.version); });
   std::sort(package.persistenceMigrations.begin(), package.persistenceMigrations.end(),
             [](const CT::Content::PersistenceMigrationDefinition& first,
                const CT::Content::PersistenceMigrationDefinition& second)
@@ -3987,17 +3985,11 @@ Core::Status SerializePackageCanonical(const CT::Content::ContentPackage& packag
     {
       text += "  field " + std::string(CT::Content::ToString(field.type)) + " " + field.name;
       if (field.type == CT::Content::PersistenceFieldType::Integer)
-      {
         text += " " + std::to_string(field.minimum) + " " + std::to_string(field.maximum);
-      }
       else if (field.type == CT::Content::PersistenceFieldType::Text)
-      {
         text += " " + std::to_string(field.maxBytes);
-      }
       else if (field.type == CT::Content::PersistenceFieldType::Reference)
-      {
         text += " " + field.referenceFamily.Value();
-      }
       text.push_back('\n');
     }
     text += "end\n";
@@ -4012,38 +4004,38 @@ Core::Status SerializePackageCanonical(const CT::Content::ContentPackage& packag
       using Kind = CT::Content::PersistenceMigrationOperationKind;
       switch (operation.kind)
       {
-      case Kind::RenameField:
-        text += "  rename " + operation.field + " " + operation.targetField + "\n";
-        break;
-      case Kind::RemoveField:
-        text += "  remove " + operation.field + "\n";
-        break;
-      case Kind::AddIntegerField:
-        text += "  add integer " + operation.field + " " + std::to_string(operation.value) + " " +
-                std::to_string(operation.minimum) + " " + std::to_string(operation.maximum) + "\n";
-        break;
-      case Kind::AddBooleanField:
-        text += "  add bool " + operation.field + " " + (operation.value != 0 ? "true" : "false") + "\n";
-        break;
-      case Kind::AddTextField:
-        text += "  add text " + operation.field + " ";
-        AppendQuoted(text, operation.text);
-        text += " " + std::to_string(operation.maxBytes) + "\n";
-        break;
-      case Kind::TransformAdd:
-        text += "  transform add " + operation.field + " " + std::to_string(operation.value) + "\n";
-        break;
-      case Kind::TransformSet:
-        text += "  transform set " + operation.field + " " + std::to_string(operation.value) + "\n";
-        break;
-      case Kind::TransformClamp:
-        text += "  transform clamp " + operation.field + " " + std::to_string(operation.minimum) + " " +
-                std::to_string(operation.maximum) + "\n";
-        break;
-      case Kind::RemapReference:
-        text += "  remap " + operation.field + " " + operation.oldReference.Canonical() + " " +
-                operation.newReference.Canonical() + "\n";
-        break;
+        case Kind::RenameField:
+          text += "  rename " + operation.field + " " + operation.targetField + "\n";
+          break;
+        case Kind::RemoveField:
+          text += "  remove " + operation.field + "\n";
+          break;
+        case Kind::AddIntegerField:
+          text += "  add integer " + operation.field + " " + std::to_string(operation.value) + " " +
+                  std::to_string(operation.minimum) + " " + std::to_string(operation.maximum) + "\n";
+          break;
+        case Kind::AddBooleanField:
+          text += "  add bool " + operation.field + " " + (operation.value != 0 ? "true" : "false") + "\n";
+          break;
+        case Kind::AddTextField:
+          text += "  add text " + operation.field + " ";
+          AppendQuoted(text, operation.text);
+          text += " " + std::to_string(operation.maxBytes) + "\n";
+          break;
+        case Kind::TransformAdd:
+          text += "  transform add " + operation.field + " " + std::to_string(operation.value) + "\n";
+          break;
+        case Kind::TransformSet:
+          text += "  transform set " + operation.field + " " + std::to_string(operation.value) + "\n";
+          break;
+        case Kind::TransformClamp:
+          text += "  transform clamp " + operation.field + " " + std::to_string(operation.minimum) + " " +
+                  std::to_string(operation.maximum) + "\n";
+          break;
+        case Kind::RemapReference:
+          text += "  remap " + operation.field + " " + operation.oldReference.Canonical() + " " +
+                  operation.newReference.Canonical() + "\n";
+          break;
       }
     }
     text += "end\n";

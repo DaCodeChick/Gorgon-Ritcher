@@ -25,8 +25,7 @@ Core::Status ParsePersistenceID(const ParserContext& ctx, const Line& line, cons
   return Core::Status::Ok();
 }
 
-Core::Status ParsePersistenceFieldName(const ParserContext& ctx, const Line& line, const Token& token,
-                                       std::string& out)
+Core::Status ParsePersistenceFieldName(const ParserContext& ctx, const Line& line, const Token& token, std::string& out)
 {
   if (token.quoted)
     return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line.number,
@@ -92,40 +91,42 @@ Core::Status ParsePersistenceSchemaBlock(const ParserContext& ctx, std::size_t& 
       return Contextualize(std::move(status), ctx.source, line->number);
     switch (field.type)
     {
-    case CT::Content::PersistenceFieldType::Integer:
-      if (tokens.size() != 5u || tokens[3].quoted || tokens[4].quoted)
-        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
-                          "integer field requires '<name> <minimum> <maximum>'");
-      if (Core::Status status = ParseI64Field(ctx, *line, tokens[3], field.minimum); !status)
-        return status;
-      if (Core::Status status = ParseI64Field(ctx, *line, tokens[4], field.maximum); !status)
-        return status;
-      break;
-    case CT::Content::PersistenceFieldType::Boolean:
-      if (tokens.size() != 3u)
-        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
-                          "boolean field requires only '<name>'");
-      break;
-    case CT::Content::PersistenceFieldType::Text: {
-      if (tokens.size() != 4u || tokens[3].quoted)
-        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
-                          "text field requires '<name> <maximum-bytes>'");
-      std::uint32_t maxBytes = 0;
-      if (Core::Status status = ParsePositiveU32Field(ctx, *line, tokens[3], maxBytes); !status)
-        return status;
-      field.maxBytes = maxBytes;
-      break;
-    }
-    case CT::Content::PersistenceFieldType::Reference: {
-      if (tokens.size() != 4u || tokens[3].quoted)
-        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
-                          "reference field requires '<name> <expected-family>'");
-      if (Core::Status status =
-            CT::Content::ParseContentFamily(tokens[3].text, field.referenceFamily, ctx.limits->contentLimits);
-          !status)
-        return Contextualize(std::move(status), ctx.source, line->number);
-      break;
-    }
+      case CT::Content::PersistenceFieldType::Integer:
+        if (tokens.size() != 5u || tokens[3].quoted || tokens[4].quoted)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
+                            "integer field requires '<name> <minimum> <maximum>'");
+        if (Core::Status status = ParseI64Field(ctx, *line, tokens[3], field.minimum); !status)
+          return status;
+        if (Core::Status status = ParseI64Field(ctx, *line, tokens[4], field.maximum); !status)
+          return status;
+        break;
+      case CT::Content::PersistenceFieldType::Boolean:
+        if (tokens.size() != 3u)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
+                            "boolean field requires only '<name>'");
+        break;
+      case CT::Content::PersistenceFieldType::Text:
+      {
+        if (tokens.size() != 4u || tokens[3].quoted)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
+                            "text field requires '<name> <maximum-bytes>'");
+        std::uint32_t maxBytes = 0;
+        if (Core::Status status = ParsePositiveU32Field(ctx, *line, tokens[3], maxBytes); !status)
+          return status;
+        field.maxBytes = maxBytes;
+        break;
+      }
+      case CT::Content::PersistenceFieldType::Reference:
+      {
+        if (tokens.size() != 4u || tokens[3].quoted)
+          return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_field", ctx.source, line->number,
+                            "reference field requires '<name> <expected-family>'");
+        if (Core::Status status =
+              CT::Content::ParseContentFamily(tokens[3].text, field.referenceFamily, ctx.limits->contentLimits);
+            !status)
+          return Contextualize(std::move(status), ctx.source, line->number);
+        break;
+      }
     }
     schema.fields.push_back(std::move(field));
   }
@@ -146,14 +147,12 @@ Core::Status ParsePersistenceMigrationBlock(const ParserContext& ctx, std::size_
   if (Core::Status status = ParsePersistenceNamespace(ctx, headerLineObject, header[1], migration.sourceNamespace);
       !status)
     return status;
-  if (Core::Status status = ParsePositiveU32Field(ctx, headerLineObject, header[2], migration.sourceVersion);
-      !status)
+  if (Core::Status status = ParsePositiveU32Field(ctx, headerLineObject, header[2], migration.sourceVersion); !status)
     return status;
   if (Core::Status status = ParsePersistenceNamespace(ctx, headerLineObject, header[3], migration.targetNamespace);
       !status)
     return status;
-  if (Core::Status status = ParsePositiveU32Field(ctx, headerLineObject, header[4], migration.targetVersion);
-      !status)
+  if (Core::Status status = ParsePositiveU32Field(ctx, headerLineObject, header[4], migration.targetVersion); !status)
     return status;
   std::size_t cursor = index;
   while (true)
@@ -312,15 +311,14 @@ Core::Status ParsePersistenceMigrationBlock(const ParserContext& ctx, std::size_
 }
 
 Core::Status ParsePersistenceReplacementLine(const ParserContext& ctx, const Line& line,
-                                             const std::vector<Token>& tokens,
-                                             CT::Content::ContentPackage& package)
+                                             const std::vector<Token>& tokens, CT::Content::ContentPackage& package)
 {
   if (tokens.size() != 5u || tokens[1].quoted || tokens[2].quoted || tokens[3].quoted || tokens[4].quoted)
     return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", ctx.source, line.number,
                       "expected 'persistence_replacement <package> <version> <source-namespace> <target-namespace>'");
   CT::Content::PersistenceReplacementDefinition replacement;
-  Core::Status status = CT::Content::ParsePackageID(tokens[1].text, replacement.replacedPackage,
-                                                     ctx.limits->contentLimits);
+  Core::Status status =
+    CT::Content::ParsePackageID(tokens[1].text, replacement.replacedPackage, ctx.limits->contentLimits);
   if (!status)
     return Contextualize(std::move(status), ctx.source, line.number);
   status = CT::Content::PackageVersion::Parse(tokens[2].text, replacement.replacedVersion, ctx.limits->contentLimits);
