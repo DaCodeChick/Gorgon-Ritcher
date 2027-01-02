@@ -118,6 +118,16 @@ struct ContentLimits final
   std::size_t maxPresentationCueEntries{128};
   /// Maximum text references declared by one presentation show binding.
   std::size_t maxPresentationShowTexts{64};
+  /// Maximum schema versions declared by one package.
+  std::size_t maxPersistenceSchemasPerPackage{64};
+  /// Maximum fields declared by one persisted schema version.
+  std::size_t maxPersistenceSchemaFields{64};
+  /// Maximum migrations declared by one package.
+  std::size_t maxPersistenceMigrationsPerPackage{128};
+  /// Maximum operations declared by one migration.
+  std::size_t maxPersistenceMigrationOperations{128};
+  /// Maximum explicit package replacement declarations per package.
+  std::size_t maxPersistenceReplacementsPerPackage{16};
 };
 
 /// @brief Dot-separated lowercase ASCII namespace owning content identities.

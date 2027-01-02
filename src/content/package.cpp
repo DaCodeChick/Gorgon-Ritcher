@@ -1,5 +1,7 @@
 #include <ct/content/package.hpp>
 
+#include "content_text.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -32,6 +34,190 @@ bool OwnsNamespace(const ContentPackage& package, const ContentNamespace& nameSp
 {
   return std::find(package.ownedNamespaces.begin(), package.ownedNamespaces.end(), nameSpace) !=
          package.ownedNamespaces.end();
+}
+
+Core::Status PersistenceError(std::string_view packageID, std::string code, std::string message)
+{
+  return Core::Status::Error(Core::ErrorCategory::Validation, std::move(code),
+                             "Package '" + std::string(packageID) + "' persistence metadata: " + std::move(message));
+}
+
+bool ValidPersistenceFieldName(std::string_view name) noexcept
+{
+  return name.size() <= PersistenceFieldNameLength && ValidLowerToken(name, false);
+}
+
+Core::Status ValidatePersistenceField(const std::string& packageID, const PersistenceFieldDefinition& field)
+{
+  if (!ValidPersistenceFieldName(field.name))
+    return PersistenceError(packageID, "content.invalid_persistence_schema",
+                            "invalid field name '" + DiagnosticExcerpt(field.name) + "'");
+  switch (field.type)
+  {
+  case PersistenceFieldType::Integer:
+    if (field.minimum > field.maximum || field.maxBytes != 0u || field.referenceFamily.Valid())
+      return PersistenceError(packageID, "content.invalid_persistence_schema",
+                              "integer field '" + field.name + "' has invalid bounds or unexpected attributes");
+    return Core::Status::Ok();
+  case PersistenceFieldType::Boolean:
+    if (field.minimum != 0 || field.maximum != 0 || field.maxBytes != 0u || field.referenceFamily.Valid())
+      return PersistenceError(packageID, "content.invalid_persistence_schema",
+                              "boolean field '" + field.name + "' has unexpected attributes");
+    return Core::Status::Ok();
+  case PersistenceFieldType::Text:
+    if (field.minimum != 0 || field.maximum != 0 || field.maxBytes == 0u ||
+        field.maxBytes > MaxPersistenceTextBytes || field.referenceFamily.Valid())
+      return PersistenceError(packageID, "content.invalid_persistence_schema",
+                              "text field '" + field.name + "' has invalid maximum byte length");
+    return Core::Status::Ok();
+  case PersistenceFieldType::Reference:
+    if (field.minimum != 0 || field.maximum != 0 || field.maxBytes != 0u || !field.referenceFamily.Valid())
+      return PersistenceError(packageID, "content.invalid_persistence_schema",
+                              "reference field '" + field.name + "' requires an expected content family");
+    return Core::Status::Ok();
+  }
+  return PersistenceError(packageID, "content.invalid_persistence_schema", "unknown persistence field type");
+}
+
+Core::Status ValidatePersistenceMetadata(const ContentPackage& package, const ContentLimits& limits)
+{
+  const std::string& packageID = package.id.Value();
+  if (package.persistenceProfile.has_value())
+  {
+    const PersistenceProfileDefinition& profile = *package.persistenceProfile;
+    if (!ValidProfileName(profile.name, limits) || profile.version == 0u)
+      return PersistenceError(packageID, "content.invalid_persistence_profile",
+                              "persistence_profile requires a valid profile name and positive version");
+  }
+  if (package.persistenceSchemas.size() > limits.maxPersistenceSchemasPerPackage)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                               "Package '" + packageID + "' exceeds persistence schema limit");
+  if (package.persistenceMigrations.size() > limits.maxPersistenceMigrationsPerPackage)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                               "Package '" + packageID + "' exceeds persistence migration limit");
+  if (package.persistenceReplacements.size() > limits.maxPersistenceReplacementsPerPackage)
+    return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                               "Package '" + packageID + "' exceeds persistence replacement limit");
+
+  for (std::size_t index = 0; index < package.persistenceReplacements.size(); ++index)
+  {
+    const PersistenceReplacementDefinition& replacement = package.persistenceReplacements[index];
+    if (!replacement.replacedPackage.Valid() || !replacement.replacedVersion.Valid() ||
+        !replacement.sourceNamespace.Valid() || !replacement.targetNamespace.Valid() ||
+        !OwnsNamespace(package, replacement.targetNamespace))
+      return PersistenceError(packageID, "content.persistence_ownership",
+                              "replacement declaration has invalid identity or unowned target namespace");
+    for (std::size_t prior = 0; prior < index; ++prior)
+      if (package.persistenceReplacements[prior].replacedPackage == replacement.replacedPackage)
+        return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                "duplicate replacement declaration for package '" +
+                                  replacement.replacedPackage.Value() + "'");
+  }
+
+  for (std::size_t index = 0; index < package.persistenceSchemas.size(); ++index)
+  {
+    const PersistenceSchemaDefinition& schema = package.persistenceSchemas[index];
+    if (!schema.nameSpace.Valid() || schema.version == 0u || !OwnsNamespace(package, schema.nameSpace))
+      return PersistenceError(packageID, "content.persistence_ownership",
+                              "schema namespace is invalid, unowned or has version zero");
+    if (schema.fields.size() > limits.maxPersistenceSchemaFields)
+      return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                                 "Package '" + packageID + "' persistence schema exceeds field limit");
+    for (std::size_t prior = 0; prior < index; ++prior)
+    {
+      const PersistenceSchemaDefinition& other = package.persistenceSchemas[prior];
+      if (other.nameSpace == schema.nameSpace && other.version == schema.version)
+        return PersistenceError(packageID, "content.duplicate_persistence_schema",
+                                "duplicate schema '" + schema.nameSpace.Value() + "' version " +
+                                  std::to_string(schema.version));
+    }
+    for (std::size_t fieldIndex = 0; fieldIndex < schema.fields.size(); ++fieldIndex)
+    {
+      if (Core::Status status = ValidatePersistenceField(packageID, schema.fields[fieldIndex]); !status)
+        return status;
+      for (std::size_t prior = 0; prior < fieldIndex; ++prior)
+        if (schema.fields[prior].name == schema.fields[fieldIndex].name)
+          return PersistenceError(packageID, "content.invalid_persistence_schema",
+                                  "duplicate field '" + schema.fields[fieldIndex].name + "'");
+    }
+  }
+
+  auto replacementAuthorizes = [&package](const ContentNamespace& source, const ContentNamespace& target) noexcept
+  {
+    return std::any_of(package.persistenceReplacements.begin(), package.persistenceReplacements.end(),
+                       [&source, &target](const PersistenceReplacementDefinition& replacement)
+                       {
+                         return replacement.sourceNamespace == source && replacement.targetNamespace == target;
+                       });
+  };
+
+  for (std::size_t index = 0; index < package.persistenceMigrations.size(); ++index)
+  {
+    const PersistenceMigrationDefinition& migration = package.persistenceMigrations[index];
+    if (!migration.sourceNamespace.Valid() || !migration.targetNamespace.Valid() || migration.sourceVersion == 0u ||
+        migration.targetVersion == 0u || !OwnsNamespace(package, migration.targetNamespace))
+      return PersistenceError(packageID, "content.persistence_ownership",
+                              "migration namespace/version is invalid or target namespace is unowned");
+    const bool ownsSource = OwnsNamespace(package, migration.sourceNamespace);
+    if (!ownsSource && !replacementAuthorizes(migration.sourceNamespace, migration.targetNamespace))
+      return PersistenceError(packageID, "content.persistence_ownership",
+                              "migration source namespace '" + migration.sourceNamespace.Value() +
+                                "' is outside declared package ownership and replacement authorization");
+    if (migration.operations.size() > limits.maxPersistenceMigrationOperations)
+      return Core::Status::Error(Core::ErrorCategory::ResourceExhausted, "content.limit_exceeded",
+                                 "Package '" + packageID + "' persistence migration exceeds operation limit");
+    for (std::size_t prior = 0; prior < index; ++prior)
+    {
+      const PersistenceMigrationDefinition& other = package.persistenceMigrations[prior];
+      if (other.sourceNamespace == migration.sourceNamespace && other.sourceVersion == migration.sourceVersion &&
+          other.targetNamespace == migration.targetNamespace && other.targetVersion == migration.targetVersion)
+        return PersistenceError(packageID, "content.duplicate_migration",
+                                "duplicate migration for '" + migration.sourceNamespace.Value() + "'");
+    }
+    for (const PersistenceMigrationOperation& operation : migration.operations)
+    {
+      if (!ValidPersistenceFieldName(operation.field))
+        return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                "migration uses an invalid field name");
+      switch (operation.kind)
+      {
+      case PersistenceMigrationOperationKind::RenameField:
+        if (!ValidPersistenceFieldName(operation.targetField) || operation.targetField == operation.field)
+          return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                  "rename migration requires distinct valid field names");
+        break;
+      case PersistenceMigrationOperationKind::RemoveField:
+        break;
+      case PersistenceMigrationOperationKind::AddIntegerField:
+        if (operation.minimum > operation.maximum)
+          return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                  "add-integer migration has an inverted range");
+        break;
+      case PersistenceMigrationOperationKind::AddBooleanField:
+        break;
+      case PersistenceMigrationOperationKind::AddTextField:
+        if (operation.maxBytes == 0u || operation.maxBytes > MaxPersistenceTextBytes ||
+            operation.text.size() > operation.maxBytes)
+          return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                  "add-text migration has invalid maximum length or default text");
+        break;
+      case PersistenceMigrationOperationKind::TransformAdd:
+      case PersistenceMigrationOperationKind::TransformSet:
+        break;
+      case PersistenceMigrationOperationKind::TransformClamp:
+        if (operation.minimum > operation.maximum)
+          return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                  "clamp migration has an inverted range");
+        break;
+      case PersistenceMigrationOperationKind::RemapReference:
+        if (!operation.oldReference.Valid() || !operation.newReference.Valid())
+          return PersistenceError(packageID, "content.invalid_persistence_migration",
+                                  "remap migration requires valid source and target content identities");
+        break;
+      }
+    }
+  }
+  return Core::Status::Ok();
 }
 
 } // namespace
@@ -146,6 +332,9 @@ Core::Status ValidatePackage(const ContentPackage& package, const ContentLimits&
       }
     }
   }
+
+  if (Core::Status persistenceStatus = ValidatePersistenceMetadata(package, limits); !persistenceStatus)
+    return persistenceStatus;
 
   for (std::size_t index = 0; index < package.operations.size(); ++index)
   {

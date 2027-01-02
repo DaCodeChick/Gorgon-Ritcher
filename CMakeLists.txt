@@ -76,6 +76,7 @@ add_test(NAME ct_m1_boundary_checks
 
 add_library(ct_content_model STATIC
   src/content/identity.cpp
+  src/content/persistence_definition.cpp
   src/content/definition.cpp
   src/content/battle_definition.cpp
   src/content/campaign_definition.cpp

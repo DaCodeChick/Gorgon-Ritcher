@@ -1984,6 +1984,7 @@ Core::Status ParseFieldWorldPayload(const ParserContext& ctx, std::size_t& index
 #include "authored_parse_common.hpp"
 #include "battle_parse.hpp"
 #include "presentation_parse.hpp"
+#include "persistence_parse.hpp"
 
 Core::Status ParseDefinitionBlock(const ParserContext& ctx, std::size_t& index, CT::Content::ContentPackage& package)
 {
@@ -2849,6 +2850,28 @@ void NormalizeAction(CT::Content::CompositionAction& action)
 void NormalizePackage(CT::Content::ContentPackage& package)
 {
   std::sort(package.ownedNamespaces.begin(), package.ownedNamespaces.end());
+  for (CT::Content::PersistenceSchemaDefinition& schema : package.persistenceSchemas)
+    std::sort(schema.fields.begin(), schema.fields.end(),
+              [](const CT::Content::PersistenceFieldDefinition& first,
+                 const CT::Content::PersistenceFieldDefinition& second) { return first.name < second.name; });
+  std::sort(package.persistenceSchemas.begin(), package.persistenceSchemas.end(),
+            [](const CT::Content::PersistenceSchemaDefinition& first,
+               const CT::Content::PersistenceSchemaDefinition& second)
+            {
+              return std::tie(first.nameSpace, first.version) < std::tie(second.nameSpace, second.version);
+            });
+  std::sort(package.persistenceMigrations.begin(), package.persistenceMigrations.end(),
+            [](const CT::Content::PersistenceMigrationDefinition& first,
+               const CT::Content::PersistenceMigrationDefinition& second)
+            {
+              return std::tie(first.sourceNamespace, first.sourceVersion, first.targetNamespace, first.targetVersion) <
+                     std::tie(second.sourceNamespace, second.sourceVersion, second.targetNamespace,
+                              second.targetVersion);
+            });
+  std::sort(package.persistenceReplacements.begin(), package.persistenceReplacements.end(),
+            [](const CT::Content::PersistenceReplacementDefinition& first,
+               const CT::Content::PersistenceReplacementDefinition& second)
+            { return first.replacedPackage < second.replacedPackage; });
   std::sort(package.dependencies.begin(), package.dependencies.end(),
             [](const CT::Content::PackageDependency& first, const CT::Content::PackageDependency& second)
             { return first.id < second.id; });
@@ -3846,6 +3869,45 @@ Core::Status ParsePackageText(std::string_view text, std::string_view sourceID, 
       if (!status)
         return status;
     }
+    else if (keyword == "persistence_profile")
+    {
+      if (tokens.size() != 3u || tokens[1].quoted || tokens[2].quoted)
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.invalid_format", sourceID, line.number,
+                          "expected 'persistence_profile <profile-name> <version>'");
+      if (package.persistenceProfile.has_value())
+        return ParseError(Core::ErrorCategory::MalformedInput, "content_io.duplicate_field", sourceID, line.number,
+                          "duplicate persistence_profile declaration");
+      CT::Content::PersistenceProfileDefinition profile;
+      profile.name = tokens[1].text;
+      status = ParsePositiveU32Field(ctx, line, tokens[2], profile.version);
+      if (!status)
+        return status;
+      package.persistenceProfile = std::move(profile);
+      ++index;
+    }
+    else if (keyword == "persistence_schema")
+    {
+      std::size_t cursor = index + 1u;
+      status = ParsePersistenceSchemaBlock(ctx, cursor, line, tokens, package);
+      if (!status)
+        return status;
+      index = cursor;
+    }
+    else if (keyword == "persistence_migration")
+    {
+      std::size_t cursor = index + 1u;
+      status = ParsePersistenceMigrationBlock(ctx, cursor, line, tokens, package);
+      if (!status)
+        return status;
+      index = cursor;
+    }
+    else if (keyword == "persistence_replacement")
+    {
+      status = ParsePersistenceReplacementLine(ctx, line, tokens, package);
+      if (!status)
+        return status;
+      ++index;
+    }
     else
     {
       return ParseError(Core::ErrorCategory::MalformedInput, "content_io.unknown_construct", sourceID, line.number,
@@ -3908,6 +3970,83 @@ Core::Status SerializePackageCanonical(const CT::Content::ContentPackage& packag
     if (dependency.optional)
       text += " optional";
     text.push_back('\n');
+  }
+  if (normalized.persistenceProfile.has_value())
+    text += "persistence_profile " + normalized.persistenceProfile->name + " " +
+            std::to_string(normalized.persistenceProfile->version) + "\n";
+  for (const CT::Content::PersistenceReplacementDefinition& replacement : normalized.persistenceReplacements)
+  {
+    text += "persistence_replacement " + replacement.replacedPackage.Value() + " " +
+            replacement.replacedVersion.Canonical() + " " + replacement.sourceNamespace.Value() + " " +
+            replacement.targetNamespace.Value() + "\n";
+  }
+  for (const CT::Content::PersistenceSchemaDefinition& schema : normalized.persistenceSchemas)
+  {
+    text += "persistence_schema " + schema.nameSpace.Value() + " " + std::to_string(schema.version) + "\n";
+    for (const CT::Content::PersistenceFieldDefinition& field : schema.fields)
+    {
+      text += "  field " + std::string(CT::Content::ToString(field.type)) + " " + field.name;
+      if (field.type == CT::Content::PersistenceFieldType::Integer)
+      {
+        text += " " + std::to_string(field.minimum) + " " + std::to_string(field.maximum);
+      }
+      else if (field.type == CT::Content::PersistenceFieldType::Text)
+      {
+        text += " " + std::to_string(field.maxBytes);
+      }
+      else if (field.type == CT::Content::PersistenceFieldType::Reference)
+      {
+        text += " " + field.referenceFamily.Value();
+      }
+      text.push_back('\n');
+    }
+    text += "end\n";
+  }
+  for (const CT::Content::PersistenceMigrationDefinition& migration : normalized.persistenceMigrations)
+  {
+    text += "persistence_migration " + migration.sourceNamespace.Value() + " " +
+            std::to_string(migration.sourceVersion) + " " + migration.targetNamespace.Value() + " " +
+            std::to_string(migration.targetVersion) + "\n";
+    for (const CT::Content::PersistenceMigrationOperation& operation : migration.operations)
+    {
+      using Kind = CT::Content::PersistenceMigrationOperationKind;
+      switch (operation.kind)
+      {
+      case Kind::RenameField:
+        text += "  rename " + operation.field + " " + operation.targetField + "\n";
+        break;
+      case Kind::RemoveField:
+        text += "  remove " + operation.field + "\n";
+        break;
+      case Kind::AddIntegerField:
+        text += "  add integer " + operation.field + " " + std::to_string(operation.value) + " " +
+                std::to_string(operation.minimum) + " " + std::to_string(operation.maximum) + "\n";
+        break;
+      case Kind::AddBooleanField:
+        text += "  add bool " + operation.field + " " + (operation.value != 0 ? "true" : "false") + "\n";
+        break;
+      case Kind::AddTextField:
+        text += "  add text " + operation.field + " ";
+        AppendQuoted(text, operation.text);
+        text += " " + std::to_string(operation.maxBytes) + "\n";
+        break;
+      case Kind::TransformAdd:
+        text += "  transform add " + operation.field + " " + std::to_string(operation.value) + "\n";
+        break;
+      case Kind::TransformSet:
+        text += "  transform set " + operation.field + " " + std::to_string(operation.value) + "\n";
+        break;
+      case Kind::TransformClamp:
+        text += "  transform clamp " + operation.field + " " + std::to_string(operation.minimum) + " " +
+                std::to_string(operation.maximum) + "\n";
+        break;
+      case Kind::RemapReference:
+        text += "  remap " + operation.field + " " + operation.oldReference.Canonical() + " " +
+                operation.newReference.Canonical() + "\n";
+        break;
+      }
+    }
+    text += "end\n";
   }
   for (const CT::Content::ContentDefinition& definition : normalized.definitions)
   {

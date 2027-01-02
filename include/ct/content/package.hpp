@@ -3,6 +3,7 @@
 #include <ct/content/composition.hpp>
 #include <ct/content/definition.hpp>
 #include <ct/content/identity.hpp>
+#include <ct/content/persistence_definition.hpp>
 #include <ct/core/status.hpp>
 
 #include <cstddef>
@@ -56,6 +57,14 @@ struct ContentPackage final
   std::vector<ContentOperation> operations{};
   /// Optional provenance origin; ordinary authored packages leave this empty.
   std::optional<SourceOrigin> sourceOrigin{};
+  /// Optional persistence profile identity/version declared by this package.
+  std::optional<PersistenceProfileDefinition> persistenceProfile{};
+  /// Optional namespaced persistence schema versions authored by this package.
+  std::vector<PersistenceSchemaDefinition> persistenceSchemas{};
+  /// Optional bounded migration definitions authored by this package.
+  std::vector<PersistenceMigrationDefinition> persistenceMigrations{};
+  /// Optional explicit package replacement policy authorizations.
+  std::vector<PersistenceReplacementDefinition> persistenceReplacements{};
 
   friend bool operator==(const ContentPackage&, const ContentPackage&) = default;
 };
