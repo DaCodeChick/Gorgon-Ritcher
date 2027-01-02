@@ -5,6 +5,7 @@
 #include <ct/content/script_definition.hpp>
 #include <ct/core/fixed_width.hpp>
 #include <ct/core/hash.hpp>
+#include <ct/core/text.hpp>
 
 #include <algorithm>
 #include <array>
@@ -43,15 +44,6 @@ core::Status resource_error(std::string code, std::string message)
 std::string local_token(const content::ContentId& id)
 {
   return id.local_name().value();
-}
-
-std::string hex_u64(std::uint64_t value)
-{
-  constexpr char digits[] = "0123456789abcdef";
-  std::string out(16, '0');
-  for (std::size_t index = 0; index < 16; ++index)
-    out[15 - index] = digits[(value >> (index * 4u)) & 0x0Fu];
-  return out;
 }
 
 using scripting::RuleHookInput;
@@ -126,6 +118,14 @@ struct BattleStateComponent final
 };
 
 using ComponentRegistry = sim::detail::EntityStoreAccess;
+
+template <typename Definition>
+const Definition* find_definition(const std::vector<Definition>& definitions, const content::ContentId& id) noexcept
+{
+  const auto iterator = std::find_if(definitions.begin(), definitions.end(),
+                                     [&id](const Definition& definition) { return definition.id == id; });
+  return iterator == definitions.end() ? nullptr : &*iterator;
+}
 } // namespace
 
 const char* to_string(BattleLifecycle value) noexcept
@@ -165,38 +165,23 @@ struct BattleSession::Impl final
   // Lookup helpers over immutable profile content.
   const content::BattleAttributeDefinition* find_attribute(const content::ContentId& id) const noexcept
   {
-    for (const auto& attribute : profile.attributes)
-      if (attribute.id == id)
-        return &attribute;
-    return nullptr;
+    return find_definition(profile.attributes, id);
   }
   const content::BattleStatusDefinition* find_status(const content::ContentId& id) const noexcept
   {
-    for (const auto& status : profile.statuses)
-      if (status.id == id)
-        return &status;
-    return nullptr;
+    return find_definition(profile.statuses, id);
   }
   const content::BattleActionDefinition* find_action(const content::ContentId& id) const noexcept
   {
-    for (const auto& action : profile.actions)
-      if (action.id == id)
-        return &action;
-    return nullptr;
+    return find_definition(profile.actions, id);
   }
   const content::BattleEquipmentDefinition* find_equipment(const content::ContentId& id) const noexcept
   {
-    for (const auto& equipment : profile.equipment)
-      if (equipment.id == id)
-        return &equipment;
-    return nullptr;
+    return find_definition(profile.equipment, id);
   }
   const content::BattleCharacterDefinition* find_character(const content::ContentId& id) const noexcept
   {
-    for (const auto& character : profile.characters)
-      if (character.id == id)
-        return &character;
-    return nullptr;
+    return find_definition(profile.characters, id);
   }
   std::string hook_function(std::string_view hook) const
   {
@@ -959,9 +944,11 @@ struct BattleSession::Impl final
     result.encounter = encounter_id;
     result.outcome = token;
     result.success = outcome_def->success;
-    result.battle_token = std::string("bt-") + std::to_string(options.seed) + "-" +
-                          hex_u64(core::fnv1a64(provider_id.canonical() + "|" + encounter_id.canonical() + "|" +
-                                                options.battle_id + "|" + std::to_string(options.seed) + "|" + token));
+    result.battle_token =
+      std::string("bt-") + std::to_string(options.seed) + "-" +
+      core::hex_u64(core::fnv1a64(provider_id.canonical() + "|" + encounter_id.canonical() + "|" + options.battle_id +
+                                  "|" + std::to_string(options.seed) + "|" + token),
+                    false);
 
     std::vector<std::int64_t> reward_bases;
     for (const auto& reward : encounter.rewards)
@@ -1597,7 +1584,7 @@ struct BattleSession::Impl final
     out += "seed=" + std::to_string(options.seed) + " rng_draws=" + std::to_string(rng_draws) + "\n";
     std::uint64_t rng_state = 0;
     if (simulation.rng().state("battle", rng_state))
-      out += "rng_state=" + hex_u64(rng_state) + "\n";
+      out += "rng_state=" + core::hex_u64(rng_state, false) + "\n";
     for (const BattleParticipantInfo& info : const_cast<Impl*>(this)->build_participants())
     {
       out +=
