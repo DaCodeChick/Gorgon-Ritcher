@@ -131,14 +131,20 @@ Core::Status CheckReference(const ContentReference& reference, std::string_view 
 }
 
 Core::Status ValidateBoundedText(std::string_view text, std::string_view what, const ContentLimits& limits,
-                                 bool allowEmpty)
+                                 bool allowEmpty, bool allowLineBreaks = false)
 {
   if (!allowEmpty && text.empty())
     return PresentationError(std::string(what) + " must not be empty");
   if (text.size() > limits.maxPresentationTextLength)
     return LimitError(what, text.size(), limits.maxPresentationTextLength);
   if (HasAsciiControl(text))
-    return PresentationError(std::string(what) + " must not contain ASCII control bytes");
+  {
+    if (!allowLineBreaks || text.find_first_not_of('\n') == std::string_view::npos)
+      return PresentationError(std::string(what) + " must not contain ASCII control bytes");
+    for (const char character : text)
+      if (character != '\n' && Core::IsAsciiControl(static_cast<unsigned char>(character)))
+        return PresentationError(std::string(what) + " must not contain ASCII control bytes");
+  }
   return Core::Status::Ok();
 }
 
@@ -300,7 +306,7 @@ Core::Status ValidateText(const PresentationTextDefinition& definition, const Co
     if (!status)
       return status;
   }
-  status = ValidateBoundedText(definition.defaultText, "presentation default text", limits, false);
+  status = ValidateBoundedText(definition.defaultText, "presentation default text", limits, false, true);
   if (!status)
     return status;
   if (definition.entries.size() > limits.maxPresentationTextEntries)
@@ -315,7 +321,7 @@ Core::Status ValidateText(const PresentationTextDefinition& definition, const Co
       return PresentationError("Presentation text must not duplicate its default locale in localized entries");
     if (!locales.insert(entry.locale).second)
       return PresentationError("Presentation text locale '" + entry.locale + "' is declared more than once");
-    status = ValidateBoundedText(entry.text, "presentation localized text", limits, false);
+    status = ValidateBoundedText(entry.text, "presentation localized text", limits, false, true);
     if (!status)
       return status;
   }
@@ -418,7 +424,7 @@ Core::Status ValidateAudio(const PresentationAudioDefinition& definition, const 
     if (definition.loop && definition.loopEnd <= definition.loopStart)
       return PresentationError("Looping presentation audio requires a non-empty loop region");
   }
-  else
+  else if (definition.representation == PresentationAudioRepresentation::Sample)
   {
     if (!definition.steps.empty())
       return PresentationError("Sample presentation audio must not declare sequence steps");
@@ -426,6 +432,15 @@ Core::Status ValidateAudio(const PresentationAudioDefinition& definition, const 
       return PresentationError("Sample presentation audio requires positive sample_frames");
     if (definition.loop || definition.loopStart != 0 || definition.loopEnd != 0)
       return PresentationError("Sample presentation audio must not declare sequence loop region fields");
+  }
+  else
+  {
+    if (!definition.steps.empty())
+      return PresentationError("Metadata presentation audio must not declare sequence steps");
+    if (definition.sampleFrames != 0)
+      return PresentationError("Metadata presentation audio must not declare sample_frames");
+    if (definition.loop || definition.loopStart != 0 || definition.loopEnd != 0)
+      return PresentationError("Metadata presentation audio must not declare playback loop fields");
   }
   return ValidateRequirements(definition.requirements, limits);
 }
@@ -711,6 +726,8 @@ const char* ToString(PresentationAudioRepresentation representation) noexcept
       return "sequence";
     case PresentationAudioRepresentation::Sample:
       return "sample";
+    case PresentationAudioRepresentation::Metadata:
+      return "metadata";
   }
   return "sequence";
 }
@@ -721,6 +738,8 @@ std::optional<PresentationAudioRepresentation> PresentationAudioRepresentationFr
     return PresentationAudioRepresentation::Sequence;
   if (token == "sample")
     return PresentationAudioRepresentation::Sample;
+  if (token == "metadata")
+    return PresentationAudioRepresentation::Metadata;
   return std::nullopt;
 }
 

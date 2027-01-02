@@ -245,9 +245,9 @@ bool TokenizeLine(std::string_view text, std::vector<Token>& tokens, std::string
             return false;
           }
           const char escaped = text[index + 1u];
-          if (escaped == '\\' || escaped == '"')
+          if (escaped == '\\' || escaped == '"' || escaped == 'n')
           {
-            value.push_back(escaped);
+            value.push_back(escaped == 'n' ? '\n' : escaped);
             index += 2u;
             continue;
           }
@@ -2892,6 +2892,11 @@ void AppendQuoted(std::string& out, std::string_view text)
   {
     if (character == '\\' || character == '"')
       out.push_back('\\');
+    if (character == '\n')
+    {
+      out += "\\n";
+      continue;
+    }
     out.push_back(character);
   }
   out.push_back('"');

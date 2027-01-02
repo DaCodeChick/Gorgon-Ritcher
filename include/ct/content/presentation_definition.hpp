@@ -509,6 +509,8 @@ enum class PresentationAudioRepresentation : std::uint8_t
   Sequence,
   /// Sample descriptor with a logical frame count and no payload.
   Sample,
+  /// Non-playable resource metadata descriptor with no sequence or sample payload.
+  Metadata,
 };
 
 /// @brief Returns the canonical lowercase audio representation token.

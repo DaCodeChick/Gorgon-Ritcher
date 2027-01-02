@@ -235,9 +235,9 @@ Core::Status EmitPresentationPayload(const CT::Content::PresentationAudioDefinit
   }
   out += pad + "kind " + CT::Content::ToString(definition.kind) + "\n";
   out += pad + "representation " + CT::Content::ToString(definition.representation) + "\n";
-  out += pad + "loop " + std::string(definition.loop ? "true" : "false") + "\n";
   if (definition.representation == CT::Content::PresentationAudioRepresentation::Sequence)
   {
+    out += pad + "loop " + std::string(definition.loop ? "true" : "false") + "\n";
     out += pad + "tempo " + std::to_string(definition.tempo) + "\n";
     out += pad + "loop_start " + std::to_string(definition.loopStart) + "\n";
     out += pad + "loop_end " + std::to_string(definition.loopEnd) + "\n";
@@ -245,8 +245,9 @@ Core::Status EmitPresentationPayload(const CT::Content::PresentationAudioDefinit
       out += pad + "step " + std::to_string(step.tick) + " " + std::to_string(step.tone) + " " +
              std::to_string(step.durationTicks) + " " + std::to_string(step.gain) + "\n";
   }
-  else
+  else if (definition.representation == CT::Content::PresentationAudioRepresentation::Sample)
   {
+    out += pad + "loop " + std::string(definition.loop ? "true" : "false") + "\n";
     out += pad + "sample_frames " + std::to_string(definition.sampleFrames) + "\n";
   }
   EmitPresentationRequirements(definition.requirements, out, pad);
