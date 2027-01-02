@@ -5,13 +5,12 @@
 #include <ct/content/resolved_content.hpp>
 #include <ct/content/resolver.hpp>
 #include <ct/core/status.hpp>
+#include <ct/core/text.hpp>
 
 #include <cstdint>
-#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -128,13 +127,6 @@ void require_ok(const ct::core::Status& status, std::string_view context)
   throw std::runtime_error(std::string(context) + ": " + diagnostic.code + ": " + diagnostic.message);
 }
 
-std::string hex64(std::uint64_t value)
-{
-  std::ostringstream stream;
-  stream << std::uppercase << std::hex << std::setfill('0') << std::setw(16) << value;
-  return stream.str();
-}
-
 ContentProfile profile_with(std::string name, std::initializer_list<std::string_view> roots)
 {
   ContentProfile profile;
@@ -186,8 +178,8 @@ void print_resolved(const ResolvedContent& content)
   std::cout << "m3-content-demo: resolved\n";
   std::cout << "profile=" << content.profile_name() << '\n';
   std::cout << "revision=" << content.revision() << '\n';
-  std::cout << "semantic_fingerprint=" << hex64(content.semantic_fingerprint()) << '\n';
-  std::cout << "provenance_fingerprint=" << hex64(content.provenance_fingerprint()) << '\n';
+  std::cout << "semantic_fingerprint=" << ct::core::hex_u64(content.semantic_fingerprint()) << '\n';
+  std::cout << "provenance_fingerprint=" << ct::core::hex_u64(content.provenance_fingerprint()) << '\n';
 
   for (const auto& package : content.packages())
   {

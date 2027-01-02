@@ -37,9 +37,7 @@ core::Status check_reference(const ContentReference& reference, std::string_view
 
 core::Status limit_error(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
-                             "Campaign content exceeds " + std::string(what) + ": " + std::to_string(count) +
-                               " declared, limit " + std::to_string(limit));
+  return detail::content_limit_error("Campaign", what, count, limit);
 }
 
 core::Status validate_transition(const CampaignTransition& transition, std::size_t index, const ContentLimits& limits)
@@ -117,22 +115,6 @@ core::Status validate_transition(const CampaignTransition& transition, std::size
                                  transition.target.expected_family.value() + "' but target '" +
                                  transition.target.target.canonical() + "' has family '" + std::string(target_family) +
                                  "'");
-  }
-  return core::Status::ok();
-}
-
-core::Status check_identity_family(const ContentId& id, std::string_view family, std::string_view payload_family)
-{
-  if (!id.valid())
-  {
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
-                               "Content definition has an invalid identity");
-  }
-  if (id.family().value() != family)
-  {
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' declares family '" + id.family().value() +
-                                 "' but its typed payload family is '" + std::string(payload_family) + "'");
   }
   return core::Status::ok();
 }
@@ -375,8 +357,7 @@ core::Status validate_campaign_outcome_payload(std::string_view label, std::stri
 
 core::Status validate_new_campaign_definition(const CampaignDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status =
-    check_identity_family(definition.id, kCampaignDefinitionFamily, kCampaignDefinitionFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignDefinitionFamily);
   if (!identity_status)
     return identity_status;
   return validate_campaign_definition_payload(definition.label, definition.description, definition.profile_name,
@@ -386,8 +367,7 @@ core::Status validate_new_campaign_definition(const CampaignDefinition& definiti
 core::Status validate_new_campaign_definition(const CampaignBootstrapDefinition& definition,
                                               const ContentLimits& limits)
 {
-  const core::Status identity_status =
-    check_identity_family(definition.id, kCampaignBootstrapFamily, kCampaignBootstrapFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignBootstrapFamily);
   if (!identity_status)
     return identity_status;
   return validate_campaign_bootstrap_payload(definition.label, definition.initial_stage, definition.initial_counters,
@@ -397,8 +377,7 @@ core::Status validate_new_campaign_definition(const CampaignBootstrapDefinition&
 
 core::Status validate_new_campaign_definition(const CampaignCounterDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status =
-    check_identity_family(definition.id, kCampaignCounterFamily, kCampaignCounterFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignCounterFamily);
   if (!identity_status)
     return identity_status;
   return validate_campaign_counter_payload(definition.label, definition.minimum, definition.maximum,
@@ -407,7 +386,7 @@ core::Status validate_new_campaign_definition(const CampaignCounterDefinition& d
 
 core::Status validate_new_campaign_definition(const CampaignFlagDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kCampaignFlagFamily, kCampaignFlagFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignFlagFamily);
   if (!identity_status)
     return identity_status;
   return validate_campaign_flag_payload(definition.label, limits);
@@ -415,7 +394,7 @@ core::Status validate_new_campaign_definition(const CampaignFlagDefinition& defi
 
 core::Status validate_new_campaign_definition(const CampaignStageDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kCampaignStageFamily, kCampaignStageFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignStageFamily);
   if (!identity_status)
     return identity_status;
   return validate_campaign_stage_payload(definition.label, definition.description, definition.transitions, limits);
@@ -423,8 +402,7 @@ core::Status validate_new_campaign_definition(const CampaignStageDefinition& def
 
 core::Status validate_new_campaign_definition(const CampaignOutcomeDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status =
-    check_identity_family(definition.id, kCampaignOutcomeFamily, kCampaignOutcomeFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kCampaignOutcomeFamily);
   if (!identity_status)
     return identity_status;
   return validate_campaign_outcome_payload(definition.label, definition.description, limits);

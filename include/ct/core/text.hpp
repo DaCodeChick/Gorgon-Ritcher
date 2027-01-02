@@ -3,6 +3,7 @@
 #include <ct/core/ascii.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -50,6 +51,39 @@ constexpr void append_canonical_text(std::string& out, std::string_view text)
         break;
     }
   }
+}
+
+/// @brief Returns one uppercase or lowercase hexadecimal digit for a nibble.
+/// @param value Low four bits select the digit.
+/// @param uppercase Select `A`-`F` when true, `a`-`f` otherwise.
+/// @return Hexadecimal character.
+[[nodiscard]] constexpr char hex_digit(unsigned value, bool uppercase = true) noexcept
+{
+  constexpr char upper_digits[] = "0123456789ABCDEF";
+  constexpr char lower_digits[] = "0123456789abcdef";
+  return (uppercase ? upper_digits : lower_digits)[value & 0x0Fu];
+}
+
+/// @brief Appends a 64-bit value as exactly 16 hexadecimal digits.
+/// @param out Destination string; existing contents are preserved.
+/// @param value Value to format.
+/// @param uppercase Select uppercase digits when true, lowercase otherwise.
+constexpr void append_hex_u64(std::string& out, std::uint64_t value, bool uppercase = true)
+{
+  for (int shift = 60; shift >= 0; shift -= 4)
+    out.push_back(hex_digit(static_cast<unsigned>((value >> static_cast<unsigned>(shift)) & 0x0Fu), uppercase));
+}
+
+/// @brief Formats a 64-bit value as exactly 16 hexadecimal digits.
+/// @param value Value to format.
+/// @param uppercase Select uppercase digits when true, lowercase otherwise.
+/// @return Fixed-width hexadecimal string.
+[[nodiscard]] inline std::string hex_u64(std::uint64_t value, bool uppercase = true)
+{
+  std::string result;
+  result.reserve(16u);
+  append_hex_u64(result, value, uppercase);
+  return result;
 }
 
 } // namespace ct::core

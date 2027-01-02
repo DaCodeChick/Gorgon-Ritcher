@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ct/core/ascii.hpp>
 #include <ct/core/status.hpp>
 
 #include <compare>
@@ -267,6 +268,24 @@ private:
 /// @return Status::ok(); validation/`content.invalid_family` on malformed text.
 [[nodiscard]] core::Status parse_content_family(std::string_view text, ContentFamily& out,
                                                 const ContentLimits& limits = {});
+
+/// @brief Reports whether text is a valid lowercase local content token.
+/// @param text Candidate token.
+/// @param limits Structural limits; uses `max_local_name_length`.
+/// @return True for a non-empty lowercase-letter-prefixed token of lowercase letters,
+/// digits and underscores within the configured length.
+[[nodiscard]] constexpr bool is_valid_local_token(std::string_view text, const ContentLimits& limits = {}) noexcept
+{
+  if (text.empty() || text.size() > limits.max_local_name_length || !core::is_ascii_lower(text.front()))
+    return false;
+  for (std::size_t index = 1; index < text.size(); ++index)
+  {
+    const char character = text[index];
+    if (!(core::is_ascii_lower(character) || core::is_ascii_digit(character) || character == '_'))
+      return false;
+  }
+  return true;
+}
 
 /// @brief Parses a local content name into a validated value.
 /// @param text Candidate local name; must be a single lowercase token.

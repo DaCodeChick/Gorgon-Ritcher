@@ -119,4 +119,24 @@ inline std::string diagnostic_excerpt(std::string_view text)
   return result;
 }
 
+inline core::Status check_definition_family(const ContentId& id, std::string_view expected_family)
+{
+  if (!id.valid())
+    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
+                               "Content definition has an invalid identity");
+  if (id.family().value() != expected_family)
+    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
+                               "Definition '" + id.canonical() + "' must use family '" + std::string(expected_family) +
+                                 "'");
+  return core::Status::ok();
+}
+
+inline core::Status content_limit_error(std::string_view domain, std::string_view what, std::size_t count,
+                                        std::size_t limit)
+{
+  return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
+                             std::string(domain) + " content exceeds " + std::string(what) + ": " +
+                               std::to_string(count) + " declared, limit " + std::to_string(limit));
+}
+
 } // namespace ct::content::detail

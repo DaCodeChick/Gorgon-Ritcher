@@ -1985,6 +1985,7 @@ core::Status parse_field_world_payload(const ParserContext& ctx, std::size_t& in
   return require_present(ctx, header_line, has_leader, "leader");
 }
 
+#include "authored_parse_common.hpp"
 #include "battle_parse.hpp"
 #include "presentation_parse.hpp"
 

@@ -1,20 +1,6 @@
 // Private authored-content parsing helpers for logical presentation families.
 // Included inside the anonymous namespace of authored_content.cpp after the shared parser helpers.
 
-core::Status parse_u32_positive(const Token& token, std::uint32_t& out, std::string& error)
-{
-  std::int64_t value = 0;
-  if (!parse_i64(token, value, error))
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_field", error);
-  if (value < 1 || value > std::numeric_limits<std::uint32_t>::max())
-  {
-    error = "expected a positive 32-bit integer";
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_field", error);
-  }
-  out = static_cast<std::uint32_t>(value);
-  return core::Status::ok();
-}
-
 core::Status parse_presentation_requirement_line(const ParserContext& ctx, const Line& line,
                                                  const std::vector<Token>& tokens,
                                                  std::vector<ct::content::PresentationCapabilityRequirement>& out)
@@ -28,18 +14,15 @@ core::Status parse_presentation_requirement_line(const ParserContext& ctx, const
                          "requirement tokens must be unquoted");
   ct::content::PresentationCapabilityRequirement requirement;
   requirement.capability = tokens[1].text;
-  std::string int_error;
-  core::Status status = parse_u32_positive(tokens[2], requirement.min_version, int_error);
+  core::Status status = parse_positive_u32_field(ctx, line, tokens[2], requirement.min_version);
   if (!status)
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                       int_error);
+    return status;
   if (tokens.size() == 5)
   {
     requirement.fallback_capability = tokens[3].text;
-    status = parse_u32_positive(tokens[4], requirement.fallback_version, int_error);
+    status = parse_positive_u32_field(ctx, line, tokens[4], requirement.fallback_version);
     if (!status)
-      return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                         int_error);
+      return status;
   }
   out.push_back(std::move(requirement));
   return core::Status::ok();

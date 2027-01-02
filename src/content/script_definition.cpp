@@ -14,6 +14,14 @@ namespace ct::content
 namespace
 {
 
+core::Status check_identity_family(const ContentId& id, std::string_view family)
+{
+  if (!id.valid() || id.family().value() != family)
+    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
+                               "Definition '" + id.canonical() + "' must use family '" + std::string(family) + "'");
+  return core::Status::ok();
+}
+
 std::string token_excerpt(std::string_view token)
 {
   std::string result;
@@ -29,16 +37,6 @@ std::string token_excerpt(std::string_view token)
   if (token.size() > limit)
     result += "...";
   return result;
-}
-
-core::Status check_identity_family(const ContentId& id, std::string_view family)
-{
-  if (!id.valid() || id.family().value() != family)
-  {
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' must use family '" + std::string(family) + "'");
-  }
-  return core::Status::ok();
 }
 
 } // namespace

@@ -1,5 +1,6 @@
 #include <ct/content/resolved_content.hpp>
 #include <ct/core/hash.hpp>
+#include <ct/core/text.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -13,16 +14,6 @@ namespace ct::content
 
 namespace
 {
-
-std::string format_revision(std::uint64_t fingerprint)
-{
-  constexpr char digits[] = "0123456789ABCDEF";
-  std::string result = "ct-content-v1-";
-  result.reserve(result.size() + 16u);
-  for (int shift = 60; shift >= 0; shift -= 4)
-    result.push_back(digits[static_cast<std::size_t>((fingerprint >> static_cast<unsigned>(shift)) & 0x0Fu)]);
-  return result;
-}
 
 } // namespace
 
@@ -70,7 +61,7 @@ ResolvedContent::ResolvedContent(std::string profile_name, std::vector<ResolvedP
     , provenance_text_(std::move(provenance_text))
     , semantic_fingerprint_(core::fnv1a64(semantic_text_))
     , provenance_fingerprint_(core::fnv1a64(provenance_text_))
-    , revision_(format_revision(semantic_fingerprint_))
+    , revision_("ct-content-v1-" + core::hex_u64(semantic_fingerprint_))
 {
 }
 

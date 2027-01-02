@@ -1,20 +1,6 @@
 // Private authored-content parsing helpers for battle rule profiles.
 // Included inside the anonymous namespace of authored_content.cpp after the shared helpers.
 
-core::Status battle_parse_u32_positive(const Token& token, std::uint32_t& out, std::string& error)
-{
-  std::int64_t value = 0;
-  if (!parse_i64(token, value, error))
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_field", error);
-  if (value < 1 || value > std::numeric_limits<std::uint32_t>::max())
-  {
-    error = "expected a positive 32-bit integer";
-    return core::Status::error(core::ErrorCategory::malformed_input, "content_io.invalid_field", error);
-  }
-  out = static_cast<std::uint32_t>(value);
-  return core::Status::ok();
-}
-
 core::Status battle_parse_local_id(const ParserContext& ctx, const Line& line, std::string_view text,
                                    std::string_view expected_family, ct::content::ContentId& out)
 {
@@ -33,24 +19,6 @@ core::Status battle_parse_ref(const ParserContext& ctx, const Line& line, std::s
   return reference_from_id(family, text, out, std::string(ctx.source), line.number, *ctx.limits);
 }
 
-core::Status battle_parse_i64(const ParserContext& ctx, const Line& line, const Token& token, std::int64_t& out)
-{
-  std::string error;
-  if (!parse_i64(token, out, error))
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                       error);
-  return core::Status::ok();
-}
-
-core::Status battle_parse_bool(const ParserContext& ctx, const Line& line, const Token& token, bool& out)
-{
-  std::string error;
-  if (!parse_bool_token(token, out, error))
-    return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
-                       error);
-  return core::Status::ok();
-}
-
 core::Status battle_parse_delta(const ParserContext& ctx, const Line& line, const std::vector<Token>& tokens,
                                 std::size_t index, ct::content::BattleDelta& out)
 {
@@ -64,7 +32,7 @@ core::Status battle_parse_delta(const ParserContext& ctx, const Line& line, cons
         battle_parse_local_id(ctx, line, tokens[index].text, ct::content::kBattleAttributeFamily, out.attribute);
       !status)
     return status;
-  return battle_parse_i64(ctx, line, tokens[index + 1], out.amount);
+  return parse_i64_field(ctx, line, tokens[index + 1], out.amount);
 }
 
 core::Status parse_battle_attribute_block(const ParserContext& ctx, std::size_t& index, std::size_t header_line,
@@ -102,9 +70,9 @@ core::Status parse_battle_attribute_block(const ParserContext& ctx, std::size_t&
       if (tokens.size() != 3 || tokens[1].quoted || tokens[2].quoted)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "range requires '<minimum> <maximum>'");
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[1], value.minimum); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[1], value.minimum); !status)
         return status;
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[2], value.maximum); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[2], value.maximum); !status)
         return status;
       has_range = true;
     }
@@ -113,7 +81,7 @@ core::Status parse_battle_attribute_block(const ParserContext& ctx, std::size_t&
       if (tokens.size() != 2 || tokens[1].quoted)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "initial requires one integer");
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[1], value.initial); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[1], value.initial); !status)
         return status;
       has_initial = true;
     }
@@ -122,7 +90,7 @@ core::Status parse_battle_attribute_block(const ParserContext& ctx, std::size_t&
       if (tokens.size() != 2 || tokens[1].quoted)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "defeat requires true or false");
-      if (core::Status status = battle_parse_bool(ctx, line, tokens[1], value.defeat_at_minimum); !status)
+      if (core::Status status = parse_bool_field(ctx, line, tokens[1], value.defeat_at_minimum); !status)
         return status;
     }
     else
@@ -173,7 +141,7 @@ core::Status parse_battle_status_block(const ParserContext& ctx, std::size_t& in
       if (tokens.size() != 2 || tokens[1].quoted)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "duration requires one integer");
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[1], value.duration); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[1], value.duration); !status)
         return status;
       has_duration = true;
     }
@@ -197,7 +165,7 @@ core::Status parse_battle_status_block(const ParserContext& ctx, std::size_t& in
       if (tokens.size() != 2 || tokens[1].quoted)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "prevents requires true or false");
-      if (core::Status status = battle_parse_bool(ctx, line, tokens[1], value.prevents_action); !status)
+      if (core::Status status = parse_bool_field(ctx, line, tokens[1], value.prevents_action); !status)
         return status;
     }
     else if (keyword == "modifier" || keyword == "periodic")
@@ -284,7 +252,7 @@ core::Status parse_battle_action_block(const ParserContext& ctx, std::size_t& in
           !status)
         return status;
       value.applies_status = status_id;
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[2], value.status_turns); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[2], value.status_turns); !status)
         return status;
     }
     else if (keyword == "move")
@@ -292,9 +260,9 @@ core::Status parse_battle_action_block(const ParserContext& ctx, std::size_t& in
       if (tokens.size() != 3)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "move requires '<dx> <dy>'");
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[1], value.move_dx); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[1], value.move_dx); !status)
         return status;
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[2], value.move_dy); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[2], value.move_dy); !status)
         return status;
     }
     else if (keyword == "roll")
@@ -302,7 +270,7 @@ core::Status parse_battle_action_block(const ParserContext& ctx, std::size_t& in
       if (tokens.size() != 2 || tokens[1].quoted)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "roll requires one integer bound");
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[1], value.roll_bound); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[1], value.roll_bound); !status)
         return status;
     }
     else
@@ -493,9 +461,9 @@ core::Status parse_battle_encounter_block(const ParserContext& ctx, std::size_t&
       else
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "participant controller must be manual or enemy");
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[5], participant.x); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[5], participant.x); !status)
         return status;
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[6], participant.y); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[6], participant.y); !status)
         return status;
       value.participants.push_back(std::move(participant));
     }
@@ -528,7 +496,7 @@ core::Status parse_battle_encounter_block(const ParserContext& ctx, std::size_t&
               battle_parse_ref(ctx, line, tokens[2].text, ct::content::kCampaignCounterFamily, reward.counter);
             !status)
           return status;
-        if (core::Status status = battle_parse_i64(ctx, line, tokens[3], reward.base); !status)
+        if (core::Status status = parse_i64_field(ctx, line, tokens[3], reward.base); !status)
           return status;
         if (tokens.size() == 5)
         {
@@ -547,7 +515,7 @@ core::Status parse_battle_encounter_block(const ParserContext& ctx, std::size_t&
               battle_parse_ref(ctx, line, tokens[2].text, ct::content::kCampaignFlagFamily, consequence.flag);
             !status)
           return status;
-        if (core::Status status = battle_parse_bool(ctx, line, tokens[3], consequence.value); !status)
+        if (core::Status status = parse_bool_field(ctx, line, tokens[3], consequence.value); !status)
           return status;
         value.consequences.push_back(std::move(consequence));
       }
@@ -600,7 +568,7 @@ core::Status parse_battle_profile_payload(const ParserContext& ctx, std::size_t&
                            "version requires one positive integer");
       std::uint32_t value = 0;
       std::string error;
-      core::Status status = battle_parse_u32_positive(tokens[1], value, error);
+      core::Status status = parse_positive_u32_field(ctx, line, tokens[1], value);
       if (!status)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            error);
@@ -654,7 +622,7 @@ core::Status parse_battle_profile_payload(const ParserContext& ctx, std::size_t&
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            keyword + " requires one integer");
       std::int64_t value = 0;
-      if (core::Status status = battle_parse_i64(ctx, line, tokens[1], value); !status)
+      if (core::Status status = parse_i64_field(ctx, line, tokens[1], value); !status)
         return status;
       if (keyword == "ready_threshold")
         out.ready_threshold = value;
@@ -671,7 +639,7 @@ core::Status parse_battle_profile_payload(const ParserContext& ctx, std::size_t&
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            "party_max_active requires one positive integer");
       std::string error;
-      core::Status status = battle_parse_u32_positive(tokens[1], out.party_max_active, error);
+      core::Status status = parse_positive_u32_field(ctx, line, tokens[1], out.party_max_active);
       if (!status)
         return parse_error(core::ErrorCategory::malformed_input, "content_io.invalid_field", ctx.source, line.number,
                            error);
@@ -700,7 +668,7 @@ core::Status parse_battle_profile_payload(const ParserContext& ctx, std::size_t&
                            "outcome requires '<token> <true|false>'");
       ct::content::BattleOutcomeDefinition outcome;
       outcome.token = tokens[1].text;
-      if (core::Status status = battle_parse_bool(ctx, line, tokens[2], outcome.success); !status)
+      if (core::Status status = parse_bool_field(ctx, line, tokens[2], outcome.success); !status)
         return status;
       out.outcomes.push_back(std::move(outcome));
     }

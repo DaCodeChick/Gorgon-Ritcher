@@ -28,28 +28,12 @@ core::Status presentation_error(std::string message)
 
 core::Status limit_error(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
-                             "Presentation content exceeds " + std::string(what) + ": " + std::to_string(count) +
-                               " declared, limit " + std::to_string(limit));
-}
-
-core::Status check_identity_family(const ContentId& id, std::string_view expected_family)
-{
-  if (!id.valid())
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
-                               "Content definition has an invalid identity");
-  if (id.family().value() != expected_family)
-  {
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' must use family '" + std::string(expected_family) +
-                                 "'");
-  }
-  return core::Status::ok();
+  return detail::content_limit_error("Presentation", what, count, limit);
 }
 
 bool valid_local_token(std::string_view text, const ContentLimits& limits) noexcept
 {
-  return detail::valid_lower_token(text, false) && text.size() <= limits.max_local_name_length;
+  return is_valid_local_token(text, limits);
 }
 
 bool valid_dotted(std::string_view text, const ContentLimits& limits) noexcept
@@ -956,7 +940,7 @@ core::Status validate_presentation_show_payload(const PresentationShowDefinition
 core::Status validate_new_presentation_definition(const PresentationVisualDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationVisualFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationVisualFamily);
   if (!identity_status)
     return identity_status;
   return validate_visual(definition, limits);
@@ -965,7 +949,7 @@ core::Status validate_new_presentation_definition(const PresentationVisualDefini
 core::Status validate_new_presentation_definition(const PresentationAnimationDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationAnimationFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationAnimationFamily);
   if (!identity_status)
     return identity_status;
   return validate_animation(definition, limits);
@@ -974,7 +958,7 @@ core::Status validate_new_presentation_definition(const PresentationAnimationDef
 core::Status validate_new_presentation_definition(const PresentationSceneDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationSceneFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationSceneFamily);
   if (!identity_status)
     return identity_status;
   return validate_scene(definition, limits);
@@ -983,7 +967,7 @@ core::Status validate_new_presentation_definition(const PresentationSceneDefinit
 core::Status validate_new_presentation_definition(const PresentationFontDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationFontFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationFontFamily);
   if (!identity_status)
     return identity_status;
   return validate_font(definition, limits);
@@ -992,7 +976,7 @@ core::Status validate_new_presentation_definition(const PresentationFontDefiniti
 core::Status validate_new_presentation_definition(const PresentationTextDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationTextFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationTextFamily);
   if (!identity_status)
     return identity_status;
   return validate_text(definition, limits);
@@ -1001,7 +985,7 @@ core::Status validate_new_presentation_definition(const PresentationTextDefiniti
 core::Status validate_new_presentation_definition(const PresentationUiDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationUiFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationUiFamily);
   if (!identity_status)
     return identity_status;
   return validate_ui(definition, limits);
@@ -1010,7 +994,7 @@ core::Status validate_new_presentation_definition(const PresentationUiDefinition
 core::Status validate_new_presentation_definition(const PresentationAudioDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationAudioFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationAudioFamily);
   if (!identity_status)
     return identity_status;
   return validate_audio(definition, limits);
@@ -1019,7 +1003,7 @@ core::Status validate_new_presentation_definition(const PresentationAudioDefinit
 core::Status validate_new_presentation_definition(const PresentationCueDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationCueFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationCueFamily);
   if (!identity_status)
     return identity_status;
   return validate_cue(definition, limits);
@@ -1028,7 +1012,7 @@ core::Status validate_new_presentation_definition(const PresentationCueDefinitio
 core::Status validate_new_presentation_definition(const PresentationShowDefinition& definition,
                                                   const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id, kPresentationShowFamily);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kPresentationShowFamily);
   if (!identity_status)
     return identity_status;
   return validate_show(definition, limits);

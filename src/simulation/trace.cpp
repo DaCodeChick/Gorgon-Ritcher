@@ -85,15 +85,7 @@ std::uint64_t trace_fingerprint(const std::vector<TraceEvent>& events)
 
 std::string hex_u64(std::uint64_t value)
 {
-  constexpr char digits[] = "0123456789ABCDEF";
-  std::string result(16, '0');
-  for (std::size_t index = 0; index < 16; ++index)
-  {
-    const unsigned shift = static_cast<unsigned>(60u - (static_cast<unsigned>(index) * 4u));
-    const std::size_t nibble = static_cast<std::size_t>((value >> shift) & 0x0FULL);
-    result[index] = digits[nibble];
-  }
-  return result;
+  return core::hex_u64(value, true);
 }
 
 } // namespace ct::sim

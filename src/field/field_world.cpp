@@ -38,19 +38,6 @@ using content::FieldWorldDefinition;
 inline constexpr std::uint64_t kFieldActorPayloadTag = 0x4649454C44410001ULL;
 inline constexpr std::uint64_t kFieldObjectPayloadTag = 0x4649454C44420002ULL;
 
-bool valid_local_token(std::string_view text, const ContentLimits& limits) noexcept
-{
-  if (text.empty() || text.size() > limits.max_local_name_length || !core::is_ascii_lower(text.front()))
-    return false;
-  for (std::size_t index = 1; index < text.size(); ++index)
-  {
-    const char character = text[index];
-    if (!(core::is_ascii_lower(character) || core::is_ascii_digit(character) || character == '_'))
-      return false;
-  }
-  return true;
-}
-
 core::Status invalid_identity_error(std::string_view text)
 {
   return core::Status::error(core::ErrorCategory::validation, "field.invalid_identity",
@@ -1200,7 +1187,7 @@ struct FieldRuntime::Impl final
 
 core::Status FieldPlaceId::parse(std::string_view text, FieldPlaceId& out, const ContentLimits& limits)
 {
-  if (!valid_local_token(text, limits))
+  if (!content::is_valid_local_token(text, limits))
     return invalid_identity_error(text);
   out = FieldPlaceId(std::string(text));
   return core::Status::ok();
@@ -1208,7 +1195,7 @@ core::Status FieldPlaceId::parse(std::string_view text, FieldPlaceId& out, const
 
 core::Status FieldMapId::parse(std::string_view text, FieldMapId& out, const ContentLimits& limits)
 {
-  if (!valid_local_token(text, limits))
+  if (!content::is_valid_local_token(text, limits))
     return invalid_identity_error(text);
   out = FieldMapId(std::string(text));
   return core::Status::ok();
@@ -1216,7 +1203,7 @@ core::Status FieldMapId::parse(std::string_view text, FieldMapId& out, const Con
 
 core::Status FieldActorId::parse(std::string_view text, FieldActorId& out, const ContentLimits& limits)
 {
-  if (!valid_local_token(text, limits))
+  if (!content::is_valid_local_token(text, limits))
     return invalid_identity_error(text);
   out = FieldActorId(std::string(text));
   return core::Status::ok();
@@ -1224,7 +1211,7 @@ core::Status FieldActorId::parse(std::string_view text, FieldActorId& out, const
 
 core::Status FieldObjectId::parse(std::string_view text, FieldObjectId& out, const ContentLimits& limits)
 {
-  if (!valid_local_token(text, limits))
+  if (!content::is_valid_local_token(text, limits))
     return invalid_identity_error(text);
   out = FieldObjectId(std::string(text));
   return core::Status::ok();

@@ -25,28 +25,12 @@ core::Status field_error(std::string message)
 
 core::Status limit_error(std::string_view what, std::size_t count, std::size_t limit)
 {
-  return core::Status::error(core::ErrorCategory::resource_exhausted, "content.limit_exceeded",
-                             "Field content exceeds " + std::string(what) + ": " + std::to_string(count) +
-                               " declared, limit " + std::to_string(limit));
-}
-
-core::Status check_identity_family(const ContentId& id)
-{
-  if (!id.valid())
-    return core::Status::error(core::ErrorCategory::validation, "content.invalid_identity",
-                               "Content definition has an invalid identity");
-  if (id.family().value() != kFieldWorldFamily)
-  {
-    return core::Status::error(core::ErrorCategory::validation, "content.definition_family_mismatch",
-                               "Definition '" + id.canonical() + "' must use family '" +
-                                 std::string(kFieldWorldFamily) + "'");
-  }
-  return core::Status::ok();
+  return detail::content_limit_error("Field", what, count, limit);
 }
 
 bool valid_name(std::string_view name, const ContentLimits& limits)
 {
-  return detail::valid_lower_token(name, false) && name.size() <= limits.max_local_name_length;
+  return is_valid_local_token(name, limits);
 }
 
 bool valid_direction(FieldDirection direction) noexcept
@@ -357,7 +341,7 @@ core::Status validate_field_world_payload(const FieldWorldDefinition& payload, c
 
 core::Status validate_new_field_world_definition(const FieldWorldDefinition& definition, const ContentLimits& limits)
 {
-  const core::Status identity_status = check_identity_family(definition.id);
+  const core::Status identity_status = detail::check_definition_family(definition.id, kFieldWorldFamily);
   if (!identity_status)
     return identity_status;
   return validate_world(definition, limits);
