@@ -1,3 +1,4 @@
+#include "test_file_support.hpp"
 #include "test_m3_common.hpp"
 
 #include <ct/content/campaign_definition.hpp>
@@ -15,6 +16,12 @@
 #include <utility>
 #include <vector>
 
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
+
 namespace
 {
 
@@ -28,36 +35,6 @@ using ct::content::ResolvedContent;
 using ct::content::ScriptDefinition;
 using ct::core::ErrorCategory;
 using ct::core::Status;
-
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m5_content_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::error_code ec;
-  std::filesystem::create_directories(path.parent_path(), ec);
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-}
 
 constexpr std::string_view kBasePackage = R"PKG(# M5 authored script and event package.
 format ct-authored-content-v1
@@ -273,7 +250,7 @@ bool test_typed_validation_and_parse()
 
 bool test_ingestion_and_canonical_roundtrip()
 {
-  TemporaryDirectory directory("roundtrip");
+  TemporaryDirectory directory("ct_m5_content", "roundtrip");
   write_text(directory.path / "base.ctpkg", kBasePackage);
   write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n");
   write_text(directory.path / "unreferenced.luau", "\xFF\xFE invalid source must never be loaded");
@@ -312,14 +289,14 @@ bool test_ingestion_and_canonical_roundtrip()
 bool test_ingestion_rejections()
 {
   {
-    TemporaryDirectory directory("missing");
+    TemporaryDirectory directory("ct_m5_content", "missing");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     ct::content_io::AuthoredContentSet set;
     TEST_ERROR(ct::content_io::ingest_authored_content_directory(directory.path, set), ErrorCategory::validation,
                "content_io.missing_source");
   }
   {
-    TemporaryDirectory directory("symlink");
+    TemporaryDirectory directory("ct_m5_content", "symlink");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     write_text(directory.path / "real.luau", "function probe()\nend\n");
     std::error_code ec;
@@ -330,7 +307,7 @@ bool test_ingestion_rejections()
                "content_io.symlink_rejected");
   }
   {
-    TemporaryDirectory directory("badutf8");
+    TemporaryDirectory directory("ct_m5_content", "badutf8");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n\xFF");
     ct::content_io::AuthoredContentSet set;
@@ -338,7 +315,7 @@ bool test_ingestion_rejections()
                "content_io.invalid_source");
   }
   {
-    TemporaryDirectory directory("control");
+    TemporaryDirectory directory("ct_m5_content", "control");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\010\nend\n");
     ct::content_io::AuthoredContentSet set;
@@ -346,7 +323,7 @@ bool test_ingestion_rejections()
                "content_io.invalid_source");
   }
   {
-    TemporaryDirectory directory("size");
+    TemporaryDirectory directory("ct_m5_content", "size");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 123456789\nend\n");
     ct::content_io::AuthoredContentLimits limits;
@@ -356,7 +333,7 @@ bool test_ingestion_rejections()
                ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
   }
   {
-    TemporaryDirectory directory("count");
+    TemporaryDirectory directory("ct_m5_content", "count");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     write_text(directory.path / "scripts" / "probe.luau", "function probe()\nend\n");
     ct::content_io::AuthoredContentLimits limits;
@@ -366,7 +343,7 @@ bool test_ingestion_rejections()
                ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
   }
   {
-    TemporaryDirectory directory("duplicate");
+    TemporaryDirectory directory("ct_m5_content", "duplicate");
     write_text(directory.path / "base.ctpkg", kBasePackage);
     write_text(directory.path / "extra.ctpkg", kDuplicatePackage);
     write_text(directory.path / "scripts" / "probe.luau", "function probe()\nend\n");
@@ -391,7 +368,7 @@ bool test_ingestion_rejections()
 
 bool test_composition_replacement()
 {
-  TemporaryDirectory directory("variant");
+  TemporaryDirectory directory("ct_m5_content", "variant");
   write_text(directory.path / "base.ctpkg", kBasePackage);
   write_text(directory.path / "variant.ctpkg", kVariantPackage);
   write_text(directory.path / "scripts" / "probe.luau", "function probe()\n  return 1\nend\n");

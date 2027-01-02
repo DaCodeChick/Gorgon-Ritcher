@@ -41,6 +41,12 @@ constexpr bool canonical_append_is_constant_evaluable()
   return value == "prefix:\\x01";
 }
 static_assert(canonical_append_is_constant_evaluable());
+static_assert(ct::content::is_valid_local_token("hero_1"));
+static_assert(!ct::content::is_valid_local_token(""));
+static_assert(!ct::content::is_valid_local_token("Hero"));
+static_assert(!ct::content::is_valid_local_token("1hero"));
+static_assert(!ct::content::is_valid_local_token("hero-name"));
+static_assert(!ct::content::is_valid_local_token("hero name"));
 static_assert(!ct::content::ContentNamespace{}.valid());
 static_assert(!ct::content::ContentId{}.valid());
 
@@ -66,6 +72,11 @@ bool test_core_hash_text_and_checked_add()
   const std::string bytes("\x00\xFF\x80\x7F", 4);
   TEST_CHECK(ct::core::fnv1a64(bytes) == 0xD865F07BF62911EDULL);
 
+  TEST_CHECK(ct::core::hex_u64(0x0123456789ABCDEFULL) == "0123456789ABCDEF");
+  TEST_CHECK(ct::core::hex_u64(0x0123456789ABCDEFULL, false) == "0123456789abcdef");
+  static_assert(ct::core::hex_digit(0u) == '0');
+  static_assert(ct::core::hex_digit(10u) == 'A');
+  static_assert(ct::core::hex_digit(15u, false) == 'f');
   ct::core::Fnv1a64 incremental;
   incremental.update("foo");
   incremental.update("");

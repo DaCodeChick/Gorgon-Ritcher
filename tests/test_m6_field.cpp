@@ -1,3 +1,4 @@
+#include "test_file_support.hpp"
 #include "test_m3_common.hpp"
 
 #include <ct/campaign/campaign_session.hpp>
@@ -17,6 +18,12 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
 
 namespace
 {
@@ -136,63 +143,9 @@ definition test.field:field.world/two_room
 end
 )PKG";
 
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m6_field_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
 std::filesystem::path slice_root()
 {
   return std::filesystem::path(CT_M6_CAMPAIGN_ROOT);
-}
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::error_code ec;
-  std::filesystem::create_directories(path.parent_path(), ec);
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-}
-
-std::string read_text(const std::filesystem::path& path)
-{
-  std::ifstream stream(path, std::ios::binary);
-  if (!stream)
-    return {};
-  std::string text;
-  stream.seekg(0, std::ios::end);
-  const std::streamoff size = stream.tellg();
-  if (size > 0)
-    text.resize(static_cast<std::size_t>(size));
-  stream.seekg(0, std::ios::beg);
-  if (!text.empty())
-    stream.read(text.data(), static_cast<std::streamsize>(text.size()));
-  return text;
-}
-
-void copy_tree(const std::filesystem::path& from, const std::filesystem::path& to)
-{
-  std::error_code ec;
-  std::filesystem::create_directories(to, ec);
-  std::filesystem::copy(
-    from, to, std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing, ec);
 }
 
 CapabilityGrant make_grant(std::string_view script_id, std::vector<std::string> capabilities)
@@ -625,7 +578,7 @@ bool test_leave_play_and_invalidation()
 
 bool test_snapshot_restore_and_trace_equivalence()
 {
-  TemporaryDirectory dir("fixture");
+  TemporaryDirectory dir("ct_m6_field", "fixture");
   std::shared_ptr<const ResolvedContent> content;
   TEST_OK(resolve_package_text(dir.path, kFixturePackage, content));
   ContentId campaign_id;
@@ -837,22 +790,13 @@ bool test_deterministic_execution_isolation_and_trace_order()
 
 bool expect_invalid_package(std::string_view name, std::string_view text)
 {
-  TemporaryDirectory dir(name);
+  TemporaryDirectory dir("ct_m6_field", name);
   ct::content_io::AuthoredContentSet set;
   const Status status = ingest_package_text(dir.path, text, set);
   TEST_CHECK(!status.is_ok());
   TEST_CHECK(!status.diagnostics().empty());
   TEST_CHECK(status.diagnostics().front().category == ErrorCategory::validation);
   return true;
-}
-
-std::string replace_once(std::string text, std::string_view from, std::string_view to)
-{
-  const std::size_t position = text.find(from);
-  if (position == std::string::npos)
-    return {};
-  text.replace(position, from.size(), to);
-  return text;
 }
 
 bool test_invalid_content_references_and_host_api()
@@ -867,7 +811,7 @@ bool test_invalid_content_references_and_host_api()
   TEST_CHECK(expect_invalid_package("missing_leader", replace_once(base, "leader hero", "leader nobody")));
 
   {
-    TemporaryDirectory dir("bad_bootstrap");
+    TemporaryDirectory dir("ct_m6_field", "bad_bootstrap");
     std::shared_ptr<const ResolvedContent> content;
     const std::string text =
       replace_once(base, "field test.field:field.world/two_room", "field test.field:field.world/missing");
@@ -875,7 +819,7 @@ bool test_invalid_content_references_and_host_api()
                "content.reference_unresolved");
   }
   {
-    TemporaryDirectory dir("bad_interaction_ref");
+    TemporaryDirectory dir("ct_m6_field", "bad_interaction_ref");
     const std::string original = read_text(slice_root() / "field_slice.ctpkg");
     const std::string text = replace_once(original, "interact field.slice:event.definition/barrier_toggle",
                                           "interact field.slice:event.definition/missing");
@@ -897,7 +841,7 @@ bool test_invalid_content_references_and_host_api()
     }
   }
   {
-    TemporaryDirectory dir("campaign_scoped_interaction");
+    TemporaryDirectory dir("ct_m6_field", "campaign_scoped_interaction");
     const std::string original = read_text(slice_root() / "field_slice.ctpkg");
     const std::string text = replace_once(original, "trigger field_barrier_toggle\n  context actor",
                                           "trigger field_barrier_toggle\n  context campaign");
@@ -908,7 +852,7 @@ bool test_invalid_content_references_and_host_api()
                ErrorCategory::validation, "field.invalid_interaction");
   }
   {
-    TemporaryDirectory dir("host_api_one_field");
+    TemporaryDirectory dir("ct_m6_field", "host_api_one_field");
     const std::string original = read_text(slice_root() / "field_slice.ctpkg");
     const std::string text = replace_once(original, "host_api 2", "host_api 1");
     copy_tree(slice_root(), dir.path);
@@ -935,7 +879,7 @@ bool test_authored_edits_without_recompilation()
 {
   std::unique_ptr<CampaignSession> original;
   TEST_OK(create_session(slice_root(), kSliceCampaignId, 42, false, slice_grants(), original));
-  TemporaryDirectory dir("edited_slice");
+  TemporaryDirectory dir("ct_m6_field", "edited_slice");
   copy_tree(slice_root(), dir.path);
   const std::filesystem::path package_path = dir.path / "field_slice.ctpkg";
   std::string package_text = read_text(package_path);

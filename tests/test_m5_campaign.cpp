@@ -1,3 +1,4 @@
+#include "test_file_support.hpp"
 #include "test_m3_common.hpp"
 
 #include <ct/campaign/campaign_session.hpp>
@@ -17,6 +18,12 @@
 #include <utility>
 #include <vector>
 
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
+
 namespace
 {
 
@@ -35,53 +42,9 @@ using ct::scripting::EventContextInfo;
 
 constexpr std::string_view kCampaignId = "scripted.expedition:campaign.definition/expedition";
 
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m5_campaign_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
 std::filesystem::path scripted_root()
 {
   return std::filesystem::path(CT_M5_CAMPAIGN_ROOT);
-}
-
-std::string read_text(const std::filesystem::path& path)
-{
-  std::ifstream stream(path, std::ios::binary);
-  if (!stream)
-    return {};
-  std::string content;
-  stream.seekg(0, std::ios::end);
-  const std::streamoff size = stream.tellg();
-  if (size > 0)
-    content.resize(static_cast<std::size_t>(size));
-  stream.seekg(0, std::ios::beg);
-  if (!content.empty())
-    stream.read(content.data(), static_cast<std::streamsize>(content.size()));
-  return content;
-}
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
 }
 
 Status parse_id(std::string_view text, ContentId& out)
@@ -325,7 +288,7 @@ bool test_grant_intersection_on_tide_probe()
 
 bool test_editable_source_and_unauthorized_edit()
 {
-  TemporaryDirectory copy("edit");
+  TemporaryDirectory copy("ct_m5_campaign", "edit");
   std::error_code ec;
   std::filesystem::copy(scripted_root(), copy.path, std::filesystem::copy_options::recursive, ec);
   TEST_CHECK(!ec);

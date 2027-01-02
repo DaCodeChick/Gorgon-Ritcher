@@ -1,3 +1,4 @@
+#include "test_file_support.hpp"
 #include "test_m3_common.hpp"
 
 #include <ct/campaign/campaign_session.hpp>
@@ -19,6 +20,12 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
 
 namespace
 {
@@ -52,62 +59,9 @@ constexpr std::string_view kCampaignId = "presentation.slice:campaign.definition
 constexpr std::string_view kShowId = "presentation.slice:presentation.show/starlight";
 constexpr std::string_view kTextTitleId = "presentation.slice:presentation.text/title";
 
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m7_presentation_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
-std::string read_text(const std::filesystem::path& path)
-{
-  std::ifstream stream(path, std::ios::binary);
-  std::ostringstream buffer;
-  buffer << stream.rdbuf();
-  return buffer.str();
-}
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::error_code ec;
-  std::filesystem::create_directories(path.parent_path(), ec);
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-}
-
-void copy_tree(const std::filesystem::path& from, const std::filesystem::path& to)
-{
-  std::filesystem::copy(from, to,
-                        std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
-}
-
 std::filesystem::path campaign_root()
 {
   return std::filesystem::path(CT_M7_CAMPAIGN_ROOT);
-}
-
-std::string replace_once(std::string text, std::string_view from, std::string_view to)
-{
-  const std::size_t position = text.find(from);
-  if (position == std::string::npos)
-    return {};
-  text.replace(position, from.size(), to);
-  return text;
 }
 
 std::string remove_all_lines(std::string text, std::string_view line_prefix)
@@ -382,7 +336,7 @@ bool test_content_validation_references_and_malformed()
   scene.requirements = {PresentationCapabilityRequirement{"modern.parallax", 1, "standard.true_color", 1}};
   TEST_OK(ct::content::validate_new_presentation_definition(scene));
 
-  TemporaryDirectory missing_reference("missing_reference");
+  TemporaryDirectory missing_reference("ct_m7_presentation", "missing_reference");
   copy_tree(campaign_root(), missing_reference.path);
   std::string text = read_text(missing_reference.path / "presentation_slice.ctpkg");
   write_text(missing_reference.path / "presentation_slice.ctpkg",
@@ -391,20 +345,20 @@ bool test_content_validation_references_and_malformed()
   std::shared_ptr<const ResolvedContent> resolved;
   TEST_CHECK(!load_resolved(missing_reference.path, resolved).is_ok());
 
-  TemporaryDirectory wrong_family("wrong_family");
+  TemporaryDirectory wrong_family("ct_m7_presentation", "wrong_family");
   copy_tree(campaign_root(), wrong_family.path);
   write_text(wrong_family.path / "presentation_slice.ctpkg",
              replace_once(text, "scene presentation.slice:presentation.scene/parallax_stage",
                           "scene presentation.slice:presentation.visual/backdrop"));
   TEST_CHECK(!load_resolved(wrong_family.path, resolved).is_ok());
 
-  TemporaryDirectory malformed("malformed");
+  TemporaryDirectory malformed("ct_m7_presentation", "malformed");
   copy_tree(campaign_root(), malformed.path);
   write_text(malformed.path / "presentation_slice.ctpkg",
              replace_once(text, "representation sequence", "representation unknown"));
   TEST_ERROR(load_resolved(malformed.path, resolved), ErrorCategory::malformed_input, "content_io.invalid_field");
 
-  TemporaryDirectory missing_end("missing_end");
+  TemporaryDirectory missing_end("ct_m7_presentation", "missing_end");
   copy_tree(campaign_root(), missing_end.path);
   std::string broken = text;
   while (!broken.empty() && (broken.back() == '\n' || broken.back() == '\r'))
@@ -625,7 +579,7 @@ bool test_locale_font_fallback_and_diagnostics()
                text.text == "Use left and right to browse.");
   }
 
-  TemporaryDirectory glyph_dir("glyph_missing");
+  TemporaryDirectory glyph_dir("ct_m7_presentation", "glyph_missing");
   copy_tree(campaign_root(), glyph_dir.path);
   std::string text = read_text(glyph_dir.path / "presentation_slice.ctpkg");
   write_text(glyph_dir.path / "presentation_slice.ctpkg",
@@ -645,7 +599,7 @@ bool test_locale_font_fallback_and_diagnostics()
   TEST_ERROR(glyph_session->evaluate(observation, 0, glyph_frame), ErrorCategory::validation,
              "presentation.glyph_unavailable");
 
-  TemporaryDirectory locale_dir("locale_missing");
+  TemporaryDirectory locale_dir("ct_m7_presentation", "locale_missing");
   copy_tree(campaign_root(), locale_dir.path);
   std::string locale_text = read_text(locale_dir.path / "presentation_slice.ctpkg");
   locale_text = remove_all_lines(std::move(locale_text), "  entry fr ");
@@ -850,7 +804,7 @@ bool test_campaign_integration_script_invariance_and_edits()
   TEST_CHECK(session_ungranted->last_presentation_frame()->ui.focus == "menu");
   TEST_CHECK(session_ungranted->last_presentation_frame()->signals.empty());
 
-  TemporaryDirectory old_api("old_api");
+  TemporaryDirectory old_api("ct_m7_presentation", "old_api");
   copy_tree(campaign_root(), old_api.path);
   std::string api_text = read_text(old_api.path / "presentation_slice.ctpkg");
   write_text(old_api.path / "presentation_slice.ctpkg", replace_once(api_text, "host_api 3", "host_api 2"));
@@ -859,7 +813,7 @@ bool test_campaign_integration_script_invariance_and_edits()
   TEST_ERROR(create_campaign(old_api.path, provider_api, false, "en", session_api), ErrorCategory::validation,
              "script.invalid_content");
 
-  TemporaryDirectory edited("authored_edit");
+  TemporaryDirectory edited("ct_m7_presentation", "authored_edit");
   copy_tree(campaign_root(), edited.path);
   std::string edited_text = read_text(edited.path / "presentation_slice.ctpkg");
   edited_text = replace_once(edited_text, "default_text \"Starlight Stage\"", "default_text \"Midnight Stage\"");

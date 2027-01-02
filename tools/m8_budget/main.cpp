@@ -1,3 +1,5 @@
+#include "../../tests/test_file_support.hpp"
+
 #include <ct/battle/battle_session.hpp>
 #include <ct/content/battle_definition.hpp>
 #include <ct/content/resolved_content.hpp>
@@ -15,6 +17,12 @@
 #include <utility>
 #include <vector>
 
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
+
 namespace
 {
 
@@ -24,57 +32,6 @@ using ct::battle::BattleSession;
 using ct::content::ContentId;
 using ct::content::ResolvedContent;
 using ct::core::Status;
-
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m8_budget_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
-std::string read_text(const std::filesystem::path& path)
-{
-  std::ifstream stream(path, std::ios::binary);
-  std::ostringstream buffer;
-  buffer << stream.rdbuf();
-  return buffer.str();
-}
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-}
-
-void copy_tree(const std::filesystem::path& from, const std::filesystem::path& to)
-{
-  std::filesystem::copy(from, to,
-                        std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
-}
-
-std::string replace_once(std::string text, std::string_view from, std::string_view to)
-{
-  const std::size_t position = text.find(from);
-  if (position == std::string::npos)
-    return {};
-  text.replace(position, from.size(), to);
-  return text;
-}
 
 Status parse_id(std::string_view text, ContentId& out)
 {
@@ -195,7 +152,7 @@ bool measure_profile(const char* name, const std::filesystem::path& root, std::s
 
 bool measure_capacity()
 {
-  TemporaryDirectory temp("capacity");
+  TemporaryDirectory temp("ct_m8_budget", "capacity");
   copy_tree(std::filesystem::path(CT_M8_CT_ROOT), temp.path);
   std::filesystem::path pkg_path = temp.path / "battle_ct_slice.ctpkg";
   std::string pkg = read_text(pkg_path);
@@ -256,7 +213,7 @@ bool measure_capacity()
 
 bool measure_status_growth()
 {
-  TemporaryDirectory temp("status");
+  TemporaryDirectory temp("ct_m8_budget", "status");
   copy_tree(std::filesystem::path(CT_M8_CT_ROOT), temp.path);
   std::filesystem::path pkg_path = temp.path / "battle_ct_slice.ctpkg";
   std::string pkg = read_text(pkg_path);

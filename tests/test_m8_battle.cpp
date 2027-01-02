@@ -1,3 +1,4 @@
+#include "test_file_support.hpp"
 #include "test_m3_common.hpp"
 
 #include <ct/battle/battle_session.hpp>
@@ -21,6 +22,12 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
 
 namespace
 {
@@ -60,59 +67,6 @@ constexpr std::string_view kCivicCampaign = "battle.civic:campaign.definition/co
 constexpr std::string_view kCivicProvider = "battle.civic:battle.profile/civic_round";
 constexpr std::string_view kCivicEncounter = "battle.civic:battle.encounter/council";
 constexpr std::string_view kCivicScript = "battle.civic:script.definition/rules";
-
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m8_battle_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
-std::string read_text(const std::filesystem::path& path)
-{
-  std::ifstream stream(path, std::ios::binary);
-  std::ostringstream buffer;
-  buffer << stream.rdbuf();
-  return buffer.str();
-}
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::error_code ec;
-  std::filesystem::create_directories(path.parent_path(), ec);
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-}
-
-void copy_tree(const std::filesystem::path& from, const std::filesystem::path& to)
-{
-  std::filesystem::copy(from, to,
-                        std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
-}
-
-std::string replace_once(std::string text, std::string_view from, std::string_view to)
-{
-  const std::size_t position = text.find(from);
-  if (position == std::string::npos)
-    return {};
-  text.replace(position, from.size(), to);
-  return text;
-}
 
 Status parse_id(std::string_view text, ContentId& out)
 {
@@ -514,7 +468,36 @@ bool test_failures_security_and_resource_budgets()
     TEST_CHECK(failed);
   }
 
-  TemporaryDirectory bad_temp("bad_hook");
+  // Consolidated pure-rule sandbox keeps restricted globals and RNG unavailable.
+  {
+    auto sandbox_options = options;
+    const std::string probe =
+      "if os ~= nil or debug ~= nil or print ~= nil or load ~= nil or loadstring ~= nil or dofile ~= nil or "
+      "loadfile ~= nil or require ~= nil or collectgarbage ~= nil or getfenv ~= nil or setfenv ~= nil or "
+      "newproxy ~= nil or module ~= nil then error(\"sandbox global leaked\") end\n"
+      "if math.random ~= nil or math.randomseed ~= nil or math.noise ~= nil then error(\"rng leaked\") end\n"
+      "if host ~= nil then error(\"host table leaked\") end\n";
+    bool patched = false;
+    for (auto& source : sandbox_options.script_sources)
+      if (source.path == "scripts/rules.luau")
+      {
+        source.text = probe + source.text;
+        patched = true;
+      }
+    TEST_CHECK(patched);
+    std::unique_ptr<BattleSession> sandbox_session;
+    TEST_OK(BattleSession::create(resolved, provider, encounter, sandbox_options, sandbox_session));
+    TEST_CHECK(sandbox_session != nullptr);
+  }
+  {
+    BattleOptions low_memory = battle_options(set, kCtScript);
+    low_memory.hook_limits.execution.max_memory_bytes = 4096;
+    std::unique_ptr<BattleSession> memory_session;
+    TEST_ERROR(BattleSession::create(resolved, provider, encounter, low_memory, memory_session),
+               ErrorCategory::resource_exhausted, "script.memory_budget_exhausted");
+  }
+
+  TemporaryDirectory bad_temp("ct_m8_battle", "bad_hook");
   copy_tree(std::filesystem::path(kCtRoot), bad_temp.path);
   std::filesystem::path pkg_path = bad_temp.path / "battle_ct_slice.ctpkg";
   const std::string bad_pkg =
@@ -530,7 +513,7 @@ bool test_failures_security_and_resource_budgets()
              ErrorCategory::validation, "battle.hook_function_missing");
 
   // Authored party active-member policy is enforced at battle activation.
-  TemporaryDirectory party_temp("party_limit");
+  TemporaryDirectory party_temp("ct_m8_battle", "party_limit");
   copy_tree(std::filesystem::path(kCtRoot), party_temp.path);
   std::filesystem::path party_pkg_path = party_temp.path / "battle_ct_slice.ctpkg";
   const std::string party_pkg = replace_once(read_text(party_pkg_path), "party_max_active 3", "party_max_active 1");
@@ -544,7 +527,7 @@ bool test_failures_security_and_resource_budgets()
              ErrorCategory::validation, "battle.party_limit_exceeded");
 
   // Structurally malformed authored definition is rejected during content resolution.
-  TemporaryDirectory malformed("malformed");
+  TemporaryDirectory malformed("ct_m8_battle", "malformed");
   copy_tree(std::filesystem::path(kCtRoot), malformed.path);
   std::filesystem::path malformed_path = malformed.path / "battle_ct_slice.ctpkg";
   const std::string malformed_pkg =
@@ -559,7 +542,7 @@ bool test_failures_security_and_resource_budgets()
 
 bool test_campaign_outcome_duplicate_and_handover()
 {
-  TemporaryDirectory temp("handover");
+  TemporaryDirectory temp("ct_m8_battle", "handover");
   copy_tree(std::filesystem::path(kCtRoot), temp.path);
   std::filesystem::path pkg_path = temp.path / "battle_ct_slice.ctpkg";
   std::string pkg = read_text(pkg_path);
@@ -713,7 +696,7 @@ bool test_content_replacement_and_authored_changes_without_rebuild()
   TEST_CHECK(provenance->history.back().operation == ct::content::CompositionHistoryOperation::replace);
 
   // Five independent authored changes exercised with the unchanged executable.
-  TemporaryDirectory temp("authored_changes");
+  TemporaryDirectory temp("ct_m8_battle", "authored_changes");
   std::filesystem::path root = copy_ct_root(temp);
   std::filesystem::path pkg_path = root / "battle_ct_slice.ctpkg";
   std::string pkg = read_text(pkg_path);
@@ -784,7 +767,7 @@ bool test_content_replacement_and_authored_changes_without_rebuild()
   TEST_CHECK(changed_session->semantic_fingerprint() != original->semantic_fingerprint());
 
   // Unauthorized script operation (unmediated host RNG) is refused before activation.
-  TemporaryDirectory denied("unauthorized");
+  TemporaryDirectory denied("ct_m8_battle", "unauthorized");
   std::filesystem::path denied_root = copy_ct_root(denied);
   std::filesystem::path denied_script_path = denied_root / "scripts" / "rules.luau";
   std::string denied_script = read_text(denied_script_path);
@@ -805,7 +788,7 @@ bool test_content_replacement_and_authored_changes_without_rebuild()
 
 bool test_dynamic_capacity_growth()
 {
-  TemporaryDirectory temp("capacity");
+  TemporaryDirectory temp("ct_m8_battle", "capacity");
   std::filesystem::path root = copy_ct_root(temp);
   std::filesystem::path pkg_path = root / "battle_ct_slice.ctpkg";
   std::string pkg = read_text(pkg_path);

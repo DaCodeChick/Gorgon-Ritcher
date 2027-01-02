@@ -1,3 +1,4 @@
+#include "test_file_support.hpp"
 #include "test_m3_common.hpp"
 
 #include <ct/campaign/campaign_session.hpp>
@@ -16,6 +17,12 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+using test_support::copy_tree;
+using test_support::read_text;
+using test_support::replace_once;
+using test_support::TemporaryDirectory;
+using test_support::write_text;
 
 namespace
 {
@@ -36,50 +43,6 @@ using ct::core::Status;
 
 constexpr std::string_view kBaseCampaign = "aurora.expedition:campaign.definition/aurora_expedition";
 constexpr std::string_view kStormCampaign = "aurora.stormwatch:campaign.definition/storm_watch";
-
-std::string read_text(const std::filesystem::path& path)
-{
-  std::ifstream stream(path, std::ios::binary);
-  if (!stream)
-    return {};
-  std::string content;
-  stream.seekg(0, std::ios::end);
-  const std::streamoff size = stream.tellg();
-  if (size > 0)
-    content.resize(static_cast<std::size_t>(size));
-  stream.seekg(0, std::ios::beg);
-  if (!content.empty())
-    stream.read(content.data(), static_cast<std::streamsize>(content.size()));
-  return content;
-}
-
-struct TemporaryDirectory final
-{
-  std::filesystem::path path{};
-
-  explicit TemporaryDirectory(std::string_view name)
-  {
-    path = std::filesystem::temp_directory_path() / ("ct_m4_" + std::string(name));
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-    std::filesystem::create_directories(path, ec);
-  }
-
-  ~TemporaryDirectory()
-  {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-  }
-
-  TemporaryDirectory(const TemporaryDirectory&) = delete;
-  TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-};
-
-void write_text(const std::filesystem::path& path, std::string_view text)
-{
-  std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-}
 
 std::filesystem::path demo_root()
 {
@@ -414,7 +377,7 @@ bool test_invalid_resolved_definitions_and_path_independence()
   std::shared_ptr<const ResolvedContent> repo_base;
   TEST_OK(load_campaign(demo_root(), kBaseCampaign, repo_base));
 
-  TemporaryDirectory copied("path_copy");
+  TemporaryDirectory copied("ct_m4_authored", "path_copy");
   std::error_code ec;
   std::filesystem::copy_file(demo_root() / "base.ctpkg", copied.path / "base.ctpkg",
                              std::filesystem::copy_options::overwrite_existing, ec);
@@ -486,7 +449,7 @@ bool test_invalid_resolved_definitions_and_path_independence()
 
 bool test_ingestion_security_and_limits()
 {
-  TemporaryDirectory root("ingest_security");
+  TemporaryDirectory root("ct_m4_authored", "ingest_security");
   const std::string base_text = read_text(demo_root() / "base.ctpkg");
 
   write_text(root.path / "base.ctpkg", base_text);
@@ -530,7 +493,7 @@ bool test_ingestion_security_and_limits()
   TEST_ERROR(ct::content_io::ingest_authored_content_directory(root.path, set, line_limit),
              ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
 
-  TemporaryDirectory nested("ingest_nested");
+  TemporaryDirectory nested("ct_m4_authored", "ingest_nested");
   std::filesystem::create_directories(nested.path / "a" / "b");
   write_text(nested.path / "a" / "b" / "base.ctpkg", base_text);
   ct::content_io::AuthoredContentLimits depth_limit;
@@ -538,7 +501,7 @@ bool test_ingestion_security_and_limits()
   TEST_ERROR(ct::content_io::ingest_authored_content_directory(nested.path, set, depth_limit),
              ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
 
-  TemporaryDirectory duplicates("ingest_duplicates");
+  TemporaryDirectory duplicates("ct_m4_authored", "ingest_duplicates");
   write_text(duplicates.path / "one.ctpkg", base_text);
   write_text(duplicates.path / "two.ctpkg", base_text);
   TEST_ERROR(ct::content_io::ingest_authored_content_directory(duplicates.path, set), ErrorCategory::validation,
@@ -548,7 +511,7 @@ bool test_ingestion_security_and_limits()
   TEST_ERROR(ct::content_io::ingest_authored_content_directory(duplicates.path, set, file_limit),
              ErrorCategory::resource_exhausted, "content_io.limit_exceeded");
 
-  TemporaryDirectory malformed("ingest_malformed");
+  TemporaryDirectory malformed("ct_m4_authored", "ingest_malformed");
   write_text(malformed.path / "bad.ctpkg", "format ct-authored-content-v1\nunknown x\n");
   const Status malformed_status = ct::content_io::ingest_authored_content_directory(malformed.path, set);
   TEST_CHECK(!malformed_status);
