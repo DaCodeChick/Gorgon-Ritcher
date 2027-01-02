@@ -47,6 +47,10 @@ enum class StorageFault : std::uint8_t
   InvalidStagedData,
   /// Fail after publication at directory synchronization.
   DirectorySync,
+  /// Simulate a platform where directory synchronization is unsupported.
+  DirectorySyncUnsupported,
+  /// Fail the rollback rename after a failed publish rename, leaving the backup recoverable.
+  RollbackRename,
 };
 
 /// @brief Fault-injection configuration. Defaults disable all injection.
@@ -65,6 +69,70 @@ struct StorageOptions final
   SaveLimits limits{};
   /// Test-only fault injector; ordinary callers leave defaults.
   StorageFaultInjector faults{};
+};
+
+/// @brief Whether one publication crossed the commit boundary and its synchronization state.
+enum class PublicationDisposition : std::uint8_t
+{
+  /// The validated staging file was not published as the active save.
+  NotCommitted,
+  /// The active save was published, but required synchronization or durability confirmation failed.
+  CommittedSynchronizationFailed,
+  /// The active save was published; directory synchronization is unsupported on this platform.
+  CommittedSynchronizationUnsupported,
+  /// The active save was published and the applicable synchronization operations succeeded.
+  CommittedSynchronized,
+};
+
+/// @brief Returns the canonical token for a publication disposition.
+[[nodiscard]] const char* ToString(PublicationDisposition disposition) noexcept;
+
+/// @brief Outcome of the applicable synchronization step for one publication.
+///
+/// Successful synchronization is not described as a universal power-loss guarantee.
+enum class PublicationSyncOutcome : std::uint8_t
+{
+  /// The publication boundary was not crossed, so synchronization was not attempted.
+  NotAttempted,
+  /// Applicable file and directory synchronization calls succeeded.
+  Complete,
+  /// Directory synchronization is unsupported on this platform.
+  Unsupported,
+  /// Required synchronization failed after the publication boundary was crossed.
+  Failed,
+};
+
+/// @brief Returns the canonical token for a publication synchronization outcome.
+[[nodiscard]] const char* ToString(PublicationSyncOutcome outcome) noexcept;
+
+/// @brief Structured result of crossing or failing before the publication commit boundary.
+struct PublicationResult final
+{
+  /// Operation status; carries the structured diagnostic when not ok.
+  Core::Status status{};
+  /// Explicit publication disposition.
+  PublicationDisposition disposition{PublicationDisposition::NotCommitted};
+  /// True exactly when the validated staging file was renamed to the active save name.
+  bool boundaryCrossed{false};
+  /// Committed generation when crossed; zero when publication did not commit.
+  std::uint64_t generation{0};
+  /// Applicable synchronization outcome.
+  PublicationSyncOutcome synchronization{PublicationSyncOutcome::NotAttempted};
+  /// True when the prior valid generation remains active or recoverable as a backup.
+  bool previousRecoverable{false};
+  /// True when explicit slot inspection or recovery is recommended.
+  bool recoveryRecommended{false};
+  /// True when a retry could publish an additional generation because this call committed.
+  bool retryMayPublishAnotherGeneration{false};
+
+  friend bool operator==(const PublicationResult& first, const PublicationResult& second)
+  {
+    return first.status.IsOk() == second.status.IsOk() && first.disposition == second.disposition &&
+           first.boundaryCrossed == second.boundaryCrossed && first.generation == second.generation &&
+           first.synchronization == second.synchronization && first.previousRecoverable == second.previousRecoverable &&
+           first.recoveryRecommended == second.recoveryRecommended &&
+           first.retryMayPublishAnotherGeneration == second.retryMayPublishAnotherGeneration;
+  }
 };
 
 /// @brief Recovery outcome classification and diagnostics.
@@ -89,6 +157,8 @@ struct RecoveryReport final
   bool cleanupComplete{true};
   /// Validated active generation after this invocation when available.
   std::uint64_t generation{0};
+  /// Explicit outcome of any recovery publication performed by this invocation.
+  PublicationResult publication{};
   /// Artifact names inspected or retained, bounded by recovery limits.
   std::vector<std::string> artifacts{};
   /// Bounded structured diagnostics.
@@ -173,16 +243,16 @@ struct SlotInspection final
 /// @param slot Validated save slot token.
 /// @param document Validated save document; its generation is replaced by the next
 /// monotonically assigned slot generation before serialization.
-/// @param outGeneration Receives the published generation only on success; unchanged otherwise.
 /// @param options Limits and optional fault injector.
-/// @return Status::Ok(); validation/`save.campaign_mismatch`, `save.invalid_slot`,
-/// `save.symlink_refused`, `save.recovery_required`, `save.slot_locked`, storage failure
-/// codes for create/write/sync/rename/cleanup, or resource limits. A directory sync
-/// failure after the publish rename reports `save.directory_sync_failed` although the new
-/// current save is already visible and the previous backup remains valid.
-[[nodiscard]] Core::Status SaveToSlot(const std::filesystem::path& root, const Content::ContentID& campaignID,
-                                      std::string_view slot, SaveDocument document, std::uint64_t& outGeneration,
-                                      const StorageOptions& options = {});
+/// @return Structured publication result. The commit boundary is the successful atomic
+/// rename of validated staging bytes to `current.save`. Pre-commit failures report
+/// `NotCommitted` with generation zero. Post-commit directory synchronization failures
+/// report `CommittedSynchronizationFailed` with the actual published generation and carry
+/// `save.directory_sync_failed`. Unsupported synchronization is reported explicitly and
+/// does not imply a universal power-loss durability guarantee or trigger automatic rollback.
+[[nodiscard]] PublicationResult SaveToSlot(const std::filesystem::path& root, const Content::ContentID& campaignID,
+                                           std::string_view slot, SaveDocument document,
+                                           const StorageOptions& options = {});
 
 /// @brief Loads and validates the active save file of a slot without mutating it.
 /// @param root Trusted save root path.

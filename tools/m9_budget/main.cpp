@@ -437,8 +437,9 @@ bool MeasureRecovery(const SaveDocument& base, bool& rejectedOverBound)
   {
     TemporaryDirectory temp("ct_m9_budget", "recovery");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    if (!Check(CT::Persistence::SaveToSlot(root, base.campaign.campaignID, "slot", base, generation), "recovery save"))
+    const CT::Persistence::PublicationResult saved =
+      CT::Persistence::SaveToSlot(root, base.campaign.campaignID, "slot", base);
+    if (!Check(saved.status, "recovery save") || !saved.boundaryCrossed)
       return false;
     std::filesystem::path directory;
     if (!Check(CT::Persistence::BuildSlotDirectory(root, base.campaign.campaignID, "slot", directory),

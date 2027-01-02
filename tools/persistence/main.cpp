@@ -37,6 +37,8 @@ using CT::Persistence::CampaignLoadOptions;
 using CT::Persistence::CompatibilityReport;
 using CT::Persistence::NamespaceField;
 using CT::Persistence::NamespaceSection;
+using CT::Persistence::PublicationResult;
+using CT::Persistence::RecoveryReport;
 using CT::Persistence::SaveDocument;
 using CT::Persistence::SaveLimits;
 using CT::Persistence::StorageOptions;
@@ -140,6 +142,26 @@ void PrintDiagnostic(const CT::Core::Diagnostic& diagnostic)
 {
   std::cout << "diagnostic category=" << CT::Core::ToString(diagnostic.category) << " code=" << diagnostic.code
             << " message=" << diagnostic.message << '\n';
+}
+
+void PrintPublication(const PublicationResult& publication)
+{
+  std::cout << "publication disposition=" << CT::Persistence::ToString(publication.disposition)
+            << " boundary_crossed=" << (publication.boundaryCrossed ? "1" : "0")
+            << " generation=" << publication.generation
+            << " synchronization=" << CT::Persistence::ToString(publication.synchronization)
+            << " previous_recoverable=" << (publication.previousRecoverable ? "1" : "0")
+            << " recovery_recommended=" << (publication.recoveryRecommended ? "1" : "0")
+            << " retry_new_generation=" << (publication.retryMayPublishAnotherGeneration ? "1" : "0") << '\n';
+  if (!publication.status.IsOk())
+    PrintDiagnostic(publication.status.Diagnostics().front());
+}
+
+int PublicationExitStatus(const PublicationResult& publication)
+{
+  if (publication.status.IsOk())
+    return 0;
+  return publication.boundaryCrossed ? 3 : 1;
 }
 
 bool ReadFileText(const std::filesystem::path& path, std::string& out)
@@ -377,6 +399,8 @@ bool LoadDocumentSource(const Options& options, SaveDocument& out)
 void PrintSection(const NamespaceSection& section)
 {
   std::cout << "section namespace=" << section.nameSpace.Value() << " owner=" << section.ownerPackage.Value()
+            << " owner_version="
+            << (section.ownerPackageVersion.has_value() ? section.ownerPackageVersion->Canonical() : "unknown")
             << " schema=" << section.schemaVersion << " state=" << CT::Persistence::ToString(section.state)
             << " fields=" << section.fields.size() << '\n';
   for (const NamespaceField& field : section.fields)
@@ -456,7 +480,6 @@ int RunCreate(const Options& options)
   if (!ReportStatus(CT::Persistence::CaptureCampaignSave(*session, resolved, set.catalog, sections, document),
                     "capture"))
     return 1;
-  std::uint64_t generation = 0;
   if (!options.root.empty() || !options.slot.empty())
   {
     if (options.root.empty() || options.slot.empty())
@@ -464,9 +487,13 @@ int RunCreate(const Options& options)
       std::cerr << "gorgon-ritcher-persistence: publication requires both --root and --slot\n";
       return 1;
     }
-    if (!ReportStatus(CT::Persistence::SaveToSlot(options.root, campaign, options.slot, document, generation),
-                      "publish"))
-      return 1;
+    const PublicationResult publication = CT::Persistence::SaveToSlot(options.root, campaign, options.slot, document);
+    PrintPublication(publication);
+    if (const int exitStatus = PublicationExitStatus(publication); exitStatus != 0)
+    {
+      (void)ReportStatus(publication.status, "publish");
+      return exitStatus;
+    }
     SaveDocument published;
     if (!ReportStatus(CT::Persistence::LoadFromSlot(options.root, campaign, options.slot, published), "reload"))
       return 1;
@@ -590,18 +617,22 @@ int RunRecover(const Options& options)
   ContentID campaign;
   if (!ReportStatus(ContentID::Parse(options.campaignID, campaign), "campaign identity"))
     return 1;
-  CT::Persistence::RecoveryReport report;
+  RecoveryReport report;
   const Status status = CT::Persistence::RecoverSlot(options.root, campaign, options.slot, report);
   std::cout << "recover action=" << static_cast<unsigned>(report.action)
             << " recovered=" << (report.recovered ? "1" : "0") << " generation=" << report.generation
             << " cleanup_complete=" << (report.cleanupComplete ? "1" : "0") << " artifacts=" << report.artifacts.size()
             << '\n';
+  PrintPublication(report.publication);
   for (const std::string& artifact : report.artifacts)
     std::cout << "artifact name=" << artifact << '\n';
   for (const CT::Core::Diagnostic& diagnostic : report.diagnostics)
     PrintDiagnostic(diagnostic);
-  if (!ReportStatus(status, "recover"))
-    return 1;
+  if (!status.IsOk())
+  {
+    (void)ReportStatus(status, "recover");
+    return report.publication.boundaryCrossed ? 3 : 1;
+  }
   return 0;
 }
 

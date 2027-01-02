@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -95,6 +96,9 @@ struct NamespaceSection final
   Content::ContentNamespace nameSpace{};
   /// Owner package identity.
   Content::PackageID ownerPackage{};
+  /// Historical package version that owned this section when its state was transferred or
+  /// last active; absent only for legacy input whose provenance cannot be recovered.
+  std::optional<Content::PackageVersion> ownerPackageVersion{};
   /// Positive schema version.
   std::uint32_t schemaVersion{1};
   /// Active/inactive retained lifecycle state.

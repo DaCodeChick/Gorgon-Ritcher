@@ -67,6 +67,9 @@ using CT::Persistence::CompatibilityReport;
 using CT::Persistence::NamespaceField;
 using CT::Persistence::NamespaceSection;
 using CT::Persistence::NamespaceSectionState;
+using CT::Persistence::PublicationDisposition;
+using CT::Persistence::PublicationResult;
+using CT::Persistence::PublicationSyncOutcome;
 using CT::Persistence::RecoveryReport;
 using CT::Persistence::SaveDocument;
 using CT::Persistence::SaveLimits;
@@ -96,6 +99,47 @@ constexpr std::string_view CivicScript = "battle.civic:script.definition/rules";
 Status ParseID(std::string_view text, ContentID& out)
 {
   return ContentID::Parse(text, out);
+}
+
+bool IsSynchronizedPublication(const PublicationResult& publication, std::uint64_t generation)
+{
+  return publication.status.IsOk() && publication.disposition == PublicationDisposition::CommittedSynchronized &&
+         publication.boundaryCrossed && publication.generation == generation &&
+         publication.synchronization == PublicationSyncOutcome::Complete &&
+         publication.retryMayPublishAnotherGeneration && !publication.recoveryRecommended;
+}
+
+bool IsFailedBeforeCommit(const PublicationResult& publication, ErrorCategory category, std::string_view code,
+                          bool previousRecoverable)
+{
+  return !publication.status.IsOk() && !publication.status.Diagnostics().empty() &&
+         publication.status.Diagnostics().front().category == category &&
+         publication.status.Diagnostics().front().code == code &&
+         publication.disposition == PublicationDisposition::NotCommitted && !publication.boundaryCrossed &&
+         publication.generation == 0u && publication.synchronization == PublicationSyncOutcome::NotAttempted &&
+         publication.previousRecoverable == previousRecoverable && !publication.retryMayPublishAnotherGeneration;
+}
+
+bool IsFailedAfterCommit(const PublicationResult& publication, std::string_view code, std::uint64_t generation,
+                         bool previousRecoverable)
+{
+  return !publication.status.IsOk() && !publication.status.Diagnostics().empty() &&
+         publication.status.Diagnostics().front().code == code &&
+         publication.disposition == PublicationDisposition::CommittedSynchronizationFailed &&
+         publication.boundaryCrossed && publication.generation == generation &&
+         publication.synchronization == PublicationSyncOutcome::Failed &&
+         publication.previousRecoverable == previousRecoverable && publication.recoveryRecommended &&
+         publication.retryMayPublishAnotherGeneration;
+}
+
+bool IsUnsupportedPublication(const PublicationResult& publication, std::uint64_t generation, bool previousRecoverable)
+{
+  return publication.status.IsOk() &&
+         publication.disposition == PublicationDisposition::CommittedSynchronizationUnsupported &&
+         publication.boundaryCrossed && publication.generation == generation &&
+         publication.synchronization == PublicationSyncOutcome::Unsupported &&
+         publication.previousRecoverable == previousRecoverable && !publication.recoveryRecommended &&
+         publication.retryMayPublishAnotherGeneration;
 }
 
 bool SectionFieldInteger(const SaveDocument& document, std::size_t sectionIndex, std::size_t fieldIndex,
@@ -693,15 +737,18 @@ bool TestStoragePublicationAndRecovery()
   {
     TemporaryDirectory temp("ct_m9_storage", "basic");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "one", docA, generation));
-    TEST_CHECK(generation == 1u);
+    const PublicationResult first = CT::Persistence::SaveToSlot(root, fixture.campaign, "one", docA);
+    TEST_OK(first.status);
+    TEST_CHECK(IsSynchronizedPublication(first, 1u));
+    TEST_CHECK(!first.previousRecoverable);
     SaveDocument loaded;
     TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "one", loaded));
     TEST_CHECK(loaded.campaign == docA.campaign);
     TEST_CHECK(loaded.envelope.generation == 1u);
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "one", docB, generation));
-    TEST_CHECK(generation == 2u);
+    const PublicationResult second = CT::Persistence::SaveToSlot(root, fixture.campaign, "one", docB);
+    TEST_OK(second.status);
+    TEST_CHECK(IsSynchronizedPublication(second, 2u));
+    TEST_CHECK(second.previousRecoverable);
     TEST_CHECK(!loaded.envelope.requiredReferences.empty());
     SlotInspection inspection;
     TEST_OK(CT::Persistence::InspectSlot(root, fixture.campaign, "one", inspection));
@@ -713,8 +760,9 @@ bool TestStoragePublicationAndRecovery()
     TEST_CHECK(inspection.artifacts.size() >= 2u);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "two", directory));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "two", docC, generation));
-    TEST_CHECK(generation == 1u);
+    const PublicationResult otherSlot = CT::Persistence::SaveToSlot(root, fixture.campaign, "two", docC);
+    TEST_OK(otherSlot.status);
+    TEST_CHECK(IsSynchronizedPublication(otherSlot, 1u));
     SaveDocument oneLoaded;
     SaveDocument twoLoaded;
     TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "one", oneLoaded));
@@ -728,6 +776,7 @@ bool TestStoragePublicationAndRecovery()
     StorageFault fault;
     std::string_view expectedCode;
     bool published{false};
+    bool previousRecoverable{true};
   };
   const std::vector<FaultCase> faults = {
     {StorageFault::CreateStaging, "save.create_failed", false},
@@ -736,7 +785,7 @@ bool TestStoragePublicationAndRecovery()
     {StorageFault::SyncFile, "save.sync_failed", false},
     {StorageFault::BackupRename, "save.backup_rename_failed", false},
     {StorageFault::PublishRename, "save.publish_failed", false},
-    {StorageFault::Cleanup, "save.cleanup_failed", false},
+    {StorageFault::Cleanup, "save.cleanup_failed", false, false},
     {StorageFault::InvalidStagedData, "save.invalid_staged_data", false},
     {StorageFault::DirectorySync, "save.directory_sync_failed", true},
   };
@@ -744,29 +793,36 @@ bool TestStoragePublicationAndRecovery()
   {
     TemporaryDirectory temp("ct_m9_storage_fault", faultCase.expectedCode);
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "fault", docA, generation));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "fault", docB, generation));
+    const PublicationResult first = CT::Persistence::SaveToSlot(root, fixture.campaign, "fault", docA);
+    const PublicationResult second = CT::Persistence::SaveToSlot(root, fixture.campaign, "fault", docB);
+    TEST_OK(first.status);
+    TEST_OK(second.status);
+    TEST_CHECK(IsSynchronizedPublication(second, 2u));
     StorageOptions options;
     options.faults.fault = faultCase.fault;
-    SaveDocument attempted = docD;
-    const Status status = CT::Persistence::SaveToSlot(root, fixture.campaign, "fault", attempted, generation, options);
-    TEST_CHECK(!status.IsOk());
-    TEST_CHECK(!status.Diagnostics().empty());
-    if (status.Diagnostics().empty())
-      return false;
-    TEST_CHECK(status.Diagnostics().front().code == faultCase.expectedCode);
+    const PublicationResult publication = CT::Persistence::SaveToSlot(root, fixture.campaign, "fault", docD, options);
+    if (faultCase.published)
+      TEST_CHECK(IsFailedAfterCommit(publication, faultCase.expectedCode, 3u, faultCase.previousRecoverable));
+    else
+      TEST_CHECK(IsFailedBeforeCommit(publication,
+                                      faultCase.fault == StorageFault::InvalidStagedData ? ErrorCategory::Validation
+                                                                                         : ErrorCategory::Refused,
+                                      faultCase.expectedCode, faultCase.previousRecoverable));
     SaveDocument loaded;
     TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "fault", loaded));
     if (faultCase.published)
     {
       TEST_CHECK(loaded.envelope.generation == 3u);
       TEST_CHECK(SectionFieldInteger(loaded, 0u, 0u, 4));
-      TEST_CHECK(loaded.envelope.generation == 3u);
       SlotInspection inspection;
       TEST_OK(CT::Persistence::InspectSlot(root, fixture.campaign, "fault", inspection));
       TEST_CHECK(inspection.hasPrevious && inspection.previousValid);
       TEST_CHECK(inspection.generation == 3u);
+      bool previousIsGenerationTwo = false;
+      for (const CT::Persistence::SlotArtifactInfo& artifact : inspection.artifacts)
+        previousIsGenerationTwo =
+          previousIsGenerationTwo || (artifact.kind == "previous" && artifact.valid && artifact.generation == 2u);
+      TEST_CHECK(previousIsGenerationTwo);
     }
     else
     {
@@ -776,11 +832,61 @@ bool TestStoragePublicationAndRecovery()
   }
 
   {
+    TemporaryDirectory temp("ct_m9_storage_fault", "unsupported_directory_sync");
+    const std::filesystem::path root = temp.path / "saves";
+    const PublicationResult first = CT::Persistence::SaveToSlot(root, fixture.campaign, "unsupported", docA);
+    const PublicationResult second = CT::Persistence::SaveToSlot(root, fixture.campaign, "unsupported", docB);
+    TEST_OK(first.status);
+    TEST_OK(second.status);
+    StorageOptions options;
+    options.faults.fault = StorageFault::DirectorySyncUnsupported;
+    const PublicationResult publication =
+      CT::Persistence::SaveToSlot(root, fixture.campaign, "unsupported", docD, options);
+    TEST_CHECK(IsUnsupportedPublication(publication, 3u, true));
+    SaveDocument loaded;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "unsupported", loaded));
+    TEST_CHECK(loaded.envelope.generation == 3u);
+    TEST_CHECK(SectionFieldInteger(loaded, 0u, 0u, 4));
+    SlotInspection inspection;
+    TEST_OK(CT::Persistence::InspectSlot(root, fixture.campaign, "unsupported", inspection));
+    TEST_CHECK(inspection.hasPrevious && inspection.previousValid && inspection.generation == 3u);
+  }
+
+  {
+    TemporaryDirectory temp("ct_m9_storage_fault", "rollback_rename_failure");
+    const std::filesystem::path root = temp.path / "saves";
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "rollback", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "rollback", docB).status);
+    StorageOptions options;
+    options.faults.fault = StorageFault::RollbackRename;
+    const PublicationResult publication =
+      CT::Persistence::SaveToSlot(root, fixture.campaign, "rollback", docD, options);
+    TEST_CHECK(IsFailedBeforeCommit(publication, ErrorCategory::Refused, "save.publish_failed", true));
+    TEST_CHECK(publication.recoveryRecommended);
+    TEST_CHECK(!publication.retryMayPublishAnotherGeneration);
+    std::filesystem::path directory = temp.path / "slot";
+    TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "rollback", directory));
+    TEST_CHECK(!std::filesystem::exists(directory / "current.save"));
+    TEST_CHECK(std::filesystem::exists(directory / "previous.save"));
+    SaveDocument missing;
+    TEST_ERROR(CT::Persistence::LoadFromSlot(root, fixture.campaign, "rollback", missing), ErrorCategory::Refused,
+               "save.missing_save");
+    RecoveryReport recovered;
+    TEST_OK(CT::Persistence::RecoverSlot(root, fixture.campaign, "rollback", recovered));
+    TEST_CHECK(recovered.recovered && recovered.action == RecoveryReport::Action::PromotedPrevious);
+    TEST_CHECK(recovered.generation == 2u);
+    TEST_CHECK(recovered.publication.disposition == PublicationDisposition::CommittedSynchronized);
+    SaveDocument loaded;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "rollback", loaded));
+    TEST_CHECK(loaded.envelope.generation == 2u);
+    TEST_CHECK(SectionFieldInteger(loaded, 0u, 0u, 2));
+  }
+
+  {
     TemporaryDirectory temp("ct_m9_storage", "recovery_promote");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover", docA, generation));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover", docB, generation));
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover", docB).status);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "recover", directory));
     std::filesystem::remove(directory / "previous.save");
@@ -790,6 +896,9 @@ bool TestStoragePublicationAndRecovery()
     TEST_CHECK(report.recovered);
     TEST_CHECK(report.action == RecoveryReport::Action::PromotedPrevious);
     TEST_CHECK(report.generation == 2u);
+    TEST_CHECK(report.publication.boundaryCrossed && report.publication.generation == 2u);
+    TEST_CHECK(report.publication.disposition == PublicationDisposition::CommittedSynchronized);
+    TEST_CHECK(report.publication.synchronization == PublicationSyncOutcome::Complete);
     SaveDocument loaded;
     TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "recover", loaded));
     TEST_CHECK(loaded.envelope.generation == 2u);
@@ -802,10 +911,104 @@ bool TestStoragePublicationAndRecovery()
   }
 
   {
+    TemporaryDirectory temp("ct_m9_storage", "recovery_sync_failure");
+    const std::filesystem::path root = temp.path / "saves";
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover_sync", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover_sync", docB).status);
+    std::filesystem::path directory = temp.path / "slot";
+    TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "recover_sync", directory));
+    std::filesystem::remove(directory / "previous.save");
+    std::filesystem::rename(directory / "current.save", directory / "previous.save");
+    StorageOptions options;
+    options.faults.fault = StorageFault::DirectorySync;
+    RecoveryReport report;
+    const Status status = CT::Persistence::RecoverSlot(root, fixture.campaign, "recover_sync", report, options);
+    TEST_CHECK(!status.IsOk() && !status.Diagnostics().empty());
+    TEST_CHECK(status.Diagnostics().front().code == "save.directory_sync_failed");
+    TEST_CHECK(report.recovered && report.action == RecoveryReport::Action::PromotedPrevious);
+    TEST_CHECK(report.generation == 2u);
+    TEST_CHECK(report.publication.boundaryCrossed && report.publication.generation == 2u);
+    TEST_CHECK(report.publication.disposition == PublicationDisposition::CommittedSynchronizationFailed);
+    TEST_CHECK(report.publication.synchronization == PublicationSyncOutcome::Failed);
+    TEST_CHECK(report.publication.previousRecoverable && report.publication.recoveryRecommended);
+    SaveDocument loaded;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "recover_sync", loaded));
+    TEST_CHECK(loaded.envelope.generation == 2u);
+    TEST_CHECK(SectionFieldInteger(loaded, 0u, 0u, 2));
+    TEST_CHECK(std::filesystem::exists(directory / "previous.save"));
+    RecoveryReport repeated;
+    TEST_OK(CT::Persistence::RecoverSlot(root, fixture.campaign, "recover_sync", repeated));
+    TEST_CHECK(!repeated.recovered && repeated.action == RecoveryReport::Action::None);
+    TEST_CHECK(repeated.generation == 2u);
+    TEST_CHECK(!repeated.publication.boundaryCrossed);
+    const PublicationResult retry = CT::Persistence::SaveToSlot(root, fixture.campaign, "recover_sync", docC);
+    TEST_OK(retry.status);
+    TEST_CHECK(IsSynchronizedPublication(retry, 3u));
+    TEST_CHECK(retry.retryMayPublishAnotherGeneration);
+  }
+
+  {
+    TemporaryDirectory temp("ct_m9_storage", "recovery_sync_unsupported");
+    const std::filesystem::path root = temp.path / "saves";
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover_unsupported", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "recover_unsupported", docB).status);
+    std::filesystem::path directory = temp.path / "slot";
+    TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "recover_unsupported", directory));
+    std::filesystem::remove(directory / "previous.save");
+    std::filesystem::rename(directory / "current.save", directory / "previous.save");
+    StorageOptions options;
+    options.faults.fault = StorageFault::DirectorySyncUnsupported;
+    RecoveryReport report;
+    TEST_OK(CT::Persistence::RecoverSlot(root, fixture.campaign, "recover_unsupported", report, options));
+    TEST_CHECK(report.recovered && report.action == RecoveryReport::Action::PromotedPrevious);
+    TEST_CHECK(report.publication.boundaryCrossed && report.publication.generation == 2u);
+    TEST_CHECK(report.publication.disposition == PublicationDisposition::CommittedSynchronizationUnsupported);
+    TEST_CHECK(report.publication.synchronization == PublicationSyncOutcome::Unsupported);
+    SaveDocument loaded;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "recover_unsupported", loaded));
+    TEST_CHECK(loaded.envelope.generation == 2u);
+  }
+
+  {
+    TemporaryDirectory temp("ct_m9_storage", "campaign_facade_publication");
+    const std::filesystem::path root = temp.path / "saves";
+    NamespaceSection section;
+    ContentID blade;
+    TEST_OK(ParseID("battle.ct:battle.equipment/blade", blade));
+    TEST_OK(
+      MakeNamespaceSection(fixture, "battle_ct_slice", "battle.ct",
+                           {NamespaceField{"battles", std::int64_t{1}}, NamespaceField{"cleared", true},
+                            NamespaceField{"last_location", std::string("facade")}, NamespaceField{"trophy", blade},
+                            NamespaceField{"wins", std::int64_t{1}}, NamespaceField{"streak", std::int64_t{0}}},
+                           section));
+    const PublicationResult first =
+      CT::Persistence::SaveCampaignToSlot(root, "facade", *session, fixture.resolved, fixture.set.catalog, {section});
+    TEST_OK(first.status);
+    TEST_CHECK(IsSynchronizedPublication(first, 1u));
+    StorageOptions options;
+    options.faults.fault = StorageFault::DirectorySync;
+    const PublicationResult postCommit = CT::Persistence::SaveCampaignToSlot(root, "facade", *session, fixture.resolved,
+                                                                             fixture.set.catalog, {section}, options);
+    TEST_CHECK(IsFailedAfterCommit(postCommit, "save.directory_sync_failed", 2u, true));
+    SaveDocument loaded;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "facade", loaded));
+    TEST_CHECK(loaded.envelope.generation == 2u);
+    TEST_CHECK(SectionFieldInteger(loaded, 0u, 0u, 1));
+    TEST_OK(session->Terminate());
+    const PublicationResult captureFailure = CT::Persistence::SaveCampaignToSlot(
+      root, "capture_failure", *session, fixture.resolved, fixture.set.catalog, {section});
+    TEST_CHECK(!captureFailure.status.IsOk() && !captureFailure.status.Diagnostics().empty());
+    TEST_CHECK(captureFailure.status.Diagnostics().front().code == "campaign.terminated");
+    TEST_CHECK(captureFailure.disposition == PublicationDisposition::NotCommitted);
+    TEST_CHECK(!captureFailure.boundaryCrossed && captureFailure.generation == 0u &&
+               captureFailure.synchronization == PublicationSyncOutcome::NotAttempted &&
+               !captureFailure.retryMayPublishAnotherGeneration);
+  }
+
+  {
     TemporaryDirectory temp("ct_m9_storage", "recovery_cleanup");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "clean", docA, generation));
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "clean", docA).status);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "clean", directory));
     WriteText(directory / ".stage-stale.tmp", "garbage");
@@ -840,9 +1043,8 @@ bool TestStoragePublicationAndRecovery()
   {
     TemporaryDirectory temp("ct_m9_storage", "recovery_corrupt_current");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "corrupt", docA, generation));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "corrupt", docB, generation));
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "corrupt", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "corrupt", docB).status);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "corrupt", directory));
     WriteText(directory / "current.save", "not a save");
@@ -859,10 +1061,9 @@ bool TestStoragePublicationAndRecovery()
   {
     TemporaryDirectory temp("ct_m9_storage", "recovery_ambiguous");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "ambiguous", docA, generation));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "ambiguous", docB, generation));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "ambiguous", docC, generation));
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "ambiguous", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "ambiguous", docB).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "ambiguous", docC).status);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "ambiguous", directory));
     std::filesystem::rename(directory / "current.save", directory / "swap.tmp");
@@ -877,8 +1078,7 @@ bool TestStoragePublicationAndRecovery()
   {
     TemporaryDirectory temp("ct_m9_storage", "recovery_cleanup_fault");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "cleanfault", docA, generation));
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "cleanfault", docA).status);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "cleanfault", directory));
     WriteText(directory / ".stage-left.tmp", "garbage");
@@ -897,9 +1097,8 @@ bool TestStoragePublicationAndRecovery()
   {
     TemporaryDirectory temp("ct_m9_storage", "recovery_promote_fault");
     const std::filesystem::path root = temp.path / "saves";
-    std::uint64_t generation = 0;
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "promotefault", docA, generation));
-    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "promotefault", docB, generation));
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "promotefault", docA).status);
+    TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "promotefault", docB).status);
     std::filesystem::path directory = temp.path / "slot";
     TEST_OK(CT::Persistence::BuildSlotDirectory(root, fixture.campaign, "promotefault", directory));
     std::filesystem::remove(directory / "previous.save");
@@ -963,9 +1162,8 @@ bool TestSlotIsolationAndSecurity()
 
   TemporaryDirectory temp("ct_m9_isolation", "campaigns");
   const std::filesystem::path root = temp.path / "saves";
-  std::uint64_t generation = 0;
-  TEST_OK(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "shared", ctDoc, generation));
-  TEST_OK(CT::Persistence::SaveToSlot(root, civicFixture.campaign, "shared", civicDoc, generation));
+  TEST_OK(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "shared", ctDoc).status);
+  TEST_OK(CT::Persistence::SaveToSlot(root, civicFixture.campaign, "shared", civicDoc).status);
   SaveDocument ctLoaded;
   SaveDocument civicLoaded;
   TEST_OK(CT::Persistence::LoadFromSlot(root, ctFixture.campaign, "shared", ctLoaded));
@@ -979,11 +1177,11 @@ bool TestSlotIsolationAndSecurity()
              "save.missing_slot");
 
   // Slot isolation: distinct slots do not overwrite each other, and migration of one does not touch another.
-  TEST_OK(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "slot_one", ctDoc, generation));
-  TEST_OK(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "slot_two", ctDoc, generation));
+  TEST_OK(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "slot_one", ctDoc).status);
+  TEST_OK(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "slot_two", ctDoc).status);
   // Slot two deliberately belongs to the same campaign directory with a forged document; save refuses mismatch.
-  TEST_ERROR(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "slot_three", civicDoc, generation),
-             ErrorCategory::Validation, "save.campaign_mismatch");
+  TEST_CHECK(IsFailedBeforeCommit(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "slot_three", civicDoc),
+                                  ErrorCategory::Validation, "save.campaign_mismatch", false));
   std::filesystem::path slotOnePath;
   TEST_OK(CT::Persistence::BuildSlotDirectory(root, ctFixture.campaign, "slot_one", slotOnePath));
   const std::string slotOneBefore = ReadText(slotOnePath / "current.save");
@@ -997,20 +1195,20 @@ bool TestSlotIsolationAndSecurity()
   WriteText(civicSlotPath / "current.save", ReadText(slotOnePath / "current.save"));
   TEST_ERROR(CT::Persistence::LoadFromSlot(root, civicFixture.campaign, "shared", missing), ErrorCategory::Validation,
              "save.campaign_mismatch");
-  TEST_ERROR(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "../escape", ctDoc, generation),
-             ErrorCategory::Validation, "save.invalid_slot");
+  TEST_CHECK(IsFailedBeforeCommit(CT::Persistence::SaveToSlot(root, ctFixture.campaign, "../escape", ctDoc),
+                                  ErrorCategory::Validation, "save.invalid_slot", false));
 
   // Symlink slot directory and symlink artifacts are refused without following targets.
   TemporaryDirectory symlinkTemp("ct_m9_isolation", "symlink");
   const std::filesystem::path symlinkRoot = symlinkTemp.path / "saves";
-  TEST_OK(CT::Persistence::SaveToSlot(symlinkRoot, ctFixture.campaign, "link", ctDoc, generation));
+  TEST_OK(CT::Persistence::SaveToSlot(symlinkRoot, ctFixture.campaign, "link", ctDoc).status);
   std::filesystem::path linkDirectory;
   TEST_OK(CT::Persistence::BuildSlotDirectory(symlinkRoot, ctFixture.campaign, "link", linkDirectory));
   const std::filesystem::path movedDirectory = symlinkTemp.path / "moved";
   std::filesystem::rename(linkDirectory, movedDirectory);
   std::filesystem::create_symlink(movedDirectory, linkDirectory);
-  TEST_ERROR(CT::Persistence::SaveToSlot(symlinkRoot, ctFixture.campaign, "link", ctDoc, generation),
-             ErrorCategory::Validation, "save.symlink_refused");
+  TEST_CHECK(IsFailedBeforeCommit(CT::Persistence::SaveToSlot(symlinkRoot, ctFixture.campaign, "link", ctDoc),
+                                  ErrorCategory::Validation, "save.symlink_refused", false));
   TEST_ERROR(CT::Persistence::LoadFromSlot(symlinkRoot, ctFixture.campaign, "link", missing), ErrorCategory::Validation,
              "save.symlink_refused");
   std::filesystem::remove(linkDirectory);
@@ -1021,8 +1219,8 @@ bool TestSlotIsolationAndSecurity()
   std::filesystem::create_symlink(victim, linkDirectory / "current.save");
   TEST_ERROR(CT::Persistence::LoadFromSlot(symlinkRoot, ctFixture.campaign, "link", missing), ErrorCategory::Validation,
              "save.symlink_refused");
-  TEST_ERROR(CT::Persistence::SaveToSlot(symlinkRoot, ctFixture.campaign, "link", ctDoc, generation),
-             ErrorCategory::Validation, "save.symlink_refused");
+  TEST_CHECK(IsFailedBeforeCommit(CT::Persistence::SaveToSlot(symlinkRoot, ctFixture.campaign, "link", ctDoc),
+                                  ErrorCategory::Validation, "save.symlink_refused", false));
   RecoveryReport symlinkReport;
   TEST_ERROR(CT::Persistence::RecoverSlot(symlinkRoot, ctFixture.campaign, "link", symlinkReport),
              ErrorCategory::Validation, "save.symlink_refused");
@@ -1031,17 +1229,17 @@ bool TestSlotIsolationAndSecurity()
   // Exclusive slot lock detects another writer.
   TemporaryDirectory lockTemp("ct_m9_isolation", "lock");
   const std::filesystem::path lockRoot = lockTemp.path / "saves";
-  TEST_OK(CT::Persistence::SaveToSlot(lockRoot, ctFixture.campaign, "locked", ctDoc, generation));
+  TEST_OK(CT::Persistence::SaveToSlot(lockRoot, ctFixture.campaign, "locked", ctDoc).status);
   std::filesystem::path lockDirectory;
   TEST_OK(CT::Persistence::BuildSlotDirectory(lockRoot, ctFixture.campaign, "locked", lockDirectory));
   const int lockFd = ::open((lockDirectory / ".lock").c_str(), O_RDWR | O_CLOEXEC);
   TEST_CHECK(lockFd >= 0);
   TEST_CHECK(::flock(lockFd, LOCK_EX | LOCK_NB) == 0);
-  TEST_ERROR(CT::Persistence::SaveToSlot(lockRoot, ctFixture.campaign, "locked", ctDoc, generation),
-             ErrorCategory::Refused, "save.slot_locked");
+  TEST_CHECK(IsFailedBeforeCommit(CT::Persistence::SaveToSlot(lockRoot, ctFixture.campaign, "locked", ctDoc),
+                                  ErrorCategory::Refused, "save.slot_locked", false));
   (void)::flock(lockFd, LOCK_UN);
   (void)::close(lockFd);
-  TEST_OK(CT::Persistence::SaveToSlot(lockRoot, ctFixture.campaign, "locked", ctDoc, generation));
+  TEST_OK(CT::Persistence::SaveToSlot(lockRoot, ctFixture.campaign, "locked", ctDoc).status);
   return true;
 }
 
@@ -1713,6 +1911,507 @@ bool TestNamespaceLifecycleAndReplacement()
   return true;
 }
 
+bool TestRetainedPackageVersionProvenance()
+{
+  Fixture original;
+  TEST_OK(LoadFixture(std::filesystem::path(CTRoot), CTCampaign, original));
+  std::unique_ptr<CampaignSession> session;
+  TEST_OK(CreateCampaign(original, 51, BattleOptionsFor(original, CTScript), session));
+  NamespaceSection mainSection;
+  NamespaceSection modSection;
+  ContentID blade;
+  TEST_OK(ParseID("battle.ct:battle.equipment/blade", blade));
+  TEST_OK(
+    MakeNamespaceSection(original, "battle_ct_slice", "battle.ct",
+                         {NamespaceField{"battles", std::int64_t{2}}, NamespaceField{"cleared", true},
+                          NamespaceField{"last_location", std::string("storage")}, NamespaceField{"trophy", blade},
+                          NamespaceField{"wins", std::int64_t{1}}, NamespaceField{"streak", std::int64_t{0}}},
+                         mainSection));
+  TEST_OK(MakeNamespaceSection(original, "mod_ct", "mod.ct",
+                               {NamespaceField{"charge", std::int64_t{4}}, NamespaceField{"note", std::string("camp")},
+                                NamespaceField{"primed", true}},
+                               modSection));
+  TEST_CHECK(modSection.ownerPackageVersion.has_value() && modSection.ownerPackageVersion->Canonical() == "1.0.0");
+  SaveDocument initial;
+  TEST_OK(CT::Persistence::CaptureCampaignSave(*session, original.resolved, original.set.catalog,
+                                               {mainSection, modSection}, initial));
+
+  const auto makeFixture = [](std::string_view name, bool removeMod,
+                              const std::vector<std::pair<std::string, std::string>>& extraPackages,
+                              const std::vector<std::string>& mainReplacements, Fixture& out) -> Status
+  {
+    TemporaryDirectory temp("ct_m9_provenance", name);
+    CopyTree(std::filesystem::path(CTRoot), temp.path);
+    if (removeMod)
+      std::filesystem::remove(temp.path / "mod_ct.ctpkg");
+    const std::filesystem::path mainPath = temp.path / "battle_ct_slice.ctpkg";
+    std::string mainText = ReadText(mainPath);
+    if (mainReplacements.empty() && removeMod)
+    {
+      mainText = ReplaceOnce(mainText, "  root mod_ct\n", "");
+      if (mainText.empty())
+        return Status::Error(ErrorCategory::Validation, "test.fixture", "Cannot remove mod_ct root");
+    }
+    else
+    {
+      for (const std::string& replacementRoot : mainReplacements)
+      {
+        mainText = ReplaceOnce(mainText, "  root mod_ct\n", replacementRoot);
+        if (mainText.empty())
+          return Status::Error(ErrorCategory::Validation, "test.fixture", "Cannot replace mod_ct root");
+      }
+    }
+    WriteText(mainPath, mainText);
+    for (const auto& [filename, text] : extraPackages)
+      WriteText(temp.path / filename, text);
+    return LoadFixture(temp.path, CTCampaign, out);
+  };
+
+  TemporaryDirectory storageTemp("ct_m9_provenance", "storage");
+  const std::filesystem::path root = storageTemp.path / "saves";
+  const PublicationResult initialPublication =
+    CT::Persistence::SaveToSlot(root, original.campaign, "lifecycle", initial);
+  TEST_OK(initialPublication.status);
+  TEST_CHECK(IsSynchronizedPublication(initialPublication, 1u));
+  session.reset();
+
+  Fixture withoutMod;
+  TEST_OK(makeFixture("removed", true, {}, {}, withoutMod));
+  SaveDocument stored;
+  TEST_OK(CT::Persistence::LoadFromSlot(root, original.campaign, "lifecycle", stored));
+  std::unique_ptr<CampaignSession> absentSession;
+  std::vector<NamespaceSection> absentSections;
+  CampaignLoadOptions absentOptions;
+  absentOptions.campaignOptions = BattleOptionsFor(withoutMod, CTScript);
+  CompatibilityReport report;
+  TEST_OK(CT::Persistence::LoadCampaignSave(stored, withoutMod.resolved, withoutMod.set.catalog, absentSession,
+                                            absentSections, report, absentOptions));
+  TEST_CHECK(report.disposition == CompatibilityDisposition::InactiveStateRetained);
+  const NamespaceSection* inactive = FindSection(absentSections, "mod.ct");
+  TEST_CHECK(inactive != nullptr && inactive->state == NamespaceSectionState::Inactive);
+  if (inactive == nullptr)
+    return false;
+  TEST_CHECK(inactive->ownerPackage.Value() == "mod_ct");
+  TEST_CHECK(inactive->ownerPackageVersion.has_value() && inactive->ownerPackageVersion->Canonical() == "1.0.0");
+  TEST_CHECK(inactive->schemaVersion == 2u);
+  TEST_CHECK(IsIntegerField(*inactive, "charge", 4));
+  TEST_CHECK(IsTextField(*inactive, "note", "camp"));
+  TEST_CHECK(IsBoolField(*inactive, "primed", true));
+
+  // Repeated real storage save/load cycles keep inactive state, provenance and slot peer isolation.
+  for (std::uint64_t cycle = 0; cycle < 2u; ++cycle)
+  {
+    const PublicationResult publication = CT::Persistence::SaveCampaignToSlot(
+      root, "lifecycle", *absentSession, withoutMod.resolved, withoutMod.set.catalog, absentSections);
+    TEST_OK(publication.status);
+    TEST_CHECK(IsSynchronizedPublication(publication, 2u + cycle));
+    absentSession.reset();
+    SaveDocument cycled;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, original.campaign, "lifecycle", cycled));
+    std::vector<NamespaceSection> restoredSections;
+    TEST_OK(CT::Persistence::LoadCampaignFromSlot(root, original.campaign, "lifecycle", withoutMod.resolved,
+                                                  withoutMod.set.catalog, absentSession, restoredSections, report,
+                                                  absentOptions));
+    const NamespaceSection* retained = FindSection(restoredSections, "mod.ct");
+    TEST_CHECK(retained != nullptr && retained->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(retained != nullptr && retained->ownerPackageVersion.has_value() &&
+               retained->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(retained != nullptr && IsIntegerField(*retained, "charge", 4));
+    TEST_CHECK(retained != nullptr && IsTextField(*retained, "note", "camp"));
+    absentSections = std::move(restoredSections);
+  }
+  absentSession.reset();
+  SaveDocument retainedSave;
+  TEST_OK(CT::Persistence::LoadFromSlot(root, original.campaign, "lifecycle", retainedSave));
+  TEST_CHECK(std::none_of(retainedSave.envelope.packages.begin(), retainedSave.envelope.packages.end(),
+                          [](const CT::Persistence::SavePackageRecord& record)
+                          { return record.id.Value() == "mod_ct"; }));
+  const NamespaceSection* retainedInDocument = FindSection(retainedSave.sections, "mod.ct");
+  TEST_CHECK(retainedInDocument != nullptr && retainedInDocument->state == NamespaceSectionState::Inactive);
+  TEST_CHECK(retainedInDocument != nullptr && retainedInDocument->ownerPackageVersion.has_value() &&
+             retainedInDocument->ownerPackageVersion->Canonical() == "1.0.0");
+  std::string canonicalRetained;
+  TEST_OK(CT::Persistence::SerializeSaveDocument(retainedSave, canonicalRetained));
+  TEST_CHECK(canonicalRetained.find("namespace \"mod.ct\" \"mod_ct\" 2 \"inactive\" \"1.0.0\"\n") != std::string::npos);
+  const PublicationResult peerPublication =
+    CT::Persistence::SaveToSlot(root, original.campaign, "retained_peer", retainedSave);
+  TEST_OK(peerPublication.status);
+  Fixture civicIsolation;
+  TEST_OK(LoadFixture(std::filesystem::path(CivicRoot), CivicCampaign, civicIsolation));
+  std::unique_ptr<CampaignSession> civicIsolationSession;
+  TEST_OK(CreateCampaign(civicIsolation, 53, BattleOptionsFor(civicIsolation, CivicScript), civicIsolationSession));
+  SaveDocument civicIsolationSave;
+  TEST_OK(CT::Persistence::CaptureCampaignSave(*civicIsolationSession, civicIsolation.resolved,
+                                               civicIsolation.set.catalog, {}, civicIsolationSave));
+  TEST_OK(CT::Persistence::SaveToSlot(root, civicIsolation.campaign, "civic_iso", civicIsolationSave).status);
+  civicIsolationSession.reset();
+
+  const std::string replacementBase =
+    "format ct-authored-content-v1\npackage mod_ct_replacement\nversion 2.0.0\n"
+    "contributor mod_replacement_team\nnamespace mod.ct\nnamespace mod.ct2\n\n";
+  const std::string replacementSchema =
+    "persistence_schema mod.ct 2\n  field integer charge 0 100\n  field text note 64\n  field bool primed\nend\n\n"
+    "persistence_schema mod.ct2 1\n  field integer charge 0 100\n  field text memo 64\nend\n\n";
+  const std::string replacementMigration =
+    "persistence_migration mod.ct 2 mod.ct2 1\n  rename note memo\n  remove primed\nend\n";
+
+  // Exact historical version replacement succeeds only after repeated absent save/load cycles.
+  {
+    Fixture replacement;
+    TEST_OK(makeFixture(
+      "replacement", true,
+      {{"mod_ct_replacement.ctpkg", replacementBase + "persistence_replacement mod_ct 1.0.0 mod.ct mod.ct2\n\n" +
+                                      replacementSchema + replacementMigration}},
+      {"  root mod_ct_replacement\n"}, replacement));
+    std::unique_ptr<CampaignSession> replacedSession;
+    std::vector<NamespaceSection> replacedSections;
+    CampaignLoadOptions replacementOptions;
+    replacementOptions.campaignOptions = BattleOptionsFor(replacement, CTScript);
+    CompatibilityReport replacementReport;
+    TEST_OK(CT::Persistence::LoadCampaignSave(retainedSave, replacement.resolved, replacement.set.catalog,
+                                              replacedSession, replacedSections, replacementReport,
+                                              replacementOptions));
+    TEST_CHECK(replacementReport.disposition == CompatibilityDisposition::CompatibleAfterMigration);
+    TEST_CHECK(replacementReport.migrated);
+    const NamespaceSection* moved = FindSection(replacedSections, "mod.ct2");
+    TEST_CHECK(moved != nullptr && moved->state == NamespaceSectionState::Active);
+    if (moved == nullptr)
+      return false;
+    TEST_CHECK(moved->ownerPackage.Value() == "mod_ct_replacement");
+    TEST_CHECK(moved->ownerPackageVersion.has_value() && moved->ownerPackageVersion->Canonical() == "2.0.0");
+    TEST_CHECK(moved->schemaVersion == 1u);
+    TEST_CHECK(IsIntegerField(*moved, "charge", 4));
+    TEST_CHECK(IsTextField(*moved, "memo", "camp"));
+
+    // Migration publication with post-commit sync failure still publishes the migrated generation.
+    StorageOptions syncFault;
+    syncFault.faults.fault = StorageFault::DirectorySync;
+    const PublicationResult migrationPublication =
+      CT::Persistence::SaveCampaignToSlot(root, "migration_publication", *replacedSession, replacement.resolved,
+                                          replacement.set.catalog, replacedSections, syncFault);
+    TEST_CHECK(IsFailedAfterCommit(migrationPublication, "save.directory_sync_failed", 1u, false));
+    SaveDocument migrationLoaded;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, original.campaign, "migration_publication", migrationLoaded));
+    std::unique_ptr<CampaignSession> reloadedSession;
+    std::vector<NamespaceSection> reloadedSections;
+    CompatibilityReport reloadedReport;
+    TEST_OK(CT::Persistence::LoadCampaignSave(migrationLoaded, replacement.resolved, replacement.set.catalog,
+                                              reloadedSession, reloadedSections, reloadedReport, replacementOptions));
+    const NamespaceSection* reloadedMoved = FindSection(reloadedSections, "mod.ct2");
+    TEST_CHECK(reloadedMoved != nullptr && reloadedMoved->state == NamespaceSectionState::Active);
+    TEST_CHECK(reloadedMoved != nullptr && reloadedMoved->ownerPackageVersion.has_value() &&
+               reloadedMoved->ownerPackageVersion->Canonical() == "2.0.0");
+    TEST_CHECK(reloadedMoved != nullptr && IsTextField(*reloadedMoved, "memo", "camp"));
+    reloadedSession.reset();
+
+    const PublicationResult finalPublication = CT::Persistence::SaveCampaignToSlot(
+      root, "migrated_final", *replacedSession, replacement.resolved, replacement.set.catalog, replacedSections);
+    TEST_OK(finalPublication.status);
+    TEST_CHECK(IsSynchronizedPublication(finalPublication, 1u));
+    replacedSession.reset();
+    SaveDocument finalStored;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, original.campaign, "migrated_final", finalStored));
+    std::vector<NamespaceSection> finalSections;
+    TEST_OK(CT::Persistence::LoadCampaignFromSlot(root, original.campaign, "migrated_final", replacement.resolved,
+                                                  replacement.set.catalog, replacedSession, finalSections,
+                                                  reloadedReport, replacementOptions));
+    const NamespaceSection* finalMoved = FindSection(finalSections, "mod.ct2");
+    TEST_CHECK(finalMoved != nullptr && finalMoved->state == NamespaceSectionState::Active);
+    TEST_CHECK(finalMoved != nullptr && finalMoved->ownerPackageVersion.has_value() &&
+               finalMoved->ownerPackageVersion->Canonical() == "2.0.0");
+    TEST_CHECK(finalMoved != nullptr && IsIntegerField(*finalMoved, "charge", 4) &&
+               IsTextField(*finalMoved, "memo", "camp"));
+
+    // A peer slot and another campaign remain isolated from migration publication.
+    SaveDocument peer;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, original.campaign, "retained_peer", peer));
+    const NamespaceSection* peerSection = FindSection(peer.sections, "mod.ct");
+    TEST_CHECK(peerSection != nullptr && peerSection->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(peerSection != nullptr && peerSection->ownerPackageVersion.has_value() &&
+               peerSection->ownerPackageVersion->Canonical() == "1.0.0");
+    SaveDocument civicStillIsolated;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, civicIsolation.campaign, "civic_iso", civicStillIsolated));
+    TEST_CHECK(civicStillIsolated.envelope.campaignID == civicIsolation.campaign);
+  }
+
+  // Wrong replacement version, missing migration chain and failed migration retain original state/provenance.
+  {
+    Fixture wrongVersion;
+    TEST_OK(makeFixture(
+      "wrong_version", true,
+      {{"mod_ct_replacement.ctpkg", replacementBase + "persistence_replacement mod_ct 9.9.9 mod.ct mod.ct2\n\n" +
+                                      replacementSchema + replacementMigration}},
+      {"  root mod_ct_replacement\n"}, wrongVersion));
+    SaveDocument candidate;
+    CompatibilityReport wrongReport;
+    TEST_OK(CT::Persistence::PrepareSaveForLoad(retainedSave, *wrongVersion.resolved, wrongVersion.set.catalog,
+                                                candidate, wrongReport));
+    TEST_CHECK(wrongReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+    const NamespaceSection* kept = FindSection(candidate.sections, "mod.ct");
+    TEST_CHECK(kept != nullptr && kept->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(kept != nullptr && kept->ownerPackageVersion.has_value() &&
+               kept->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(kept != nullptr && IsTextField(*kept, "note", "camp"));
+    TEST_CHECK(FindSection(candidate.sections, "mod.ct2") == nullptr);
+
+    Fixture noChain;
+    TEST_OK(
+      makeFixture("no_chain", true,
+                  {{"mod_ct_replacement.ctpkg",
+                    replacementBase + "persistence_replacement mod_ct 1.0.0 mod.ct mod.ct2\n\n" + replacementSchema}},
+                  {"  root mod_ct_replacement\n"}, noChain));
+    SaveDocument noChainCandidate;
+    CompatibilityReport noChainReport;
+    TEST_OK(CT::Persistence::PrepareSaveForLoad(retainedSave, *noChain.resolved, noChain.set.catalog, noChainCandidate,
+                                                noChainReport));
+    TEST_CHECK(noChainReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+    const NamespaceSection* noChainKept = FindSection(noChainCandidate.sections, "mod.ct");
+    TEST_CHECK(noChainKept != nullptr && noChainKept->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(noChainKept != nullptr && noChainKept->ownerPackageVersion.has_value() &&
+               noChainKept->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(FindSection(noChainCandidate.sections, "mod.ct2") == nullptr);
+
+    Fixture failedMigration;
+    TEST_OK(
+      makeFixture("failed_migration", true,
+                  {{"mod_ct_replacement.ctpkg",
+                    replacementBase + "persistence_replacement mod_ct 1.0.0 mod.ct mod.ct2\n\n" + replacementSchema +
+                      "persistence_migration mod.ct 2 mod.ct2 1\n  rename absent memo\nend\n"}},
+                  {"  root mod_ct_replacement\n"}, failedMigration));
+    SaveDocument failedCandidate;
+    CompatibilityReport failedReport;
+    TEST_OK(CT::Persistence::PrepareSaveForLoad(retainedSave, *failedMigration.resolved, failedMigration.set.catalog,
+                                                failedCandidate, failedReport));
+    TEST_CHECK(failedReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+    const NamespaceSection* sourcePreserved = FindSection(failedCandidate.sections, "mod.ct");
+    TEST_CHECK(sourcePreserved != nullptr && sourcePreserved->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(sourcePreserved != nullptr && sourcePreserved->ownerPackageVersion.has_value() &&
+               sourcePreserved->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(sourcePreserved != nullptr && sourcePreserved->schemaVersion == 2u);
+    TEST_CHECK(sourcePreserved != nullptr && IsIntegerField(*sourcePreserved, "charge", 4) &&
+               IsTextField(*sourcePreserved, "note", "camp") && IsBoolField(*sourcePreserved, "primed", true));
+    TEST_CHECK(FindSection(failedCandidate.sections, "mod.ct2") == nullptr);
+  }
+
+  // Ambiguous replacement declarations cannot transfer inactive state.
+  {
+    const std::string otherReplacement =
+      "format ct-authored-content-v1\npackage mod_ct_replacement_two\nversion 1.0.0\n"
+      "contributor mod_replacement_team\nnamespace mod.ct2b\n\n"
+      "persistence_replacement mod_ct 1.0.0 mod.ct mod.ct2b\n\n"
+      "persistence_schema mod.ct2b 1\n  field integer charge 0 100\nend\n";
+    Fixture ambiguous;
+    TEST_OK(makeFixture(
+      "ambiguous", true,
+      {{"mod_ct_replacement.ctpkg", replacementBase + "persistence_replacement mod_ct 1.0.0 mod.ct mod.ct2\n\n" +
+                                      replacementSchema + replacementMigration},
+       {"mod_ct_replacement_two.ctpkg", otherReplacement}},
+      {"  root mod_ct_replacement\n  root mod_ct_replacement_two\n"}, ambiguous));
+    SaveDocument ambiguousCandidate;
+    CompatibilityReport ambiguousReport;
+    TEST_OK(CT::Persistence::PrepareSaveForLoad(retainedSave, *ambiguous.resolved, ambiguous.set.catalog,
+                                                ambiguousCandidate, ambiguousReport));
+    TEST_CHECK(ambiguousReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+    const NamespaceSection* ambiguousKept = FindSection(ambiguousCandidate.sections, "mod.ct");
+    TEST_CHECK(ambiguousKept != nullptr && ambiguousKept->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(ambiguousKept != nullptr && ambiguousKept->ownerPackageVersion.has_value() &&
+               ambiguousKept->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(FindSection(ambiguousCandidate.sections, "mod.ct2") == nullptr);
+    TEST_CHECK(FindSection(ambiguousCandidate.sections, "mod.ct2b") == nullptr);
+  }
+
+  // Compatible reinstallation reactivates retained state; incompatible reinstallation keeps it inactive.
+  {
+    std::unique_ptr<CampaignSession> reinstalledSession;
+    std::vector<NamespaceSection> reinstalledSections;
+    CampaignLoadOptions reinstallOptions;
+    reinstallOptions.campaignOptions = BattleOptionsFor(original, CTScript);
+    CompatibilityReport reinstallReport;
+    TEST_OK(CT::Persistence::LoadCampaignSave(retainedSave, original.resolved, original.set.catalog, reinstalledSession,
+                                              reinstalledSections, reinstallReport, reinstallOptions));
+    TEST_CHECK(reinstallReport.disposition == CompatibilityDisposition::DirectlyCompatible);
+    const NamespaceSection* reactivated = FindSection(reinstalledSections, "mod.ct");
+    TEST_CHECK(reactivated != nullptr && reactivated->state == NamespaceSectionState::Active);
+    TEST_CHECK(reactivated != nullptr && reactivated->ownerPackageVersion.has_value() &&
+               reactivated->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(reactivated != nullptr && IsIntegerField(*reactivated, "charge", 4) &&
+               IsTextField(*reactivated, "note", "camp") && IsBoolField(*reactivated, "primed", true));
+    SaveDocument reactivatedSave;
+    TEST_OK(CT::Persistence::CaptureCampaignSave(*reinstalledSession, original.resolved, original.set.catalog,
+                                                 reinstalledSections, reactivatedSave));
+    std::string reactivatedText;
+    TEST_OK(CT::Persistence::SerializeSaveDocument(reactivatedSave, reactivatedText));
+    SaveDocument reactivatedParsed;
+    TEST_OK(CT::Persistence::ParseSaveDocument(reactivatedText, reactivatedParsed));
+    std::unique_ptr<CampaignSession> reactivatedRestored;
+    std::vector<NamespaceSection> reactivatedRestoredSections;
+    TEST_OK(CT::Persistence::LoadCampaignSave(reactivatedParsed, original.resolved, original.set.catalog,
+                                              reactivatedRestored, reactivatedRestoredSections, reinstallReport,
+                                              reinstallOptions));
+    const NamespaceSection* reactivatedReloaded = FindSection(reactivatedRestoredSections, "mod.ct");
+    TEST_CHECK(reactivatedReloaded != nullptr && reactivatedReloaded->state == NamespaceSectionState::Active);
+    TEST_CHECK(reactivatedReloaded != nullptr && reactivatedReloaded->ownerPackageVersion.has_value() &&
+               reactivatedReloaded->ownerPackageVersion->Canonical() == "1.0.0");
+
+    TemporaryDirectory incompatibleTemp("ct_m9_provenance", "incompatible_reinstall");
+    CopyTree(std::filesystem::path(CTRoot), incompatibleTemp.path);
+    const std::filesystem::path modPath = incompatibleTemp.path / "mod_ct.ctpkg";
+    std::string modText = ReadText(modPath);
+    modText += "\npersistence_schema mod.ct 3\n  field integer charge 0 100\nend\n";
+    WriteText(modPath, modText);
+    Fixture incompatible;
+    TEST_OK(LoadFixture(incompatibleTemp.path, CTCampaign, incompatible));
+    SaveDocument incompatibleCandidate;
+    CompatibilityReport incompatibleReport;
+    TEST_OK(CT::Persistence::PrepareSaveForLoad(retainedSave, *incompatible.resolved, incompatible.set.catalog,
+                                                incompatibleCandidate, incompatibleReport));
+    TEST_CHECK(incompatibleReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+    const NamespaceSection* incompatKept = FindSection(incompatibleCandidate.sections, "mod.ct");
+    TEST_CHECK(incompatKept != nullptr && incompatKept->state == NamespaceSectionState::Inactive);
+    TEST_CHECK(incompatKept != nullptr && incompatKept->schemaVersion == 2u);
+    TEST_CHECK(incompatKept != nullptr && incompatKept->ownerPackageVersion.has_value() &&
+               incompatKept->ownerPackageVersion->Canonical() == "1.0.0");
+  }
+
+  // Two retained namespaces preserve distinct historical package versions.
+  {
+    TemporaryDirectory multiTemp("ct_m9_provenance", "multiple_versions");
+    CopyTree(std::filesystem::path(CTRoot), multiTemp.path);
+    const std::filesystem::path mainPath = multiTemp.path / "battle_ct_slice.ctpkg";
+    std::string mainText = ReplaceOnce(ReadText(mainPath), "  root mod_ct\n", "  root mod_ct\n  root mod_aux\n");
+    TEST_CHECK(!mainText.empty());
+    WriteText(mainPath, mainText);
+    WriteText(multiTemp.path / "mod_aux.ctpkg",
+              "format ct-authored-content-v1\npackage mod_aux\nversion 2.3.4\n"
+              "contributor mod_aux_team\nnamespace aux.state\n\n"
+              "persistence_schema aux.state 1\n  field integer count 0 100\nend\n");
+    Fixture withAux;
+    TEST_OK(LoadFixture(multiTemp.path, CTCampaign, withAux));
+    std::unique_ptr<CampaignSession> multiSession;
+    TEST_OK(CreateCampaign(withAux, 52, BattleOptionsFor(withAux, CTScript), multiSession));
+    NamespaceSection auxSection;
+    TEST_OK(
+      MakeNamespaceSection(withAux, "mod_aux", "aux.state", {NamespaceField{"count", std::int64_t{7}}}, auxSection));
+    SaveDocument multiDocument;
+    TEST_OK(CT::Persistence::CaptureCampaignSave(*multiSession, withAux.resolved, withAux.set.catalog,
+                                                 {modSection, auxSection}, multiDocument));
+    TEST_OK(CT::Persistence::SaveToSlot(root, withAux.campaign, "multi_versions", multiDocument).status);
+    multiSession.reset();
+    std::filesystem::remove(multiTemp.path / "mod_ct.ctpkg");
+    std::filesystem::remove(multiTemp.path / "mod_aux.ctpkg");
+    std::string removedMain = ReplaceOnce(ReadText(mainPath), "  root mod_ct\n  root mod_aux\n", "");
+    TEST_CHECK(!removedMain.empty());
+    WriteText(mainPath, removedMain);
+    Fixture withoutBoth;
+    TEST_OK(LoadFixture(multiTemp.path, CTCampaign, withoutBoth));
+    for (std::uint64_t cycle = 0; cycle < 2u; ++cycle)
+    {
+      SaveDocument multiStored;
+      TEST_OK(CT::Persistence::LoadFromSlot(root, withAux.campaign, "multi_versions", multiStored));
+      std::unique_ptr<CampaignSession> multiRestored;
+      std::vector<NamespaceSection> multiSections;
+      CampaignLoadOptions multiOptions;
+      multiOptions.campaignOptions = BattleOptionsFor(withoutBoth, CTScript);
+      CompatibilityReport multiReport;
+      TEST_OK(CT::Persistence::LoadCampaignSave(multiStored, withoutBoth.resolved, withoutBoth.set.catalog,
+                                                multiRestored, multiSections, multiReport, multiOptions));
+      TEST_CHECK(multiReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+      const NamespaceSection* retainedMod = FindSection(multiSections, "mod.ct");
+      const NamespaceSection* retainedAux = FindSection(multiSections, "aux.state");
+      TEST_CHECK(retainedMod != nullptr && retainedMod->ownerPackageVersion.has_value() &&
+                 retainedMod->ownerPackageVersion->Canonical() == "1.0.0");
+      TEST_CHECK(retainedAux != nullptr && retainedAux->ownerPackageVersion.has_value() &&
+                 retainedAux->ownerPackageVersion->Canonical() == "2.3.4");
+      TEST_CHECK(retainedMod != nullptr && IsTextField(*retainedMod, "note", "camp"));
+      TEST_CHECK(retainedAux != nullptr && IsIntegerField(*retainedAux, "count", 7));
+      const PublicationResult resaved = CT::Persistence::SaveCampaignToSlot(
+        root, "multi_versions", *multiRestored, withoutBoth.resolved, withoutBoth.set.catalog, multiSections);
+      TEST_OK(resaved.status);
+      multiRestored.reset();
+      TEST_CHECK(IsSynchronizedPublication(resaved, 2u + cycle));
+    }
+    SaveDocument finalMulti;
+    TEST_OK(CT::Persistence::LoadFromSlot(root, withAux.campaign, "multi_versions", finalMulti));
+    const NamespaceSection* finalMod = FindSection(finalMulti.sections, "mod.ct");
+    const NamespaceSection* finalAux = FindSection(finalMulti.sections, "aux.state");
+    TEST_CHECK(finalMod != nullptr && finalMod->ownerPackageVersion.has_value() &&
+               finalMod->ownerPackageVersion->Canonical() == "1.0.0");
+    TEST_CHECK(finalAux != nullptr && finalAux->ownerPackageVersion.has_value() &&
+               finalAux->ownerPackageVersion->Canonical() == "2.3.4");
+    TEST_CHECK(std::none_of(finalMulti.envelope.packages.begin(), finalMulti.envelope.packages.end(),
+                            [](const CT::Persistence::SavePackageRecord& record)
+                            { return record.id.Value() == "mod_ct" || record.id.Value() == "mod_aux"; }));
+  }
+
+  // Legacy input recovers provenance from an envelope record when present and diagnoses absence otherwise.
+  {
+    std::string activeText = SerializeOrDie(initial);
+    const std::string activeNeedle = "namespace \"mod.ct\" \"mod_ct\" 2 \"active\" \"1.0.0\"\n";
+    const std::size_t activeLine = activeText.find(activeNeedle);
+    TEST_CHECK(activeLine != std::string::npos);
+    activeText.replace(activeLine, activeNeedle.size(), "namespace \"mod.ct\" \"mod_ct\" 2 \"active\"\n");
+    SaveDocument legacyActive;
+    TEST_OK(CT::Persistence::ParseSaveDocument(Rehash(activeText), legacyActive));
+    const NamespaceSection* legacySection = FindSection(legacyActive.sections, "mod.ct");
+    TEST_CHECK(legacySection != nullptr && legacySection->ownerPackageVersion.has_value() &&
+               legacySection->ownerPackageVersion->Canonical() == "1.0.0");
+
+    std::string legacyRetainedText = canonicalRetained;
+    const std::string retainedNeedle = "namespace \"mod.ct\" \"mod_ct\" 2 \"inactive\" \"1.0.0\"\n";
+    const std::size_t retainedLine = legacyRetainedText.find(retainedNeedle);
+    TEST_CHECK(retainedLine != std::string::npos);
+    legacyRetainedText.replace(retainedLine, retainedNeedle.size(), "namespace \"mod.ct\" \"mod_ct\" 2 \"inactive\"\n");
+    SaveDocument legacyRetained;
+    TEST_OK(CT::Persistence::ParseSaveDocument(Rehash(legacyRetainedText), legacyRetained));
+    const NamespaceSection* legacyMissing = FindSection(legacyRetained.sections, "mod.ct");
+    TEST_CHECK(legacyMissing != nullptr && !legacyMissing->ownerPackageVersion.has_value());
+    Fixture replacement;
+    TEST_OK(makeFixture(
+      "legacy_replacement", true,
+      {{"mod_ct_replacement.ctpkg", replacementBase + "persistence_replacement mod_ct 1.0.0 mod.ct mod.ct2\n\n" +
+                                      replacementSchema + replacementMigration}},
+      {"  root mod_ct_replacement\n"}, replacement));
+    SaveDocument legacyCandidate;
+    CompatibilityReport legacyReport;
+    TEST_OK(CT::Persistence::PrepareSaveForLoad(legacyRetained, *replacement.resolved, replacement.set.catalog,
+                                                legacyCandidate, legacyReport));
+    TEST_CHECK(legacyReport.disposition == CompatibilityDisposition::InactiveStateRetained);
+    bool hasMissingProvenance = false;
+    for (const CT::Core::Diagnostic& diagnostic : legacyReport.diagnostics)
+      hasMissingProvenance = hasMissingProvenance || diagnostic.code == "save.missing_package_provenance";
+    TEST_CHECK(hasMissingProvenance);
+    TEST_CHECK(FindSection(legacyCandidate.sections, "mod.ct2") == nullptr);
+    const NamespaceSection* legacyKept = FindSection(legacyCandidate.sections, "mod.ct");
+    TEST_CHECK(legacyKept != nullptr && !legacyKept->ownerPackageVersion.has_value());
+
+    std::string malformedText = canonicalRetained;
+    const std::string malformedNeedle = "\"inactive\" \"1.0.0\"\n";
+    const std::size_t malformedVersion = malformedText.find(malformedNeedle);
+    TEST_CHECK(malformedVersion != std::string::npos);
+    malformedText.replace(malformedVersion, malformedNeedle.size(), "\"inactive\" \"bad\"\n");
+    SaveDocument malformedParsed;
+    TEST_ERROR(CT::Persistence::ParseSaveDocument(Rehash(malformedText), malformedParsed), ErrorCategory::Validation,
+               "save.invalid_version");
+  }
+
+  // Malformed and inconsistent in-memory provenance is defensively rejected.
+  {
+    SaveDocument invalidVersion = retainedSave;
+    invalidVersion.sections.front().ownerPackageVersion = CT::Content::PackageVersion{};
+    TEST_ERROR(CT::Persistence::ValidateSaveDocument(invalidVersion), ErrorCategory::Validation,
+               "save.invalid_section_provenance");
+    SaveDocument inconsistent = initial;
+    CT::Content::PackageVersion otherVersion;
+    TEST_OK(CT::Content::PackageVersion::Parse("2.0.0", otherVersion));
+    for (NamespaceSection& section : inconsistent.sections)
+      if (section.nameSpace.Value() == "mod.ct")
+        section.ownerPackageVersion = otherVersion;
+    TEST_ERROR(CT::Persistence::ValidateSaveDocument(inconsistent), ErrorCategory::Validation,
+               "save.inconsistent_section_provenance");
+  }
+  return true;
+}
+
 bool TestProfilesAuthoredExtensibilityAndLifecycle()
 {
   Fixture ctFixture;
@@ -1966,8 +2665,7 @@ bool TestRNGFailureAndActiveSessionIsolation()
   // Restoring through a slot with malformed content leaves the active session unchanged.
   TemporaryDirectory temp("ct_m9_rng", "broken_slot");
   const std::filesystem::path root = temp.path / "saves";
-  std::uint64_t generation = 0;
-  TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "good", valid, generation));
+  TEST_OK(CT::Persistence::SaveToSlot(root, fixture.campaign, "good", valid).status);
   SaveDocument loaded;
   TEST_OK(CT::Persistence::LoadFromSlot(root, fixture.campaign, "good", loaded));
   TEST_CHECK(loaded.envelope.generation == 1u);
@@ -1995,6 +2693,7 @@ int main()
   ok = TestDefensiveParsingAndNegativeValidation() && ok;
   ok = TestCompatibilityAndMigration() && ok;
   ok = TestNamespaceLifecycleAndReplacement() && ok;
+  ok = TestRetainedPackageVersionProvenance() && ok;
   ok = TestProfilesAuthoredExtensibilityAndLifecycle() && ok;
   ok = TestRNGFailureAndActiveSessionIsolation() && ok;
   if (ok)

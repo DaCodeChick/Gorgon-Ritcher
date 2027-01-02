@@ -82,15 +82,14 @@ struct CampaignLoadOptions final
 /// @param resolvedContent Selected resolved content bound to the session.
 /// @param catalog Validated package catalog.
 /// @param sections Namespaced sections to persist.
-/// @param outGeneration Receives the published generation only on success; unchanged otherwise.
 /// @param options Limits and optional storage fault injector.
-/// @return Status::Ok(); capture statuses or storage publication statuses.
-[[nodiscard]] Core::Status SaveCampaignToSlot(const std::filesystem::path& root, std::string_view slot,
-                                              const Campaign::CampaignSession& session,
-                                              const std::shared_ptr<const Content::ResolvedContent>& resolvedContent,
-                                              const Content::PackageCatalog& catalog,
-                                              const std::vector<NamespaceSection>& sections,
-                                              std::uint64_t& outGeneration, const StorageOptions& options = {});
+/// @return Structured publication result; capture failures report `NotCommitted` with
+/// generation zero and the capture diagnostic.
+[[nodiscard]] PublicationResult
+SaveCampaignToSlot(const std::filesystem::path& root, std::string_view slot, const Campaign::CampaignSession& session,
+                   const std::shared_ptr<const Content::ResolvedContent>& resolvedContent,
+                   const Content::PackageCatalog& catalog, const std::vector<NamespaceSection>& sections,
+                   const StorageOptions& options = {});
 
 /// @brief Loads a slot save, evaluates compatibility/migration and restores a fresh campaign.
 /// @param root Trusted save root path.

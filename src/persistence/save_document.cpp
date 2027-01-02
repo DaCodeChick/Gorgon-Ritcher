@@ -848,6 +848,17 @@ Core::Status ValidateSaveDocument(const SaveDocument& document, const SaveLimits
     if (!section.nameSpace.Valid() || !section.ownerPackage.Valid() || section.schemaVersion == 0u)
       return SaveError(Core::ErrorCategory::Validation, "save.invalid_section",
                        "Save namespaced section has invalid namespace, owner or schema version");
+    if (section.ownerPackageVersion.has_value() && !section.ownerPackageVersion->Valid())
+      return SaveError(Core::ErrorCategory::Validation, "save.invalid_section_provenance",
+                       "Save namespaced section has an invalid owner package version");
+    if (section.state == NamespaceSectionState::Active && section.ownerPackageVersion.has_value())
+    {
+      for (const SavePackageRecord& record : envelope.packages)
+        if (record.id == section.ownerPackage && record.version != *section.ownerPackageVersion)
+          return SaveError(Core::ErrorCategory::Validation, "save.inconsistent_section_provenance",
+                           "Active namespaced section owner package version conflicts with the selected package "
+                           "record");
+    }
     if (index > 0u && !(document.sections[index - 1u].nameSpace < section.nameSpace))
       return SaveError(Core::ErrorCategory::Validation, "save.duplicate_section",
                        "Save namespaced sections must be sorted and unique by namespace");
@@ -1076,6 +1087,11 @@ Core::Status SerializeSaveDocument(const SaveDocument& document, std::string& ou
     AppendQuoted(text, section.ownerPackage.Value());
     text += " " + std::to_string(section.schemaVersion) + " ";
     AppendQuoted(text, ToString(section.state));
+    if (section.ownerPackageVersion.has_value())
+    {
+      text.push_back(' ');
+      AppendQuoted(text, section.ownerPackageVersion->Canonical());
+    }
     text.push_back('\n');
     for (const NamespaceField& field : section.fields)
       AppendFieldValue(text, field);
@@ -1726,8 +1742,10 @@ Core::Status ParseSaveDocument(std::string_view text, SaveDocument& out, const S
     }
     else if (tag == "namespace")
     {
-      if (!hasEndCampaign || tokens.size() != 5u)
-        return malformed("namespace requires namespace, owner, schema version and state after end_campaign");
+      if (!hasEndCampaign || (tokens.size() != 5u && tokens.size() != 6u))
+        return malformed(
+          "namespace requires namespace, owner, schema version, state and optional owner version "
+          "after end_campaign");
       NamespaceSection section;
       if (Core::Status status = ParseNamespaceToken(tokens, 1, section.nameSpace, "namespace"); !status)
         return status;
@@ -1737,6 +1755,13 @@ Core::Status ParseSaveDocument(std::string_view text, SaveDocument& out, const S
         return status;
       if (!ValidSectionStateToken(tokens[4].text, section.state))
         return SaveError(Core::ErrorCategory::Validation, "save.invalid_document", "Invalid namespace section state");
+      if (tokens.size() == 6u)
+      {
+        Content::PackageVersion version;
+        if (Core::Status status = ParsePackageVersionToken(tokens, 5, version, "namespace.owner_version"); !status)
+          return status;
+        section.ownerPackageVersion = version;
+      }
       if (document.sections.size() >= limits.maxSections)
         return limit();
       document.sections.push_back(std::move(section));
@@ -1811,6 +1836,17 @@ Core::Status ParseSaveDocument(std::string_view text, SaveDocument& out, const S
     return MalformedError("save.malformed", "Save field state records are incomplete");
   if (!document.campaign.field.has_value() && (hasFieldWorld || hasFieldHeader))
     return MalformedError("save.malformed", "Save contains field records without field state");
+  for (NamespaceSection& section : document.sections)
+  {
+    if (section.ownerPackageVersion.has_value())
+      continue;
+    for (const SavePackageRecord& record : document.envelope.packages)
+      if (record.id == section.ownerPackage)
+      {
+        section.ownerPackageVersion = record.version;
+        break;
+      }
+  }
   document.campaign.campaignID = document.envelope.campaignID;
   document.campaign.contentRevision = document.envelope.contentRevision;
   if (Core::Status status = ValidateSaveDocument(document, limits); !status)
@@ -1913,6 +1949,7 @@ Core::Status CreateNamespaceSection(const Content::ResolvedContent& resolved, co
   NamespaceSection section;
   section.nameSpace = nameSpace;
   section.ownerPackage = ownerPackage;
+  section.ownerPackageVersion = package->version;
   section.schemaVersion = latest;
   section.state = NamespaceSectionState::Active;
   section.fields = std::move(fields);

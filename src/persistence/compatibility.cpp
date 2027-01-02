@@ -97,15 +97,6 @@ void AddNotice(CompatibilityReport& report, const SaveLimits& limits, Core::Erro
          package.ownedNamespaces.end();
 }
 
-[[nodiscard]] const Content::PackageVersion* FindSavedPackageVersion(const SaveEnvelope& envelope,
-                                                                     const PackageID& id) noexcept
-{
-  for (const SavePackageRecord& record : envelope.packages)
-    if (record.id == id)
-      return &record.version;
-  return nullptr;
-}
-
 [[nodiscard]] Core::Status ResolveDestinationProfileVersion(const Content::ResolvedContent& resolved,
                                                             const Content::PackageCatalog& catalog,
                                                             const std::string& profileName, std::uint32_t& out,
@@ -589,6 +580,7 @@ PrepareActiveSection(const NamespaceSection& source, const ContentPackage& desti
       return result;
     }
     result.section.ownerPackage = destinationPackage.id;
+    result.section.ownerPackageVersion = destinationPackage.version;
     result.section.state = NamespaceSectionState::Active;
     result.success = true;
     result.disposition = CompatibilityDisposition::DirectlyCompatible;
@@ -640,6 +632,7 @@ PrepareActiveSection(const NamespaceSection& source, const ContentPackage& desti
   NamespaceSection migrated;
   migrated.nameSpace = targetNamespace;
   migrated.ownerPackage = destinationPackage.id;
+  migrated.ownerPackageVersion = destinationPackage.version;
   migrated.schemaVersion = targetVersion;
   migrated.state = NamespaceSectionState::Active;
   migrated.fields = std::move(fields);
@@ -857,10 +850,14 @@ Core::Status PrepareSaveForLoad(const SaveDocument& source, const Content::Resol
     }
     else
     {
-      const Content::PackageVersion* savedVersion =
-        FindSavedPackageVersion(source.envelope, sourceSection.ownerPackage);
+      if (!sourceSection.ownerPackageVersion.has_value())
+        AddNotice(report, limits, Core::ErrorCategory::Validation, "save.missing_package_provenance",
+                  "Retained section '" + sourceSection.nameSpace.Value() + "' owner package '" +
+                    sourceSection.ownerPackage.Value() +
+                    "' has no recoverable package-version provenance; replacement is not authorized");
       const std::vector<ReplacementMatch> replacements =
-        FindReplacements(resolved, catalog, sourceSection, savedVersion);
+        FindReplacements(resolved, catalog, sourceSection,
+                         sourceSection.ownerPackageVersion.has_value() ? &*sourceSection.ownerPackageVersion : nullptr);
       if (replacements.size() > 1u)
       {
         if (sourceSection.state == NamespaceSectionState::Active)

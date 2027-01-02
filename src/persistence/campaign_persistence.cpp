@@ -177,17 +177,22 @@ Core::Status LoadCampaignSave(const SaveDocument& source,
   return Core::Status::Ok();
 }
 
-Core::Status SaveCampaignToSlot(const std::filesystem::path& root, std::string_view slot,
-                                const Campaign::CampaignSession& session,
-                                const std::shared_ptr<const Content::ResolvedContent>& resolvedContent,
-                                const Content::PackageCatalog& catalog, const std::vector<NamespaceSection>& sections,
-                                std::uint64_t& outGeneration, const StorageOptions& options)
+PublicationResult SaveCampaignToSlot(const std::filesystem::path& root, std::string_view slot,
+                                     const Campaign::CampaignSession& session,
+                                     const std::shared_ptr<const Content::ResolvedContent>& resolvedContent,
+                                     const Content::PackageCatalog& catalog,
+                                     const std::vector<NamespaceSection>& sections, const StorageOptions& options)
 {
   SaveDocument document;
   if (Core::Status status = CaptureCampaignSave(session, resolvedContent, catalog, sections, document, options.limits);
       !status.IsOk())
-    return status;
-  return SaveToSlot(root, document.campaign.campaignID, slot, std::move(document), outGeneration, options);
+  {
+    PublicationResult result;
+    result.status = std::move(status);
+    return result;
+  }
+  const Content::ContentID campaignID = document.campaign.campaignID;
+  return SaveToSlot(root, campaignID, slot, std::move(document), options);
 }
 
 Core::Status LoadCampaignFromSlot(const std::filesystem::path& root, const Content::ContentID& campaignID,

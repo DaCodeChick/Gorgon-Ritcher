@@ -347,11 +347,18 @@ void BestEffortUnlink(const std::filesystem::path& path) noexcept
   (void)::unlink(path.c_str());
 }
 
-[[nodiscard]] Core::Status FsyncDirectory(const std::filesystem::path& directory, bool injectFault)
+[[nodiscard]] Core::Status FsyncDirectory(const std::filesystem::path& directory, bool injectFailure,
+                                          bool injectUnsupported, bool& unsupported)
 {
-  if (injectFault)
+  unsupported = false;
+  if (injectFailure)
     return StorageError(Core::ErrorCategory::Refused, "save.directory_sync_failed",
                         "Injected directory synchronization failure");
+  if (injectUnsupported)
+  {
+    unsupported = true;
+    return Core::Status::Ok();
+  }
   const int fd = ::open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (fd < 0)
     return StorageError(Core::ErrorCategory::Refused, "save.directory_sync_failed",
@@ -362,11 +369,24 @@ void BestEffortUnlink(const std::filesystem::path& path) noexcept
   if (syncResult != 0)
   {
     if (syncError == EINVAL || syncError == ENOTSUP)
+    {
+      unsupported = true;
       return Core::Status::Ok();
+    }
     return StorageError(Core::ErrorCategory::Refused, "save.directory_sync_failed",
                         "Cannot synchronize slot directory: " + ErrnoText(syncError));
   }
   return Core::Status::Ok();
+}
+
+[[nodiscard]] PublicationResult NotCommittedResult(Core::Status status, bool previousRecoverable,
+                                                   bool recoveryRecommended = false)
+{
+  PublicationResult result;
+  result.status = std::move(status);
+  result.previousRecoverable = previousRecoverable;
+  result.recoveryRecommended = recoveryRecommended;
+  return result;
 }
 
 [[nodiscard]] Core::Status CreateStagingFile(const std::filesystem::path& directory, bool injectCreateFailure,
@@ -646,6 +666,38 @@ struct LoadedArtifact final
 
 } // namespace
 
+const char* ToString(PublicationDisposition disposition) noexcept
+{
+  switch (disposition)
+  {
+    case PublicationDisposition::NotCommitted:
+      return "not_committed";
+    case PublicationDisposition::CommittedSynchronizationFailed:
+      return "committed_synchronization_failed";
+    case PublicationDisposition::CommittedSynchronizationUnsupported:
+      return "committed_synchronization_unsupported";
+    case PublicationDisposition::CommittedSynchronized:
+      return "committed_synchronized";
+  }
+  return "not_committed";
+}
+
+const char* ToString(PublicationSyncOutcome outcome) noexcept
+{
+  switch (outcome)
+  {
+    case PublicationSyncOutcome::NotAttempted:
+      return "not_attempted";
+    case PublicationSyncOutcome::Complete:
+      return "complete";
+    case PublicationSyncOutcome::Unsupported:
+      return "unsupported";
+    case PublicationSyncOutcome::Failed:
+      return "failed";
+  }
+  return "not_attempted";
+}
+
 Core::Status ValidateSlotToken(std::string_view slot)
 {
   if (!ValidateSlotTokenImpl(slot))
@@ -673,25 +725,27 @@ Core::Status BuildSlotDirectory(const std::filesystem::path& root, const Content
   return Core::Status::Ok();
 }
 
-Core::Status SaveToSlot(const std::filesystem::path& root, const Content::ContentID& campaignID, std::string_view slot,
-                        SaveDocument document, std::uint64_t& outGeneration, const StorageOptions& options)
+PublicationResult SaveToSlot(const std::filesystem::path& root, const Content::ContentID& campaignID,
+                             std::string_view slot, SaveDocument document, const StorageOptions& options)
 {
+  const auto fail = [](Core::Status status, bool previousRecoverable = false, bool recoveryRecommended = false)
+  { return NotCommittedResult(std::move(status), previousRecoverable, recoveryRecommended); };
   if (document.envelope.campaignID != campaignID || document.campaign.campaignID != campaignID)
-    return StorageError(Core::ErrorCategory::Validation, "save.campaign_mismatch",
-                        "Save document campaign identity does not match requested slot campaign");
+    return fail(StorageError(Core::ErrorCategory::Validation, "save.campaign_mismatch",
+                             "Save document campaign identity does not match requested slot campaign"));
   if (Core::Status status = ValidateSaveDocument(document, options.limits); !status.IsOk())
-    return status;
+    return fail(std::move(status));
   std::filesystem::path directory;
   if (Core::Status status = EnsureSlotHierarchy(root, campaignID, slot, true, directory); !status.IsOk())
-    return status;
+    return fail(std::move(status));
   SlotLock lock;
   if (Core::Status status = lock.Acquire(directory); !status.IsOk())
-    return status;
+    return fail(std::move(status));
 
   std::string failureCode;
   std::size_t removedStaging = 0;
   if (Core::Status status = CleanupStaging(directory, options, removedStaging, failureCode); !status.IsOk())
-    return status;
+    return fail(std::move(status));
   (void)removedStaging;
 
   const std::filesystem::path currentPath = directory / std::string(CurrentSaveFileName);
@@ -699,25 +753,25 @@ Core::Status SaveToSlot(const std::filesystem::path& root, const Content::Conten
   int lstatError = 0;
   const FileInfo currentInfo = LstatPath(currentPath, lstatError);
   if (lstatError != 0)
-    return StorageError(Core::ErrorCategory::Refused, "save.storage_failed",
-                        "Cannot inspect active save artifact: " + ErrnoText(lstatError));
+    return fail(StorageError(Core::ErrorCategory::Refused, "save.storage_failed",
+                             "Cannot inspect active save artifact: " + ErrnoText(lstatError)));
   if (currentInfo.exists && currentInfo.symlink)
-    return StorageError(Core::ErrorCategory::Validation, "save.symlink_refused",
-                        "Active save file must not be a symbolic link");
+    return fail(StorageError(Core::ErrorCategory::Validation, "save.symlink_refused",
+                             "Active save file must not be a symbolic link"));
   if (currentInfo.exists && !currentInfo.regular)
-    return StorageError(Core::ErrorCategory::Validation, "save.invalid_artifact",
-                        "Active save path is not a regular file");
+    return fail(
+      StorageError(Core::ErrorCategory::Validation, "save.invalid_artifact", "Active save path is not a regular file"));
   lstatError = 0;
   const FileInfo previousInfo = LstatPath(previousPath, lstatError);
   if (lstatError != 0)
-    return StorageError(Core::ErrorCategory::Refused, "save.storage_failed",
-                        "Cannot inspect previous save artifact: " + ErrnoText(lstatError));
+    return fail(StorageError(Core::ErrorCategory::Refused, "save.storage_failed",
+                             "Cannot inspect previous save artifact: " + ErrnoText(lstatError)));
   if (previousInfo.exists && previousInfo.symlink)
-    return StorageError(Core::ErrorCategory::Validation, "save.symlink_refused",
-                        "Previous save file must not be a symbolic link");
+    return fail(StorageError(Core::ErrorCategory::Validation, "save.symlink_refused",
+                             "Previous save file must not be a symbolic link"));
   if (previousInfo.exists && !previousInfo.regular)
-    return StorageError(Core::ErrorCategory::Validation, "save.invalid_artifact",
-                        "Previous save path is not a regular file");
+    return fail(StorageError(Core::ErrorCategory::Validation, "save.invalid_artifact",
+                             "Previous save path is not a regular file"));
 
   std::uint64_t maximumGeneration = 0;
   std::optional<SaveDocument> currentDocument;
@@ -728,52 +782,59 @@ Core::Status SaveToSlot(const std::filesystem::path& root, const Content::Conten
     std::string raw;
     if (Core::Status status = ParseSlotSave(currentPath, campaignID, options.limits, parsed, raw, failureCode);
         !status.IsOk())
-      return StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
-                          "Existing active save cannot be safely replaced; recover the slot first (" + failureCode +
-                            ")");
+      return fail(
+        StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
+                     "Existing active save cannot be safely replaced; recover the slot first (" + failureCode + ")"),
+        false, true);
     currentDocument = parsed;
     maximumGeneration = std::max(maximumGeneration, parsed.envelope.generation);
   }
+  const bool previousRecoverable = currentDocument.has_value();
   if (previousInfo.exists)
   {
     SaveDocument parsed;
     std::string raw;
     if (Core::Status status = ParseSlotSave(previousPath, campaignID, options.limits, parsed, raw, failureCode);
         !status.IsOk())
-      return StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
-                          "Existing previous save is invalid; recover the slot before saving (" + failureCode + ")");
+      return fail(
+        StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
+                     "Existing previous save is invalid; recover the slot before saving (" + failureCode + ")"),
+        previousRecoverable, true);
     previousDocument = parsed;
     maximumGeneration = std::max(maximumGeneration, parsed.envelope.generation);
   }
   if (previousDocument.has_value() && !currentDocument.has_value())
-    return StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
-                        "Slot has only a previous-generation save; run recovery before saving");
+    return fail(StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
+                             "Slot has only a previous-generation save; run recovery before saving"),
+                true, true);
   if (currentDocument.has_value() && previousDocument.has_value())
   {
     if (previousDocument->envelope.generation > currentDocument->envelope.generation ||
         (previousDocument->envelope.generation == currentDocument->envelope.generation &&
          !(*previousDocument == *currentDocument)))
-      return StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
-                          "Slot generations are ambiguous; run recovery before saving");
+      return fail(StorageError(Core::ErrorCategory::Refused, "save.recovery_required",
+                               "Slot generations are ambiguous; run recovery before saving"),
+                  true, true);
   }
   if (maximumGeneration == UINT64_MAX)
-    return StorageError(Core::ErrorCategory::ResourceExhausted, "save.generation_exhausted",
-                        "Save slot generation counter is exhausted");
+    return fail(StorageError(Core::ErrorCategory::ResourceExhausted, "save.generation_exhausted",
+                             "Save slot generation counter is exhausted"),
+                previousRecoverable);
   const std::uint64_t nextGeneration = maximumGeneration + 1u;
   document.envelope.generation = nextGeneration;
   if (Core::Status status = ValidateSaveDocument(document, options.limits); !status.IsOk())
-    return status;
+    return fail(std::move(status), previousRecoverable);
 
   std::string bytes;
   if (Core::Status status = SerializeSaveDocument(document, bytes, options.limits); !status.IsOk())
-    return status;
+    return fail(std::move(status), previousRecoverable);
 
   int stageFd = -1;
   std::filesystem::path stagePath;
   if (Core::Status status =
         CreateStagingFile(directory, options.faults.fault == StorageFault::CreateStaging, stageFd, stagePath);
       !status.IsOk())
-    return status;
+    return fail(std::move(status), previousRecoverable);
 
   bool writeFailed = false;
   Core::Status writeStatus;
@@ -827,7 +888,7 @@ Core::Status SaveToSlot(const std::filesystem::path& root, const Content::Conten
   if (writeFailed)
   {
     BestEffortUnlink(stagePath);
-    return writeStatus;
+    return fail(std::move(writeStatus), previousRecoverable);
   }
 
   if (options.faults.fault == StorageFault::InvalidStagedData)
@@ -849,8 +910,9 @@ Core::Status SaveToSlot(const std::filesystem::path& root, const Content::Conten
   if (!stagedStatus.IsOk() || !(stagedDocument == document) || options.faults.fault == StorageFault::InvalidStagedData)
   {
     BestEffortUnlink(stagePath);
-    return StorageError(Core::ErrorCategory::Validation, "save.invalid_staged_data",
-                        "Staged save failed read-back validation before publication");
+    return fail(StorageError(Core::ErrorCategory::Validation, "save.invalid_staged_data",
+                             "Staged save failed read-back validation before publication"),
+                previousRecoverable);
   }
 
   bool movedCurrentToBackup = false;
@@ -859,39 +921,67 @@ Core::Status SaveToSlot(const std::filesystem::path& root, const Content::Conten
     if (options.faults.fault == StorageFault::BackupRename)
     {
       BestEffortUnlink(stagePath);
-      return StorageError(Core::ErrorCategory::Refused, "save.backup_rename_failed", "Injected backup rename failure");
+      return fail(
+        StorageError(Core::ErrorCategory::Refused, "save.backup_rename_failed", "Injected backup rename failure"),
+        previousRecoverable);
     }
     if (::rename(currentPath.c_str(), previousPath.c_str()) != 0)
     {
       const int renameError = errno;
       BestEffortUnlink(stagePath);
-      return StorageError(Core::ErrorCategory::Refused, "save.backup_rename_failed",
-                          "Cannot preserve previous save: " + ErrnoText(renameError));
+      return fail(StorageError(Core::ErrorCategory::Refused, "save.backup_rename_failed",
+                               "Cannot preserve previous save: " + ErrnoText(renameError)),
+                  previousRecoverable);
     }
     movedCurrentToBackup = true;
   }
 
-  const bool failPublish = options.faults.fault == StorageFault::PublishRename;
+  const bool failPublish =
+    options.faults.fault == StorageFault::PublishRename || options.faults.fault == StorageFault::RollbackRename;
   if (failPublish || ::rename(stagePath.c_str(), currentPath.c_str()) != 0)
   {
     const int publishError = failPublish ? 0 : errno;
     std::string rollbackFailure;
     if (movedCurrentToBackup)
     {
-      if (::rename(previousPath.c_str(), currentPath.c_str()) != 0)
+      if (options.faults.fault == StorageFault::RollbackRename)
+        rollbackFailure = " Injected rollback rename failure; previous save remains recoverable as backup.";
+      else if (::rename(previousPath.c_str(), currentPath.c_str()) != 0)
         rollbackFailure = " Previous save remains recoverable as backup (" + ErrnoText(errno) + ").";
     }
     BestEffortUnlink(stagePath);
-    return StorageError(Core::ErrorCategory::Refused, "save.publish_failed",
-                        failPublish ? "Injected publish rename failure" + rollbackFailure
-                                    : "Cannot publish staged save: " + ErrnoText(publishError) + rollbackFailure);
+    return fail(StorageError(Core::ErrorCategory::Refused, "save.publish_failed",
+                             failPublish ? "Injected publish rename failure" + rollbackFailure
+                                         : "Cannot publish staged save: " + ErrnoText(publishError) + rollbackFailure),
+                previousRecoverable, !rollbackFailure.empty());
   }
 
-  if (Core::Status status = FsyncDirectory(directory, options.faults.fault == StorageFault::DirectorySync);
-      !status.IsOk())
-    return status;
-  outGeneration = nextGeneration;
-  return Core::Status::Ok();
+  bool syncUnsupported = false;
+  Core::Status syncStatus =
+    FsyncDirectory(directory, options.faults.fault == StorageFault::DirectorySync,
+                   options.faults.fault == StorageFault::DirectorySyncUnsupported, syncUnsupported);
+  PublicationResult result;
+  result.status = syncStatus;
+  result.boundaryCrossed = true;
+  result.generation = nextGeneration;
+  result.previousRecoverable = previousRecoverable;
+  result.retryMayPublishAnotherGeneration = true;
+  if (!syncStatus.IsOk())
+  {
+    result.disposition = PublicationDisposition::CommittedSynchronizationFailed;
+    result.synchronization = PublicationSyncOutcome::Failed;
+    result.recoveryRecommended = true;
+    return result;
+  }
+  if (syncUnsupported)
+  {
+    result.disposition = PublicationDisposition::CommittedSynchronizationUnsupported;
+    result.synchronization = PublicationSyncOutcome::Unsupported;
+    return result;
+  }
+  result.disposition = PublicationDisposition::CommittedSynchronized;
+  result.synchronization = PublicationSyncOutcome::Complete;
+  return result;
 }
 
 Core::Status LoadFromSlot(const std::filesystem::path& root, const Content::ContentID& campaignID,
@@ -1110,6 +1200,7 @@ Core::Status RecoverSlot(const std::filesystem::path& root, const Content::Conte
     std::filesystem::path stagePath;
     if (Core::Status status = WriteRecoveryStaging(directory, previous.raw, options, stagePath); !status.IsOk())
     {
+      report.publication = NotCommittedResult(status, previous.valid);
       CopyStatusDiagnostic(report, options.limits, status);
       outReport = std::move(report);
       return status;
@@ -1124,6 +1215,7 @@ Core::Status RecoverSlot(const std::filesystem::path& root, const Content::Conte
       BestEffortUnlink(stagePath);
       const Core::Status invalid = StorageError(Core::ErrorCategory::Validation, "save.invalid_staged_data",
                                                 "Recovery staging validation failed; previous remains recoverable");
+      report.publication = NotCommittedResult(invalid, previous.valid);
       CopyStatusDiagnostic(report, options.limits, invalid);
       outReport = std::move(report);
       return invalid;
@@ -1136,6 +1228,7 @@ Core::Status RecoverSlot(const std::filesystem::path& root, const Content::Conte
       const Core::Status failed = StorageError(Core::ErrorCategory::Refused, "save.publish_failed",
                                                failRename ? "Injected recovery publication rename failure"
                                                           : "Cannot publish recovered save: " + ErrnoText(renameError));
+      report.publication = NotCommittedResult(failed, previous.valid);
       CopyStatusDiagnostic(report, options.limits, failed);
       outReport = std::move(report);
       return failed;
@@ -1143,12 +1236,33 @@ Core::Status RecoverSlot(const std::filesystem::path& root, const Content::Conte
     report.action = RecoveryReport::Action::PromotedPrevious;
     report.recovered = true;
     report.generation = previous.document.envelope.generation;
-    if (Core::Status syncStatus = FsyncDirectory(directory, options.faults.fault == StorageFault::DirectorySync);
-        !syncStatus.IsOk())
+    report.publication.boundaryCrossed = true;
+    report.publication.generation = previous.document.envelope.generation;
+    report.publication.previousRecoverable = previous.valid;
+    report.publication.retryMayPublishAnotherGeneration = false;
+    bool syncUnsupported = false;
+    Core::Status syncStatus =
+      FsyncDirectory(directory, options.faults.fault == StorageFault::DirectorySync,
+                     options.faults.fault == StorageFault::DirectorySyncUnsupported, syncUnsupported);
+    report.publication.status = syncStatus;
+    if (!syncStatus.IsOk())
     {
+      report.publication.disposition = PublicationDisposition::CommittedSynchronizationFailed;
+      report.publication.synchronization = PublicationSyncOutcome::Failed;
+      report.publication.recoveryRecommended = true;
       CopyStatusDiagnostic(report, options.limits, syncStatus);
       outReport = std::move(report);
       return syncStatus;
+    }
+    if (syncUnsupported)
+    {
+      report.publication.disposition = PublicationDisposition::CommittedSynchronizationUnsupported;
+      report.publication.synchronization = PublicationSyncOutcome::Unsupported;
+    }
+    else
+    {
+      report.publication.disposition = PublicationDisposition::CommittedSynchronized;
+      report.publication.synchronization = PublicationSyncOutcome::Complete;
     }
     std::size_t removed = 0;
     std::string cleanupCode;
