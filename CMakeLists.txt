@@ -47,6 +47,37 @@ add_executable(CT::App ALIAS ct_app)
 target_link_libraries(ct_app PRIVATE CT::PlatformSDL CT::Core)
 ct_configure_first_party_target(ct_app)
 
+add_library(ct_persistence STATIC
+  src/persistence/save_document.cpp
+  src/persistence/compatibility.cpp
+  src/persistence/storage.cpp
+  src/persistence/campaign_persistence.cpp
+)
+add_library(CT::Persistence ALIAS ct_persistence)
+target_include_directories(ct_persistence PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+)
+target_link_libraries(ct_persistence PUBLIC CT::Campaign CT::Content CT::Core)
+ct_configure_first_party_target(ct_persistence)
+
+add_executable(ct_persistence_tool tools/persistence/main.cpp)
+set_target_properties(ct_persistence_tool PROPERTIES OUTPUT_NAME gorgon-ritcher-persistence)
+add_executable(CT::PersistenceTool ALIAS ct_persistence_tool)
+target_link_libraries(ct_persistence_tool PRIVATE CT::Persistence CT::ContentIO CT::Presentation CT::Campaign CT::Core)
+ct_configure_first_party_target(ct_persistence_tool)
+
+get_target_property(CT_PERSISTENCE_TOOL_LINK_LIBRARIES ct_persistence_tool LINK_LIBRARIES)
+foreach(dependency IN LISTS CT_PERSISTENCE_TOOL_LINK_LIBRARIES)
+  if(NOT dependency STREQUAL "CT::Persistence" AND NOT dependency STREQUAL "CT::ContentIO"
+     AND NOT dependency STREQUAL "CT::Presentation" AND NOT dependency STREQUAL "CT::Campaign"
+     AND NOT dependency STREQUAL "CT::Core" AND NOT dependency STREQUAL "CT::Content"
+     AND NOT dependency STREQUAL "CT::ContentModel" AND NOT dependency STREQUAL "CT::Sim"
+     AND NOT dependency STREQUAL "CT::Scripting" AND NOT dependency STREQUAL "CT::Field"
+     AND NOT dependency STREQUAL "CT::Battle" AND NOT dependency STREQUAL "ct_dependency_entt")
+    message(FATAL_ERROR "ct_persistence_tool has an unauthorized link dependency: ${dependency}")
+  endif()
+endforeach()
+
 add_executable(ct_m1_test_core tests/test_core.cpp)
 target_link_libraries(ct_m1_test_core PRIVATE CT::Core)
 ct_configure_first_party_target(ct_m1_test_core)
@@ -443,6 +474,23 @@ target_compile_definitions(ct_m8_test_battle PRIVATE
 ct_configure_first_party_target(ct_m8_test_battle)
 add_test(NAME ct_m8_battle COMMAND ct_m8_test_battle)
 set_tests_properties(ct_m8_battle PROPERTIES PASS_REGULAR_EXPRESSION "m8-battle: all checks passed")
+add_executable(ct_m9_test_persistence tests/test_m9_persistence.cpp)
+target_link_libraries(ct_m9_test_persistence PRIVATE CT::Persistence CT::Campaign CT::Battle CT::Field
+  CT::Presentation CT::Scripting CT::ContentIO CT::Content CT::Core)
+target_compile_definitions(ct_m9_test_persistence PRIVATE
+  CT_M9_CT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/persistence_ct_slice"
+  CT_M9_CIVIC_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/persistence_civic_slice"
+  CT_M9_FIELD_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/persistence_field_slice"
+  CT_M9_PRESENTATION_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/persistence_presentation_slice")
+ct_configure_first_party_target(ct_m9_test_persistence)
+add_test(NAME ct_m9_persistence COMMAND ct_m9_test_persistence)
+set_tests_properties(ct_m9_persistence PROPERTIES PASS_REGULAR_EXPRESSION "m9-persistence: all checks passed")
+add_test(NAME ct_m9_headless_reproducibility
+  COMMAND "${CMAKE_COMMAND}" "-DCT_PERSISTENCE=$<TARGET_FILE:ct_persistence_tool>"
+          "-DCT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+          "-DCT_CHECK_DIR=${CMAKE_CURRENT_BINARY_DIR}/ct_m9_reference"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/m9_demo_check.cmake"
+)
 add_test(NAME ct_m8_headless_reproducibility
   COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
           "-DCT_CT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/battle_ct_slice"
@@ -457,6 +505,14 @@ target_compile_definitions(ct_m8_budget PRIVATE
 ct_configure_first_party_target(ct_m8_budget)
 add_test(NAME ct_m8_budget COMMAND ct_m8_budget)
 set_tests_properties(ct_m8_budget PROPERTIES PASS_REGULAR_EXPRESSION "m8-budget: all measurements completed")
+add_executable(ct_m9_budget tools/m9_budget/main.cpp)
+target_link_libraries(ct_m9_budget PRIVATE CT::Persistence CT::Campaign CT::Battle CT::Field CT::Sim
+  CT::ContentIO CT::Content CT::Scripting CT::Core)
+target_compile_definitions(ct_m9_budget PRIVATE
+  CT_M9_BUDGET_CT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/campaigns/persistence_ct_slice")
+ct_configure_first_party_target(ct_m9_budget)
+add_test(NAME ct_m9_budget COMMAND ct_m9_budget)
+set_tests_properties(ct_m9_budget PROPERTIES PASS_REGULAR_EXPRESSION "m9-budget: all measurements completed")
 add_test(NAME ct_m7_headless_reproducibility
   COMMAND "${CMAKE_COMMAND}" "-DCT_HEADLESS=$<TARGET_FILE:ct_headless>"
           "-DCT_CAMPAIGN_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/campaigns/presentation_slice"
